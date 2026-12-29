@@ -197,9 +197,10 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    `FootTilt` modifier turns the foot by the rotation from the vertical to the ground's normal (capped). The
    pipeline's G-4w gate still judges the asset, because it measures bodies with grounding off
    (`Human.foot_grounding = false` in the pose-sheet probe).
-   The raise bends the knee no faster than a person can (`max_joint_deg_per_s`), so a foot at a step's edge goes up over
-   some frames. The legs as a whole have no limit: one stood here until #1020, held a jogging leg back and let it go in
-   one frame. `scripts/checks/joint_speed_check.gd` holds every joint of a drawn person to the same number.
+   A last modifier, `LegPace`, draws each leg on its way to that pose no faster than a person can turn a joint
+   (`max_joint_deg_per_s`), or than the clip turns it in the same frame. So a foot at a step's edge goes up over some
+   frames, and a jogging leg is never held back behind its clip (#1020). `scripts/checks/joint_speed_check.gd` holds
+   every joint of a drawn person to the same number.
 5. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5, PR S26-ad): the arms clear the body standing,
    walking and jogging. The pipeline bakes, per body, per locomotion clip (`Stand`, `Walk`, `Jog_Fwd`) and per clip
    frame, the smallest shoulder abduction (and, where the forearm still meets the thigh, the smallest outward wrist

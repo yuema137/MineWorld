@@ -34,7 +34,7 @@
     },
     "max_joint_deg_per_s": {
       "value": 1397.0,
-      "reason": "The fastest knee of 79 male sprinters at 9.9 m/s, 1,397 degrees/s; their mean is 1,185 (Frontiers in Sports and Active Living 1:37, 2019, table 1, https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2019.00037/full). The grounding bends a knee no faster than that, so a foot whose ground changes at once (a step's edge) is raised over some frames; joint_speed_check.gd holds every joint to the same number. It limits what the grounding adds and never the clip: the limit on the whole leg that stood here before (720 degrees/s, twice a walking knee) held a jogging leg back and let it go in one frame (#1020).",
+      "reason": "The fastest knee of 79 male sprinters at 9.9 m/s, 1,397 degrees/s; their mean is 1,185 (Frontiers in Sports and Active Living 1:37, 2019, table 1, https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2019.00037/full). A leg whose ground changes at once (a step's edge) goes to its new pose no faster than that, or than the clip turns the joint in the same frame; joint_speed_check.gd holds every joint to the same number. So the clip is never held back: the limit that stood here before (720 degrees/s, twice a walking knee) held a jogging leg back and let it go in one frame (#1020).",
       "status": "cited"
     },
     "max_planted_lower_m": {
