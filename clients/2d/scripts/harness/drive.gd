@@ -350,7 +350,7 @@ func _strides(n: int) -> void:
 ## The longest frame, in seconds, that the client may draw short of its speed. It is written here and not read from
 ## `walker.gd`: a client with a wrong limit would otherwise choose which of its own frames are judged.
 const LONGEST_FRAME_S := 1.0 / 30.0
-## A frame longer than this, in seconds, is not compared with the engine's own time for it ([method _drawn_walk]).
+## A frame longer than this, in seconds, is not compared with the engine's own time, nor is the one after it ([method _drawn_walk]).
 const GAP_S := 0.1
 
 
@@ -364,7 +364,8 @@ const GAP_S := 0.1
 ## - The metres of the frames drawn whole, over the engine's time for just those frames. `process_frame` comes before the
 ##   nodes' `_process`, so the step seen here was drawn in the frame before, with that frame's time.
 ## - The engine's time over the wall clock's, for the whole walk: an engine that runs fast or slow is seen here. The engine
-##   drops time in a frame over 0.13 s, so frames over `GAP_S` are left out of this part.
+##   drops time in a frame over 0.13 s, and gives the rest of a long frame to the next one, so a frame over `GAP_S` and
+##   the one after it are left out of this part; `client_2d.rs` fails when what is left is the smaller part of the walk.
 ## A frame longer than `LONGEST_FRAME_S` is drawn slower on purpose: those are left out of the first part and counted
 ## (`stalls`), and `client_2d.rs` fails when they are the larger part.
 func _drawn_walk() -> void:
@@ -374,7 +375,8 @@ func _drawn_walk() -> void:
 	var stalls := 0
 	var engine_s := 0.0
 	var wall_s := 0.0
-	var gaps := 0
+	var gap_s := 0.0
+	var after_gap := false
 	var before := 0.0
 	var world_speed := 0.0
 	var last: Vector2 = app.walker.body_plan
@@ -386,11 +388,12 @@ func _drawn_walk() -> void:
 		var now_us := Time.get_ticks_usec()
 		var wall := float(now_us - last_us) / 1e6
 		var step := get_process_delta_time()
-		if wall <= GAP_S:
+		if wall > GAP_S or after_gap:
+			gap_s += wall
+		else:
 			engine_s += step
 			wall_s += wall
-		else:
-			gaps += 1
+		after_gap = wall > GAP_S
 		var moved := here.distance_to(last)
 		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
 		# whole frame of walking, and a jump is no walk: neither is a sample.
@@ -408,7 +411,7 @@ func _drawn_walk() -> void:
 		last_us = now_us
 	var rate := engine_s / maxf(wall_s, 1e-6)
 	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(drawn_s, 1e-6) * rate,
-		"seconds": drawn_s, "engine_per_wall": rate, "wall_s": wall_s, "gaps": gaps, "frames": frames, "stalls": stalls,
+		"seconds": drawn_s, "engine_per_wall": rate, "wall_s": wall_s, "gap_s": gap_s, "frames": frames, "stalls": stalls,
 		"world_speed_m_s": world_speed, "time_scale": app.walker.time_scale}}))
 
 
