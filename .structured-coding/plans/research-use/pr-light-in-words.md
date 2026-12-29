@@ -79,9 +79,9 @@ today, and the rule does not change here. A person who sleeps perceives nothing 
 - The model controller prints the sentences behind the time, the light first. It knows no phase and no kind of weather.
 - The client for outside agents shows the same words beside the values it shows today, which stay.
 - The 2D and the 3D client draw the light, so they need no words for it. They ignore the new fields.
-- **A human player does not learn the weather today, and will not by this design.** Neither client reads `weather-now`. With the
-  switch on, a person run by a model knows that it is raining, and a human player in the same street does not. Drawing the weather
-  is planned client work of its own (`TW-f`).
+- **A human player does not learn the weather today, and will not by this pull request.** Neither client reads `weather-now`. With
+  the switch on, a person run by a model knows that it is raining, and a human player in the same street does not. #1179 plans the
+  client side: a word beside the player's clock ("Rain"), and clouds, fog and rain in the picture. The word is decided here, in Q1.
 
 **These are two public records with a new field, and outside agents receive it whether the switch of §3.6 is on or off.**
 
@@ -202,7 +202,7 @@ the observation before.
 
 | | Question | Recommendation |
 | --- | --- | --- |
-| Q1 | Should people read beside the time how light it is outside and what the weather is? Two public records, the light and the weather, get a new field with the sentence. Outside agents receive it at once, whatever the switch says. Human players see the light in the picture, but the weather is not drawn yet, so they would know less than a person run by a model | Yes |
+| Q1 | Should people read beside the time how light it is outside and what the weather is? Two public records, the light and the weather, get a new field with the sentence. Outside agents receive it at once, whatever the switch says. Human players see the light in the picture, and read the weather as a word beside their clock ("Rain"), which is built with #1179. Until then they would know less of the weather than a person run by a model | Yes |
 | Q2 | Is it enough to say it of the sky, and to leave lamps and dark rooms to a later design? | Yes: the world knows neither today |
 | Q3 | For people run by a model: off at first, and switched on for a whole comparison? | Yes |
 
