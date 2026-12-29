@@ -142,6 +142,8 @@ func _carry_out(answer: Dictionary) -> String:
 			_walking = true
 			_walk_seen = false
 			_unseen_since_ms = Time.get_ticks_msec()
+		elif not link.client.is_seated():
+			link.intents.unsent.emit({"action": SliceIntents.SIT, "target": "", "about": ""})
 	return ""
 
 

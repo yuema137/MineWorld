@@ -13,12 +13,14 @@ extends SceneTree
 ## of them once; 3. a request already told of when a reconnect began is not told of again; 4. the request whose own sending
 ## finds the connection dead is told of too; 5. an open typing field is closed, and words typed in it for somebody, or
 ## entered without a connection, are said to be unsent; 6. a line of talk already sent is told of like any other request, and
-## its words are not repeated; 7. however long the status line gets, all of it is in the view, and no status line lies on another.
+## its words are not repeated; 7. however long the status line gets, all of it is in the view, and no status line lies on another;
+## 8. whatever is asked for without a connection, from a menu, the typing field (typed with real key events), a panel, a key
+## or a seat, is said to be unsent, once, after the end and while a reconnect runs (#1142).
 ##
 ## Prints `[FAIL] …` lines and `connection_end_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
-const JUDGED := 136
+const JUDGED := 276
 const WHY := "The world has gone home."
 const SHOVE := {"action": SliceIntents.SHOVE, "target": "16", "about": ""}
 const STAND := {"action": SliceIntents.STAND, "target": "", "about": ""}
@@ -53,6 +55,8 @@ func _run() -> void:
 		await _end_while_typing(language, "words for somebody", "good evening", false)
 		await _end_while_typing(language, "nothing typed yet", "", false)
 		await _end_while_typing(language, "words for another act", "coffee", true)
+		for again in [false, true]:
+			await _asked_without(language, again)
 		await _fits(language)
 	_check(_judged == JUDGED, "%d of %d things were judged" % [_judged, JUDGED])
 	print("connection_end_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -107,9 +111,7 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 	var link: SliceLink = made["link"]
 	var talk: SliceTalkLine = made["typing"]
 	if other:
-		# Any act but talk that is typed in the same field.
-		var typed_acts := SliceIntents.INPUTS.keys().filter(func(act: String) -> bool: return act != SliceIntents.TALK)
-		talk.ask_for({"action_type": typed_acts[0], "target": "16"})
+		talk.ask_for({"action_type": _typed_act(), "target": "16"})
 	else:
 		talk.open_for("16")
 	talk.line._line.text = typed
@@ -127,6 +129,86 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 		due.append(unsent)
 		_judge(what + ", then words entered", made["said"], due)
 	(made["stage"] as Node).queue_free()
+	await process_frame
+
+
+## Everything a player can ask for, asked without a connection: after the end, or `trying` to connect again.
+func _asked_without(language: String, trying: bool) -> void:
+	var menu := SliceOfferMenu.new()
+	var typed_act := _typed_act()
+	var answer := _panel_act(SliceIntents.TRADE_INPUTS, "incoming")
+	var follow := _panel_act(SliceIntents.BOARD_INPUTS, "unfollowed")
+	for one: Array in [
+		["an offer of a menu", SliceIntents.SHOVE, "16", func(link: SliceLink, _talk: SliceTalkLine) -> void:
+			menu.link = link
+			menu.entries = [{"enabled": true, "kind": "complete", "affordance": {"action_type": SliceIntents.SHOVE,
+				"target": "16", "payload": {}, "available": true}}]
+			menu.choose(0)],
+		["words typed for another act", typed_act, "16", func(_link: SliceLink, talk: SliceTalkLine) -> void:
+			talk.ask_for({"action_type": typed_act, "target": "16"})
+			await process_frame
+			for letter in "tea":
+				await _key(OS.find_keycode_from_string(letter.to_upper()), letter.unicode_at(0))
+			_check(talk.line.typed() == "tea", "%s: the keys typed '%s'" % [language, talk.line.typed()])
+			await _key(KEY_ENTER)
+			_check(not talk.is_open(), "%s: Enter did not send what was typed" % language)],
+		["an answer to a price", answer, "", func(link: SliceLink, _talk: SliceTalkLine) -> void:
+			link.intents.compose_trade(link.client, {"action_type": answer}, {"proposal": 1}, {})],
+		["a topic followed", follow, "", func(link: SliceLink, _talk: SliceTalkLine) -> void:
+			link.intents.compose_board(link.client, {"action_type": follow}, {"topic": "1"}, {})],
+		["a key", SliceIntents.SHOVE, "16", func(link: SliceLink, _talk: SliceTalkLine) -> void:
+			link.intents.shove(link.client, "16", {})],
+		["a seat", SliceIntents.SIT, "", func(link: SliceLink, _talk: SliceTalkLine) -> void:
+			link.player_seat._carry_out({"walk": {"place": "1", "local": {}}})],
+	]:
+		var what := "%s, %s %s" % [language, one[0], "while a reconnect runs" if trying else "after the end"]
+		var made := _start()
+		var link: SliceLink = made["link"]
+		made["stage"].add_child(menu)
+		var due := []
+		if trying:
+			link.client.reconnecting.emit(1)
+		else:
+			link.client.disconnect_from_world(WHY)
+			due.append(MineWorldText.text("link.disconnected", {"reason": WHY}))
+		var before: int = made["said"].size()
+		due.append(MineWorldText.text("ui.result.not-sent", {"action": _worded({"action": one[1], "target": one[2]}, link)}))
+		for twice in 2:
+			await one[3].call(link, made["typing"])
+		_judge(what, made["said"], due)
+		_check(made["said"].size() == before + 1, "%s: it is said %d times" % [what, made["said"].size() - before])
+		_check(link.intents._pending.is_empty(), "%s: it is noted as sent: %s" % [what, link.intents._pending])
+		if trying:
+			# The line about the end takes the place of the one before, so what is asked for again is said again.
+			link.client.disconnect_from_world(WHY)
+			await one[3].call(link, made["typing"])
+			due.append(MineWorldText.text("link.disconnected", {"reason": WHY}))
+			_judge(what + ", and again after the end", made["said"], due)
+		made["stage"].remove_child(menu)
+		(made["stage"] as Node).queue_free()
+		await process_frame
+	menu.free()
+
+
+## An act of a panel whose button stands in a row of the kind `row`.
+func _panel_act(acts: Dictionary, row: String) -> String:
+	return acts.keys().filter(func(act: String) -> bool: return acts[act]["row"].has(row))[0]
+
+
+## Any act but talk that is typed in the same field.
+func _typed_act() -> String:
+	return SliceIntents.INPUTS.keys().filter(func(act: String) -> bool: return act != SliceIntents.TALK)[0]
+
+
+func _key(code: Key, unicode := 0) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.unicode = unicode if down else 0
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
 	await process_frame
 
 
