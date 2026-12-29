@@ -40,6 +40,8 @@ class Link extends SliceLink:
 ## The sit point and the seated hips, as at a chair 0.45 m high.
 const POINT := Vector3(0.5, 0.0, 0.3)
 const PELVIS := Vector3(0.5, 0.0, 0.79)
+## A stool higher than the body's legs reach: it is sat on in one frame.
+const STOOL_M := 0.75
 var fails := 0
 var stage: Node3D
 var player: SlicePlayer
@@ -159,27 +161,28 @@ func _cancel() -> void:
 ## 4.
 func _cut() -> void:
 	await _begin()
-	player.hold()
-	player.global_position = PELVIS
-	player.view_seat_from(POINT - PELVIS)
 	var human: Human = player.body.body
+	await human.premeasure([STOOL_M])
+	_approach()
+	seat._seat["height"] = STOOL_M
+	seat._cut = human.seat_cut(STOOL_M)
+	_check(seat._cut, "a seat %.2f m high is not taken in one frame" % STOOL_M)
 	var was := player.rig.first_person.global_position
-	_check(Vector2(was.x - POINT.x, was.z - POINT.z).length() < 0.001, "the view left the sit point with the body")
-	var ticks := 0
 	var most := 0.0
-	while Vector2(was.x - PELVIS.x, was.z - PELVIS.z).length() > 0.001 and ticks < 60:
-		human.seat.share = 1.0  # what `HumanSeat` says of such a seat from its first frame on
+	var on_seat := 0
+	var ticks := 0
+	while Vector2(was.x - PELVIS.x, was.z - PELVIS.z).length() > 0.001 and ticks < 900:
 		await physics_frame
-		human.seat.share = 1.0
 		ticks += 1
 		var now := player.rig.first_person.global_position
-		most = maxf(most, Vector2(now.x - was.x, now.z - was.z).length())
+		if seat.phase == "seated":
+			on_seat += 1
+			most = maxf(most, Vector2(now.x - was.x, now.z - was.z).length())
 		was = now
-	var even := PELVIS.z - POINT.z
-	even /= Human.SEAT_XFADE_S * Engine.physics_ticks_per_second
-	print("CUT ticks %d, most %.1f mm a tick, %.1f mm at an even pace" % [ticks, most * 1000, even * 1000])
-	_check(ticks < 60, "the view never came to the seat")
-	_check(most < even * 1.5, "the view jumped %.0f mm to a seat taken in one frame" % (most * 1000))
+	var even := PELVIS.distance_to(POINT) / (Human.SEAT_XFADE_S * Engine.physics_ticks_per_second)
+	print("CUT %d ticks, %d of them on the seat, most %.1f mm a tick, %.1f mm at an even pace" % [ticks, on_seat, most * 1000, even * 1000])
+	_check(seat.phase == "seated" and ticks < 900, "the view never came to the seat")
+	_check(most < even * 1.1, "the view jumped %.0f mm to a seat taken in one frame" % (most * 1000))
 	stage.queue_free()
 	link.free()
 	await physics_frame
