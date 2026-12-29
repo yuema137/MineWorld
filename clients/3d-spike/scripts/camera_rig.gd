@@ -59,9 +59,10 @@ const AHEAD_IN_HAND := 3
 const WALL_SHY := 0.05
 ## How much of the newest tick's motion goes into the motion looked ahead with: a mouse does not turn evenly.
 const MOTION_SHARE := 0.5
-## The boom lengthens only to what looking ahead has allowed for this many ticks (0.15 s). The look can arrive in jerks:
-## at 30 frames a second it turns on every second tick, and looking ahead then sees an edge come and go.
-const HOLD_TICKS := 9
+## The boom lengthens only to what looking ahead has allowed for this many ticks (0.5 s). The look can arrive in jerks: at
+## 30 frames a second it turns on every second tick, and a mouse is turned in strokes with a pause after each. Looking
+## ahead then sees an edge come and go.
+const HOLD_TICKS := 30
 ## Where the wall beside a doorway is felt for: this far from the opening's edge, and from this far before the wall to as
 ## far behind it (`_wall_beside`).
 const BESIDE_M := 0.2
