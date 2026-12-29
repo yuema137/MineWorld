@@ -137,6 +137,7 @@ func _each_panel(where: String) -> void:
 			shop.free()
 			menu.free()
 	await _together(where, link, trade)
+	await _each_frame(where, link, trade)
 	link.client.free()
 	link.free()
 
@@ -176,6 +177,46 @@ func _together(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 			await _still(what, boxes)
 			for panel: Node in [inspect, board, shop, menu]:
 				panel.free()
+
+
+## Every frame drawn is right, also the first after a change: with the inspect panel open, which the slice makes
+## before the others, the board opens, grows, shrinks, is pushed and closes, and the panel's own lines change (#1084, N1).
+func _each_frame(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
+	var inspect := SliceInspectPanel.new()
+	var menu := SliceOfferMenu.new()
+	menu.link = link
+	menu.things = link.things
+	var shop := SliceTradePanel.new()
+	shop.link = link
+	shop.menu = menu
+	shop.trade = trade
+	var board := SliceBoardPanel.new()
+	board.link = link
+	board.trade = trade
+	for panel: Node in [inspect, menu, shop, board]:
+		root.add_child(panel)
+	SliceMain.arrange(menu, shop, board, inspect)
+	var boxes := [menu._box, menu._have, shop._box, board._box, inspect._box]
+	var show_board := func(notices: int) -> void:
+		board._box.visible = notices > 0
+		board.rows = _notices(notices)
+		board._draw(link.client.latest)
+	var looking: Label = _hud.get_child(4)
+	inspect.present("Grace Liu", PackedStringArray(["in her forties", "short dark hair", "round glasses"]))
+	await _judge("%s: the inspect panel alone" % where, boxes, false)
+	for change: Array in [["the board opens", show_board.bind(2)], ["the board grows", show_board.bind(80)],
+			["the board shrinks", show_board.bind(2)],
+			["a line grows and pushes the board", looking.set_text.bind(LINES["wide"][2])],
+			["the line shrinks", looking.set_text.bind(looking.text)],
+			["the board closes", show_board.bind(0)],
+			["other lines", inspect.present.bind("Hana Sato", PackedStringArray(["tall", "in her thirties", "a long grey coat and a scarf"]))]]:
+		(change[1] as Callable).call()
+		await process_frame
+		var what := "%s, the inspect panel open: %s" % [where, change[0]]
+		await _still(what + ", first frame", boxes)
+		await _judge(what, boxes, false)
+	for panel: Node in [board, shop, menu, inspect]:
+		panel.free()
 
 
 ## Nothing moves once it has its place.

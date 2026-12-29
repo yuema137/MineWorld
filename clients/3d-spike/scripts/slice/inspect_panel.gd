@@ -39,6 +39,8 @@ func present(title: String, lines: PackedStringArray) -> void:
 	shown = lines
 	_title.text = title
 	for child in _lines.get_children():
+		# Out at once, or for one frame the panel is as tall as the old and the new lines together.
+		_lines.remove_child(child)
 		child.queue_free()
 	for line in lines:
 		var row := Label.new()

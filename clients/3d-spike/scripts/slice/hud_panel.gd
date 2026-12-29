@@ -42,6 +42,8 @@ func _init(a_wanted: Callable) -> void:
 static func give_way(panels: Array[SliceHudPanel]) -> void:
 	for i in panels.size():
 		panels[i].clear_of = panels.slice(0, i)
+		# Placed after them in each frame, whichever was made first: it reads where they stand now.
+		panels[i].process_priority = i
 
 
 func _ready() -> void:
