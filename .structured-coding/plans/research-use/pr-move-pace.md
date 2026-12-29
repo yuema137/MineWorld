@@ -2,11 +2,11 @@
 
 ## DRAFT. Not frozen; nothing here is implemented
 
-**Issue:** #864, filed under Q-RP-2 (C) of [`pr-research-parity.md`](pr-research-parity.md), ruled 2026-12-13 as "(A) now, (C) as a filed follow-up".
+**Issues:** #864 and #1141; #864 was filed under Q-RP-2 (C) of [`pr-research-parity.md`](pr-research-parity.md), ruled 2026-12-13 as "(A) now, (C) as a filed follow-up".
 **Owner:** `systems/movement`. **Audit base:** `origin/main @ b28b263d8`. **Date:** 2026-12-29.
 **Binding:** `ENGINEERING_RULES.md` §§4, 7 to 9, 23; `ARC-26` (L-1), `ARC-391`, `ARC-97`; `server/PROTOCOL.md` §6.2.
-**Revision:** 2, after the review of 2026-12-29.
-**Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 gets a dated note.
+**Revision:** 3, after two reviews of 2026-12-29.
+**Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 gets a dated note, and so does QP-14 of [`step-11-bodies.md`](../mvp0/step-11-bodies.md) (§3.2).
 
 ---
 
@@ -70,9 +70,7 @@ The shortest hold-up that gets an honest 3D player refused, at the worst moment.
 
 A hold-up of 0.1 to 0.2 s is ordinary on wireless. With 4 s a player at x12 is still pulled back after a hold-up of 0.6 s or more; at x1 only after several seconds. The price is that somebody who has stood still can go 14 m at once. The average stays at 3 m a second. The 2D client has one step under way at a time and is not affected.
 
-**Places without positions.** Where a place or a doorway has no coordinates, there is no distance to measure and the step costs nothing, as today. Through a doorway with known ends, the way to it and the way from it are added. A step from a known point to an unknown one, or back, costs a whole step of 2 m, so that leaving out the coordinates is no free ride.
-
-**Beside this, read in the code and not tried:** within one place, `move` to no point and then to any point is accepted today whatever lies between, because the 2 m need two known ends. The cost above slows that down and does not end it. It is older than this design and needs its own repair in the reach of a single step.
+**Places without positions.** Where a place or a doorway has no coordinates, there is no distance to measure and the step costs nothing, as today. Through a doorway with known ends, the way to it and the way from it are added. Where one end of a step is unknown and §3.2 still allows it, the step costs a whole step of 2 m.
 
 **What a person perceives.** `too-fast` has words in both languages ("You cannot go that fast."). A player of our clients sees it only after a long hold-up at high speed. A client that is refused does what it does for every refused step: it puts the body back where the world has it. `PROTOCOL.md` §6.2 states the rule for anybody who writes a client.
 
@@ -87,6 +85,23 @@ A hold-up of 0.1 to 0.2 s is ordinary on wireless. With 4 s a player at x12 is s
 | E. Let the request budget do it | declined: it counts messages, not metres, and an operator may turn it off |
 | F. Limit to the walking speed | declined here: it would take the jog away from 3D players. That is a decision about play, and the setting allows it |
 
+### 3.2 D-MP-2 · A step may not drop the point
+
+The limit above can be walked round today. The 2 m of a single step are measured only when both ends have a point. So `move` to a place without naming a point, and then to any point there, is accepted whatever lies between: distance, walls and people. It works through doors too. With the limit alone, 4 m of reach would buy any distance. Tried on 2026-12-29 on a running Market Town (#1141): 8.4 m at once was refused, the same café crossed over 7.4 m in two requests, and a place two doors away reached in four.
+
+There is a second gain in it: somebody without a point has no body (QP-14), so nobody bumps into them.
+
+**The rule.** A `move` that names no point is refused with `no-point`, when
+
+- it stays in the place, and the person has a point there; or
+- it goes through a passage whose far doorway has a known point.
+
+`reachable` in `system.rs` decides it, beside the 2 m. A walk never does this: its strides name a point, and it enters a place at the doorway's point if there is one. Of our own clients and Controllers, 2D, 3D and `drive`'s stop name the point they have. An outside agent that left it out must now name one. `PROTOCOL.md` §6.2 says so, and `no-point` has words in both languages ("Say where in the place you want to stand.").
+
+**What stays.** A place without positions works as before. Somebody who has no point, because the world's author gave none, may go to any point once; after that they have one. The same holds for entering by a doorway whose far point the author left out; no bundled world has one in a place with positions.
+
+**What it takes back.** `scenarios.rs` in `systems/bodies/tests` (`a_place_without_a_body_and_an_arrival_without_a_position_are_recorded_exactly_as_asked`) moves Dan, inside the shaped court, to no point and expects a yes. That was meant for places without positions, and is changed on purpose: the refusal is asserted there, and an arrival without a point is tested with somebody who has none.
+
 ## 4. Not in this design
 
 - **A longer step at 24×.** The reach would make it safe to accept a step longer than 2 m, for the time that has really passed. But a step also crosses ground unseen, doors are judged by the same 2 m, and at 24× the body crosses the screen at 32 m a second. First somebody has to want to steer by keys at that speed. `walk-to` already goes at full speed at every scale.
@@ -98,11 +113,11 @@ A hold-up of 0.1 to 0.2 s is ordinary on wireless. With 4 s a player at x12 is s
 | Where | Change |
 | --- | --- |
 | `systems/movement/src/reach.rs` (new) | the reach: how much, and since when. A pure function gives it for a later instant |
-| `system.rs` | `validate` refuses beyond it; `resolve` takes off the distance to where the arrival really is, as the arrival resolvers answered it |
+| `system.rs` | `reachable` refuses a step that drops the point (§3.2); `validate` refuses beyond the reach; `resolve` takes off the distance to where the arrival really is, as the arrival resolvers answered it |
 | `clock.rs` | each stride of a walk takes off its length, down to 0 |
 | `gait.rs` | the setting |
 | save | `movement` stores one more record on a person who has stepped, so its version goes from 5 to 6, and every older save of a world with `movement` is refused once, by name. It therefore belongs in the save window with the other changes of that kind |
-| clients | no change to movement; the words for `too-fast` |
+| clients | no change to movement; the words for `too-fast` and `no-point` |
 
 No model reads anything new. The facts of a run without key players stay the same.
 
@@ -120,7 +135,10 @@ No model reads anything new. The facts of a run without key players stay the sam
 | `walk-to` and `move` in turn: no farther than `move` alone | walks left free |
 | a shoved person walks on at once | a push charged to the pushed |
 | a step for which somebody else makes room | their arrival charged to the walker |
-| steps in turn to no point and to a point | unknown ends for free |
+| in one place: a step to no point, then to a point 7 m away, in one instant: the first is `no-point`, the second too far, and the person has not moved | `reachable` as it is today, which accepts both |
+| the same through two doors with known points, café to street to store | the check made only within one place |
+| a world without positions: steps within a place and through its passages, as today | the point asked for where there is none |
+| through a passage without known ends, to a point and back: each costs 2 m | unknown ends for free |
 | save in the middle, resume: the same answers as without the save | the reach not stored |
 | a person with `gait` 700: their own limit | the world's speed used for everybody |
 | both clients held on a key at x1 and x12 (`request_rate_2d`, `drawn_speed_3d`): no `too-fast` | the limit below what the clients do |
@@ -129,6 +147,6 @@ A free town run before and after must give the same facts, byte for byte: no res
 
 ## 7. For the operator
 
-**Q-MP-1.** 服务器现在只查“一步不超过 2 米”，不查走得多快，所以外来的程序可以让人一秒跑 20 米，是走路的 15 倍；您 12 月 13 日定过先放一放、以后再补（Q-RP-2），这就是补上的那一步。建议加一条世界规则：谁都不能长时间快过每秒约 3 米，也就是走路的 2.25 倍，这样现在 3D 里的小跑还能用；超过就拒绝，并说明“太快了”。代价：在 12 倍速下，如果网络卡住超过大约 0.6 秒，正常玩家也可能被拉回一步；旧存档要作废一次，和其他同类改动放在同一批。
+**Q-MP-1.** 服务器现在只查“一步不超过 2 米”，不查走得多快，所以外来的程序可以让人一秒跑 20 米，是走路的 15 倍；您 12 月 13 日定过先放一放、以后再补（Q-RP-2），这就是补上的那一步。建议加一条世界规则：谁都不能长时间快过每秒约 3 米，也就是走路的 2.25 倍，这样现在 3D 里的小跑还能用；超过就拒绝，并说明“太快了”。同时补上一个漏洞：现在只要先不说站在哪一点，就能一下子跳到屋里任何地方。代价：在 8 倍以上的高倍速下（包括 12 倍和 24 倍），如果网络卡住超过大约 0.6 秒，正常玩家也可能被拉回一步；旧存档要作废一次，和其他同类改动放在同一批。同意吗？
 
 **Recommended:** yes.
