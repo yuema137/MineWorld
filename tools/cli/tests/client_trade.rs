@@ -769,7 +769,7 @@ fn following() -> Value {
     ])
 }
 
-/// The visitor follows nothing; three notices already stand on `news.street`.
+/// The visitor follows nothing; Hana has posted three notices on `news.street`, of which a board shows her newest.
 async fn follower_of_nothing(name: &str) -> (Variant, SaveDir, World) {
     let variant = Variant::crown(name);
     edit(
@@ -813,8 +813,8 @@ fn followed(client: &str, lines: &[String]) {
     told.dedup();
     assert_eq!(
         told,
-        [state(false, 0), state(true, 3), state(false, 0)],
-        "{client}: both topics are named at first, then her notices are there, then gone"
+        [state(false, 0), state(true, 1), state(false, 0)],
+        "{client}: both topics are named at first, then her newest notice is there, then gone"
     );
     let asked: Vec<Value> = godot3d::interactions(lines)
         .iter()
