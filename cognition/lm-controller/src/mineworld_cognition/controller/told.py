@@ -54,7 +54,7 @@ LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
         "message-not-sent": "the refusal of my own letter; " + NOT_COUNTED,
         "message-undeliverable": NOT_COUNTED,
         "portion-used": OWN_ACT,
-        "weather-changed": "the weather is read as it is, and it reaches the whole town at once",
+        "weather-changed": "it reaches the whole town at once; " + NOT_COUNTED,
         "woke": "my waking is an occasion of its own; another's is " + NOT_COUNTED,
     }
 )
