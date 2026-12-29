@@ -149,6 +149,9 @@ notice-board  { "notices": [ { "id": 7, "topic": "prices.street", "publisher": "
                                      | {"text": "The market opens late tomorrow."},
                                "issued_at": 3600, "valid_until": 25200 } ] }
 subscriptions { "topics": [ "news.street", "prices.street" ] }
+topics        { "topics": [ { "topic": "news.street", "body": "text", "valid_min": 3600, "valid_max": 604800,
+                              "per_day": 4, "may_publish": true, "subscribed": false,
+                              "issued": [ 25200 ] } ] }      `issued` absent when there is none
 ```
 
 ## 5. The row model
@@ -203,6 +206,7 @@ S31-e's entries, the same in both clients:
 | `tag_of(obs, person, currency)` | a person's price tag: the first ask, `trade.tag` or `trade.tag.sold-out`, then `trade.tag.more` for more; `""` for none |
 | `shop_board(listing, currency)` | a shop's board: up to four `trade.tag` lines, then `trade.tag.rest` |
 | `board_rows(obs, currency, clock)` | one row per notice of the board record: `{id, topic, publisher, title, lines}`; a `text` body is one line, a `prices` body one `board.row.price` line per price line |
+| `publishing_rows(obs, clock)` | one row per topic of the `topics` record that the observer may publish on: `{topic, title, lines}`; the lines are the world's limit (`per_day` in any 24 hours) and the observer's own posts (`issued`), or that there are none. Empty for somebody who may publish on nothing |
 | `report(rows)` | the rows as the `TRADE` report prints them: buttons as `{label, action_type, complete, ask}` |
 
 A row whose offer the server marked unavailable is worded with `ui.unavailable` and is **kept**: its
@@ -242,7 +246,9 @@ sale rows; on oneself, the sale rows of the shop here, the stall, and a collapse
 button for the shelf (SD-S31e-5). It is rebuilt from every observation while open. With no rows it is not
 shown.
 
-The notice board shows every notice of the record and nothing else. Its badge, `board.badge`, counts notice
+The notice board shows every notice of the record and, below them, `publishing_rows`: what the world tells a
+publisher about each topic they may publish on (#926). The client counts no posts and hides or disables
+nothing by them; whether another notice is allowed is the server's answer. The board's badge, `board.badge`, counts notice
 ids not in the set shown when the board was last opened; the set lives in memory and is dropped on an
 instance change.
 

@@ -17,8 +17,10 @@ const NEEDS_PANELS := ["needs", "asleep", "agenda"]
 
 ## Components shown elsewhere or not at all: names label the figures, participation is the marker
 ## over each participant, passages are the drawn doorways, and a look chooses how a figure is drawn
-## (`ARC-92`), never text. The currency formats every amount, and the notice board has its own panel (S31-e).
-const SHOWN_ELSEWHERE := ["display-name", "participation", "passages", "look", "currency", "notice-board"]
+## (`ARC-92`), never text. The currency formats every amount, and the notice board has its own panel (S31-e),
+## which also shows a publisher their part of `topics` (#926).
+const SHOWN_ELSEWHERE := ["display-name", "participation", "passages", "look", "currency", "notice-board",
+	"topics"]
 ## The component a place discloses the world's item kinds in: `{kinds: [{item, category, name}]}` (`item`
 ## pack, `ARC-37` note). Items are never perceived entities, so this is where an item's name comes from.
 const CATALOGUE := "item-catalogue"

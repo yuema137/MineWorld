@@ -51,7 +51,7 @@ extends Node
 ## S31-e adds, from the trade module's rows (`clients/shared/TRADE.md` §7):
 ## ```text
 ## TRADE {subject, rows, t_ms}                    the trade panel's rows changed
-## BOARD {notices: [{id, topic, publisher, lines}], badge, t_ms}
+## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines}], badge, t_ms}
 ## HUD {money, badge, tags: [{subject, text}], boards: [{place, lines, fresh}], t_ms}
 ## FIELD {prompt, t_ms}                           a press asked for typed input that was not an amount
 ## ```
@@ -116,6 +116,8 @@ func _ready() -> void:
 	app.board_panel.shown.connect(func(rows: Array, badge: int) -> void:
 		print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 			return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
+			"publishing": app.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
+			return {"topic": r["topic"], "lines": Array(r["lines"])}),
 			"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 

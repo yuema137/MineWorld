@@ -227,6 +227,8 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 		slice.board_panel.shown.connect(func(rows: Array, badge: int) -> void:
 			print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 				return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
+				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
+				return {"topic": r["topic"], "lines": Array(r["lines"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 

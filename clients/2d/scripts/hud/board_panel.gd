@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The notice board, toggled by N (S31-e §5.9; `clients/shared/TRADE.md` §5.5): the current notices of the
 ## topics I follow or publish, exactly as the `notice-board` record lists them, worded by the shared trade
 ## module. The record is the authority on what is current: nothing here reads a clock against a notice.
+## Below them, for each topic I may publish on, the world's limit and my own last posts (#926).
 ##
 ## The badge counts the notices in the record that were not there when the board was last opened; that set
 ## is presentation memory, dropped when the world is another one.
@@ -14,6 +15,8 @@ signal shown(rows: Array, badge: int)
 
 var trade: MineWorldTrade
 var rows: Array = []
+## What the world tells me of the topics I may publish on (`MineWorldTrade.publishing_rows`).
+var publishing: Array = []
 var _seen := {}
 var _instance := ""
 var _latest: MineWorldObservation = null
@@ -70,10 +73,11 @@ func badge() -> int:
 func refresh(observation: MineWorldObservation) -> void:
 	_latest = observation
 	rows = trade.board_rows(observation, Words.currency, func(at: int) -> String: return Words.day_time(at))
+	publishing = trade.publishing_rows(observation, func(at: int) -> String: return Words.day_time(at))
 	if _box.visible:
 		for row in rows:
 			_seen[row["id"]] = true
-	var signature := JSON.stringify([_box.visible, rows, badge()])
+	var signature := JSON.stringify([_box.visible, rows, publishing, badge()])
 	if signature == _signature:
 		return
 	_signature = signature
@@ -89,7 +93,7 @@ func _draw(observation: MineWorldObservation) -> void:
 	_column.add_child(_label(Words.text("panel.board"), 15, Color("6b4e2e")))
 	if not MineWorldTrade.has_board(observation) or rows.is_empty():
 		_column.add_child(_label(Words.text("board.empty"), 13, Color("7a6650")))
-	for row in rows:
+	for row in rows + publishing:
 		_column.add_child(_label(row["title"], 13, Color("6b4e2e")))
 		for line in row["lines"]:
 			_column.add_child(_label("    " + line, 13, Color("3b2c1e")))

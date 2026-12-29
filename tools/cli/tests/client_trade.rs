@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use godot2d::worlds::{copy_dir, facts, hosted, id, ids, play, step_done};
 use godot2d::{MARKET_TOWN, StubWorld, World, offering, record, tagged};
 use serde_json::{Value, json};
-use support::SaveDir;
+use support::{Client, SaveDir};
 
 const SOCIAL_CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
 
@@ -491,6 +491,83 @@ async fn refusals_have_words_and_a_stale_notice_is_still_shown() {
         "Money: 5 cr",
         "the money line in crowns"
     );
+}
+
+// ── #926: a publisher reads the board's limit and their own posts, in both clients ────────────────────
+
+/// Hana posts once on `news.street` (four notices in any 24 hours), then opens the board in each client. The
+/// limit is the configured one and the post the save's; Vera, who may publish on nothing, is told neither.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
+    let variant = Variant::crown("trade-926");
+    let save = SaveDir::new("trade-926");
+    let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
+    let mut hana = Client::connect(world.address).await;
+    let (me, _) = hana.join("hana").await;
+    hana.observation().await;
+    hana.submit_accepted(json!({
+        "actor": me, "action_type": "publish-notice", "target": null,
+        "payload": { "action_type": "publish-notice", "payload": {
+            "topic": "news.street", "body": { "text": "The market opens late." }, "valid_for": 3600 } },
+        "actor_location": null
+    }))
+    .await;
+    hana.leave().await;
+    let steps = json!([{ "sleep": 1 }, { "board": "open" }, { "sleep": 1 }]);
+    let mut told = Vec::new();
+    for seat in ["hana", "visitor"] {
+        seat_released(&world).await;
+        let (status, lines) = play(
+            world.address,
+            seat,
+            &format!("trade-926-2d-{seat}"),
+            &steps,
+            &[],
+        )
+        .await;
+        assert!(status.success(), "2D, {seat}: the drive ends cleanly");
+        told.push((seat, "2D", publishing(&lines)));
+        seat_released(&world).await;
+        let (status, lines) = godot3d::play(
+            world.address,
+            seat,
+            &format!("trade-926-3d-{seat}"),
+            &steps,
+            &[],
+        );
+        assert!(
+            status.success() && godot3d::passed(&lines),
+            "3D, {seat}: the probe passes"
+        );
+        told.push((seat, "3D", publishing(&lines)));
+    }
+    world.kill();
+    let limit = english("board.publish.limit").replace("{count}", "4");
+    let last = english("board.publish.last").replace("{times}", "");
+    for (seat, client, said) in &told {
+        if *seat == "visitor" {
+            assert_eq!(*said, json!([]), "{client}: Vera may publish on nothing");
+            continue;
+        }
+        assert_eq!(said.as_array().map(Vec::len), Some(1), "{client}: {said}");
+        assert_eq!(said[0]["topic"], "news.street", "{client}: {said}");
+        assert_eq!(said[0]["lines"][0], limit.as_str(), "{client}: {said}");
+        let posts = said[0]["lines"][1].as_str().expect("a line");
+        assert!(
+            posts.starts_with(&last) && posts.len() > last.len(),
+            "{client}: when she posted: {posts}"
+        );
+    }
+    assert_eq!(told[0].2, told[1].2, "both clients say the same");
+}
+
+/// What the last `BOARD` report says of the topics the seat may publish on.
+fn publishing(lines: &[String]) -> Value {
+    tagged(lines, "BOARD ")
+        .pop()
+        .unwrap_or_else(|| panic!("no BOARD report:\n{}", lines.join("\n")))["publishing"]
+        .clone()
 }
 
 // ── AC-e-11: no economy, nothing new ─────────────────────────────────────────────────────────────────

@@ -3,7 +3,8 @@
 ## The current notices of the topics you follow or publish, exactly as the `notice-board` record lists them,
 ## worded by the shared trade module, in the HUD's light-on-dark panel. The record is the authority on what
 ## is current: nothing here reads a clock against a notice. While it is open it holds the game through the
-## slice's one input gate, like the menus (D-16d-9).
+## slice's one input gate, like the menus (D-16d-9). Below the notices, for each topic you may publish on,
+## stand the world's limit and your own last posts (#926).
 ##
 ## The badge counts the notices the record holds that were not there when the board was last opened; that
 ## set is presentation memory, dropped when the world is another one.
@@ -22,6 +23,8 @@ const TITLE_PX := 18
 var link: SliceLink
 var trade: MineWorldTrade
 var rows: Array = []
+## What the world tells me of the topics I may publish on (`MineWorldTrade.publishing_rows`).
+var publishing: Array = []
 var _seen := {}
 var _instance := ""
 var _signature := ""
@@ -96,10 +99,11 @@ func refresh(obs: MineWorldObservation) -> void:
 		_seen.clear()
 	rows = trade.board_rows(obs, MineWorldMoney.currency_of(obs),
 		func(at: int) -> String: return MineWorldClockFormat.day_time(at))
+	publishing = trade.publishing_rows(obs, func(at: int) -> String: return MineWorldClockFormat.day_time(at))
 	if is_open():
 		for row in rows:
 			_seen[row["id"]] = true
-	var signature := JSON.stringify([is_open(), rows, badge()])
+	var signature := JSON.stringify([is_open(), rows, publishing, badge()])
 	if signature == _signature:
 		return
 	_signature = signature
@@ -116,7 +120,7 @@ func _draw(obs: MineWorldObservation) -> void:
 	_column.add_child(_label(MineWorldText.text("panel.board"), TITLE_PX))
 	if not MineWorldTrade.has_board(obs) or rows.is_empty():
 		_column.add_child(_label(MineWorldText.text("board.empty"), ROW_PX))
-	for row in rows:
+	for row in rows + publishing:
 		_column.add_child(_label(row["title"], ROW_PX))
 		for line in row["lines"]:
 			_column.add_child(_label("    " + line, ROW_PX))
