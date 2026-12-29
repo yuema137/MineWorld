@@ -26,6 +26,7 @@
 ##                                     it -- the offers 2D's object menu lists (13d)
 ## {"gate": true}                      O-4: with a menu open, W and the mouse do nothing; Esc closes the
 ##                                     menu, and only the next Esc opens the settings menu
+## {"apart": true}                    fails when an open panel covers another (#1074)
 ## {"press_disabled": true}            O-6: press every entry the menu lists disabled
 ## {"say": "<text>", "to": "<id>"}     PR 16g1: aim at the person, press E, type the text into the talk
 ##   [, "turn_deg": d]                 line and press Enter; with turn_deg the body turns that far
@@ -309,11 +310,15 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 		await _hold(0.3)
 		await _print_board_box()
 		return ""
+	if step.has("apart"):
+		return await _apart()
 	if step.has("inspect"):
 		return await _inspect(String(step["inspect"]), link)
 	if step.has("hud"):
 		var shown: Dictionary = slice.price_boards.report() if slice.price_boards != null else {}
-		print("HUD ", JSON.stringify({"money": slice._hud_money.text if slice._hud_money != null else "",
+		print("HUD ", JSON.stringify({"place": slice._hud_place.text if slice._hud_place != null else "",
+			"looking": slice._hud_looking.text if slice._hud_looking != null else "",
+			"money": slice._hud_money.text if slice._hud_money != null else "",
 			"badge": slice._hud_badge.text if slice._hud_badge != null else "", "tags": shown.get("tags", []),
 			"boards": shown.get("boards", []), "t_ms": Time.get_ticks_msec()}))
 		return ""
@@ -480,6 +485,20 @@ func _open(who: String, link: SliceLink, menu: SliceOfferMenu) -> String:
 		return "Tab on %s opened no menu" % who
 	if menu.subject != who:
 		return "Tab on %s opened the menu of %s" % [who, menu.subject]
+	return ""
+
+
+## #1074: no open panel covers another, a few frames after the last change. Prints `APART {open}`: how many are open.
+func _apart() -> String:
+	await _frames(6)
+	var open: Array = [slice.offer_menu, slice.trade_panel, slice.board_panel, slice._inspect].reduce(
+		func(all: Array, panel: Node) -> Array: return all + panel.boxes(), []).filter(
+		func(box: SliceHudPanel) -> bool: return box.is_visible_in_tree())
+	for i in open.size():
+		for j in i:
+			if open[i].get_global_rect().intersects(open[j].get_global_rect()):
+				return "a panel at %s covers one at %s" % [open[i].get_global_rect(), open[j].get_global_rect()]
+	print("APART ", JSON.stringify({"open": open.size()}))
 	return ""
 
 

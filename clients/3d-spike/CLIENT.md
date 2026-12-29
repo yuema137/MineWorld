@@ -87,6 +87,8 @@ The board, the menus, the shop panel and the inspect panel are all `SliceHudPane
 (`scripts/slice/hud_panel.gd`), with one look, `scripts/slice/hud_panels.tres`. Text in them has at least the
 4.5:1 contrast of WCAG 2.2 over the brightest view, and a panel stands where it covers no status line and no
 other open panel (`SliceMain.arrange` says which makes way for which). `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
+The message at the bottom centre (`scripts/slice/hud_message.gd`) gives way to all of them and to the typed line: while
+one is in its place it stands at the free place nearest to it.
 
 A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
 choose a greyed entry: the world answers.
@@ -98,8 +100,9 @@ HUD shows what you have, sellers wear a price tag, and a shop's board hangs over
 
 People, boxes and balls have bodies: you stop at someone's shoulder, and keep pushing to nudge them
 aside. Look at a person and press **R** to shove; at a box or ball, **F** to kick, **G G** to throw,
-or **G**, aim, **G** to throw it there (**Esc** cancels the aim). The `looking at` line shows what the
-world offers; the keys send whatever you press, and the world answers.
+or **G**, aim, **G** to throw it there (**Esc** cancels the aim). The `looking at` line shows what
+you can do with these keys and what the world says to it; everything else is in the menus. The keys send
+whatever you press, and the world answers.
 
 Scripted checks, each against its own local server: `--world --link`, `--world --target`,
 `--world --layout` (every doorway on a drawn door), `--world --street` (people walk, into doors),

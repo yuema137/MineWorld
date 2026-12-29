@@ -657,6 +657,9 @@ msgstr "行走"
 msgid "action.walk-to"
 msgstr "走到{target}"
 
+msgid "action.walk-to.unnamed"
+msgstr "走到一个地方"
+
 msgid "action.walk-to.done"
 msgstr "你出发前往{target}"
 
@@ -793,17 +796,26 @@ msgstr "你看了看价格"
 msgid "action.list-for-sale"
 msgstr "把{item}拿出来卖"
 
+msgid "action.list-for-sale.unnamed"
+msgstr "拿一样东西出来卖"
+
 msgid "action.list-for-sale.done"
 msgstr "你把它拿出来卖了"
 
 msgid "action.set-price"
 msgstr "改{item}的价钱"
 
+msgid "action.set-price.unnamed"
+msgstr "改一个价钱"
+
 msgid "action.set-price.done"
 msgstr "你改了价钱"
 
 msgid "action.withdraw"
 msgstr "不再卖{item}"
+
+msgid "action.withdraw.unnamed"
+msgstr "不再卖一样东西"
 
 msgid "action.withdraw.done"
 msgstr "你不再卖了"
