@@ -7,7 +7,8 @@ records are the controller's own types. Rotation keeps one older file, `<path>.1
 
 `replay_log` re-runs every logged consult offline: a `ModelGateway` over a `ReplayBackend` on the cassette, a submit
 that returns the logged answers, and a clock that never expires. It reports every key and every request that differs
-from the log. A cassette miss raises (`CassetteMiss`): it is never an outcome (R-P6-1).
+from the log. A page the budget refused was never sent: it is refused again (#1145). A page that was sent and has no
+recorded answer raises (`CassetteMiss`): a miss is never an outcome (R-P6-1).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import json
 import operator
 import os
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated, Literal, cast
@@ -26,8 +28,9 @@ from mineworld_sdk.wire.frames import RefusalCode
 from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField, WorldInstanceIdField
 from pydantic import Field
 
+from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
-from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
+from mineworld_cognition.budget import BudgetPolicy, BudgetRefusal, Limit, MemoryLedger
 from mineworld_cognition.config import BUNDLED_RETRY, Layer
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
 from mineworld_cognition.controller.choice import json_object
@@ -51,7 +54,7 @@ from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.triggers import NotAnswered
-from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGateway
+from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGateway, Refused
 from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -466,9 +469,12 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
     inputs = logged.input
 
     words = _LoggedWords(logged.record)
+    budget = _LoggedBudget(logged.record)
 
     async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
-        outcome = await gateway.complete(seat, request, timeout_s=timeout)
+        outcome = budget.refuses(request)
+        if outcome is None:
+            outcome = await gateway.complete(seat, request, timeout_s=timeout)
         words.asked(request, outcome)
         return outcome
 
@@ -516,6 +522,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
         sleep=_no_sleep,
         policies=_bundled(),
         limits=ConsultLimits(expiry=Expiry.after(REPLAY_CLOCK_S, REPLAY_DEADLINE_S), max_calls=5),
+        affordable=budget.asked_again,
     )
     return await decide(
         ConsultInput(
@@ -570,6 +577,36 @@ class _LoggedWords:
         if part is None or part.end != "dropped" or self._tries < part.tries:
             return False
         return part.request is None or self._sent
+
+
+class _LoggedBudget:
+    """Which pages of a consult the budget kept from the model, by its attempts: no recording holds an answer to them."""
+
+    def __init__(self, record: ConsultRecord) -> None:
+        self._keys = [attempt.key for attempt in record.attempts]
+        # A refusal ends the consult, so it is the last attempt or there is none.
+        last = record.attempts[-1].failure if record.attempts else None
+        self._refused = last if last is not None and last.cls == "budget" else None
+        self._asked: Counter[str] = Counter()
+
+    def refuses(self, request: CompletionRequest) -> Refused | None:
+        """The logged refusal, when this is the page it met. The same page may have been sent before it: a call that
+        failed on the way is made again word for word."""
+        key = str(cassette_key(request))
+        self._asked[key] += 1
+        if (
+            self._refused is None
+            or key != self._keys[-1]
+            or self._asked[key] < self._keys.count(key)
+        ):
+            return None
+        limit = cast(Limit, self._refused.reason)
+        return Refused(BudgetRefusal(limit=limit, spent=0, asked=0, ceiling=0))
+
+    def asked_again(self, _request: CompletionRequest) -> bool:
+        """Whether the log holds a page not asked yet. Where the budget had no room for a re-ask, the consult ended without
+        one and without a refusal (`ConsultDeps.affordable`)."""
+        return any(key not in self._asked for key in self._keys)
 
 
 async def _no_sleep(seconds: float) -> None:
