@@ -23,6 +23,8 @@ const CAST_BODY := "nils-aaltonen"
 
 var _fails := 0
 var _hung := 0
+## The most the skin under the hips lay over the body's lowest seat vertex, metres: 0 if the two were one measure.
+var _apart := 0.0
 ## How high the body's soles were before it sat.
 var _stood := 0.0
 
@@ -81,6 +83,8 @@ func _run() -> void:
 		npc.queue_free()
 	if _hung == 0:
 		_fail("no seat was out of any body's reach: the hanging feet were not checked")
+	if _apart < 0.001:
+		_fail("the skin under the hips was never told from the lowest seat vertex: the check measured the thighs")
 	print("seat_hang_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -88,7 +92,9 @@ func _run() -> void:
 func _seat(h: Human, what: String, height: float, bound: float) -> void:
 	await h.sit_on(height)
 	await h.seat_settled_pose()
-	var over := SeatContact.lowest(h, UNDER_HIPS_M) - height
+	var under := SeatContact.lowest(h, UNDER_HIPS_M)
+	var over := under - height
+	_apart = maxf(_apart, under - SeatContact.lowest(h))
 	var sole := await _sole(h)
 	print("SEAT %s: %s set, %.1f mm over the seat, soles %.3f m over the floor" % [
 		what, h.seat_set(), over * 1000.0, sole])

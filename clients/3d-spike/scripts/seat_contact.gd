@@ -71,7 +71,7 @@ static func lowest(h: Human, front_m := AROUND_M) -> float:
 						p += (mats[bi[i * per + k]] * v[i]) * w
 				var d := p - hip
 				var along := d.dot(fwd)
-				if along < -BEHIND_M or along > AROUND_M or absf(d.dot(side)) > AROUND_M:
+				if along < -BEHIND_M or along > front_m or absf(d.dot(side)) > AROUND_M:
 					continue
 				low = minf(low, p.y)
 	return low
