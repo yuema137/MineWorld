@@ -11,6 +11,10 @@ with the runtime foot grounding on (or off, `--no-ik`), and writes one row per b
 - a frame the probe flags `unreached` (a step higher than `max_step_m`, which no leg holds in place) is
   listed, not judged.
 
+A foot is named by the stretch of the course it is over itself, not the one its body is over. Where a step
+crosses the shoe, the probe also measures the shoe at the step's edge (`foot_sole.gd`); how many verdicts that
+changes is printed, so the count never falls silently (#1002).
+
 Every body, foot and course segment prints its worst sink and float and the margin to its bound. `run` stages
 nothing: the probe runs in the client project itself (`--path clients/3d-spike`), which the nightly's slice
 probes have imported already.
@@ -21,6 +25,7 @@ Standard library only.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +41,8 @@ PROBE = "res://tools/feet_course.gd"
 # (pr-s36-p2-gait-contact.md bounded correction 2), so a foot passing the drift rule for a frame in
 # mid-swing is not judged as planted.
 MIN_RUN = 3
+# The probe rounds both readings to 0.01 mm.
+ROUNDING_MM = 0.011
 IMPORT_TIMEOUT_S = 3600
 PROBE_TIMEOUT_S = 1800
 
@@ -87,10 +94,25 @@ class Verdict:
         default_factory=lambda: dict[tuple[str, str, str], Extent]()
     )
     frames: int = 0
+    # failures by the support points alone that the measurement at a step's edge clears, and the ones it adds
+    edge_cleared: list[str] = field(default_factory=lambda: list[str]())
+    edge_added: int = 0
 
     @property
     def passed(self) -> bool:
         return not self.failures and self.frames > 0
+
+    def split(self) -> str:
+        by_segment = Counter(f.segment for f in self.failures)
+        rows = ", ".join(f"{segment} {count}" for segment, count in by_segment.most_common()) or "none"
+        return "\n".join(
+            [
+                f"failing foot-frames by stretch: {rows}",
+                f"measured at a step's edge: {len(self.edge_cleared)} foot-frames failed by the support "
+                f"points alone and pass, {self.edge_added} passed and fail",
+                *(f"  cleared: {line}" for line in self.edge_cleared),
+            ]
+        )
 
     def table(self) -> str:
         lines = [
@@ -150,20 +172,21 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> Verdict:
             rows.append((number, str(frame.get("segment", "?")), sides))
         verdict.frames += len(rows)
         for side in SIDES:
-            planted = _runs([(seg, bool(feet[side].get("planted", False))) for _, seg, feet in rows])
+            planted = _runs([bool(feet[side].get("planted", False)) for _, _, feet in rows])
             for (number, segment, feet), is_planted in zip(rows, planted, strict=True):
-                _judge_foot(verdict, name, side, number, segment, feet[side], is_planted)
+                over = str(feet[side].get("segment", segment))
+                _judge_foot(verdict, name, side, number, over, feet[side], is_planted)
     return verdict
 
 
-def _runs(flags: Sequence[tuple[str, bool]]) -> list[bool]:
-    """Each frame's planted flag, kept only inside a run of at least `MIN_RUN` planted frames of one
-    segment."""
+def _runs(flags: Sequence[bool]) -> list[bool]:
+    """Each frame's planted flag, kept only inside a run of at least `MIN_RUN` planted frames. A run goes on
+    where one stretch meets the next; a body set down somewhere else has no planted foot at first."""
     out = [False] * len(flags)
     start = 0
     while start < len(flags):
         end = start
-        while end < len(flags) and flags[end][1] and flags[end][0] == flags[start][0]:
+        while end < len(flags) and flags[end]:
             end += 1
         if end - start >= MIN_RUN:
             out[start:end] = [True] * (end - start)
@@ -194,6 +217,19 @@ def _judge_foot(
         verdict.unreached.append(f"{where}, segment {segment}: unreached ({height:+.1f} mm)")
         return
     extent.add(height)
+    points = _number(foot, "points_mm", where) if "points_mm" in foot else height
+    if height > points + ROUNDING_MM:
+        raise FeetError(
+            f"{where}: 'height_mm' {height} is more than 'points_mm' {points}: "
+            "a step's edge may only lower a reading, or it could hide a sunken foot"
+        )
+    fails = not -verdict.sink_bound_mm <= height <= verdict.float_bound_mm
+    if fails and -verdict.sink_bound_mm <= points <= verdict.float_bound_mm:
+        verdict.edge_added += 1
+    elif not fails and not -verdict.sink_bound_mm <= points <= verdict.float_bound_mm:
+        verdict.edge_cleared.append(
+            f"{where}, segment {segment}: {points:+.1f} mm, at the edge {height:+.1f} mm"
+        )
     if height < -verdict.sink_bound_mm:
         why = f"sinks past {verdict.sink_bound_mm:.1f} mm"
         verdict.failures.append(Failure(name, side, segment, number, height, why))

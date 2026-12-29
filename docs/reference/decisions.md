@@ -514,10 +514,10 @@ One value for each motive.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
-| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
-| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
-| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
+| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
+| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
+| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
+| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
 
 <a id="decisions-permotive2-company"></a>
 

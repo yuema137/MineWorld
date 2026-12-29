@@ -138,6 +138,7 @@ impl Default for Choice {
                     offered("eat"),
                     offered("drink"),
                     Entry::Buy,
+                    Entry::MakeRoom,
                     Entry::WalkTo(WalkTo {
                         tags: tags(&["cafe", "grocery"]),
                         shop: Some(Open::Open),

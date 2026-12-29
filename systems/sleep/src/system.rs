@@ -10,7 +10,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem};
+use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem, Use};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
 use serde_json::Value;
@@ -348,6 +348,14 @@ impl PerceptionProvider for SleepSystem {
         subject: EntityId,
     ) -> Vec<ComponentRecord<Value>> {
         disclosed(world, observer, subject)
+    }
+
+    /// Where a living Person may sleep, by the rule that judges their request there (`src/place.rs`).
+    fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
+        (living_person(world, person) && may_sleep_at(world, person, place).is_ok())
+            .then(|| Use::act::<Sleep>("I can sleep there"))
+            .into_iter()
+            .collect()
     }
 }
 

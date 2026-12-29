@@ -17,7 +17,7 @@ use mineworld_contracts::{
 };
 use mineworld_kernel::World;
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
-use mineworld_presence::OccasionProvider;
+use mineworld_presence::{OccasionProvider, PerceptionProvider};
 use mineworld_sleep::{
     InviteToStay, InvitedToStay, Sleep, SleepSystem, SleepUntil, StayInvitations,
 };
@@ -77,9 +77,14 @@ fn stays(town: &Town, who: &str) -> Vec<(EntityId, Value)> {
         .collect()
 }
 
+/// Whether `who` may go to bed where they are: the offer, what they are told of the place (`uses`, `ARC-417`)
+/// and dispatch say the same.
 fn may_sleep_now(town: &mut Town, who: &str) -> bool {
     let offered = offer_refusal::<Sleep>(town, who).is_none();
     let actor = town.person(who);
+    let here = town.place_of(who).expect("somewhere");
+    let told = SleepSystem.uses(&town.world.read(), actor, here);
+    assert_eq!(!told.is_empty(), offered, "{who}: told and offered");
     let (result, _) = town.submit_now(actor, None, record(&Sleep::new(60)));
     assert_eq!(accepted(&result), offered, "{who}: offer and dispatch");
     if !offered {

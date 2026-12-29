@@ -177,6 +177,7 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 	link.player.global_position = at
 	# the body is turned PI inside the controller (`Player._make_body`): the controller faces the seat's facing
 	link.player.rotation.y = MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]})
+	link.player.end_glide()  # `Player._held_step` would do it a tick later: no frame beside the seat
 	var cut := human.seat_cut(height) or depth <= 0.0
 	_depth = depth
 	_cut = cut

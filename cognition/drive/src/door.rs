@@ -25,7 +25,12 @@ impl WalkTo {
     /// Whether I am where this entry has me stay. When the place stops matching, as a café that closes does, I
     /// no longer am.
     pub(crate) fn keeps_me_here(&self, view: &View) -> bool {
-        self.stay && view.here.is_some_and(|here| self.matches(view, here))
+        self.stay && self.matches_here(view)
+    }
+
+    /// Whether I am at a place this entry would lead me to.
+    pub(crate) fn matches_here(&self, view: &View) -> bool {
+        view.here.is_some_and(|here| self.matches(view, here))
     }
 
     /// The places it could lead to from here: never the place I am in.

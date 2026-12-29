@@ -417,6 +417,15 @@ class ControllerConfig(ConfigModel):
             " `false` keeps the world's order. The draw is seeded, so a recording replays."
         ),
     )
+    open_choice: bool = Field(
+        default=False,
+        description=(
+            "Whether the rules say what exists and leave the choice to the person: with nobody to talk to they no longer"
+            " say to choose nothing, a line spoken to the seat leaves every act open, what it remembers need not come up"
+            " in its answer, `go` stands among the acts, and `Places I can walk to` leaves out the place it stands in"
+            " (#945). `false`, the default, keeps the request byte for byte."
+        ),
+    )
     name_check: bool = Field(
         default=True,
         description=(
@@ -602,6 +611,9 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    open_choice: bool | None = Field(
+        default=None, description="Overrides `[controller]` open_choice for this seat."
     )
     name_check: bool | None = Field(
         default=None, description="Overrides `[controller]` name_check for this seat."

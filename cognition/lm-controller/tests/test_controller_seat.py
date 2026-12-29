@@ -110,9 +110,11 @@ def _nothing(request: CompletionRequest) -> Completion:
     return completion(NOTHING)
 
 
-def _config(*, daily_life: bool = True) -> CognitionConfig:
+def _config(*, daily_life: bool = True, breaker: dict[str, int] | None = None) -> CognitionConfig:
+    """`breaker` gives the bundled breaker's parameters."""
     return CognitionConfig.model_validate(
         {
+            "breaker": {"policy": "failure-rate", "parameters": breaker or {}},
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
             "backends": {
@@ -136,11 +138,12 @@ def _runner(
     key: EntityKey = ALICE,
     policy: BudgetPolicy | None = None,
     daily_life: bool = True,
+    breaker: dict[str, int] | None = None,
 ) -> SeatRunner:
     budget = Budget.of(policy or BudgetPolicy(), MemoryLedger(), _WallClock())
     router = Router({"social": ModelGateway(backend, budget)}, budget)
     return SeatRunner(
-        _config(daily_life=daily_life),
+        _config(daily_life=daily_life, breaker=breaker),
         LmSeat(key=key, memory=None),
         router=router,
         connector=server,

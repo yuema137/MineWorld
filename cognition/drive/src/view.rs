@@ -24,6 +24,8 @@ use crate::motive::{Motive, PerMotive};
 const MOTIVES: &str = "motives";
 /// `economy`'s list of the world's shops and their signs. This crate names no market crate (`ARC-35`).
 const SHOP_STOCK: &str = "shop-stock";
+/// `inventory`'s record of what I hold.
+const HOLDINGS: &str = "holdings";
 /// `home`'s record of where I live.
 const HOME: &str = "home";
 
@@ -75,6 +77,11 @@ pub struct View {
     pub out_of_reach: BTreeSet<EntityId>,
     /// The kinds that nourish me.
     pub nourishing: BTreeSet<ItemId>,
+    /// How many of each kind I hold.
+    pub held: BTreeMap<ItemId, u32>,
+    /// Whether I can carry no more. No shop could sell me anything, and I know it wherever I am. What a shop or its
+    /// prices refuse me is not kept: the next one may differ.
+    pub hands_full: bool,
 }
 
 /// The part of the `motives` record this reads: the band, never the intensity.
@@ -104,6 +111,27 @@ struct Shop {
 
 const fn yes() -> bool {
     true
+}
+
+#[derive(Deserialize)]
+struct Holdings {
+    held: Vec<Held>,
+    /// The most I can carry, every kind together.
+    #[serde(default)]
+    capacity: Option<u32>,
+}
+
+impl Holdings {
+    fn full(&self) -> bool {
+        let carried: u32 = self.held.iter().map(|line| line.count).sum();
+        self.capacity.is_some_and(|most| carried >= most)
+    }
+}
+
+#[derive(Deserialize)]
+struct Held {
+    item: ItemId,
+    count: u32,
 }
 
 #[derive(Deserialize)]
@@ -140,6 +168,18 @@ impl View {
             let entity = observation.entity(*person);
             entity.is_some_and(|entity| entity.location().map(|at| at.place()) == here)
         };
+        let nourishing: BTreeSet<ItemId> = own(observation)
+            .map(|felt| {
+                felt.kinds
+                    .iter()
+                    .chain(&felt.nourishment)
+                    .filter(|kind| kind.hunger > 0)
+                    .map(|kind| kind.item)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let holdings = record::<Holdings>(observation, HOLDINGS);
+        let hands_full = holdings.as_ref().is_some_and(Holdings::full);
         Self {
             asleep: i_sleep(observation),
             bands: bands(observation),
@@ -202,16 +242,16 @@ impl View {
                     theirs.is_none()
                 })
                 .collect(),
-            nourishing: own(observation)
-                .map(|felt| {
-                    felt.kinds
-                        .iter()
-                        .chain(&felt.nourishment)
-                        .filter(|kind| kind.hunger > 0)
-                        .map(|kind| kind.item)
+            held: holdings
+                .map(|mine| {
+                    mine.held
+                        .into_iter()
+                        .map(|line| (line.item, line.count))
                         .collect()
                 })
                 .unwrap_or_default(),
+            hands_full,
+            nourishing,
         }
     }
 

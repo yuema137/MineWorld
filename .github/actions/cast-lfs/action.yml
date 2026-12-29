@@ -57,6 +57,11 @@ runs:
         FROM: ${{ inputs.role == 'consumer' && 'artifact' || 'cache' }}
       run: python3 scripts/ci_cast_lfs.py checkout --cache-hit "$HIT" --from "$FROM"
 
+    # The cast is here from now on, so a client check that skips a cast body has failed (client_sit_checks.rs)
+    - name: Tell the job's tests that the cast is here
+      shell: bash
+      run: echo "MINEWORLD_CAST_FETCHED=1" >> "$GITHUB_ENV"
+
     - name: Save the cast's LFS objects
       if: inputs.role != 'consumer' && steps.lfs-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -1,4 +1,4 @@
-"""What one seat has learned about money and item names, kept for its handle (pr-s31g §5.2).
+"""What one seat has learned about money, item names and people's names, kept for its handle (pr-s31g §5.2).
 
 Economy discloses the world's `currency` to every living person about itself: its name, symbol, exponent,
 symbol placement and every item kind's reference value. The item pack discloses the names of item kinds on a
@@ -48,6 +48,8 @@ class Lexicon:
     """The newest `currency` record on me."""
     names: dict[EntityId, str] = field(default_factory=dict[EntityId, str])
     """Item kind → its name, from every `item-catalogue` my places disclosed; a name, once disclosed, is kept."""
+    people: dict[EntityId, str] = field(default_factory=dict[EntityId, str])
+    """Person → the display name I last saw them carry, so somebody who has left is still named."""
     references: dict[EntityId, int] = field(default_factory=dict[EntityId, int])
     """Item kind → its reference value in minor units, from `currency.references`; kept the same way."""
 

@@ -78,5 +78,15 @@ notices notice-published actor	I posted on staff.rules until {0}: «The market o
 notices notice-published other	{0} posted on staff.rules until {1}: «The market opens late tomorrow.»
 notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late or missed costs {0} for each started minute.
 notices notice-withdrawn other	A notice on staff.rules was taken down: My employer's rule: a shift started late or missed costs {0} for each started minute.
+relationships acquaintance-authored actor	I already knew {0} when day 1 began.
+relationships acquaintance-authored actor	I already knew {0} when day 1 began. I do not like {0}.
+relationships acquaintance-authored actor	I already knew {0} when day 1 began. I feel close to {0}.
+relationships acquaintance-authored actor	I already knew {0} when day 1 began. I feel friendly towards {0}.
+relationships acquaintance-authored actor	I already knew {0} when day 1 began. I think of {0} as a friend.
+relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
+relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
+relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
+relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
+relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 sleep invited-to-stay actor	I invited {0} to stay the night here, until {1}.
 sleep invited-to-stay other	{0} invited me to stay the night at {1}, until {2}.
