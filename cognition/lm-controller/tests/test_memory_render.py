@@ -16,6 +16,7 @@ from memory_fixtures import (
     conversation_ended,
     entered,
     fact,
+    named,
     names_of_everyone,
     relationship_changed,
     rows,
@@ -183,6 +184,43 @@ def test_a_walk_across_a_place_is_one_line_and_not_one_for_each_stride() -> None
     day = [line.render() for line in page.lines if line.level == "L0"]
     assert sum("I went to somewhere" in line for line in day) == 1, day
     assert not any("arrived" in line for line in day), day
+
+
+def test_how_the_world_stood_when_it_began_is_no_line_of_my_day() -> None:
+    # Facts of the beginning nobody has words for (the street's shape, my own starting stock) and the names already known
+    # then. The same kind of fact in play is a moment, and so is one of the beginning its pack worded: I was hired.
+    def made(event: int, kind: str, who: list[EntityId], *, genesis: bool) -> PerceivedEvent:
+        subjects = who or [CAFE]
+        return fact(
+            event, 100, kind, None, subjects=subjects, participants=who, place=CAFE, genesis=genesis
+        )
+
+    hired = made(14, "hired", [ALICE], genesis=True).model_dump(mode="json")
+    hired["wording"] = {"text": "I work at the café.", "refs": []}
+    renamed = named(15, DEV, "Dev R.").model_dump(mode="json") | {"caused_by": {"process": "1"}}
+    facts = [
+        made(10, "place-shaped", [], genesis=True),
+        made(11, "stocked", [ALICE], genesis=True),
+        named(12, DEV, "Dev Raman"),
+        made(13, "place-shaped", [], genesis=False),
+        PerceivedEvent.model_validate(hired),
+        PerceivedEvent.model_validate(renamed),
+        spoke(16, 160, DEV, ALICE, "Morning.", CAFE),
+    ]
+    with seat_view() as store:
+        ingest(store, facts, EventId("16"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        rows = _rows(store.dump(), "l0")
+    held = {str(row["event_id"]): (row["salience"], row["importance"]) for row in rows}
+    ambient = ("ambient", 50)
+    assert [held[n] for n in ("10", "11", "12")] == [ambient] * 3, "held and citable"
+    assert (held["13"], held["14"]) == (("notable", 300), ("notable", 500))
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("place-shaped" in line for line in shown) == 1, shown
+    assert not any("stocked" in line or "Dev Raman" in line for line in shown), shown
+    assert sum("I work at the café." in line for line in shown) == 1, shown
+    assert sum("I learned the name Dev R." in line for line in shown) == 1, shown
+    assert any("Dev R" in line and "Morning." in line for line in shown), "the name is still taught"
 
 
 def test_an_event_type_no_code_knows_is_remembered_generically() -> None:
