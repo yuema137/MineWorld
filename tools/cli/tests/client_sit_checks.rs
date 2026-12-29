@@ -385,6 +385,18 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
     );
 }
 
+/// Every row of a long notice on the 2D board starts at the same place; the 3D board's case is in `hud_panels_check`
+/// (`clients/2d/scripts/checks/board_rows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_long_notice_is_set_in_evenly_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/checks/board_rows_check.gd",
+        "board_rows_check: PASS",
+    );
+}
+
 /// #1082: the status line repeats no word, no act is worded with a gap, and a place has the world's
 /// name (`clients/3d-spike/scripts/checks/hud_words_check.gd`).
 #[test]
