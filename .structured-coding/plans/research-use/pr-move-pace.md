@@ -5,6 +5,7 @@
 **Issue:** #864, filed under Q-RP-2 (C) of [`pr-research-parity.md`](pr-research-parity.md), ruled 2026-12-13 as "(A) now, (C) as a filed follow-up".
 **Owner:** `systems/movement`. **Audit base:** `origin/main @ b28b263d8`. **Date:** 2026-12-29.
 **Binding:** `ENGINEERING_RULES.md` §§4, 7 to 9, 23; `ARC-26` (L-1), `ARC-391`, `ARC-97`; `server/PROTOCOL.md` §6.2.
+**Revision:** 2, after the review of 2026-12-29.
 **Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 gets a dated note.
 
 ---
@@ -37,28 +38,43 @@ These numbers follow from the constants in the code; no run was made. With `--re
 
 Each person has **reach**: how far their own steps may still carry them now, in millimetres.
 
-- It grows by their **fastest pace** for each world second that passes, and never above one step plus one second of that pace.
+- It grows by their **fastest pace** for each world second that passes, and never above one step plus `reach_seconds` of that pace (default 4 world seconds).
 - `move` is accepted only if the step is no longer than the reach. Otherwise it is refused with a name of its own, `too-fast`, and nobody moves.
-- An accepted step costs the distance the person **really** went. A step stopped short by a wall or a person costs only that part.
+- An accepted step costs the distance the person **really** went: the arrival of the walking person themself, not that of somebody who made room for them. A step stopped short by a wall or a person costs only that part.
 - Strides of a `walk-to` cost the same way and are never refused, so that changing between the two gains nothing.
 - A push, a shove or a nudge by somebody else costs nothing: it was not their step. Sitting down on a seat is no step either.
 
-**Fastest pace** = own walking speed × `fastest_to_walking_permille` of `configure/movement.yaml`, default **2,250**, from 1,000. At 1.34 m that is 3.02 m a second.
+**Fastest pace** = own walking speed × `fastest_to_walking_permille` of `configure/movement.yaml`, default **2,250**, from 1,000. At 1.34 m that is 3.02 m a second. #864 proposed the walking speed itself; this is 2.25 times that, so that the jog stays.
+
+Both settings are declared in `configure/movement.yaml`, in world units. Neither reads the time scale (INV-RP-2).
 
 | Quantity, at the default | Value |
 | --- | ---: |
 | fastest pace | 3,015 mm a world second |
-| reach at most (one step of 2,000 mm + one second) | 5,015 mm |
-| longest way in one instant, after standing still | 5.0 m, today 40 m |
-| longest way in ten seconds | 35 m, today 240 m |
+| reach at most (one step of 2,000 mm + four seconds) | 14,060 mm |
+| longest way in one instant, after standing still | 14 m, today 40 m |
+| longest way in ten seconds | 44 m, today 240 m |
+| longest way in a minute | 195 m, today 1,240 m |
 
 **Why 2,250.** It is authored: just above the ratio of the 3D client's jog key (3.10 to 1.45, or 2,138), so that no player loses a pace they have today. It says nothing about how fast people can run. A world where nobody jogs writes 1,000.
 
-**Why one step plus one second.** World time counts whole seconds. At scale 1 a walking player reports two or three steps within the same second, and the reach only grows when the next one begins. One second of pace covers that gap, and one step lets the first report through.
+**Why four seconds.** The 3D client sends its reports without waiting for the last answer. When the line or the server is held up for a moment, several arrive at once, and a small reach would refuse the third and pull an honest player back. World time also runs faster than the line recovers: at x12 one world second is 83 ms.
 
-**Places without positions.** Where a place or a doorway has no coordinates, there is no distance to measure and the step costs nothing, as today. Through a doorway with known ends, the way to it and the way from it are added.
+The shortest hold-up that gets an honest 3D player refused, at the worst moment. Computed twice, by the reviewer and by this design's author, with 3D speeds and its ceiling of 19 m a second; no connection was measured:
 
-**What a person perceives.** `too-fast` has words in both languages ("You cannot go that fast."). Our clients should never see it. A client that is refused does what it does for every refused step: it puts the body back where the world has it. `PROTOCOL.md` §6.2 states the rule for anybody who writes a client.
+| Upper end | x1 jog | x8 walk | x12 walk | x12 jog | x24 walk |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| step + 1 s | 0.8 s | 0.3 s | 0.2 s | 0.1 s | 0.2 s |
+| step + 2 s | 1.9 s | 0.5 s | 0.4 s | 0.3 s | 0.4 s |
+| **step + 4 s** | 4 s or more | 1.1 s | 0.8 s | 0.6 s | 0.7 s |
+
+A hold-up of 0.1 to 0.2 s is ordinary on wireless. With 4 s a player at x12 is still pulled back after a hold-up of 0.6 s or more; at x1 only after several seconds. The price is that somebody who has stood still can go 14 m at once. The average stays at 3 m a second. The 2D client has one step under way at a time and is not affected.
+
+**Places without positions.** Where a place or a doorway has no coordinates, there is no distance to measure and the step costs nothing, as today. Through a doorway with known ends, the way to it and the way from it are added. A step from a known point to an unknown one, or back, costs a whole step of 2 m, so that leaving out the coordinates is no free ride.
+
+**Beside this, read in the code and not tried:** within one place, `move` to no point and then to any point is accepted today whatever lies between, because the 2 m need two known ends. The cost above slows that down and does not end it. It is older than this design and needs its own repair in the reach of a single step.
+
+**What a person perceives.** `too-fast` has words in both languages ("You cannot go that fast."). A player of our clients sees it only after a long hold-up at high speed. A client that is refused does what it does for every refused step: it puts the body back where the world has it. `PROTOCOL.md` §6.2 states the rule for anybody who writes a client.
 
 ### 3.1 Options
 
@@ -96,12 +112,15 @@ No model reads anything new. The facts of a run without key players stay the sam
 
 | Test | Fault |
 | --- | --- |
-| 20 steps of 2 m in one instant: two are accepted, the third is `too-fast` | the check left out |
-| a walker reporting every 0.5 m at own speed for 60 s, and a jogger at 2.14 times that: nothing refused, at scales 1, 8 and 12 | reach without the extra second |
+| 20 steps of 2 m in one instant: seven are accepted, the eighth is `too-fast` | the check left out |
+| a walker reporting every 0.5 m at own speed for 60 s, and a jogger at 2.14 times that: nothing refused, at scales 1, 8, 12 and 24 | reach without the extra seconds |
+| **late reports:** 3D reports as at a walk and a jog, held up 0.3 s and then handled in one instant, at x1, x12 and x24, at every phase of the world second: nothing refused | the upper end at one second, which fails at x12 and x24 |
 | ten seconds of steps as fast as accepted: never beyond pace × time + one reach | growth without its upper end |
 | pressing against a wall with 1.9 m steps for 30 s: never refused | the asked length taken off instead of the real one |
 | `walk-to` and `move` in turn: no farther than `move` alone | walks left free |
 | a shoved person walks on at once | a push charged to the pushed |
+| a step for which somebody else makes room | their arrival charged to the walker |
+| steps in turn to no point and to a point | unknown ends for free |
 | save in the middle, resume: the same answers as without the save | the reach not stored |
 | a person with `gait` 700: their own limit | the world's speed used for everybody |
 | both clients held on a key at x1 and x12 (`request_rate_2d`, `drawn_speed_3d`): no `too-fast` | the limit below what the clients do |
@@ -110,6 +129,6 @@ A free town run before and after must give the same facts, byte for byte: no res
 
 ## 7. For the operator
 
-**Q-MP-1.** 服务器现在只查“一步不超过 2 米”，不查走得多快，所以外来的程序可以让人一秒跑 20 米，是正常走路的 15 倍。建议加一条世界规则：谁都不能比小跑更快（大约每秒 3 米），超过就拒绝并说明“太快了”。正常玩家感觉不到变化；代价是旧存档要一起作废一次，所以和其他同类改动放在同一批。同意吗？
+**Q-MP-1.** 服务器现在只查“一步不超过 2 米”，不查走得多快，所以外来的程序可以让人一秒跑 20 米，是走路的 15 倍；您 12 月 13 日定过先放一放、以后再补（Q-RP-2），这就是补上的那一步。建议加一条世界规则：谁都不能长时间快过每秒约 3 米，也就是走路的 2.25 倍，这样现在 3D 里的小跑还能用；超过就拒绝，并说明“太快了”。代价：在 12 倍速下，如果网络卡住超过大约 0.6 秒，正常玩家也可能被拉回一步；旧存档要作废一次，和其他同类改动放在同一批。
 
 **Recommended:** yes.
