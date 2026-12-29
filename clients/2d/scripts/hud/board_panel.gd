@@ -45,6 +45,11 @@ func is_shown() -> bool:
 	return _box.visible
 
 
+## Where the board is drawn, for the harness.
+func box_rect() -> Rect2:
+	return _box.get_global_rect()
+
+
 ## A different world: the seen set goes.
 func reset(instance: String) -> void:
 	if instance != _instance:

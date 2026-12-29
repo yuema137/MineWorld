@@ -296,7 +296,8 @@ The harnesses of both clients print, for the real-client test `tools/cli/tests/c
 
 ```text
 TRADE {subject, rows: MineWorldTrade.report(rows), t_ms}
-BOARD {notices: [{id, topic, publisher, lines}], badge, t_ms}
+BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines}], badge, t_ms}
+BOARD_BOX {left, right, view}   where the open board is drawn, in pixels of the view's width
 HUD   {money, tags: [{subject, text}], t_ms}
 ```
 

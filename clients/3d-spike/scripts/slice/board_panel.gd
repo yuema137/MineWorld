@@ -19,6 +19,8 @@ signal shown(rows: Array, badge: int)
 const PANEL_BG := Color(0, 0, 0, 0.45)
 const ROW_PX := 15
 const TITLE_PX := 18
+## How wide a line may be before it wraps: a notice and the list of my posts can both be long.
+const LINE_WIDTH := 480.0
 
 var link: SliceLink
 var trade: MineWorldTrade
@@ -50,6 +52,11 @@ func _ready() -> void:
 
 func is_open() -> bool:
 	return _box.visible
+
+
+## Where the board is drawn, for the probe.
+func box_rect() -> Rect2:
+	return _box.get_global_rect()
 
 
 ## N, as a player presses it. Held, like every gameplay key, while the settings menu is open.
@@ -130,5 +137,7 @@ func _label(said: String, size: int) -> Label:
 	var l := Label.new()
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.text = said
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(LINE_WIDTH, 0)
 	ControlsHud._style(l, size)
 	return l

@@ -495,24 +495,35 @@ async fn refusals_have_words_and_a_stale_notice_is_still_shown() {
 
 // ── #926: a publisher reads the board's limit and their own posts, in both clients ────────────────────
 
-/// Hana posts once on `news.street` (four notices in any 24 hours), then opens the board in each client. The
-/// limit is the configured one and the post the save's; Vera, who may publish on nothing, is told neither.
+/// Hana posts twelve times on `news.street` (96 notices in any 24 hours), once with the longest text there is,
+/// then opens the board in each client. The limit is the configured one and the posts the world's; every line
+/// stays inside the view. Vera, who may publish on nothing, is told neither.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
 async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
     let variant = Variant::crown("trade-926");
+    let notices = variant.dir.join("configure/notices.yaml");
+    let text = std::fs::read_to_string(&notices).expect("notices.yaml");
+    std::fs::write(&notices, text.replacen("per_day: 4", "per_day: 96", 1)).expect("written");
     let save = SaveDir::new("trade-926");
     let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
     let mut hana = Client::connect(world.address).await;
     let (me, _) = hana.join("hana").await;
     hana.observation().await;
-    hana.submit_accepted(json!({
-        "actor": me, "action_type": "publish-notice", "target": null,
-        "payload": { "action_type": "publish-notice", "payload": {
-            "topic": "news.street", "body": { "text": "The market opens late." }, "valid_for": 3600 } },
-        "actor_location": null
-    }))
-    .await;
+    for n in 1..=12 {
+        let text = if n == 12 {
+            "The market opens late. ".repeat(12)
+        } else {
+            format!("Notice {n}.")
+        };
+        hana.submit_accepted(json!({
+            "actor": me, "action_type": "publish-notice", "target": null,
+            "payload": { "action_type": "publish-notice", "payload": {
+                "topic": "news.street", "body": { "text": text }, "valid_for": 3600 } },
+            "actor_location": null
+        }))
+        .await;
+    }
     hana.leave().await;
     let steps = json!([{ "sleep": 1 }, { "board": "open" }, { "sleep": 1 }]);
     let mut told = Vec::new();
@@ -527,6 +538,7 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
         )
         .await;
         assert!(status.success(), "2D, {seat}: the drive ends cleanly");
+        board_fits("2D", &lines);
         told.push((seat, "2D", publishing(&lines)));
         seat_released(&world).await;
         let (status, lines) = godot3d::play(
@@ -540,10 +552,11 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
             status.success() && godot3d::passed(&lines),
             "3D, {seat}: the probe passes"
         );
+        board_fits("3D", &lines);
         told.push((seat, "3D", publishing(&lines)));
     }
     world.kill();
-    let limit = english("board.publish.limit").replace("{count}", "4");
+    let limit = english("board.publish.limit").replace("{count}", "96");
     let last = english("board.publish.last").replace("{times}", "");
     for (seat, client, said) in &told {
         if *seat == "visitor" {
@@ -555,11 +568,21 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
         assert_eq!(said[0]["lines"][0], limit.as_str(), "{client}: {said}");
         let posts = said[0]["lines"][1].as_str().expect("a line");
         assert!(
-            posts.starts_with(&last) && posts.len() > last.len(),
+            posts.starts_with(&last) && posts.split(",  ").count() == 12,
             "{client}: when she posted: {posts}"
         );
     }
     assert_eq!(told[0].2, told[1].2, "both clients say the same");
+}
+
+/// The open board lies inside the view's width, however long its lines are.
+fn board_fits(client: &str, lines: &[String]) {
+    let boxed = tagged(lines, "BOARD_BOX ").pop().expect("the open board");
+    let edge = |key: &str| boxed[key].as_f64().expect("pixels");
+    assert!(
+        edge("left") >= 0.0 && edge("right") > edge("left") && edge("right") <= edge("view"),
+        "{client}: the board leaves the view: {boxed}"
+    );
 }
 
 /// What the last `BOARD` report says of the topics the seat may publish on.
