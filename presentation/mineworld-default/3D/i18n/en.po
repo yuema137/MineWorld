@@ -94,6 +94,9 @@ msgstr "seated as {seat}"
 msgid "link.disconnected"
 msgstr "disconnected: {reason}"
 
+msgid "link.disconnected.more"
+msgstr "{said}  ·  {more}"
+
 msgid "link.server_closed"
 msgstr "the server closed the connection: {reason}"
 

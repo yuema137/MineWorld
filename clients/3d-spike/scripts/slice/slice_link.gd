@@ -127,6 +127,8 @@ var doorway := DoorwayHold.new()
 ## How many reports carried the wished stride (press-through), for the log and the probe.
 var press_reports := 0
 var _unknown_said := false
+## What the player was told of the connection's end, or null while it has not ended.
+var _ended: MineWorldText.Ref = null
 ## EntityId string -> the label last shown for it, so someone heard after they
 ## have left view is still named as they were seen
 var _labels := {}
@@ -205,7 +207,9 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	client.resolved.connect(_on_resolved)
 	client.refused.connect(_on_refused)
 	client.disconnected.connect(func(reason: String) -> void:
-		_say("disconnected: %s" % reason, "link.disconnected", {"reason": _shown_reason(reason)}, true))
+		_ended = null
+		_say_of_the_end("disconnected: %s" % reason, "link.disconnected", {"reason": _shown_reason(reason)})
+		_forget_pending())
 	things = SliceThings.new(self)
 	client.reconnecting.connect(func(_attempt: int) -> void: _forget_pending())
 	client.closing.connect(func(reason: String, _detail: String) -> void:
@@ -224,7 +228,19 @@ func _say(log_line: String, key: String, args: Dictionary = {}, notice := false,
 	said.emit(key, args, notice)
 
 
+## What the player is told when the connection is lost. Once it has ended, each further line is added to the one that
+## says so (#1104): there is one place for a message, and none of them may hide another.
+func _say_of_the_end(log_line: String, key: String, args: Dictionary, log_detail := "") -> void:
+	if _ended != null:
+		args = {"said": _ended, "more": MineWorldText.ref(key, args)}
+		key = "link.disconnected.more"
+	if _ended != null or key == "link.disconnected":
+		_ended = MineWorldText.ref(key, args)
+	_say(log_line, key, args, true, log_detail)
+
+
 func _on_welcomed(seat: String, observer: String, world: Dictionary) -> void:
+	_ended = null
 	# A new world instance: what was learned of the last one, and drawn from it, is dropped.
 	instance = String(world.get("instance", ""))
 	if _instance != "" and instance != _instance:
@@ -876,6 +892,9 @@ func say_held(target: String, words: Dictionary) -> void:
 	args["target"] = shown_label(target)
 	if args.has("who"):
 		args["who"] = shown_label(String(args["who"]))
+	if _ended != null:
+		_say_of_the_end("a line for %s was not sent" % display_label(target), words["key"], args, "target %s" % target)
+		return
 	_say("holding a line for %s: the world says talking is busy" % display_label(target), words["key"], args,
 		true, "target %s" % target)
 
@@ -990,15 +1009,22 @@ func _asked(req: Dictionary, done: bool) -> Variant:
 		String(req.get("about", "")), done)
 
 
-## The connection dropped: every offer sent and not yet answered is said to be unknown, never resent
-## (D-16d-7). A talk's words are dropped with it.
+## The connection dropped: everything asked for and not yet answered is said to be unknown, never resent
+## (D-16d-7). So is a line of talk (#1133); its words are dropped with it.
 func _forget_pending() -> void:
 	doorway.forget()
-	for req in intents.drop_pending():
-		if req.has("about"):
-			_say("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
-				"ui.result.unknown", {"action": _asked(req, false)}, true)
+	_tell_unanswered()
+	# A request that finds the connection dead ends it from inside its own sending, and is noted only after that.
+	_tell_unanswered.call_deferred()
 	player_seat.connection_lost()
+
+
+func _tell_unanswered() -> void:
+	for noted: Dictionary in intents.drop_pending():
+		# What a key asked for is noted with its one subject, a person or a thing.
+		var req := noted.merged({"about": noted["target"]})
+		_say_of_the_end("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
+			"ui.result.unknown", {"action": _asked(req, false)})
 
 
 ## The position the body reports with an interaction: where it stands now, in the place it is drawn
