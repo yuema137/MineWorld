@@ -301,7 +301,7 @@ static func blocker(parent: Node3D, pos: Vector3, r: float, h: float) -> void:
 	parent.add_child(sb)
 
 
-static func box_blocker(parent: Node3D, centre: Vector3, size: Vector3, yaw := 0.0) -> void:
+static func box_blocker(parent: Node3D, centre: Vector3, size: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = LAYER_ART
 	var cs := CollisionShape3D.new()
@@ -309,5 +309,5 @@ static func box_blocker(parent: Node3D, centre: Vector3, size: Vector3, yaw := 0
 	sh.size = size
 	cs.shape = sh
 	sb.add_child(cs)
-	sb.transform = Transform3D(Basis(Vector3.UP, yaw), centre)
+	sb.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), centre)
 	parent.add_child(sb)

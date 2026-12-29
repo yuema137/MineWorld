@@ -628,6 +628,10 @@ msgstr ""
 msgid "ui.result.unknown"
 msgstr ""
 
+#. {action}: not sent — there is no connection
+msgid "ui.result.not-sent"
+msgstr ""
+
 #. Money
 msgid "panel.wallet"
 msgstr ""

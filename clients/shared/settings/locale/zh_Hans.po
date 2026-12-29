@@ -477,6 +477,9 @@ msgstr "{action}：被拒收（{code}）"
 msgid "ui.result.unknown"
 msgstr "{action}：结果未知 — 请查看世界（没有重新发送）"
 
+msgid "ui.result.not-sent"
+msgstr "{action}：没有发送 — 没有连接"
+
 msgid "panel.wallet"
 msgstr "钱"
 
@@ -496,7 +499,7 @@ msgid "ui.in-trade-panel"
 msgstr "{label} — 在旁边的面板里"
 
 msgid "ui.on-board"
-msgstr "{label} — 在公告栏上"
+msgstr "{label} — 在公告板上"
 
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
@@ -890,19 +893,19 @@ msgid "action.withdraw-proposal.done"
 msgstr "你撤回了出价"
 
 msgid "action.publish-notice"
-msgstr "贴一张告示"
+msgstr "贴一张公告"
 
 msgid "action.publish-notice.done"
-msgstr "你贴了一张告示"
+msgstr "你贴了一张公告"
 
 msgid "action.subscribe"
-msgstr "关注告示主题"
+msgstr "关注公告主题"
 
 msgid "action.subscribe.done"
 msgstr "你关注了这个主题"
 
 msgid "action.unsubscribe"
-msgstr "取消关注告示主题"
+msgstr "取消关注公告主题"
 
 msgid "action.unsubscribe.done"
 msgstr "你取消了对这个主题的关注"

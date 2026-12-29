@@ -19,10 +19,6 @@ signal shown(rows: Array, badge: int)
 
 const ROW_PX := 15
 const TITLE_PX := 18
-## How wide a line may be before it wraps: a notice and the list of my posts can both be long.
-const LINE_WIDTH := 480.0
-## The board scrolls, so it may be this low where the room is short.
-const LEAST_HEIGHT := 240.0
 
 var link: SliceLink
 var trade: MineWorldTrade
@@ -46,13 +42,11 @@ func _ready() -> void:
 	layer = 21
 	# At the right: the status lines are at the left (#1074).
 	_box = SliceHudPanel.new(func(box: Vector2, view: Vector2) -> Vector2: return Vector2(view.x - box.x, 0.0))
-	_box.least_height = LEAST_HEIGHT
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 4)
 	scroll = MineWorldFittedScroll.new(_column)
 	_box.add_child(scroll)
-	_box.cut_off = scroll.cut_off
-	_box.moved.connect(scroll.fit)
+	_box.scrolls(scroll)
 	add_child(_box)
 	_box.visible = false
 
@@ -195,7 +189,7 @@ func _button(row: Dictionary, said: Dictionary) -> Button:
 func _draw_row(row: Dictionary) -> void:
 	_column.add_child(_label(row["title"], ROW_PX))
 	for line in row["lines"]:
-		_column.add_child(_label("    " + line, ROW_PX))
+		_column.add_child(MineWorldIndent.indented(_label(line, ROW_PX)))
 
 
 func _label(said: String, size: int) -> Label:
@@ -203,6 +197,6 @@ func _label(said: String, size: int) -> Label:
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.text = said
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(LINE_WIDTH, 0)
+	l.custom_minimum_size = Vector2(SliceHudPanel.LINE_WIDTH, 0)
 	ControlsHud._style(l, size)
 	return l

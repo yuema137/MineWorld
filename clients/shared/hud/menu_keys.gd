@@ -30,6 +30,11 @@ func opened() -> void:
 	_act = null
 
 
+## Whether what is drawn now is the menu's opening, not a redraw.
+func is_opening() -> bool:
+	return _opening
+
+
 ## Before the old entries are taken out of the list.
 func redraw() -> void:
 	_next = null
