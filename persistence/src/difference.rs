@@ -4,11 +4,12 @@
 //! (`replay::check_composition`). The system's name alone does not say what moved, because it is the same on
 //! both sides whenever a declaration gained or lost something.
 
+use std::collections::BTreeSet;
 use std::fmt::Display;
 
 use mineworld_kernel::{InstalledSystemRecord, SystemDeclaration};
 
-/// The first thing that differs between what the save has at a position and what the running world has there.
+/// What differs between what the save has at a position and what the running world has there.
 pub(crate) fn between(
     saved: Option<&InstalledSystemRecord>,
     running: Option<&InstalledSystemRecord>,
@@ -37,7 +38,7 @@ pub(crate) fn between(
                 said(running.enabled)
             )
         }
-        None => format!("'{name}' declares the same things otherwise"),
+        None => format!("'{name}' declares otherwise: {}", fields(saved, running)),
     }
 }
 
@@ -45,6 +46,22 @@ fn system(record: &InstalledSystemRecord) -> &mineworld_contracts::SystemId {
     record.declaration.system()
 }
 
+/// The fields of two records that differ, by the names they are stored under: for a field [`declared`] has no
+/// words for yet.
+fn fields(saved: &InstalledSystemRecord, running: &InstalledSystemRecord) -> String {
+    let [saved, running] = [saved, running]
+        .map(|record| serde_json::to_value(&record.declaration).unwrap_or_default());
+    let names = [&saved, &running].map(|of| of.as_object().into_iter().flatten());
+    let differing: BTreeSet<String> = names
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| saved.get(name) != running.get(name))
+        .map(|(name, _)| format!("`{name}`"))
+        .collect();
+    differing.into_iter().collect::<Vec<_>>().join(", ")
+}
+
+/// Every kind of thing two declarations differ in, or nothing when none does.
 fn declared(saved: &SystemDeclaration, running: &SystemDeclaration) -> Option<String> {
     let components = |of: &SystemDeclaration| -> Vec<String> {
         of.owns()
@@ -61,13 +78,19 @@ fn declared(saved: &SystemDeclaration, running: &SystemDeclaration) -> Option<St
             .map(|(event, owner)| format!("{event} of {owner}"))
             .collect()
     };
-    listed("component", &components(saved), &components(running))
-        .or_else(|| listed("action", saved.provides(), running.provides()))
-        .or_else(|| listed("stated fact", saved.emits(), running.emits()))
-        .or_else(|| listed("internal fact", saved.internal(), running.internal()))
-        .or_else(|| listed("borrowed fact", &borrowed(saved), &borrowed(running)))
-        .or_else(|| listed("fact listened to", saved.subscribes(), running.subscribes()))
-        .or_else(|| listed("dependency", saved.depends_on(), running.depends_on()))
+    let differing: Vec<String> = [
+        listed("component", &components(saved), &components(running)),
+        listed("action", saved.provides(), running.provides()),
+        listed("stated fact", saved.emits(), running.emits()),
+        listed("internal fact", saved.internal(), running.internal()),
+        listed("borrowed fact", &borrowed(saved), &borrowed(running)),
+        listed("fact listened to", saved.subscribes(), running.subscribes()),
+        listed("dependency", saved.depends_on(), running.depends_on()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!differing.is_empty()).then(|| differing.join("; "))
 }
 
 /// How the lists `saved` and `running` of `kind` differ: what one has and the other lacks, else their order.
@@ -146,6 +169,39 @@ mod tests {
         assert_eq!(
             said(&plain, &record(json!({ "internal": ["arrived"] }))),
             "'presence': the save is without internal fact `arrived`"
+        );
+        for (field, value, words) in [
+            ("provides", json!(["greet"]), "action `greet`"),
+            (
+                "emits_owned_by_others",
+                json!([["sat-down", "posture"]]),
+                "borrowed fact `sat-down of posture`",
+            ),
+            (
+                "subscribes",
+                json!(["arrived", "sat-down"]),
+                "fact listened to `sat-down`",
+            ),
+            ("depends_on", json!(["posture"]), "dependency `posture`"),
+        ] {
+            assert_eq!(
+                said(&plain, &record(json!({ field: value }))),
+                format!("'presence': the save is without {words}")
+            );
+        }
+        assert_eq!(
+            said(
+                &plain,
+                &record(json!({ "provides": ["greet"], "depends_on": ["posture"] }))
+            ),
+            "'presence': the save is without action `greet`; the save is without dependency `posture`"
+        );
+        // A component's owner has no words of its own: the field that holds it is named.
+        let mut foreign = own("presence", 1);
+        foreign["owner"] = json!("posture");
+        assert_eq!(
+            said(&plain, &record(json!({ "owns": [foreign] }))),
+            "'presence' declares otherwise: `owns`"
         );
         let mut off = plain.clone();
         off.enabled = false;
