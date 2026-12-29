@@ -38,6 +38,8 @@ const DEPTH_M := 0.5
 const MOST_FRAMES := 20000
 
 var _fails := 0
+## The parts that ran to their end: a script error ends one early and must not read as a pass.
+var _done := 0
 
 
 func _init() -> void:
@@ -54,6 +56,8 @@ func _run() -> void:
 	await _length()
 	for kind: String in SEATS_M:
 		await _seat(kind)
+	if _done != 2 + SEATS_M.size():
+		_fail("only %d of %d parts ran to their end" % [_done, 2 + SEATS_M.size()])
 	print("head_lag_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -77,8 +81,12 @@ func _head(n: NPC) -> Quaternion:
 
 
 func _clock() -> void:
-	var fast := await _heads(0)
-	var slow := await _heads(HOLD_MS)
+	await process_frame
+	await process_frame  # before the first frame has passed, a frame takes no time
+	# reckoned once: at 90 fps FRAMES_S is 67.5 frames, and a rounding of the frame's time makes it 67 or 68 (#1139)
+	var frames := _frames()
+	var fast := await _heads(0, frames)
+	var slow := await _heads(HOLD_MS, frames)
 	var apart := 0.0
 	var moved := 0.0
 	for i in fast.size():
@@ -89,17 +97,17 @@ func _clock() -> void:
 		_fail("the head turned only %.2f deg, so nothing was tried" % moved)
 	if apart > SAME_DEG:
 		_fail("the head is drawn %.3f deg elsewhere when the frames take longer" % apart)
+	_done += 1
 
 
-## The `Head` bone's direction in each frame of setting off, every frame held up for `hold_ms`.
-func _heads(hold_ms: int) -> Array[Quaternion]:
+## The `Head` bone's direction in each of the first `frames` frames of setting off, every frame held up for `hold_ms`.
+func _heads(hold_ms: int, frames: int) -> Array[Quaternion]:
 	await process_frame  # both runs are built at the same point of a frame
 	var n := _body()
 	for i in 10:
 		await process_frame
 	var out: Array[Quaternion] = []
 	n.body.skeleton.skeleton_updated.connect(func() -> void: out.append(_head(n)))
-	var frames := _frames()
 	while out.size() < frames:
 		n.follow(root.get_process_delta_time(), WALK_MPS)
 		OS.delay_msec(hold_ms)
@@ -137,6 +145,7 @@ func _length() -> void:
 	n.queue_free()
 	twin.queue_free()
 	await process_frame
+	_done += 1
 
 
 func _seat(kind: String) -> void:
@@ -187,6 +196,7 @@ func _seat(kind: String) -> void:
 	n.queue_free()
 	stage.queue_free()
 	await process_frame
+	_done += 1
 
 
 func _most(turns: PackedFloat32Array) -> float:
