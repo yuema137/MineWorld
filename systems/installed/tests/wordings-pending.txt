@@ -7,6 +7,7 @@ appearance	appeared	FR-5
 attributes	trait-changed	FR-5
 attributes	traits-stated	FR-5
 bodies	body-formed	FR-3
+bodies	gave-way	FR-3
 bodies	object-placed	FR-3
 bodies	place-shaped	FR-3
 calendar	day-began	FR-5

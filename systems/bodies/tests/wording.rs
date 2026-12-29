@@ -1,9 +1,9 @@
-//! What a person reads of a thing moved and of a person shoved or stepping aside, from the facts the real packs state
+//! What a person reads of a thing moved and of a person shoved, from the facts the real packs state
 //! (`ARC-396`): the one who did it, the one it was done to, and somebody who saw it.
 
 mod support;
 
-use mineworld_bodies::{BodiesSystem, GaveWay, Kick, ObjectMoved, PersonShoved, Shove, Throw};
+use mineworld_bodies::{BodiesSystem, Kick, ObjectMoved, PersonShoved, Shove, Throw};
 use mineworld_contracts::{ActionRecord, EntityRole, Event, EventEnvelope, WordingRef};
 use mineworld_sdk::SystemPack;
 use support::{Moved, Plan, Thing, Xy, Yard, ball, cafe, cube, encode};
@@ -66,17 +66,13 @@ fn whoever_walks_into_a_box_reads_that_they_pushed_it() {
 
 /// The walker makes ben step aside, and ben, who did not walk, pushes the ball beside him (`tests/objects.rs`, e).
 #[test]
-fn whoever_steps_aside_reads_for_whom_and_what_they_pushed() {
+fn whoever_steps_aside_into_a_ball_reads_that_they_pushed_it() {
     let mut yard = yard(
         &[("ada", (2_000, 5_000)), ("ben", (3_000, 5_250))],
         vec![("ball", ball(110), "room", (3_374, 5_271))],
     );
     let to = yard.at("room", (2_600, 5_000));
     let moved = yard.walk("ada", to);
-    let aside = only::<GaveWay>(&moved);
-    assert_eq!(read(&yard, aside, "ben"), "I stepped aside for ada.");
-    assert_eq!(read(&yard, aside, "ada"), "ben stepped aside for me.");
-    assert_eq!(read(&yard, aside, "seer"), "ben stepped aside for ada.");
     let pushed = only::<ObjectMoved>(&moved);
     assert_eq!(
         read(&yard, pushed, "ben"),

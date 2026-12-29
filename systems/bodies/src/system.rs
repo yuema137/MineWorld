@@ -46,8 +46,7 @@ impl SystemPack for BodiesSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::owns_section!();
 
-    /// A thing pushed, kicked or thrown, a shove and a step aside, worded for each observer (`ARC-396`,
-    /// `src/wording.rs`). The shapes of places and things are still FR-3's.
+    /// A thing pushed, kicked or thrown and a shove, worded for each observer (`ARC-396`, `src/wording.rs`).
     fn word_fact(
         &self,
         fact: &EventEnvelope,

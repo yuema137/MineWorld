@@ -1,16 +1,17 @@
-//! How this pack words a thing that was moved and a person who was shoved or stepped aside, for one observer
+//! How this pack words a thing that was moved and a person who was shoved, for one observer
 //! (`docs/DECISIONS.md` `ARC-396`). Who did it and to what: never why it lay there or why they did it.
 //!
 //! ```text
 //! object-moved     I pushed a box aside as I moved.  /  {0} pushed a box aside as they moved.
 //!                  I kicked a ball.  /  {0} kicked a ball.     I threw a ball.  /  {0} threw a ball.
 //! person-shoved    I shoved {0}.  /  {0} shoved me.  /  {0} shoved {1}.
-//! gave-way         I stepped aside for {0}.  /  {0} stepped aside for me.  /  {0} stepped aside for {1}.
 //! ```
 //!
-//! "As I moved", not "as I walked": a push is stated for every arrival, and a person who is shoved or steps aside
-//! pushes what stands there too (step-11 SD-O8). A loose thing is no kind and has no name, so it is called what its file
-//! calls its shape, a box or a ball ([`BodyShape`]).
+//! A step aside (`gave-way`) has no words: it is no moment that anybody would tell.
+//!
+//! "As I moved", not "as I walked": a push is stated for every arrival, and a person who is shoved or steps aside pushes
+//! what stands there too (step-11 SD-O8). A loose thing is no kind and has no name, so it is called what its file calls
+//! its shape, a box or a ball ([`BodyShape`]).
 
 use mineworld_contracts::{
     EntityId, EntityKey, EntityRole, EntityType, Event, EventEnvelope, ItemId, LocalPosition,
@@ -21,9 +22,7 @@ use mineworld_sdk::wording::{WordingSample, sample_fact, words};
 
 use crate::codec::event_payload;
 use crate::component::BodyShape;
-use crate::event::{
-    GaveWay, How, Movement, ObjectMoved, PersonShoved, gave_way, object_moved, person_shoved,
-};
+use crate::event::{How, Movement, ObjectMoved, PersonShoved, object_moved, person_shoved};
 
 /// This pack's wording of `fact` for `observer`, or `None` for a kind it does not word yet (FR-3).
 pub(crate) fn fact(
@@ -35,11 +34,7 @@ pub(crate) fn fact(
     if *kind == ObjectMoved::EVENT_TYPE {
         moved(&event_payload(fact.payload()).ok()?, observer, world)
     } else if *kind == PersonShoved::EVENT_TYPE {
-        let shoved: PersonShoved = event_payload(fact.payload()).ok()?;
-        between(shoved.by(), "shoved", shoved.person(), observer)
-    } else if *kind == GaveWay::EVENT_TYPE {
-        let gave: GaveWay = event_payload(fact.payload()).ok()?;
-        between(gave.person(), "stepped aside for", gave.walker(), observer)
+        shoved(&event_payload(fact.payload()).ok()?, observer)
     } else {
         None
     }
@@ -52,17 +47,14 @@ fn person(id: PersonId) -> WordingRef {
     }
 }
 
-/// `who` `did` something with `whom`, as either of them or anybody else reads it.
-fn between(who: PersonId, did: &str, whom: PersonId, observer: EntityId) -> Option<Wording> {
-    if who.entity_id() == observer {
-        words(format!("I {did} {{0}}."), vec![person(whom)])
+fn shoved(shoved: &PersonShoved, observer: EntityId) -> Option<Wording> {
+    let (by, whom) = (shoved.by(), shoved.person());
+    if by.entity_id() == observer {
+        words("I shoved {0}.", vec![person(whom)])
     } else if whom.entity_id() == observer {
-        words(format!("{{0}} {did} me."), vec![person(who)])
+        words("{0} shoved me.", vec![person(by)])
     } else {
-        words(
-            format!("{{0}} {did} {{1}}."),
-            vec![person(who), person(whom)],
-        )
+        words("{0} shoved {1}.", vec![person(by), person(whom)])
     }
 }
 
@@ -90,7 +82,7 @@ fn called(object: ItemId, world: &WorldRead<'_>) -> &'static str {
     }
 }
 
-/// Ada pushes, kicks and throws a thing, shoves Ben and steps aside for him, for the installed set's wording gate
+/// Ada pushes, kicks and throws a thing and shoves Ben, for the installed set's wording gate
 /// (I-FR-6). Its world has no state, so the thing has no shape there; `tests/wording.rs` reads real facts.
 pub(crate) fn samples() -> Vec<WordingSample> {
     let zero = Millimetres::new(0);
@@ -113,7 +105,6 @@ pub(crate) fn samples() -> Vec<WordingSample> {
         moved(How::Kicked),
         moved(How::Thrown),
         sample::<PersonShoved>(|scene| person_shoved(scene.ada, scene.ben, scene.place)),
-        sample::<GaveWay>(|scene| gave_way(scene.ada, scene.ben, scene.place)),
     ]
 }
 
