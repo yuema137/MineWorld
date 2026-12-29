@@ -488,9 +488,14 @@ func _holds_at_a_door(next: Vector2, direction: Vector2) -> bool:
 	return false
 
 
+## Which way the held keys walk, on the screen. A menu's entry that holds the keyboard focus takes the arrow keys, which
+## move through the entries; the letters go on walking.
 func _keys() -> Vector2:
 	if typing:
 		return Vector2.ZERO
-	return Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"))
+	var held := _held_letter if get_viewport().gui_get_focus_owner() != null else Input.get_action_strength
+	return Vector2(held.call("move_right") - held.call("move_left"), held.call("move_down") - held.call("move_up"))
+
+
+func _held_letter(action: String) -> float:
+	return 1.0 if Input.is_physical_key_pressed(Controls2D.WALK[action][0]) else 0.0

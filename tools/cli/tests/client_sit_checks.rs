@@ -286,6 +286,18 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
     );
 }
 
+/// #1108: while a menu is open the arrow keys move through its entries and do not walk the player; the letters do walk
+/// (`clients/2d/scripts/harness/menu_arrows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_arrow_keys_belong_to_an_open_menu_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/menu_arrows_check.gd",
+        "menu_arrows_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
 /// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
 #[test]
