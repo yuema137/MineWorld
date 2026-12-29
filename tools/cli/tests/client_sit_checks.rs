@@ -359,6 +359,18 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
+/// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_rail_on_a_slope_falls_with_the_ground() {
+    run(
+        THREE_D,
+        "res://scripts/checks/rail_slope_check.gd",
+        "rail_slope_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
