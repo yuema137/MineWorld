@@ -7,6 +7,8 @@ hosted, order      the reply is built from the observation that released it, whi
 hosted, ended      the conversation ends while the reply is held: it is dropped, never sent (#821)
 lockstep           a line still in flight at a step is consulted at the first step whose `at` reaches its end;
                    one whose conversation ended meanwhile is dropped unconsulted
+lockstep, my own    a line that ended while I say one myself is consulted when mine has ended, once, also after a
+                   restart (#1189); if we parted or its speaker turned to somebody else meanwhile, there is no call
 moved on           an accepted `walk-to` or `sleep` after the line makes what is held for it stale (#825)
 schema 1           a `spoke` without `until` holds nothing, as before CC-d
 ```
@@ -47,7 +49,7 @@ from mineworld_cognition.backend.model import Completion, CompletionRequest, Mod
 from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
 from mineworld_cognition.config import CognitionConfig
 from mineworld_cognition.controller.assignment import LmSeat
-from mineworld_cognition.controller.hold import MovedOn, stale
+from mineworld_cognition.controller.hold import MovedOn, stale, waits
 from mineworld_cognition.controller.homes import SeatHomes
 from mineworld_cognition.controller.log import read_decisions
 from mineworld_cognition.controller.prompt import Trigger
@@ -135,8 +137,15 @@ def _talk_to_bob(available: bool) -> dict[str, Any]:
     }
 
 
-def _observation(at: int, *, speaking_until: int | None) -> dict[str, Any]:
-    """Bob in my place; while he speaks, conversation discloses `speaking` and refuses my `talk` to him `busy`."""
+def _me(speaking_until: int) -> dict[str, Any]:
+    speaking: dict[str, Any] = _bob(speaking_until)["components"][1]
+    return _bob(None) | {"id": OBSERVER, "components": [speaking | {"entity": OBSERVER}]}
+
+
+def _observation(
+    at: int, *, speaking_until: int | None, i_speak_until: int | None = None
+) -> dict[str, Any]:
+    """Bob in my place; while he or I speak, conversation discloses `speaking` and refuses my `talk` to him `busy`."""
     return {
         "observer": OBSERVER,
         "at": at,
@@ -145,10 +154,13 @@ def _observation(at: int, *, speaking_until: int | None) -> dict[str, Any]:
             "local": None,
             "facing": None,
         },
-        "entities": [_bob(speaking_until)],
+        "entities": [
+            _bob(speaking_until),
+            *([] if i_speak_until is None else [_me(i_speak_until)]),
+        ],
         "relations": [],
         "events": [],
-        "affordances": [_talk_to_bob(speaking_until is None)],
+        "affordances": [_talk_to_bob(speaking_until is None and i_speak_until is None)],
     }
 
 
@@ -400,12 +412,17 @@ def test_a_held_reply_is_dropped_when_the_conversation_ends_before_the_line_does
     assert (counters["held_replies"], counters["dropped_held"]) == (1, 1)
 
 
-def _lockstep_step(at: int, *facts: dict[str, Any], speaking_until: int | None) -> dict[str, Any]:
+def _lockstep_step(
+    at: int,
+    *facts: dict[str, Any],
+    speaking_until: int | None = None,
+    i_speak_until: int | None = None,
+) -> dict[str, Any]:
     return {
         "t": "step",
         "seat": "alice",
         "at": at,
-        "observation": _observation(at, speaking_until=speaking_until),
+        "observation": _observation(at, speaking_until=speaking_until, i_speak_until=i_speak_until),
         "perceived": list(facts),
         "through": facts[-1]["id"] if facts else None,
     }
@@ -458,6 +475,50 @@ def test_lockstep_drops_a_held_line_whose_conversation_ended_before_it_was_consu
     )
     counters = _counters(tmp_path)
     assert (counters["held_replies"], counters["dropped_held"]) == (1, 1)
+
+
+BOB_SPOKE = [
+    _lockstep_step(30, _line("2", at=30, ends=35), speaking_until=35, i_speak_until=45),
+    _lockstep_step(36, i_speak_until=45),
+]
+"""Bob says a line to me while I say one to somebody else, and ends before I do."""
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+def test_lockstep_consults_a_line_heard_while_i_speak_when_my_own_has_ended(
+    tmp_path: Path, restarted: bool
+) -> None:
+    backend = _Answers(SAY_TO_BOB)
+    again = [{"t": "bye"}, hello() | {"since": {"alice": "2"}}] if restarted else []
+    frames = [hello(), *BOB_SPOKE, *again, _lockstep_step(45), _lockstep_step(57), {"t": "bye"}]
+    first = frames.index({"t": "bye"}) + 1
+    for life in (frames[:first], frames[first:]):
+        if life:
+            assert serve(tmp_path, life, backend, accept=True)[0] == 0
+    (record,) = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
+    assert (record.input.observation.at, record.record.outcome) == (45, "acted")
+    assert len(backend.requests) == 1, "asked once, and the answer was not refused"
+
+
+@pytest.mark.parametrize("why", ["ended", "superseded"])
+def test_lockstep_makes_no_call_for_a_line_that_waited_for_mine_and_is_not_open_any_more(
+    tmp_path: Path, why: str
+) -> None:
+    turned = spoke("3", speaker=BOB, listener="7", at=40)
+    since = _ended("3", 40) if why == "ended" else turned
+    frames = [hello(), *BOB_SPOKE, _lockstep_step(45, since), {"t": "bye"}]
+    backend = _Answers(SAY_TO_BOB)
+    assert serve(tmp_path, frames, backend)[0] == 0
+    assert backend.requests == []
+    log = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8")
+    rows = [json.loads(line) for line in log.splitlines()]
+    assert [row["reason"] for row in rows if row["kind"] == "unasked"] == [why]
+
+
+def test_what_is_not_a_line_to_me_does_not_wait_for_mine() -> None:
+    seen = Observation.model_validate(_observation(40, speaking_until=None, i_speak_until=45))
+    felt = Trigger(event=EventId("2"), kind="feeling", speaker=None, words="I am hungry.")
+    assert not waits(felt, seen)
 
 
 def test_a_schema_one_line_holds_nothing(tmp_path: Path) -> None:
