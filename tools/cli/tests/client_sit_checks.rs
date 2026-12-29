@@ -422,6 +422,18 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
     );
 }
 
+/// #1149: a piece drawn by repeating a model, as Lakeside's bread racks, stays on the footprint the world gives it, and
+/// what stands on it stands on a board (`clients/3d-spike/scripts/checks/furniture_runs_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_run_of_furniture_stays_on_its_footprint() {
+    run(
+        THREE_D,
+        "res://scripts/checks/furniture_runs_check.gd",
+        "furniture_runs_check: PASS",
+    );
+}
+
 /// #1074: every text in the 3D panels reaches WCAG 2.2's 4.5:1 over the brightest view, and no panel covers a
 /// status line, leaves the view or covers another, and the message gives way to all of them
 /// (`clients/3d-spike/scripts/checks/hud_panels_check.gd`).
