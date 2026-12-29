@@ -487,9 +487,23 @@ func _holds_at_a_door(next: Vector2, direction: Vector2) -> bool:
 	return false
 
 
+## Which way the held keys walk, on the screen. A menu's entry that holds the keyboard focus takes the arrow keys, which
+## move through the entries; the letters go on walking.
 func _keys() -> Vector2:
 	if typing:
 		return Vector2.ZERO
-	return Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_down") - Input.get_action_strength("move_up"))
+	var held := _held_letter if get_viewport().gui_get_focus_owner() != null else Input.get_action_strength
+	return Vector2(held.call("move_right") - held.call("move_left"), held.call("move_down") - held.call("move_up"))
+
+
+## A press of the left button on the world gives the arrow keys back: a button that was pressed before, the notice board's for
+## one, would keep the focus, and with it the arrows, as long as it is there. The other buttons and the wheel leave an
+## open menu open, so they leave it the arrows too.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
+			and get_viewport().gui_get_focus_owner() is BaseButton:
+		get_viewport().gui_release_focus()
+
+
+func _held_letter(action: String) -> float:
+	return 1.0 if Input.is_physical_key_pressed(Controls2D.WALK[action][0]) else 0.0
