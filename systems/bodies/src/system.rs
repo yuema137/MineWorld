@@ -45,6 +45,21 @@ impl SystemIdentity for BodiesSystem {
 impl SystemPack for BodiesSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::owns_section!();
+
+    /// A thing pushed, kicked or thrown, a shove and a step aside, worded for each observer (`ARC-396`,
+    /// `src/wording.rs`). The shapes of places and things are still FR-3's.
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// A fact this pack may not take, reached at reduction: reported as the owner's refusal (`ARC-26`).
