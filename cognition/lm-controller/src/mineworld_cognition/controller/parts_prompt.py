@@ -15,6 +15,7 @@ from mineworld_cognition.controller.parts_choice import acts, parts_schema
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import (
     ANSWER_RULES,
+    OPEN_ANSWER_RULES,
     REASK_PREVIOUS_BYTES,
     RECALL_RULE,
     WHY,
@@ -60,11 +61,14 @@ def parts_request(
     answer_tokens: int,
     unmet: tuple[str, ...],
     reasons: ToldReasons | None = None,
+    open_choice: bool = False,
 ) -> CompletionRequest:
-    """The request for the halves that are open."""
+    """The request for the halves that are open. `open_choice` as `prompt.build_request`."""
     asks = reasons is not None
     schema = parts_schema(situation, fillables, words=words, act=act, reasons=asks)
-    rules = _rules(persona, attributes, situation, bool(fillables), why=asks)
+    rules = _rules(
+        persona, attributes, situation, bool(fillables), why=asks, open_choice=open_choice
+    )
     lines = told(
         situation,
         memory,
@@ -88,7 +92,13 @@ def parts_request(
 
 
 def _rules(
-    persona: Persona, attributes: SelfAttributes, situation: Situation, fill: bool, *, why: bool
+    persona: Persona,
+    attributes: SelfAttributes,
+    situation: Situation,
+    fill: bool,
+    *,
+    why: bool,
+    open_choice: bool,
 ) -> str:
     listed, nobody = reachable(situation)
     lines = who_i_am(persona, attributes, situation)
@@ -119,13 +129,13 @@ def _rules(
             *([f'"why" is {WHY}.'] if why else []),
             '"recalls" are the memories your words rely on, or [].',
             f'Use "say" only to speak to someone listed under {listed}; when {nobody}, "talk" is "none". '
-            + answering(situation)
+            + answering(situation, open_choice)
             + ' Use "attempt" only with a number listed under Offers.',
             RECALL_RULE,
             'For example: {"talk": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
             f' "act": "nothing", "offer": null, {WHY_NONE if why else ""}"recalls": [<{{"fact": "<a fact you state>",'
             ' "quote": "<words copied from the line that states it>"} for each fact>]}',
-            *ANSWER_RULES,
+            *(OPEN_ANSWER_RULES if open_choice else ANSWER_RULES),
         ]
     )
     return "\n".join(lines)

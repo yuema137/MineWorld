@@ -161,6 +161,7 @@ def build_request(
     fillables: tuple[Fillable, ...] = (),
     answer_tokens: int = MAX_OUTPUT_TOKENS,
     reasons: ToldReasons | None = None,
+    open_choice: bool = False,
 ) -> CompletionRequest:
     """The request for one attempt. `feedback` is empty for the first attempt; a re-ask adds the previous
     raw answer and the reason; a re-plan adds the refusal. The schema defaults to `choice_schema` of the
@@ -168,9 +169,12 @@ def build_request(
     adds the `fill` act, its rule line, the `TO FILL` sections and the `fill` property (S31-d §5.8.3); empty, it
     adds nothing, so the request is byte for byte what it was before fillers (I-d-8). A consult with
     `shuffle_people` (G-13) passes `shown_situation(…)` as `situation`. `reasons` asks for `why` and says what the
-    person's own reasons were (D-DA-2); `None` adds nothing."""
+    person's own reasons were (D-DA-2); `None` adds nothing. `open_choice` says what exists and leaves the choice to the person
+    (`[controller] open_choice`); `False` keeps the request as it was."""
     asks = reasons is not None
-    system = _system(persona, attributes, situation, bool(fillables), why=asks)
+    system = _system(
+        persona, attributes, situation, bool(fillables), why=asks, open_choice=open_choice
+    )
     messages = [
         Message(role="system", text=system),
         Message(role="user", text=told(situation, memory, trigger, fillables, reasons=reasons)),
@@ -251,6 +255,7 @@ def _system(
     fill: bool = False,
     *,
     why: bool = False,
+    open_choice: bool = False,
 ) -> str:
     lines = who_i_am(persona, attributes, situation)
     if situation.places:
@@ -275,19 +280,19 @@ def _system(
     lines.extend(
         [
             "Rules: answer with one JSON object and nothing else.",
-            f'The object has the keys "act" ({_acts(situation, fill)}), "to" (a name copied exactly'
+            f'The object has the keys "act" ({_acts(situation, fill, open_choice)}), "to" (a name copied exactly'
             f' from {listed}, or null), "words" (what you say, or ""), "offer" (a number from'
             f' the list, or null), {f'"why" ({WHY}), ' if why else ""}and "recalls" (the memories you rely on, or []).',
             f'Use "say" only to speak to someone listed under {listed}; when {nobody},'
-            ' choose "nothing". '
-            + answering(situation)
+            + (" there is nobody you can speak to. " if open_choice else ' choose "nothing". ')
+            + answering(situation, open_choice)
             + ' Use "attempt" only with a number listed under'
             " Offers.",
             RECALL_RULE,
             'For example: {"act": "say", "to": "<someone you can talk to>", "words": "<what you say>",'
             f' "offer": null, {WHY_EXAMPLE if why else ""}"recalls": [<{{"fact": "<a fact you state>", "quote":'
             ' "<words copied from the line that states it>"} for each fact>]}',
-            *ANSWER_RULES,
+            *(OPEN_ANSWER_RULES if open_choice else ANSWER_RULES),
         ]
     )
     return "\n".join(lines)
@@ -313,6 +318,9 @@ ANSWER_RULES = (
     " quote them in recalls.",
 )
 """The rules both forms of the answer share (`parts_prompt`)."""
+OPEN_ANSWER_RULES = (ANSWER_RULES[0], *ANSWER_RULES[3:])
+"""The same with `open_choice`: how a memory is quoted stays, and what to say from it is the person's own (audit
+`L-17`, `A-6`; Q-EM-5, Q-MC-5)."""
 
 
 def who_i_am(persona: Persona, attributes: SelfAttributes, situation: Situation) -> list[str]:
@@ -422,9 +430,12 @@ def reachable(situation: Situation) -> tuple[str, str]:
     return '"I can talk to"', "it says nobody"
 
 
-def answering(situation: Situation) -> str:
+def answering(situation: Situation, open_choice: bool = False) -> str:
     """G2 (pr-conversation-closings, Q-CC-6): the options a line spoken to me leaves, never an order to reply.
-    `end` is named only when conversation offers it."""
+    `end` is named only when conversation offers it. With `open_choice` every act stays open, and nothing leans
+    towards an answer or towards silence (audit `L-12`; `mt-conversation.md` §7)."""
+    if open_choice:
+        return "When someone has just spoken to you, the acts listed are open to you."
     options = (
         'answer them, end the conversation with "end", or do nothing'
         if situation.end_with
@@ -436,12 +447,14 @@ def answering(situation: Situation) -> str:
     )
 
 
-def _acts(situation: Situation, fill: bool = False) -> str:
+def _acts(situation: Situation, fill: bool = False, open_choice: bool = False) -> str:
     """The acts the rules name in words: `end` joins them only when conversation offers it (G1), `sleep` only when
-    sleep offers it (S35 N-e), `fill` only when a filler is listed (S31-d)."""
+    sleep offers it (S35 N-e), `fill` only when a filler is listed (S31-d). `go` was left out by mistake: with
+    `open_choice` it is named when there is a place to walk to, as in the schema."""
     acts = [
         "say",
         "attempt",
+        *(["go"] if open_choice and situation.places else []),
         *(["end"] if situation.end_with else []),
         *(["sleep"] if situation.sleep_offered else []),
         *(["fill"] if fill else []),
@@ -538,7 +551,7 @@ def _started(situation: Situation) -> str | None:
 def _my_day(situation: Situation) -> list[str]:
     """The `MY DAY` section: the time, the plan lines and the places a `go` may name. Nothing when the
     situation has none of them, so an older situation renders as it always did."""
-    if not situation.plans and not situation.places:
+    if not situation.plans and not situation.places and situation.home is None:
         return []
     lines = ["MY DAY", f"Now: {clock(situation.at)}", *_home_and_part(situation), *situation.plans]
     if situation.walking:
