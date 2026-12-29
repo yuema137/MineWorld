@@ -6,11 +6,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use mineworld_contracts::{EntityId, EntityType, EventEnvelope, EventId, Visibility, WorldTime};
+use mineworld_contracts::{
+    EntityId, EntityType, EventEnvelope, EventId, Observation, Visibility, Wording, WorldTime,
+};
 use mineworld_kernel::{Emission, World};
 use mineworld_server::{
     EventPerception, HistoryUnavailable, HostError, HostedController, HostedWorld,
-    PerceivedHistory, PerceivesNothing, ReadEnd, WorldHost, app,
+    PerceivedHistory, Perception, PerceptionContext, ReadEnd, WireObservation, WorldHost, app,
 };
 
 use crate::support::{self, ALICE, BOB, CAROL, DAVE, key};
@@ -113,6 +115,8 @@ pub struct Script {
     /// The history's open (`verify(None)`) waits at `open_gate`: the welcome cannot be written yet (#760).
     pub hold_open: bool,
     pub open_gate: Gate,
+    /// How often the world was asked to word a fact; a world that words nothing when `None` (#1091).
+    pub worded: Option<Arc<AtomicUsize>>,
     /// When set, `bob` is hosted by an in-server controller that counts its decisions here (#760).
     pub hosted_decisions: Option<Arc<AtomicUsize>>,
 }
@@ -138,6 +142,7 @@ impl Script {
             completed: AtomicUsize::new(0),
             hold_open: false,
             open_gate: Gate::default(),
+            worded: None,
             hosted_decisions: None,
         }
     }
@@ -294,7 +299,7 @@ pub fn scripted_world(
     *script.alice.lock().expect("sound") = Some(people[0]);
     let hosted = HostedWorld::new(world)
         .seating(support::seats())
-        .perceiving(PerceivesNothing)
+        .perceiving(Counts(script.worded.clone()))
         .perceiving_events(TableAudience(Arc::clone(&script.log)))
         .with_history(ScriptedHistory(Arc::clone(script)));
     Ok(match &script.hosted_decisions {
@@ -306,6 +311,25 @@ pub fn scripted_world(
         }
         None => hosted,
     })
+}
+
+/// Shows nothing, and words each fact with the number of times it was asked: a fact worded a second time
+/// would read otherwise.
+struct Counts(Option<Arc<AtomicUsize>>);
+
+impl Perception for Counts {
+    fn observe(&self, context: &PerceptionContext<'_>) -> WireObservation {
+        Observation::new(context.observer(), context.at())
+    }
+
+    fn word_fact(
+        &self,
+        _context: &PerceptionContext<'_>,
+        _fact: &EventEnvelope,
+    ) -> Option<Wording> {
+        let asked = self.0.as_ref()?.fetch_add(1, Ordering::SeqCst) + 1;
+        Wording::new(format!("worded {asked}"), vec![]).ok()
+    }
 }
 
 /// An in-server controller that decides nothing, every world second, and counts each time it is asked: what

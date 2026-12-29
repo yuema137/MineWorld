@@ -15,11 +15,12 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use mineworld_contracts::{EventEnvelope, EventId, EventTypeId, PerceivedEvent};
+use mineworld_contracts::{EventEnvelope, EventId, EventTypeId, PerceivedEvent, Wording};
 use serde_json::Value;
 
 use super::ServerFrame;
 use crate::perception::{Perception, PerceptionContext};
+use crate::runtime::Words;
 
 /// Who a fact is written for, and so whether it can be worded (`ARC-396`, I-FR-3).
 ///
@@ -38,6 +39,9 @@ pub enum FactReader<'a> {
     /// fact was recorded is not at hand, so the fact is written unworded rather than worded against a
     /// different world (the PR design's §15 discovery D-1).
     History,
+    /// A fact read back from history whose wording for this observer the running server kept from the moment it
+    /// was recorded (#1091).
+    Kept(&'a Wording),
 }
 
 /// The most facts one backfill `perceived` frame carries (`PROTOCOL.md` §5.8).
@@ -53,14 +57,16 @@ pub(crate) const BACKFILL_FRAME: usize = 256;
 /// `through` is the head.
 pub(crate) struct BackfillFrames {
     head: EventId,
+    words: Words,
     filling: Vec<(EventId, PerceivedEvent<Value>)>,
 }
 
 impl BackfillFrames {
-    /// The frames of a backfill that ends at `head`.
-    pub(crate) const fn new(head: EventId) -> Self {
+    /// The frames of a backfill that ends at `head`, a fact with an entry in `words` carrying it.
+    pub(crate) const fn new(head: EventId, words: Words) -> Self {
         Self {
             head,
+            words,
             filling: Vec::new(),
         }
     }
@@ -68,7 +74,11 @@ impl BackfillFrames {
     /// Adds `fact`, and hands back the frame before it once that frame is full and known not to be
     /// the last.
     pub(crate) fn push(&mut self, fact: &EventEnvelope) -> Option<ServerFrame> {
-        let event = match wire_fact(fact, FactReader::History) {
+        let reader = self
+            .words
+            .get(&fact.id())
+            .map_or(FactReader::History, FactReader::Kept);
+        let event = match wire_fact(fact, reader) {
             Ok((event, form)) => {
                 if form == PayloadForm::NotJson {
                     report_not_json(fact.event_type());
@@ -150,6 +160,7 @@ pub fn wire_fact(
             perception,
         } => perception.word_fact(context, fact),
         FactReader::History => None,
+        FactReader::Kept(wording) => Some(wording.clone()),
     };
     Ok((PerceivedEvent::new(envelope).worded(wording), form))
 }

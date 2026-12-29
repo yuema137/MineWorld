@@ -7,6 +7,7 @@ not told     others' affairs, my own act, an item changing hands, what was there
 stand-in     what it does for me raises no thought
 untold       a consult that was not answered, or a night, has told nothing: the line comes later, with its time
 kept         a run or a hosted seat that starts again goes on with what waits
+missed       what happened while my controller was away is told once when it is back (#1091)
 ```
 """
 
@@ -42,6 +43,7 @@ from test_speaking_hold import (
 
 from mineworld_cognition.backend.model import BackendFailure, Completion, CompletionRequest
 from mineworld_cognition.controller.log import read_decisions
+from mineworld_cognition.controller.telling import Notice
 from mineworld_cognition.controller.told import LEFT_OUT, Told
 from mineworld_cognition.memory.names import NameBook
 
@@ -310,6 +312,98 @@ def test_what_no_model_heard_joins_the_next_thought_with_its_time(tmp_path: Path
     assert model.told[1:] == [f"Day 1 00:01: {BALLOT}\n{NOTICE}"]
     records = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert [each.record.outcome for each in records] == ["chose", "budget", "chose"]
+
+
+async def _restarted(
+    tmp_path: Path, model: _Model, at: int, *backfill: str
+) -> list[dict[str, Any]]:
+    """A hosted seat's second life: the server sends what it missed first, and only then what it sees."""
+    link = Link(_welcome_at_scale(12), *backfill)
+    runner = _runner(tmp_path, ScriptedServer(link), model, FakeClock(), notice_told=True)
+    task = asyncio.create_task(runner.run())
+    await until(lambda: "join" in link.kinds(), "the join")
+    await _settle()
+    for seq in (1, 2):
+        link.say(_frame(seq, at))
+        await _settle()
+    await _stop(task)
+    return link.joins()
+
+
+def test_what_happened_while_my_controller_was_away_is_told_once_when_it_is_back(
+    tmp_path: Path,
+) -> None:
+    tell = perceived("2", _opened(2, 60))
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 30), tell, _frame(2, 60))) == [BALLOT]
+    again = _Model()
+    missed = perceived("3", _opened(2, 60), _posted(3, 90))
+    (join,) = run(_restarted(tmp_path, again, 120, missed))
+    assert again.told == [NOTICE], "the ballot was told before the stop"
+    assert join["perceived"] == {"since": None}
+    late = _Model()
+    run(_restarted(tmp_path, late, 7200, perceived("4", _posted(3, 90), _posted(4, 120))))
+    (line,) = late.told
+    assert line.endswith(f"Day 1 00:02: {NOTICE}"), "two hours later it says when"
+    assert line.count(NOTICE) == 1
+
+
+def _by(fact: dict[str, Any], who: str) -> dict[str, Any]:
+    """`fact`, decided by a person, and its payload names `who` as governance and notices state it."""
+    person = {"entity": who, "entity_type": "person"}
+    ballot = fact["event_type"] == "ballot-opened"
+    body = {"proposer": person} if ballot else {"notice": {"publisher": person}}
+    named = fact["payload"] | {"payload": body}
+    decided = fact["provenance"] | {"controller_decision": "7"}
+    return fact | {"payload": named, "provenance": decided}
+
+
+def test_what_my_stand_in_did_while_my_controller_was_away_raises_no_thought(
+    tmp_path: Path,
+) -> None:
+    assert run(_hosted(tmp_path, _Model(), _frame(1, 30))) == []
+    alone, model = _Model(), _Model()
+    proposed = _by(_opened(2, 60), OBSERVER)
+    run(_restarted(tmp_path, alone, 90, perceived("2", proposed)))
+    assert alone.told == []
+    # Also when it comes in a later frame of what I missed. Both join the thought that my pay raises.
+    paid = _fact(3, "wage-due", WAGE, 60, about=(OBSERVER, ORG))
+    posted = _by(_posted(4, 60), OBSERVER)
+    run(_restarted(tmp_path, model, 90, perceived("3", paid), perceived("4", posted)))
+    (line,) = model.told
+    assert line.endswith(f"Day 1 00:01: {BALLOT}\n{WAGE}\nDay 1 00:01: {NOTICE}")
+
+
+def test_what_somebody_else_decided_about_me_while_i_was_away_raises_a_thought(
+    tmp_path: Path,
+) -> None:
+    """A manager's fine names me first, though I did not decide it; a ballot is its proposer's."""
+    line = "My employer docked me $5."
+    fine = _fact(2, "wage-deduction-due", line, 60, about=(OBSERVER, ORG), request="7")
+    others = _by(_opened(2, 60), BOB)
+    for name, fact, words in (("fine", fine, line), ("ballot", others, BALLOT)):
+        home, model = tmp_path / name, _Model()
+        assert run(_hosted(home, _Model(), _frame(1, 30))) == []
+        run(_restarted(home, model, 90, perceived("2", fact)))
+        assert model.told == [words]
+
+
+@pytest.mark.parametrize(("minutes", "when"), [(9, ""), (11, "Day 1 00:01: ")])
+@pytest.mark.parametrize("waits", [False, True])
+def test_a_line_says_when_it_was_after_ten_minutes(minutes: int, when: str, waits: bool) -> None:
+    """Also one that was put together earlier and still waits for a thought."""
+    told, names = Told(), NameBook(None, {})  # pyright: ignore[reportArgumentType]
+
+    def look(at: int) -> Notice | None:
+        return told.observed(Observation.model_validate(_look(at)["observation"]), names)
+
+    look(30)
+    told.heard(_facts(_opened(2, 60)), EntityId(OBSERVER))
+    if waits:
+        first = look(90)
+        assert first is not None and first.words == BALLOT
+    after = look(60 + minutes * 60)
+    assert after is not None and after.words == f"{when}{BALLOT}"
+    assert after.instead_of == (BALLOT if waits else "")
 
 
 def _facts(*facts: dict[str, Any]) -> list[PerceivedEvent]:
