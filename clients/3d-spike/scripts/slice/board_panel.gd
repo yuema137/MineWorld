@@ -3,8 +3,9 @@
 ## The current notices of the topics you follow or publish, exactly as the `notice-board` record lists them,
 ## worded by the shared trade module, in the HUD's light-on-dark panel. The record is the authority on what
 ## is current: nothing here reads a clock against a notice. While it is open it holds the game through the
-## slice's one input gate, like the menus (D-16d-9). Below the notices, for each topic you may publish on,
-## stand the world's limit and your own last posts (#926), and a button to write a text notice (#1021).
+## slice's one input gate, like the menus (D-16d-9). Above the notices, for each topic you may publish on,
+## stand the world's limit and your own last posts (#926), and a button to write a text notice (#1021): above,
+## so that a long board cannot push the button out of the view.
 ##
 ## The badge counts the notices the record holds that were not there when the board was last opened; that
 ## set is presentation memory, dropped when the world is another one.
@@ -20,6 +21,8 @@ const PANEL_BG := Color(0, 0, 0, 0.45)
 const ROW_PX := 15
 const TITLE_PX := 18
 const UNAVAILABLE_ALPHA := 0.55
+## How wide a line may be before it wraps: a notice and the list of my posts can both be long.
+const LINE_WIDTH := 480.0
 
 var link: SliceLink
 var trade: MineWorldTrade
@@ -53,6 +56,11 @@ func _ready() -> void:
 
 func is_open() -> bool:
 	return _box.visible
+
+
+## Where the board is drawn, for the probe.
+func box_rect() -> Rect2:
+	return _box.get_global_rect()
 
 
 ## N, as a player presses it. Held, like every gameplay key, while the settings menu is open.
@@ -130,10 +138,6 @@ func _draw(obs: MineWorldObservation) -> void:
 	if not is_open():
 		return
 	_column.add_child(_label(MineWorldText.text("panel.board"), TITLE_PX))
-	if not MineWorldTrade.has_board(obs) or rows.is_empty():
-		_column.add_child(_label(MineWorldText.text("board.empty"), ROW_PX))
-	for row in rows:
-		_draw_row(row)
 	for r in publishing.size():
 		_draw_row(publishing[r])
 		for b in publishing[r]["buttons"].size():
@@ -145,6 +149,10 @@ func _draw(obs: MineWorldObservation) -> void:
 				button.modulate = Color(1, 1, 1, UNAVAILABLE_ALPHA)
 			button.pressed.connect(press.bind(r, b))
 			_column.add_child(button)
+	if not MineWorldTrade.has_board(obs) or rows.is_empty():
+		_column.add_child(_label(MineWorldText.text("board.empty"), ROW_PX))
+	for row in rows:
+		_draw_row(row)
 
 
 func _draw_row(row: Dictionary) -> void:
@@ -157,5 +165,7 @@ func _label(said: String, size: int) -> Label:
 	var l := Label.new()
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.text = said
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(LINE_WIDTH, 0)
 	ControlsHud._style(l, size)
 	return l

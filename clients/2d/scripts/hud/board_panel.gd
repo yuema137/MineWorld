@@ -3,8 +3,8 @@ extends CanvasLayer
 ## The notice board, toggled by N (S31-e §5.9; `clients/shared/TRADE.md` §5.5): the current notices of the
 ## topics I follow or publish, exactly as the `notice-board` record lists them, worded by the shared trade
 ## module. The record is the authority on what is current: nothing here reads a clock against a notice.
-## Below them, for each topic I may publish on, the world's limit and my own last posts (#926), and a button to
-## write a text notice (#1021).
+## Above them, for each topic I may publish on, the world's limit and my own last posts (#926), and a button to
+## write a text notice (#1021): above, so that a long board cannot push the button out of the view.
 ##
 ## The badge counts the notices in the record that were not there when the board was last opened; that set
 ## is presentation memory, dropped when the world is another one.
@@ -46,6 +46,11 @@ func _ready() -> void:
 
 func is_shown() -> bool:
 	return _box.visible
+
+
+## Where the board is drawn, for the harness.
+func box_rect() -> Rect2:
+	return _box.get_global_rect()
 
 
 ## A different world: the seen set goes.
@@ -103,10 +108,6 @@ func _draw(observation: MineWorldObservation) -> void:
 	if not _box.visible:
 		return
 	_column.add_child(_label(Words.text("panel.board"), 15, Color("6b4e2e")))
-	if not MineWorldTrade.has_board(observation) or rows.is_empty():
-		_column.add_child(_label(Words.text("board.empty"), 13, Color("7a6650")))
-	for row in rows:
-		_draw_row(row)
 	for r in publishing.size():
 		_draw_row(publishing[r])
 		for b in publishing[r]["buttons"].size():
@@ -117,6 +118,10 @@ func _draw(observation: MineWorldObservation) -> void:
 				button.modulate = Color(1, 1, 1, 0.55)
 			button.pressed.connect(press.bind(r, b))
 			_column.add_child(button)
+	if not MineWorldTrade.has_board(observation) or rows.is_empty():
+		_column.add_child(_label(Words.text("board.empty"), 13, Color("7a6650")))
+	for row in rows:
+		_draw_row(row)
 
 
 func _draw_row(row: Dictionary) -> void:

@@ -247,7 +247,7 @@ sale rows; on oneself, the sale rows of the shop here, the stall, and a collapse
 button for the shelf (SD-S31e-5). It is rebuilt from every observation while open. With no rows it is not
 shown.
 
-The notice board shows every notice of the record and, below them, `publishing_rows`: what the world tells a
+The notice board shows every notice of the record and, above them, `publishing_rows`: what the world tells a
 publisher about each topic they may publish on (#926). The client counts no posts and hides or disables
 nothing by them; whether another notice is allowed is the server's answer. The board's badge, `board.badge`, counts notice
 ids not in the set shown when the board was last opened; the set lives in memory and is dropped on an
@@ -322,6 +322,7 @@ The harnesses of both clients print, for the real-client test `tools/cli/tests/c
 TRADE {subject, rows: MineWorldTrade.report(rows), t_ms}
 BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
 NOTICE {opened_with, t_ms}      the text the line held when a `board: write` step opened it
+BOARD_BOX {left, right, view}   where the open board is drawn, in pixels of the view's width
 HUD   {money, tags: [{subject, text}], t_ms}
 ```
 
