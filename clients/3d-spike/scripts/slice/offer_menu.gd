@@ -101,6 +101,9 @@ func is_open() -> bool:
 
 ## B and Tab, as a player presses them. Held, like every gameplay key, while the settings menu is open.
 func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _keys.arrow(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo) or link == null \
 			or link.client == null or link.client.latest == null:
 		return

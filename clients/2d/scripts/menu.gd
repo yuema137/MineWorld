@@ -102,6 +102,11 @@ func is_open() -> bool:
 	return subject != ""
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if is_open() and _keys.arrow(event):
+		get_viewport().set_input_as_handled()
+
+
 ## Opens the menu about `id` (a perceived person, the observer for its own menu, or with `is_object` a
 ## drawn loose object) at a screen point.
 func open(id: String, observation: MineWorldObservation, at: Vector2, is_object := false) -> void:
