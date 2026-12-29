@@ -164,10 +164,12 @@ at the nearest 510 mm between centres, which is 10 mm between two bodies, where 
 allowed the 10 mm since step 11. The route is that near only beside the person, along 722 mm; where it turns, it
 is up to 625 mm from the centre.
 
-**Option declined: the margin first, and 510 mm only where no way keeps the margin.** Measured on the same eight
-runs of 30 days it ended more walks `stalled` than 510 mm alone (32 against 25, and 113 against 37 with the trial
-repair of how people choose seats). Eight runs do not show which is better; they show that the second try gains
-nothing here, so the simpler rule stands.
+**Option declined: a wider way first, and 510 mm only where there is none.** Tried with the margin's 560 mm and with
+760 mm, at which two drawn bodies mostly pass clear. Walks that ended `stalled` in the same eight runs of 30 days: 25
+with 510 mm alone, 32 and 19 with the wider way first; with the trial repair of how people choose seats 37 against 113
+and 124. Drawn bodies touch as often under every rule, 81 to 85 times a day in one town: the planner only decides how
+wide a route goes round people who stand there when it is planned, and most of the touching is two people who walk at
+the same time (#1203). So the wider way gives nothing here that pays for a second search, and the simpler rule stands.
 
 **Still shut.** The two boxes reach farther than the disc between their arms, so a gap that a body fits through can stay
 shut. One such place is known: the seats at (3160, 2144) and (3648, 3060) of Market Town's café are 1,037 mm apart,
@@ -175,8 +177,10 @@ two people need 1,020 there, and the boxes overlap. Of the walks that still ende
 body had a way in 3 of 4, and in 15 of 20 with the trial repair of the seats, all of them there (red team,
 2026-12-29). More boxes would not solve this in general; moving the table does (#943).
 
-**Not changed.** A walk whose end is where somebody already is still ends `stalled` (#1106). `BodiesSystem` 14: routes change, and so the facts of every world where people walk
-round each other; a save of version 13 is refused by name.
+**Not changed.** A walk whose end is where somebody already is still ends `stalled` (#1106).
+
+**Version.** `BodiesSystem` 14: routes change, and so the facts of every world where people walk round each other; a
+save of version 13 is refused by name.
 
 **Evidence.** `systems/bodies/src/route.rs` `a_way_out_past_a_round_body_is_found_where_a_square_shuts_it`;
 `systems/bodies/tests/route.rs`, whose oracle measures the true distance to the person and bounds how much floor
