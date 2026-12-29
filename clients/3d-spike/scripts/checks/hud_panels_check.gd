@@ -24,6 +24,7 @@ const LEAST_CONTRAST := 4.5
 const VIEWS := {"white": Color(1, 1, 1), "bright sky": Color(0.53, 0.81, 0.98), "black": Color(0, 0, 0)}
 const ME := "9"
 const GRACE := "16"
+const NEED := "hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)"
 const LINES := {
 	"short": ["place: Brightwork Studio", "world: seated as Hana Sato", "looking at: -", "", "Thu 8 Oct 2026, 7:00 AM",
 		"E  talk   ·   Tab  their menu   ·   B  you", "Money: $25,000.00  ·  worth $25,000.00 (2 not valued)",
@@ -76,7 +77,7 @@ func _status(lines: Array, needs: int) -> void:
 	_hud.add_child(rows)
 	rows._hud = _hud
 	for i in needs:
-		var line := _hud.add_line("hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)")
+		var line := _hud.add_line(NEED)
 		rows._show_bar(i, 600, 1000, line)
 
 
