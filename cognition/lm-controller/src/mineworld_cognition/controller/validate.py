@@ -207,18 +207,20 @@ def validate(
     heard: str = "",
     locale: str = DEFAULT_LOCALE,
     names_in: str | None = None,
+    gone: str | None = None,
 ) -> Proposal | ContentFailure | Unattributed:
     """Applies §5.2.6's rules to one parsed answer, in table order for the chosen act. `fill` is checked by the
     listed filler it names (`fillables`); with none listed the parser has already refused it. Then the recalls are
     resolved and checked (B2 §3): `heard` is the words that triggered the answer (the trigger's), `locale` the seat's,
     which selects the stop list. A failing recall is left out of `recalls` and recorded in `quoted`; only a `fill` is
-    `Unattributed` for it. `names_in` is everything the person was shown, for the name check; `None` leaves it off."""
+    `Unattributed` for it. `names_in` is everything the person was shown, for the name check; `None` leaves it off.
+    `gone` is the name of who spoke to me, when they are not here any more."""
     if choice.act == "fill":
         proposal = _fill(choice, fillables)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "say":
-        proposal = _say(choice, situation)
+        proposal = _say(choice, situation, gone)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "attempt":
@@ -226,7 +228,7 @@ def validate(
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "end":
-        proposal = _end(choice, situation)
+        proposal = _end(choice, situation, gone)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "go":
@@ -272,12 +274,24 @@ def _unsayable(
     )
 
 
-def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
+def _nobody(
+    label: str | None, situation: Situation, gone: str | None, detail: str
+) -> ContentFailure:
+    """The words reached nobody, and why, as far as I can see it: who spoke to me is gone, or `label` is here and cannot
+    be talked to. Any other name is not repeated: I may have made it up. Whom to speak to next is mine to choose."""
+    if label is not None and label == gone:
+        detail = f"{label} is not here any more and did not hear me"
+    elif any(person.label == label for person in situation.present):
+        detail = f"{label} is here, but I cannot talk to them now"
+    return ContentFailure(reason="unknown_person", detail=detail)
+
+
+def _say(choice: SocialChoice, situation: Situation, gone: str | None) -> Say | ContentFailure:
     label = choice.to
     # CC-d §4.4: a person the world refuses `talk` only while a line is in flight (`talk_after`, the hosted seat) may
     # be answered; the line is held until the floor is free (`hold`), then built against the world's re-offer.
     if label is None or (label not in situation.talk_to and label not in situation.talk_after):
-        return ContentFailure(reason="unknown_person", detail="the person is not one I can talk to")
+        return _nobody(label, situation, gone, "the person is not one I can talk to")
     entity = next((person.entity for person in situation.present if person.label == label), None)
     if entity is None:
         return ContentFailure(reason="unknown_person", detail="the person is not here")
@@ -289,14 +303,16 @@ def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
     return Say(kind="say", to=entity, words=choice.words, recalls=())
 
 
-def _end(choice: SocialChoice, situation: Situation) -> End | ContentFailure:
+def _end(choice: SocialChoice, situation: Situation, gone: str | None) -> End | ContentFailure:
     """`end` names a person conversation offers me `end-conversation` with; its words may be empty (a wordless
     farewell), and otherwise are checked as `say`'s are."""
+    label = choice.to
+    if label is not None and label == gone:
+        return _nobody(label, situation, gone, "")
     if not situation.end_with:
         return ContentFailure(
             reason="unknown_offer", detail="ending a conversation is not offered now"
         )
-    label = choice.to
     if label is None or label not in situation.end_with:
         return ContentFailure(reason="unknown_person", detail="I am not talking with that person")
     entity = next((person.entity for person in situation.present if person.label == label), None)
