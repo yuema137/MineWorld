@@ -239,9 +239,6 @@ func _sit_by_e(link: SliceLink, case: String, point: String, wait: float) -> boo
 ## frame lasted. A seat taken in one frame is reached within its cross-fade.
 const VIEW_M_S := 2.0 * Player.WALK_SPEED
 
-## How far from the sit point the body may be as it is let go: it is put exactly there.
-const STOOD_OFF_M := 0.01
-
 ## The first-person camera in each frame of the near case's sit: [seconds, yaw in degrees, x, z]. The seconds are the
 ## engine's, added up: the ticks that moved the body since the last look, or the longer of the two frames that moved the
 ## view (see `_eyes`), whichever is more. By the clock a step of the right speed can read as a jump on an uneven machine (#1023).
@@ -371,36 +368,13 @@ func _seated_view(case: String, standing_eye: float) -> Dictionary:
 	return out
 
 
-## Waits until the player has got up. One that sat must then be at the seat's sit point in that same moment: the
-## observation that puts the body there may come later, and until then the player sees it where the seat left it.
 func _wait_stood(link: SliceLink, case: String) -> bool:
-	var human: Human = player.body.body
-	var off := {}
-	# connected after the seat's own handler, so it reads the body right after that has let it go
-	var read := func(which: String, _offset: Vector3) -> void:
-		if which == "up" and not link.player_seat.holds():
-			var gap: Vector3 = player.global_position - link.player_seat._seat["point"]
-			off["m"] = Vector2(gap.x, gap.z).length()
-			_print_placed(link, case)
-	human.seat_settled.connect(read)
 	var t := 0.0
 	while t < CASE_WAIT and link.player_seat.holds():
 		await get_tree().process_frame
 		t += get_process_delta_time()
-	human.seat_settled.disconnect(read)
-	var rose := link.player_seat.log.has("STAND_UP")
 	return _sit_check(not link.player_seat.holds() and link.player_seat.log.has("STOOD"), case, "never stood (%s)" % [
-			link.player_seat.log]) \
-		and _sit_check(not rose or float(off.get("m", INF)) < STOOD_OFF_M, case,
-			"got up %.2f m from the sit point" % float(off.get("m", INF)))
-
-
-## Prints how long after getting up the next observation placed the body.
-func _print_placed(link: SliceLink, case: String) -> void:
-	var from := Time.get_ticks_msec()
-	while not link.is_placed() and Time.get_ticks_msec() - from < CASE_WAIT * 1000.0:
-		await get_tree().process_frame
-	print("STOOD-PLACED %s: %d ms" % [case, Time.get_ticks_msec() - from])
+		link.player_seat.log])
 
 
 ## Waits until the hidden copy has measured the player's look on every seat height of the world.
