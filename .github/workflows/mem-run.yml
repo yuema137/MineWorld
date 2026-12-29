@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a2f7f8f087a438932c091f858d74a2ae99de69f5
+          ref: 4643c57092c6f2525ab7e993251d2f0920a32873
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a2f7f8f087a438932c091f858d74a2ae99de69f5
+          ref: 4643c57092c6f2525ab7e993251d2f0920a32873
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a2f7f8f087a438932c091f858d74a2ae99de69f5
+          ref: 4643c57092c6f2525ab7e993251d2f0920a32873
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -68,3 +68,41 @@ jobs:
           layer: python
           areas: cognition/lm-controller
           shard: ${{ matrix.shard }}
+  named:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 4643c57092c6f2525ab7e993251d2f0920a32873
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: toolchain
+          load: true
+          tags: mineworld-toolchain:ci
+          cache-from: type=gha,scope=toolchain
+      - name: test_notice_told.py and the three retention tests, by name (pytest fails on a name that matches nothing)
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.mineworld-ci-cargo"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --volume "$RUNNER_TEMP:$RUNNER_TEMP:ro" \
+            --volume "$HOME/.mineworld-ci-cargo:$HOME/.mineworld-ci-cargo" --workdir "$GITHUB_WORKSPACE" \
+            --env HOME=/tmp --env CARGO_HOME="$HOME/.mineworld-ci-cargo" --env CARGO_INCREMENTAL=0 \
+            --env CARGO_PROFILE_DEV_DEBUG=line-tables-only mineworld-toolchain:ci bash -euc '
+              git rev-parse HEAD
+              cargo build --locked -p mineworld-cli
+              uv sync --locked --all-packages --all-extras --all-groups
+              T=cognition/lm-controller/tests
+              uv run --locked pytest -v -rA "$T/test_notice_told.py" | tee /tmp/told
+              grep -q "27 passed" /tmp/told
+              uv run --locked pytest -v -rA -m real_binary \
+                "$T/test_home_retention_real.py::test_consolidate_in_a_shared_home_of_real_people_holds_every_gate" \
+                "$T/test_retention_real.py::test_consolidate_holds_the_bound_and_coverage_on_the_real_history" \
+                "$T/test_retention_real.py::test_keep_all_is_held_by_the_host_on_the_real_history" | tee /tmp/out
+              grep -q "3 passed" /tmp/out'
