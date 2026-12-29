@@ -264,7 +264,7 @@ func _place_rows(link: SliceLink, bodies: Array) -> void:
 			_fails += 1
 			print("FAIL: %s has no position" % key)
 			continue
-		var at := link.layout.to_scene(link.here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y})
+		var at := link.on_drawn_ground(link.to_scene(link.here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y}))
 		var height: float = pose["seat_height_m"]
 		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
 		if key == _shot_key():
