@@ -460,8 +460,12 @@ jobs:
   # full run. Judged by `test`.
   impact-godot:
     name: impact-godot (${{ matrix.shard }})
-    needs: changes
+    # `seat3d-lfs` runs only when the seat gate is selected; its cast is then this run's one LFS pull (ARC-154), so this
+    # job waits for it. Skipped, this job runs all the same; failed, this job does not run and `test` is red.
+    needs: [changes, seat3d-lfs]
     if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (needs.seat3d-lfs.result == 'success' || needs.seat3d-lfs.result == 'skipped') &&
       needs.changes.outputs.mode == 'impact' && needs.changes.outputs.impact_godot == 'true' &&
       github.event_name == 'pull_request' && needs.changes.outputs.draft != 'true'
     strategy:
@@ -474,11 +478,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The shard with client_sit_checks measures one real cast body (#720; test_ci_execution.py holds the shard to it).
+      # The shard with client_sit_checks measures one real cast body (#720; test_ci_execution.py holds the shard to it):
+      # from this run's `seat3d-lfs` when it ran, else from the cache, pulled (9 MB) only when no cache holds it.
       - if: matrix.shard == '3/3'
         uses: ./.github/actions/cast-lfs
         with:
-          role: body
+          role: ${{ needs.seat3d-lfs.result == 'success' && 'consumer' || 'body' }}
           bodies: nils-aaltonen
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native

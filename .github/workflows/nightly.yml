@@ -591,17 +591,11 @@ jobs:
           if-no-files-found: warn
 
   # -------------------------------------------------------------------------------------- clients
-  # The 25 ignored Godot tests on every OS (DEP-45); on Linux and macOS also the bash launchers' probes,
-  # which run if the setup succeeded, even when a Godot test failed. Windows has no clients-probes until
-  # a portable launcher exists (S23 R-c; ARC-83). The S33-i agent + 3D observer pair (layer agent-observer)
-  # needs Godot and uv but no bash launcher, so every OS runs it, on the same condition, after the probes.
-  # Linux runs the Godot tests as three shards (ci_godot.py GODOT_WEIGHTS): as two, shard 1 and the probes
-  # outran this job's 75 minutes (run 51718816424). Shard 1 carries the probes and the agent-observer pair;
-  # `clients-linux-2` and `clients-linux-3` run the other two shards alone.
   # The night's one Git LFS pull at most (#720): the cast's bodies from main's cache, or pulled (205 MB) and saved there,
   # then handed to the clients jobs as the artifact `cast-lfs-objects`, as ci.yml's `seat3d-lfs` does. Each job had
   # restored them for itself, and in nightly 52382937148 both Linux jobs missed and pulled all of them. Not a verdict
-  # job: when it fails, the jobs that need it leave no verdict, which is a red night.
+  # job (ci_nightly.py NOTED_JOBS): when it fails, the jobs that need it leave no verdict, which is a red night, and
+  # the night's text names it.
   cast-lfs:
     name: cast-lfs
     needs: gate
@@ -616,6 +610,13 @@ jobs:
         with:
           role: source
 
+  # The 25 ignored Godot tests on every OS (DEP-45); on Linux and macOS also the bash launchers' probes,
+  # which run if the setup succeeded, even when a Godot test failed. Windows has no clients-probes until
+  # a portable launcher exists (S23 R-c; ARC-83). The S33-i agent + 3D observer pair (layer agent-observer)
+  # needs Godot and uv but no bash launcher, so every OS runs it, on the same condition, after the probes.
+  # Linux runs the Godot tests as three shards (ci_godot.py GODOT_WEIGHTS): as two, shard 1 and the probes
+  # outran this job's 75 minutes (run 51718816424). Shard 1 carries the probes and the agent-observer pair;
+  # `clients-linux-2` and `clients-linux-3` run the other two shards alone.
   clients-linux:
     name: clients-linux
     needs: [gate, cast-lfs]
@@ -1417,6 +1418,7 @@ jobs:
       - acceptance-linux
       # Noted, not judged (ci_nightly.py NOTED_JOBS): a failed cache-warm is one line in the night's text.
       - cache-warm
+      - cast-lfs
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

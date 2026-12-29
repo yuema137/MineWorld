@@ -59,19 +59,28 @@ fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
-    let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
-    for line in &skipped {
-        godot2d::echo(script, line);
-    }
-    assert!(
-        skipped.is_empty() || std::env::var_os("CI").is_none(),
-        "{script} skipped a case, so this CI job measured less than it says; it needs \
-         `.github/actions/cast-lfs` before its Godot step: {skipped:?}"
-    );
+    godot2d::no_skip(script, &out);
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"
     );
+}
+
+/// #720: a skipped case fails in CI however the line is written, and only there; any other output passes.
+#[test]
+fn a_skipped_case_fails_in_ci_and_only_there() {
+    let judged = |out: &str, ci: bool| {
+        std::panic::catch_unwind(|| godot2d::judge_skips("a check", out, ci)).is_ok()
+    };
+    for skip in ["SKIP cast body: none", "SKIP: none", "  SKIPPED none"] {
+        let out = format!("a check: 1 case\n{skip}\na check: PASS");
+        assert!(!judged(&out, true), "{skip:?} passed in CI");
+        assert!(
+            judged(&out, false),
+            "{skip:?} failed on a developer's machine"
+        );
+    }
+    assert!(judged("a check: nothing to SKIP\na check: PASS", true));
 }
 
 #[test]

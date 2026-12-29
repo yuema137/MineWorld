@@ -806,8 +806,14 @@ class ExecutionTests(unittest.TestCase):
         impact = ci[ci.index("\n  impact-godot:\n") : ci.index("\n  test:\n")]
         shards = [s for s in re.findall(r'"(\d/\d)"', impact)
                   if "client_sit_checks" in (ci_godot.tests_targets("Linux", s, True)[0] or [])]
+        # When the seat gate runs, its `seat3d-lfs` is the run's one pull and this shard takes the body from there; the
+        # job waits for it, runs when it was skipped, and does not run (so `test` is red) when it failed.
         self.assertEqual(re.findall(r"- if: matrix\.shard == '(\d/\d)'\n        uses: \./\.github/actions/cast-lfs\n"
-                                    r"        with:\n          role: body\n          bodies: nils-aaltonen\n", impact), shards)
+                                    r"        with:\n          role: \$\{\{ needs\.seat3d-lfs\.result == 'success' && 'consumer' "
+                                    r"\|\| 'body' \}\}\n          bodies: nils-aaltonen\n", impact), shards)
+        self.assertIn("    needs: [changes, seat3d-lfs]\n", impact)
+        self.assertIn("      !cancelled() && needs.changes.result == 'success' &&\n      (needs.seat3d-lfs.result == "
+                      "'success' || needs.seat3d-lfs.result == 'skipped') &&\n", impact)
         self.assertLess(impact.index("actions/cast-lfs"), impact.index("actions/godot"))
         action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
         steps = action.split("\n    - ")[1:]
@@ -815,8 +821,19 @@ class ExecutionTests(unittest.TestCase):
             found = [s for s in steps if word in s]
             self.assertEqual(len(found), 1, word)
             return found[0]
-        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/restore@"))
-        self.assertIn("if: inputs.role == 'source'", step("actions/cache/save@"))
+        # The whole cast is saved by the source alone. One body: its own entry first, then the whole cast's; what had to
+        # be pulled is saved under the body's key, so a branch's next push does not pull it again.
+        missed = "steps.{}-cache.outputs.cache-hit != 'true'"
+        own, whole = step("id: body-cache"), step("id: lfs-cache")
+        save_whole, save_own = step("name: Save the cast's LFS objects"), step("name: Save the pulled body's LFS objects")
+        self.assertEqual((action.count("actions/cache/restore@"), action.count("actions/cache/save@")), (2, 2))
+        self.assertIn("if: inputs.role == 'body'\n", own)
+        self.assertIn(f"if: inputs.role == 'source' || (inputs.role == 'body' && {missed.format('body')})\n", whole)
+        self.assertIn(f"if: inputs.role == 'source' && {missed.format('lfs')}\n", save_whole)
+        self.assertIn(f"if: inputs.role == 'body' && {missed.format('body')} && {missed.format('lfs')}\n", save_own)
+        self.assertIn("key: ${{ steps.lfs-cache.outputs.cache-primary-key }}", save_whole)
+        self.assertIn("key: ${{ steps.body-cache.outputs.cache-primary-key }}", save_own)
+        self.assertIn("key: cast-lfs-body-${{ inputs.bodies }}-", own)
         upload, download = step("actions/upload-artifact@"), step("actions/download-artifact@")
         self.assertIn("if: inputs.role == 'source'", upload)
         self.assertIn("if: inputs.role == 'consumer'", download)
@@ -824,6 +841,24 @@ class ExecutionTests(unittest.TestCase):
             self.assertIn("name: cast-lfs-objects\n", part)
             self.assertIn("path: .git/lfs/objects\n", part)
         self.assertIn("include-hidden-files: true", upload)
+
+    def test_a_client_check_that_can_skip_is_judged_wherever_it_runs(self):
+        """#720: every client script that prints a `SKIP` line is named only by tests that hand its output to
+        `godot2d::no_skip`, which fails on it in CI (its own test: `a_skipped_case_fails_in_ci_and_only_there`). The seat
+        probe's skips are ci_seat3d.py's to judge."""
+        clients, tests = ci_layer.ROOT / "clients", ci_layer.ROOT / "tools" / "cli" / "tests"
+        skips = {p.name for p in clients.rglob("*.gd")
+                 if re.search(r'print\w*\(\s*"\s*SKIP(?!PED \{)', p.read_text(encoding="utf-8"))}
+        self.assertIn("slice_probe_seat.gd", skips)
+        skips.discard("slice_probe_seat.gd")
+        self.assertIn("gait_limit_check.gd", skips)
+        sources = {p.name: p.read_text(encoding="utf-8") for p in tests.glob("*.rs")}
+        for script in sorted(skips):
+            runs = [name for name, text in sources.items() if script in text]
+            self.assertTrue(runs, f"{script} prints SKIP and no test runs it")
+            self.assertEqual([n for n in runs if "godot2d::no_skip(script, &out);" not in sources[n]], [], script)
+        helper = (tests / "godot2d" / "mod.rs").read_text(encoding="utf-8")
+        self.assertIn('    judge_skips(script, out, std::env::var_os("CI").is_some());\n', helper)
 
     def test_the_client_scans_are_every_acceptance_test_that_reads_the_clients(self):
         """#608's red-team note: `ci_impact.CLIENT_SCANS` is exactly the acceptance test targets whose sources name
