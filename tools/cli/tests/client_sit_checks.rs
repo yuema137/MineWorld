@@ -260,6 +260,19 @@ fn the_2d_bubble_lasts_its_line_and_a_held_line_waits_for_the_offer() {
     );
 }
 
+/// #858: the 2D walker at a doorway, a real key held, against a stand-in server that answers after a delay: let in at the
+/// first request, asking every few seconds when refused, drawn outside meanwhile, slantwise too
+/// (`clients/2d/scripts/harness/walker_doors_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_held_key_waits_before_a_refused_doorway_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/walker_doors_check.gd",
+        "walker_doors_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
 /// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
 #[test]
