@@ -372,6 +372,19 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
     );
 }
 
+/// #1143: beside a doorway the third-person cameras stay on the player's side of the wall, and shorten their boom in
+/// small steps when the player turns or walks towards an edge
+/// (`clients/3d-spike/scripts/checks/camera_doorway_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_camera_beside_a_doorway_stays_with_the_player() {
+    run(
+        THREE_D,
+        "res://scripts/checks/camera_doorway_check.gd",
+        "camera_doorway_check: PASS",
+    );
+}
+
 /// #1074: every text in the 3D panels reaches WCAG 2.2's 4.5:1 over the brightest view, and no panel covers a
 /// status line, leaves the view or covers another, and the message gives way to all of them
 /// (`clients/3d-spike/scripts/checks/hud_panels_check.gd`).
