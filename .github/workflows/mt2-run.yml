@@ -1,0 +1,15 @@
+name: mt2-run
+on:
+  push:
+    branches: ["mt2-run/**"]
+permissions:
+  contents: read
+jobs:
+  sit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: 9eb7f00d6c60fa14db6e95ae3344083467bbf69c }
+      - uses: ./.github/actions/godot
+      - run: cargo test -p mineworld-cli --test client_sit_checks -- --ignored --exact --test-threads=1 the_arrow_keys_belong_to_an_open_menu_in_2d
