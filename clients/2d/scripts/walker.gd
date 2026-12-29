@@ -411,6 +411,9 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	var direction: Vector2 = projection.screen_dir_to_plan(screen_dir)
 	facing = direction
 	_asked_facing = direction
+	if _reconcile_next:
+		# A move was refused: asking again before the world has shown where I am would be refused again, at every answer.
+		return
 	# A step that would lead more than a stride ahead of the last accepted position ends there. At a fast time scale
 	# one step is a good part of a stride: dropping it left the body short of the next report for good (#1050).
 	var next := accepted_plan + (body_plan + direction * drawn_speed() * dt - accepted_plan).limit_length(STRIDE_M)
