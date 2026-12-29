@@ -316,7 +316,7 @@ func find_ground() -> void:
 
 
 ## The steps each ray point is coming to: what lies under it `look_s` further on its own way along the floor, which is as
-## long as the foot needs to be held on its ground, if that is higher than a slope could bring it. A foot that goes over a
+## long as the foot needs to be held on its ground, if that is higher than the slope it is on goes there. A foot that goes over a
 ## step's edge is so raised before it is in the step, as a person lifts it (#1020).
 func _ground_ahead(side: String, pts: PackedVector3Array, drawn: PackedVector3Array, hits: Dictionary,
 		space: PhysicsDirectSpaceState3D, up: Vector3) -> Dictionary:
@@ -332,9 +332,10 @@ func _ground_ahead(side: String, pts: PackedVector3Array, drawn: PackedVector3Ar
 		var q := PhysicsRayQueryParameters3D.create(drawn[i] + way + up * t["ray_up_m"],
 			drawn[i] + way - up * t["ray_down_m"], Build.LAYER_WORLD)
 		var hit := space.intersect_ray(q)
-		var tilt := deg_to_rad(t["max_foot_tilt_deg"])
-		if hits.has(i) and not hit.is_empty() and up.angle_to(hit["normal"]) <= tilt \
-				and up.dot(hit["position"] - hits[i][0]) > way.length() * tan(tilt) + AHEAD_MIN_M:
+		if not hits.has(i) or hit.is_empty() or up.angle_to(hit["normal"]) > deg_to_rad(t["max_foot_tilt_deg"]):
+			continue
+		var n: Vector3 = hits[i][1]
+		if up.dot(hit["position"] - hits[i][0]) + n.dot(way) / n.dot(up) > AHEAD_MIN_M:
 			out[i] = hit["position"]
 	return out
 
