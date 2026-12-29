@@ -763,7 +763,8 @@ class ExecutionTests(unittest.TestCase):
     def test_the_cast_is_pulled_once_per_run_and_handed_on_as_an_artifact(self):
         """Coordinator ruling 2026-12-08 (ARC-154): `seat3d-lfs` is the run's one LFS source and uploads the objects
         as `cast-lfs-objects`; the shards and seat3d-fps need it and only download that artifact (no cache, which the
-        10 GB quota evicted within two hours on run 47927895223); the nightly's cache-warm writes main's entry."""
+        10 GB quota evicted within two hours on run 47927895223). The nightly's `cast-lfs` does the same for its clients
+        jobs and writes main's entry (#720)."""
         root = ci_layer.ROOT
         ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         roles = {}
@@ -779,22 +780,35 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual({j: m.group(1) for j, m in roles.items()},
                          {"seat3d-lfs": "source", "seat3d": "consumer", "seat3d-fps": "consumer"})
         nightly = (root / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
-        self.assertIn("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n", nightly)
+        self.assertEqual(nightly.count("uses: ./.github/actions/cast-lfs\n        with:\n          role: source\n"), 1,
+                         "one job a night may pull the cast (#720)")
         # Operator ruling 2026-12-12 (option 1): the nightly clients jobs that measure cast bodies (the 3D sit tests)
         # check the cast out, cache first, before Godot runs. The --sit-points probes are the seat gate's alone
         # (option (b)): none stays in the nightly clients-probes.
         self.assertFalse([c for c in ci_layer.LAYERS["clients-probes"] if "--sit-points" in c])
         # On Linux the weights decide which shard holds the sit tests, so every shard that does is held to it.
+        # client_sit_checks fails in CI without a real body (#720); on Windows client_3d_sit_player measures the town
+        # figure where the cast is absent, and Linux and macOS measure the cast.
+        def holds(job: str, system: str, targets: set[str]) -> bool:
+            shard = re.search(r"^          shard: (\d/\d)$", nightly[nightly.index(f"\n  {job}:\n"):], re.MULTILINE)
+            return bool(targets & set(ci_godot.tests_targets(system, shard.group(1), False)[0] or []))
         sharded = [job for job in ("clients-linux", "clients-linux-2", "clients-linux-3")
-                   if {"client_3d_sit_player", "client_sit_checks"} & set(ci_godot.tests_targets(
-                       "Linux", re.search(r"^          shard: (\d/\d)$", nightly[nightly.index(f"\n  {job}:\n"):],
-                                          re.MULTILINE).group(1), False)[0] or [])]
-        self.assertTrue(sharded)
-        for job in ("clients-linux", "clients-mac", *sharded):
+                   if holds(job, "Linux", {"client_3d_sit_player", "client_sit_checks"})]
+        windows = [job for job in ("clients-windows", "clients-windows-2") if holds(job, "Windows", {"client_sit_checks"})]
+        self.assertTrue(sharded and windows)
+        for job in ("clients-linux", "clients-mac", *sharded, *windows):
             start = nightly.index(f"\n  {job}:\n")
             body = nightly[start : nightly.index("\n\n", start + 1)]
-            step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n")
+            step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: consumer\n")
             self.assertLess(step, body.index("uses: ./.github/actions/godot"), job)
+            self.assertIn("cast-lfs", re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE).group(1), job)
+        # A pull request's impact-godot: exactly the shard that holds client_sit_checks takes one body, before Godot.
+        impact = ci[ci.index("\n  impact-godot:\n") : ci.index("\n  test:\n")]
+        shards = [s for s in re.findall(r'"(\d/\d)"', impact)
+                  if "client_sit_checks" in (ci_godot.tests_targets("Linux", s, True)[0] or [])]
+        self.assertEqual(re.findall(r"- if: matrix\.shard == '(\d/\d)'\n        uses: \./\.github/actions/cast-lfs\n"
+                                    r"        with:\n          role: body\n          bodies: nils-aaltonen\n", impact), shards)
+        self.assertLess(impact.index("actions/cast-lfs"), impact.index("actions/godot"))
         action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
         steps = action.split("\n    - ")[1:]
         def step(word: str) -> str:
@@ -802,7 +816,7 @@ class ExecutionTests(unittest.TestCase):
             self.assertEqual(len(found), 1, word)
             return found[0]
         self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/restore@"))
-        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/save@"))
+        self.assertIn("if: inputs.role == 'source'", step("actions/cache/save@"))
         upload, download = step("actions/upload-artifact@"), step("actions/download-artifact@")
         self.assertIn("if: inputs.role == 'source'", upload)
         self.assertIn("if: inputs.role == 'consumer'", download)

@@ -8,7 +8,8 @@
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
 //! printed: a parse error can end a script run with exit code 0. A check that needs a cast body prints `SKIP` in a
-//! checkout without the cast's LFS files; where [`CAST_FETCHED`] is set, that is a failure.
+//! checkout without the cast's LFS files. In CI that is a failure (#720): a passing test's output is not shown, so a
+//! check that measured nothing would read as green. One real body, `nils-aaltonen`, is enough for all of them.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_sit_checks -- --ignored --test-threads=1
@@ -24,9 +25,6 @@ use std::process::Command;
 const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared");
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
 const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
-
-/// Set by `.github/actions/cast-lfs` in every job that has checked the cast's files out.
-const CAST_FETCHED: &str = "MINEWORLD_CAST_FETCHED";
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
@@ -61,13 +59,15 @@ fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
-    if std::env::var_os(CAST_FETCHED).is_some() {
-        let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
-        assert!(
-            skipped.is_empty(),
-            "{script} skipped a case in a job that has the cast's files: {skipped:?}"
-        );
+    let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
+    for line in &skipped {
+        godot2d::echo(script, line);
     }
+    assert!(
+        skipped.is_empty() || std::env::var_os("CI").is_none(),
+        "{script} skipped a case, so this CI job measured less than it says; it needs \
+         `.github/actions/cast-lfs` before its Godot step: {skipped:?}"
+    );
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"

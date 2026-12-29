@@ -598,9 +598,27 @@ jobs:
   # Linux runs the Godot tests as three shards (ci_godot.py GODOT_WEIGHTS): as two, shard 1 and the probes
   # outran this job's 75 minutes (run 51718816424). Shard 1 carries the probes and the agent-observer pair;
   # `clients-linux-2` and `clients-linux-3` run the other two shards alone.
+  # The night's one Git LFS pull at most (#720): the cast's bodies from main's cache, or pulled (205 MB) and saved there,
+  # then handed to the clients jobs as the artifact `cast-lfs-objects`, as ci.yml's `seat3d-lfs` does. Each job had
+  # restored them for itself, and in nightly 52382937148 both Linux jobs missed and pulled all of them. Not a verdict
+  # job: when it fails, the jobs that need it leave no verdict, which is a red night.
+  cast-lfs:
+    name: cast-lfs
+    needs: gate
+    if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: source
+
   clients-linux:
     name: clients-linux
-    needs: gate
+    needs: [gate, cast-lfs]
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -610,11 +628,10 @@ jobs:
           persist-credentials: false
       # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
       # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
-      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
-      # about 205 MB of LFS on a miss, which it then saves.
+      # (nightly 49013483602). They come from the night's `cast-lfs` job.
       - uses: ./.github/actions/cast-lfs
         with:
-          role: warm
+          role: consumer
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -657,7 +674,7 @@ jobs:
 
   clients-linux-2:
     name: clients-linux-2
-    needs: gate
+    needs: [gate, cast-lfs]
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -668,7 +685,7 @@ jobs:
       # This shard holds the 3D sit tests, which measure the cast's bodies (as clients-linux; test_ci_execution.py).
       - uses: ./.github/actions/cast-lfs
         with:
-          role: warm
+          role: consumer
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
@@ -750,7 +767,7 @@ jobs:
   # this runner, and nightly 38919486641 was still in its Godot tests at 65 (the job was cancelled at 75).
   clients-mac:
     name: clients-mac
-    needs: gate
+    needs: [gate, cast-lfs]
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: macos-26
     timeout-minutes: 120
@@ -760,11 +777,10 @@ jobs:
           persist-credentials: false
       # The cast's bodies (Git LFS; #720): the 3D sit tests (client_3d_sit_player, client_sit_checks) measure them, and a
       # checkout without LFS leaves pointers, so every body is drawn as the town figure and the probe fails
-      # (nightly 49013483602). Operator ruling 2026-12-12, option 1: main's cache first (`role: warm`), up to
-      # about 205 MB of LFS on a miss, which it then saves.
+      # (nightly 49013483602). They come from the night's `cast-lfs` job.
       - uses: ./.github/actions/cast-lfs
         with:
-          role: warm
+          role: consumer
       # S36-P5: clients-probes ends with `uv run --locked python tools/character_pipeline/cast.py contact-scene`
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
@@ -843,7 +859,7 @@ jobs:
   # (nightlies 51393370616 and 51632827041).
   clients-windows:
     name: clients-windows
-    needs: gate
+    needs: [gate, cast-lfs]
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: windows-2025
     timeout-minutes: 100
@@ -865,6 +881,10 @@ jobs:
               exit 1
             fi
           done
+      # This shard holds client_sit_checks, which measures cast bodies (#720; as clients-linux-2; test_ci_execution.py).
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: consumer
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
@@ -1353,12 +1373,6 @@ jobs:
         with:
           layer: removability-${{ matrix.target }}-warm
           cache: removability-${{ matrix.target }}
-      # S34-f X-34f-2 (operator ruling 2026-12-06): main writes the cast's Git LFS objects' cache too, so a pull
-      # request's seat3d-lfs restores main's entry instead of downloading 205 MB; one leg of the matrix does it.
-      - if: matrix.target == '3d'
-        uses: ./.github/actions/cast-lfs
-        with:
-          role: warm
 
   # --------------------------------------------------------------------------------------- report
   # The night's verdict, its summary, and the one issue. The only job with a write permission (13c QC-1),

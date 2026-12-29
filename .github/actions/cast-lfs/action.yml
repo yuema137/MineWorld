@@ -9,9 +9,11 @@
 # `role: source` (ci.yml's `seat3d-lfs`, the one per run): restore `.git/lfs/objects` from the cache keyed on the
 #   cast's pointer files; on a miss pull and save; then hand the objects to the run's other jobs as the artifact
 #   `cast-lfs-objects` (one day). An artifact is not counted against the cache quota and lives as long as the run.
-# `role: warm` (the nightly's `cache-warm` on main): restore, or pull and save, so main's entry exists; no artifact.
-# `role: consumer` (the seat3d shards and seat3d-fps; needs `seat3d-lfs`): download that artifact and check the cast
-#   out from it, offline. A file it lacks is pulled and the summary says so; nothing runs on pointers.
+# `role: consumer` (the seat3d shards and seat3d-fps, which need `seat3d-lfs`; the nightly's clients jobs, which need its
+#   `cast-lfs`): download that artifact and check the cast out from it, offline. A file it lacks is pulled and the
+#   summary says so; nothing runs on pointers.
+# `role: body` (ci.yml's `impact-godot`, the shard with `client_sit_checks`; #720): check out `bodies` alone, from the
+#   cache; on a miss pull only those (about 9 MB for one), and save nothing.
 #
 # Either way the bytes downloaded from LFS go to the job summary, so the bandwidth is visible. The caller has checked
 # the repository out already (without LFS).
@@ -19,20 +21,25 @@ name: The cast's Git LFS objects
 description: Pull the cast's LFS objects once per run (cache, then LFS), hand them to the run's jobs, check them out.
 inputs:
   role:
-    description: "source | warm | consumer (see the header)."
+    description: "source | consumer | body (see the header)."
     required: false
     default: consumer
+  bodies:
+    description: "For `role: body`: the cast bodies to check out, comma-separated."
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
-    - name: The role is one of source, warm, consumer
+    - name: The role is one of source, consumer, body, and a body is named for the last alone
       shell: bash
       env:
         ROLE: ${{ inputs.role }}
+        BODIES: ${{ inputs.bodies }}
       run: |
-        case "$ROLE" in
-          source|warm|consumer) ;;
-          *) echo "::error::cast-lfs: unknown role '$ROLE'"; exit 1 ;;
+        case "$ROLE:$BODIES" in
+          source:|consumer:|body:?*) ;;
+          *) echo "::error::cast-lfs: role '$ROLE' with bodies '$BODIES'"; exit 1 ;;
         esac
 
     - id: lfs-cache
@@ -55,15 +62,13 @@ runs:
       env:
         HIT: ${{ inputs.role == 'consumer' && 'true' || steps.lfs-cache.outputs.cache-hit }}
         FROM: ${{ inputs.role == 'consumer' && 'artifact' || 'cache' }}
-      run: python3 scripts/ci_cast_lfs.py checkout --cache-hit "$HIT" --from "$FROM"
-
-    # The cast is here from now on, so a client check that skips a cast body has failed (client_sit_checks.rs)
-    - name: Tell the job's tests that the cast is here
-      shell: bash
-      run: echo "MINEWORLD_CAST_FETCHED=1" >> "$GITHUB_ENV"
+        BODIES: ${{ inputs.bodies }}
+      run: |
+        if [ "$RUNNER_OS" = "Windows" ]; then python=python; else python=python3; fi
+        "$python" scripts/ci_cast_lfs.py checkout --cache-hit "$HIT" --from "$FROM" --bodies "$BODIES"
 
     - name: Save the cast's LFS objects
-      if: inputs.role != 'consumer' && steps.lfs-cache.outputs.cache-hit != 'true'
+      if: inputs.role == 'source' && steps.lfs-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .git/lfs/objects

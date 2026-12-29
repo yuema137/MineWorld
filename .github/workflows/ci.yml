@@ -474,6 +474,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The shard with client_sit_checks measures one real cast body (#720; test_ci_execution.py holds the shard to it).
+      - if: matrix.shard == '3/3'
+        uses: ./.github/actions/cast-lfs
+        with:
+          role: body
+          bodies: nils-aaltonen
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
