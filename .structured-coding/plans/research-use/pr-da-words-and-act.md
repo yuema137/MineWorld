@@ -45,7 +45,7 @@ only words wait for a line to end (D4); lost replies are stated and counted, and
   > | answers that look meant, the stricter test | 121 of 162 | **150 of 162** |
   > | "at most about 127" | no script | withdrawn. It is the sum 98 + 29 gifts whose item was said; the same sum is now 98 + 49 = 147 |
   >
-  > So `give` is **not** noisy in persons at all. Buying, eating, drinking and picking up keep their figures (98 of 103): those offers name no person and are never moved. `dropped_halves.py` now reads the page.
+  > So `give` is **not** noisy in persons at all. Buying, eating, drinking and picking up keep their figures (98 of 103): those offers name no person and are never moved. `dropped_halves.py` now reads the page. **No act was carried out wrongly:** the program checks an answer against the list the model read. Only the count was wrong.
 - **F-DA-3. Saying is not doing.** 171 lines announced getting or eating food; 22 were followed by eating within the hour.
 - **F-DA-4. The reason is not kept.** On arrival the prompt says "I have arrived at …" and nothing about why. Of 88 arrivals of a
   famished person where food was for sale, 1 led to food and 74 to nothing or talk. Of 31 foods bought while famished, 1 was eaten within
