@@ -140,7 +140,7 @@ GODOT_TESTS = ["client_2d", "client_2d_interact", "client_2d_interact_stub", "cl
 # so in its plan (ci_impact.py) and runs it by hand. That every ignored test is in a job or on a list of reasons is
 # ci_ignored.py's check, run by this file's self-test.
 GODOT_NIGHTLY = ["client_2d_bodies", "client_2d_many", "client_2d_occupancy", "client_2d_station", "client_3d_market",
-                 "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter", "label_declutter_2d",
+                 "client_3d_occupancy", "client_3d_undrawn", "client_trade", "drawn_speed_3d", "label_declutter", "label_declutter_2d",
                  "layout_coverage"]
 # Godot test targets that a pull request's impact run gives their own job, never an `impact-godot` shard
 # (`tests --impact`), as a full run does: `client_far_field`'s 3D renders take about 63 min on lavapipe

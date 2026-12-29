@@ -20,6 +20,8 @@
 ## {"choose": {selector}, "input": "<text>"}  (PR 16e) a composed entry: the talk line it opens is
 ##                                     typed into and sent with Enter (16g1's line)
 ## {"walk_near": "<object or person id>"}     (PR 16e) walk the body until NEAR_M short of it
+## {"hold_into_doorway": {"tag": t, "seconds": s}}  (#857) hold W into the doorway to a place tagged t
+##                                     and sample every frame (`doorway_probe.gd`)
 ## {"open_object": "<object id>"}       (PR 16e) aim the reticle at the drawn object (it must meet it),
 ##                                     then press B: the slice has no menu of its own for an object,
 ##                                     so the next choice is made among your menu's entries about
@@ -174,7 +176,7 @@ func _print_identity(link: SliceLink) -> void:
 			for p in link.layout.passages.get(obs.place(), []):
 				var to := String(p.get("to", ""))
 				var drawn := ""
-				if link.layout.doors.has(to):
+				if link.layout.doors.get(to, -1) >= 0:
 					drawn = str(SliceDoors.rows[link.layout.doors[to]][2])
 				doors.append({"to": to, "text": link.door_text(to, drawn)})
 			print("DOOR_LABELS ", JSON.stringify({"place": obs.place(),
@@ -270,6 +272,9 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 		return await _open_object(String(step["open_object"]), link, menu)
 	if step.has("walk_near"):
 		return await _walk_near(String(step["walk_near"]), link)
+	if step.has("hold_into_doorway"):
+		var into: Dictionary = step["hold_into_doorway"]
+		return await DoorwayProbe.new().hold(link, player, _walk_to, String(into["tag"]), float(into["seconds"]))
 	if step.has("choose"):
 		if step.get("optional", false) and menu.is_open() \
 				and not menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):

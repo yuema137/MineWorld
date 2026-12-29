@@ -237,6 +237,8 @@ var jumps := 0
 ## once per press ([signal move_wished]); what it does is the seat's (it asks to stand), never a step here.
 var held := false
 signal move_wished
+## Whether a movement key asked for a stride in the last physics step (the link's doorway hold reads it).
+var wishes_to_move := false
 var _held_wish := false
 
 
@@ -262,6 +264,8 @@ func _physics_process(delta: float) -> void:
 		wish = (transform.basis * Vector3(ix, 0, iz))
 		if wish.length() > 1.0:
 			wish = wish.normalized()
+
+	wishes_to_move = wish != Vector3.ZERO
 
 	var base := world_speed * (JOG_SPEED / WALK_SPEED) if (driving and Input.is_action_pressed("jog")) else world_speed
 	var target_speed := minf(base * float(maxi(1, time_scale)), KEY_CEILING)
