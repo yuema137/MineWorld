@@ -476,9 +476,12 @@ func _key_walk(hold: float) -> void:
 			best = combo
 	print("EVIDENCE ", JSON.stringify({"keys": {"time_scale": app.walker.time_scale,
 		"drawn_speed": app.walker.drawn_speed(), "report_m": app.walker.report_m()}}))
+	var from: Vector2 = app.walker.body_plan
+	var pressed := _now()
 	for action in best:
 		Input.action_press(action)
 	await _seconds(hold)
+	print("EVIDENCE ", JSON.stringify({"keys_walked": {"m": from.distance_to(app.walker.body_plan), "s": _now() - pressed}}))
 	for action in best:
 		Input.action_release(action)
 	await _seconds(SETTLE_S)

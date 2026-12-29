@@ -218,3 +218,38 @@ async fn the_2d_walker_with_the_keys_submits_a_few_requests_a_second() {
         );
     }
 }
+
+/// #1050: held keys walk on at every speed people play at, under the server's own request budget. At the fastest
+/// the body may wait for an answer between two strides, so it need not reach the drawn speed; standing still after
+/// one stride is what this refuses.
+#[tokio::test]
+#[ignore = "operator machine with Godot 4.7; not in CI"]
+async fn held_keys_walk_on_at_every_time_scale() {
+    for scale in ["1", "4", "8", "10", "11", "12"] {
+        let (answers, _, lines) = run(
+            "visitor",
+            &["--drive=keys", "--hold=2"],
+            &["--time-scale", scale],
+        )
+        .await;
+        let speed = godot2d::evidence(&lines, "keys")[0]["drawn_speed"]
+            .as_f64()
+            .expect("a speed");
+        let walked = &godot2d::evidence(&lines, "keys_walked")[0];
+        let [m, s] = ["m", "s"].map(|key| walked[key].as_f64().expect("a number"));
+        let refused = answers
+            .iter()
+            .filter(|(_, answer)| answer["result"].get("accepted").is_none())
+            .count();
+        println!(
+            "MEASURED keys at {scale}x: {m:.2} m in {s:.2} s of {:.2} m at the drawn speed; {} answers, {refused} refused",
+            speed * s,
+            answers.len()
+        );
+        assert_eq!(refused, 0, "{scale}x: {answers:?}");
+        assert!(
+            m >= 0.5 * speed * s,
+            "{scale}x: {m:.2} m in {s:.2} s at {speed:.2} m/s"
+        );
+    }
+}

@@ -14,7 +14,7 @@ extends Node
 ##
 ## The keys are embodied input, not a walk: the body moves continuously at the player's own speed × the
 ## time scale (`pr-research-parity.md` Q-RP-2 A) and reports a `move` every report distance — 0.5 m, or
-## an eighth of a second of travel when that is longer, at most STRIDE_M (`PROTOCOL.md` §6.2) — or
+## an eighth of a second of travel when that is longer, at most REPORT_MOST_M (`PROTOCOL.md` §6.2) — or
 ## REPORT_TURN_DEG, never running more than a stride ahead of the last accepted position. A `move` of the
 ## player's own ends any walk on the server, so the keys end the followed walk here too. On key release the
 ## body reports once. A doorway crossing the world refuses is not asked for again at every answer: held keys
@@ -33,6 +33,8 @@ signal reconciled(place: String, plan: Vector2)
 ## The longest stride the keys run ahead of the last accepted position, in metres: under the server's
 ## MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2).
 const STRIDE_M := 1.9
+## The longest travel between two reports: short of STRIDE_M, so that a held key can walk on while one is answered.
+const REPORT_MOST_M := 1.7
 ## The world's walking speed when nothing discloses the player's own, metres per world second (movement's
 ## default, Weidmann 1993; `ARC-391`). Never a rule here: what the world walks is the world's.
 const DEFAULT_SPEED := 1.34
@@ -378,9 +380,9 @@ func drawn_speed() -> float:
 
 
 ## With the keys, the travel after which a `move` is reported: REPORT_M, or an eighth of a second of
-## drawn travel when that is longer, never more than STRIDE_M (`PROTOCOL.md` §6.2).
+## drawn travel when that is longer, never more than REPORT_MOST_M (`PROTOCOL.md` §6.2).
 func report_m() -> float:
-	return minf(STRIDE_M, maxf(REPORT_M, drawn_speed() / REPORTS_PER_S))
+	return minf(REPORT_MOST_M, maxf(REPORT_M, drawn_speed() / REPORTS_PER_S))
 
 
 func _send(step: Dictionary, token: String) -> void:
@@ -409,7 +411,9 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 	var direction: Vector2 = projection.screen_dir_to_plan(screen_dir)
 	facing = direction
 	_asked_facing = direction
-	var next := body_plan + direction * drawn_speed() * dt
+	# A step that would lead more than a stride ahead of the last accepted position ends there. At a fast time scale
+	# one step is a good part of a stride: dropping it left the body short of the next report for good (#1050).
+	var next := accepted_plan + (body_plan + direction * drawn_speed() * dt - accepted_plan).limit_length(STRIDE_M)
 	if not _doors_armed and body_plan.distance_to(_crossed_at) > DOOR_REARM_M:
 		_doors_armed = true
 	_refused.moved(body_plan)
@@ -422,7 +426,7 @@ func _walk_keys(screen_dir: Vector2, dt: float) -> void:
 			else:
 				_ask_crossing(door)
 			return
-	if not _holds_at_a_door(next, direction) and next.distance_to(accepted_plan) <= STRIDE_M:
+	if not _holds_at_a_door(next, direction):
 		body_plan = next
 		_goal = next
 	if _token == "":
