@@ -879,6 +879,7 @@ func _on_resolved(token: String, action_id: String, result: Variant) -> void:
 	# observation shows where the world holds the body, and the correction rule
 	# draws it there (`PROTOCOL.md` sec.6.2, ARC-50).
 	correction.answered(token, action_id)
+	player_seat.answered(token, kind == "accepted")
 	if kind == "accepted" and what == MOVE_ACTION:
 		return  # the steady stream of position reports; not worth a toast
 	var log_detail := "%s %s -> %s %s" % [what, token, kind, JSON.stringify(result)]
@@ -912,6 +913,7 @@ func _on_refused(code: String, token: String, _detail: String) -> void:
 	answers.append({ "token": token, "action": req.get("action", _tokens.get(token, "?")),
 		"result": "refused", "code": code })
 	correction.answered(token, "")
+	player_seat.answered(token, false)
 	if req.has("about"):
 		_say("refused (%s): %s" % [req["action"], code], "ui.result.refused",
 			{"action": _asked(req, false), "code": code}, true, "token %s" % token)
@@ -960,6 +962,7 @@ func _asked(req: Dictionary, done: bool) -> Variant:
 ## The connection dropped: every offer sent and not yet answered is said to be unknown, never resent
 ## (D-16d-7). A talk's words are dropped with it.
 func _forget_pending() -> void:
+	player_seat.connection_lost()
 	for req in intents.drop_pending():
 		if req.has("about"):
 			_say("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],

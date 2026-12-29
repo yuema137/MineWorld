@@ -222,7 +222,7 @@ fn the_heads_lag_goes_by_the_games_time() {
 }
 
 /// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
-/// point in the moment it is let go.
+/// point in the moment it is let go. A `stand` that is refused or lost is asked again at the next press (#1071).
 #[test]
 #[ignore = "starts Godot"]
 fn the_players_way_to_a_seat_and_back() {
