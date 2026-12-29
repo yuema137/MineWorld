@@ -888,6 +888,7 @@ func _on_resolved(token: String, action_id: String, result: Variant) -> void:
 	var what: String = req.get("action", _tokens.get(token, "?"))
 	answers.append({ "token": token, "action": what, "action_id": action_id, "result": kind,
 		"detail": result, "sent": last_sent_local.duplicate() })
+	player_seat.answered(token, kind == "accepted")
 	# A move answered other than accepted is not argued or retried: the next
 	# observation shows where the world holds the body, and the correction rule
 	# draws it there (`PROTOCOL.md` sec.6.2, ARC-50).
@@ -924,6 +925,7 @@ func _on_refused(code: String, token: String, _detail: String) -> void:
 	var req := intents.take(token)
 	answers.append({ "token": token, "action": req.get("action", _tokens.get(token, "?")),
 		"result": "refused", "code": code })
+	player_seat.answered(token, false)
 	correction.answered(token, "")
 	if req.has("about"):
 		_say("refused (%s): %s" % [req["action"], code], "ui.result.refused",
@@ -977,6 +979,7 @@ func _forget_pending() -> void:
 		if req.has("about"):
 			_say("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
 				"ui.result.unknown", {"action": _asked(req, false)}, true)
+	player_seat.connection_lost()
 
 
 ## The position the body reports with an interaction: where it stands now, in the place it is drawn
