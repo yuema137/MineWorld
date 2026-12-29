@@ -47,6 +47,10 @@ fn a_stale_line_no_printed_line_clearly_stands_for_is_left_for_a_person() {
         let refused = recorded(&format!("...\n{stale}\n...\n"), RUN).expect_err(stale);
         assert!(refused.contains(stale), "{refused}");
     }
+    // Only the opening of the pattern is printed: another kind of fact, though no line is nearer.
+    let pattern = "{\"id\":\"[..]\",\"type\":\"tie\",[..]\"from\":\"close\"[..]\"to\":\"friend\"}";
+    let fact = "{\"id\":\"3\",\"type\":\"day-began\"}\nend\n";
+    assert!(recorded(&format!("...\n{pattern}\n...\n"), fact).is_err());
     let printed = "day 1 07:30 woke\nday 1 08:10 woke\nday 1 09:00 left\n";
     assert!(recorded("...\nday 1 07:15 woke\n...\n", printed).is_err());
     assert_eq!(
