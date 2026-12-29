@@ -1,11 +1,15 @@
-//! How this pack words a thing passing from one holder to another, for one observer (`docs/DECISIONS.md` `ARC-396`).
-//! Who gave, took, put down or picked up, and what: never why, which the deciding pack's own fact says.
+//! How this pack words a thing passing from one holder to another or being used up, for one observer
+//! (`docs/DECISIONS.md` `ARC-396`). Who gave, took, put down, picked up or finished, and what: never why, which the
+//! deciding pack's own fact says.
 //!
 //! ```text
 //! items-transferred   I handed {0} to {1}.  /  {0} handed me {1}.  /  {0} handed {1} to {2}.
 //!                     I put {0} down at {1}.  /  {0} put {1} down at {2}.
 //!                     I picked {0} up at {1}.  /  {0} picked {1} up at {2}.
 //!                     an organization is left out: I was handed {0}.  /  I handed over {0}.
+//! items-consumed      I finished {0}.  /  {0} finished {1}.
+//! portion-used        I had a portion of {0}; 2 of 3 are left.  /  {0} had a portion of {1}; …
+//!                     the last one: I finished {0}.  /  {0} finished {1}.
 //! ```
 //!
 //! An organization has no name a person can learn yet (FR-3), so what a shop sold somebody reads "I was handed Bread."
@@ -17,7 +21,7 @@ use mineworld_contracts::{
 use mineworld_kernel::WorldRead;
 use mineworld_sdk::wording::words;
 
-use crate::event::ItemsTransferred;
+use crate::event::{ItemsConsumed, ItemsTransferred, PortionUsed};
 
 fn moved(record: &EventRecord) -> Option<ItemsTransferred> {
     serde_json::from_slice(record.payload_for::<ItemsTransferred>().ok()?).ok()
@@ -46,16 +50,70 @@ impl Holder {
     }
 }
 
-/// This pack's wording of `fact` for `observer`, or `None` for a kind it does not word yet (FR-2).
+/// This pack's wording of `fact` for `observer`, or `None` for a kind it does not word.
 pub(crate) fn fact(
     fact: &EventEnvelope,
     observer: EntityId,
     world: &WorldRead<'_>,
 ) -> Option<Wording> {
-    if fact.event_type().as_str() != "items-transferred" {
-        return None;
+    match fact.event_type().as_str() {
+        "items-transferred" => passed(&moved(fact.payload())?, observer, world),
+        "items-consumed" => {
+            let used: ItemsConsumed = crate::codec::event_payload(fact.payload()).ok()?;
+            finished(used.holder(), used.item(), used.count(), observer, world)
+        }
+        "portion-used" => {
+            let used: PortionUsed = crate::codec::event_payload(fact.payload()).ok()?;
+            portion(&used, observer, world)
+        }
+        _ => None,
     }
-    let moved = moved(fact.payload())?;
+}
+
+/// The last of a thing is gone. Whether it was eaten, drunk or burnt is not this pack's to know.
+fn finished(
+    holder: EntityId,
+    item: mineworld_contracts::ItemId,
+    count: u32,
+    observer: EntityId,
+    world: &WorldRead<'_>,
+) -> Option<Wording> {
+    let kind = WordingRef::Kind(item.entity_id().raw().to_string());
+    let many = if count == 1 {
+        String::new()
+    } else {
+        format!("{count} × ")
+    };
+    match Holder::of(world, holder, observer) {
+        Holder::Me => words(format!("I finished {many}{{0}}."), vec![kind]),
+        Holder::Person(who) => words(format!("{{0}} finished {many}{{1}}."), vec![who, kind]),
+        Holder::Place(_) | Holder::Unnamed => {
+            words(format!("{many}{{0}} was used up."), vec![kind])
+        }
+    }
+}
+
+fn portion(used: &PortionUsed, observer: EntityId, world: &WorldRead<'_>) -> Option<Wording> {
+    let (left, of) = (used.left(), used.of().get());
+    if left == 0 {
+        return finished(used.holder(), used.item(), 1, observer, world);
+    }
+    let kind = WordingRef::Kind(used.item().entity_id().raw().to_string());
+    let are = if left == 1 { "is" } else { "are" };
+    let rest = format!("{left} of {of} {are} left");
+    match Holder::of(world, used.holder(), observer) {
+        Holder::Me => words(format!("I had a portion of {{0}}; {rest}."), vec![kind]),
+        Holder::Person(who) => words(
+            format!("{{0}} had a portion of {{1}}; {rest}."),
+            vec![who, kind],
+        ),
+        Holder::Place(_) | Holder::Unnamed => {
+            words(format!("A portion of {{0}} was used; {rest}."), vec![kind])
+        }
+    }
+}
+
+fn passed(moved: &ItemsTransferred, observer: EntityId, world: &WorldRead<'_>) -> Option<Wording> {
     let kind = WordingRef::Kind(moved.item().entity_id().raw().to_string());
     // `{n}` as the thing it is, with how many where it is not one.
     let thing = |n: usize| match moved.count() {
@@ -100,7 +158,8 @@ pub(crate) fn fact(
     }
 }
 
-/// Ada hands Ben one loaf, puts one down and picks one up, for the installed set's wording gate (I-FR-6).
+/// Ada hands Ben one loaf, puts one down, picks one up, finishes one and has a portion of one, for the installed set's
+/// wording gate (I-FR-6).
 pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
     let sample = |holders: fn([EntityId; 5]) -> (EntityId, EntityId)| {
         let (world, town) = town();
@@ -118,7 +177,34 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
         sample(|[ada, ben, ..]| (ada, ben)),
         sample(|[ada, _, kitchen, ..]| (ada, kitchen)),
         sample(|[ada, _, kitchen, ..]| (kitchen, ada)),
+        used::<ItemsConsumed>(&serde_json::json!({"count": 1})),
+        used::<PortionUsed>(&serde_json::json!({"of": 3, "left": 2})),
     ]
+}
+
+/// Ada used some bread: `rest` is what the fact says beside who and what.
+fn used<E: mineworld_contracts::Event>(
+    rest: &serde_json::Value,
+) -> mineworld_sdk::wording::WordingSample {
+    use mineworld_contracts::{Visibility, WorldTime};
+
+    let (world, [ada, ben, _, _, bread]) = town();
+    let mut payload = rest.clone();
+    payload["holder"] = ada.raw().to_string().into();
+    payload["item"] = serde_json::json!({"entity": bread.raw().to_string(), "entity_type": "item"});
+    mineworld_sdk::wording::WordingSample {
+        world,
+        fact: mineworld_sdk::wording::sample_fact::<E>(
+            serde_json::to_vec(&payload).expect("JSON"),
+            WorldTime::from_seconds(12 * 3_600),
+            Visibility::Participants,
+            vec![ada],
+            vec![ada],
+        ),
+        actor: ada,
+        other: ben,
+        perspectives_differ: true,
+    }
 }
 
 /// Ada, Ben, a kitchen, a shop's operator and bread, in a world with no state.
@@ -188,5 +274,35 @@ mod tests {
         }
         assert_eq!(words(ada, ben, 3, ada), "I handed 3 × {0} to {1}.");
         assert_eq!(words(ada, ben, 3, ben), "{0} handed me 3 × {1}.");
+    }
+
+    /// What was used up, and how much of an opened one is left; the last portion finishes it.
+    #[test]
+    fn what_was_used_up_and_what_is_left() {
+        let text = |sample: mineworld_sdk::wording::WordingSample, observer: EntityId| {
+            let read = sample.world.read();
+            let wording = fact(&sample.fact, observer, &read).expect("worded");
+            wording.text().to_owned()
+        };
+        let ada = town().1[0];
+        let ben = town().1[1];
+        let eaten = |count: u32| used::<ItemsConsumed>(&serde_json::json!({"count": count}));
+        let opened = |left: u32| used::<PortionUsed>(&serde_json::json!({"of": 3, "left": left}));
+        assert_eq!(text(eaten(1), ada), "I finished {0}.");
+        assert_eq!(text(eaten(2), ada), "I finished 2 × {0}.");
+        assert_eq!(text(eaten(1), ben), "{0} finished {1}.");
+        assert_eq!(
+            text(opened(2), ada),
+            "I had a portion of {0}; 2 of 3 are left."
+        );
+        assert_eq!(
+            text(opened(1), ada),
+            "I had a portion of {0}; 1 of 3 is left."
+        );
+        assert_eq!(text(opened(0), ada), "I finished {0}.");
+        assert_eq!(
+            text(opened(2), ben),
+            "{0} had a portion of {1}; 2 of 3 are left."
+        );
     }
 }

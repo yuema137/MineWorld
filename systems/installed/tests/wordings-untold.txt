@@ -1,0 +1,27 @@
+# The person-perceivable kinds of fact whose owner has nothing to tell of them (ARC-396, amendment of 2026-12-29).
+# pack<TAB>kind<TAB>why it is no moment of anybody's day. Such a fact is held and citable; without words it is a line of a
+# person's memory only where somebody's own act stated it.
+appearance	appeared	how somebody looks; read off the person
+attributes	traits-stated	how somebody is, from the start
+bodies	body-formed	the building of the world
+bodies	gave-way	a step aside for somebody passing
+bodies	object-placed	where a thing lies when it is made
+bodies	place-shaped	the building of the world
+calendar	day-began	midnight; the date is read as it is
+calendar	daylight-changed	every day's light; read as it is
+consumption	meal-ended	what was eaten is told when it is eaten (inventory)
+economy	postage-paid	the payment beside it says it
+economy	postage-refused	the letter that was not sent says it (messages)
+economy	prices-adjusted	a price is read at the shop as it is
+economy	prices-restored	a price is read at the shop as it is
+item	item-kind-declared	the building of the world
+movement	passage-opened	the building of the world
+needs	needs-assigned	how somebody is, from the start
+needs	overcome-by-sleep	the falling asleep says it (sleep)
+persona	persona-authored	how somebody is, from the start
+posture	place-sit-points	the building of the world
+posture	stood-up	getting up from a seat
+presence	stopped-short	a step cut short by somebody in the way
+relationships	acquaintance-forgotten	nobody notices whom they forget
+schedule	agenda-changed	what my day holds now; read as it is
+schedule	routine-assigned	what my days hold, from the start

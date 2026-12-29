@@ -68,12 +68,32 @@ governance provision-repealed actor	The provision lateness-fines is no longer in
 governance provision-repealed other	The provision lateness-fines is no longer in force from {0}, repealed by ballot 1. [rule lateness-fines]
 governance voted actor	I voted yes on ballot 1.
 governance voted other	{0} voted on ballot 1.
+happenings happening-announced actor	Saturday market was announced at {0}, from {1} until {2}.
+happenings happening-announced other	Saturday market was announced at {0}, from {1} until {2}.
+happenings happening-began actor	Market day began at {0}.
+happenings happening-began other	Market day began at {0}.
+happenings happening-ended actor	Market day ended at {0}.
+happenings happening-ended other	Market day ended at {0}.
+inventory items-consumed actor	I finished {0}.
+inventory items-consumed other	{0} finished {1}.
 inventory items-transferred actor	I handed {0} to {1}.
 inventory items-transferred actor	I picked {0} up at {1}.
 inventory items-transferred actor	I put {0} down at {1}.
 inventory items-transferred other	{0} handed me {1}.
 inventory items-transferred other	{0} picked {1} up at {2}.
 inventory items-transferred other	{0} put {1} down at {2}.
+inventory portion-used actor	I had a portion of {0}; 2 of 3 are left.
+inventory portion-used other	{0} had a portion of {1}; 2 of 3 are left.
+messages message-not-sent actor	My letter was not sent: I could not pay the postage.
+messages message-not-sent other	{0}'s letter was not sent: they could not pay the postage.
+messages message-undeliverable actor	My letter to {0} could not be delivered: their mailbox was full.
+messages message-undeliverable actor	My letter to {0} could not be delivered: they had died.
+messages message-undeliverable actor	My letter to {0} could not be delivered: they had left.
+messages message-undeliverable actor	My letter to {0} could not be delivered: they have no home here.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: their mailbox was full.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: they had died.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: they had left.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: they have no home here.
 notices notice-published actor	I posted on staff.rules until {0}: «The market opens late tomorrow.»
 notices notice-published other	{0} posted on staff.rules until {1}: «The market opens late tomorrow.»
 notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late or missed costs {0} for each started minute.
@@ -88,3 +108,27 @@ relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
+sleep alarm-set actor	I set an alarm for {0}.
+sleep alarm-set other	{0} set an alarm for {1}.
+sleep fell-asleep actor	I could not stay awake and fell asleep at {0}.
+sleep fell-asleep actor	I fell asleep at {0}.
+sleep fell-asleep other	{0} could not stay awake and fell asleep at {1}.
+sleep fell-asleep other	{0} fell asleep at {1}.
+sleep woke actor	I got up after {0} of sleep.
+sleep woke actor	I woke after {0} of sleep.
+sleep woke actor	I woke after {0} of sleep.
+sleep woke actor	Somebody spoke to me and I woke after {0} of sleep.
+sleep woke other	{0} woke up.
+sleep woke other	{0} woke up.
+sleep woke other	{0} woke up.
+sleep woke other	{0} woke up.
+weather weather-changed actor	It was drizzling.
+weather weather-changed actor	It was foggy.
+weather weather-changed actor	It was raining hard.
+weather weather-changed actor	It was raining.
+weather weather-changed actor	There was a thunderstorm.
+weather weather-changed other	It was drizzling.
+weather weather-changed other	It was foggy.
+weather weather-changed other	It was raining hard.
+weather weather-changed other	It was raining.
+weather weather-changed other	There was a thunderstorm.

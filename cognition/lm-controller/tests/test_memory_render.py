@@ -227,6 +227,33 @@ def test_how_the_world_stood_when_it_began_is_no_line_of_my_day() -> None:
     assert any("Dev R" in line and "Morning." in line for line in shown), "the name is still taught"
 
 
+def test_what_nobody_did_and_no_pack_words_is_no_line_of_my_day() -> None:
+    # In play, a fact without words is a moment only where somebody's act stated it. What a process or another fact
+    # stated is a line once its pack words it: a step aside is not, the rain is.
+    def made(event: int, kind: str, cause: JsonValue, text: str | None = None) -> PerceivedEvent:
+        base = fact(event, 100, kind, None, subjects=[BOB], participants=[BOB, ALICE], place=CAFE)
+        wire = base.model_dump(mode="json") | {"caused_by": cause}
+        if text is not None:
+            wire["wording"] = {"text": text, "refs": []}
+        return PerceivedEvent.model_validate(wire)
+
+    facts = [
+        made(10, "stepped-aside", {"event": "9"}),
+        made(11, "light-changed", {"process": "3"}),
+        made(12, "weather-turned", {"process": "3"}, "It was raining."),
+        made(13, "danced", {"action": "7"}),
+    ]
+    with seat_view() as store:
+        ingest(store, facts, EventId("13"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        rows = _rows(store.dump(), "l0")
+    held = {str(row["event_id"]): (row["salience"], row["importance"]) for row in rows}
+    assert held["10"] == held["11"] == ("ambient", 50), "held and citable"
+    assert held["12"] == held["13"] == ("notable", 500)
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert len(shown) == 2 and "danced at" in shown[0] and "It was raining." in shown[1], shown
+
+
 def test_an_event_type_no_code_knows_is_remembered_generically() -> None:
     # AP4-4 (c), I-9: a `fished` fact from a pack this code has never seen is ingested, rendered,
     # covered by an episode and citable; no exception and no fallback warning. Its mutation raises on
