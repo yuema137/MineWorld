@@ -772,8 +772,38 @@ msgstr "处罚{target}"
 msgid "action.vote"
 msgstr "投票"
 
+msgid "action.vote.yes"
+msgstr "投赞成票"
+
+msgid "action.vote.no"
+msgstr "投反对票"
+
+msgid "action.vote.yes.enact"
+msgstr "投赞成票：“{rule}”应当生效"
+
+msgid "action.vote.no.enact"
+msgstr "投反对票：“{rule}”不应生效"
+
+msgid "action.vote.yes.repeal"
+msgstr "投赞成票：“{rule}”应当废除"
+
+msgid "action.vote.no.repeal"
+msgstr "投反对票：“{rule}”应当保留"
+
+msgid "action.vote.done"
+msgstr "你投了票"
+
 msgid "action.propose"
 msgstr "提议表决"
+
+msgid "action.propose.enact"
+msgstr "提议表决：“{rule}”应当生效"
+
+msgid "action.propose.repeal"
+msgstr "提议表决：“{rule}”应当废除"
+
+msgid "action.propose.done"
+msgstr "你提议了表决"
 
 msgid "action.pick-up"
 msgstr "捡起{item}"

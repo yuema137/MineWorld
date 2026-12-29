@@ -14,7 +14,7 @@
 ## {"open": "self"}                    press B; the menu must be yours
 ## {"open": "<entity id>"}             aim at the person's head (stepping aside if someone is in the
 ##                                     way), press Tab; the menu must be theirs
-## {"choose": {selector}}              action_type, about, target -- or {"walk": true}: walk the body
+## {"choose": {selector}}              action_type, about, target, payload (the fields it must hold) -- or {"walk": true}: walk the body
 ##                                     straight toward the menu's person until 1.2 m short (13b's
 ##                                     APPROACH_M, a destination, not a range; D-16d-11)
 ## {"choose": {selector}, "input": "<text>"}  (PR 16e) a composed entry: the talk line it opens is
@@ -640,7 +640,10 @@ static func _matches(entry: Dictionary, selector: Dictionary) -> bool:
 		return false
 	if selector.has("target") and entry["target"] != selector["target"]:
 		return false
-	return true
+	# Offers of one type may differ in their payload alone, as the choices of a ballot do.
+	var wanted: Dictionary = selector.get("payload", {})
+	return wanted.is_empty() or (entry["affordance"].get("payload") as Dictionary).merged(wanted, true) \
+		== entry["affordance"].get("payload")
 
 
 ## Walks the body straight toward `who` until APPROACH_M short, on the real controller; the server

@@ -399,6 +399,17 @@ fn enter_does_only_an_act_the_player_went_to() {
     }
 }
 
+/// The entries about a ballot say what is chosen, in both languages (`clients/shared/checks/ballot_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_ballots_choices_can_be_told_apart() {
+    run(
+        SHARED,
+        "res://checks/ballot_words_check.gd",
+        "ballot_words_check: PASS",
+    );
+}
+
 /// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what
 /// was typed is kept (`clients/shared/checks/typed_line_check.gd`).
 #[test]
