@@ -232,7 +232,7 @@ func _draw_field(obs: MineWorldObservation) -> void:
 	_field.text_submitted.connect(submit_price)
 	_column.add_child(_field)
 	_column.add_child(_button(MineWorldText.text("trade.cancel"), func() -> void: cancel_input()))
-	_field.grab_focus.call_deferred()
+	MineWorldLateFocus.give(_field)
 
 
 ## Beside the menu's boxes.
