@@ -298,7 +298,8 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
     );
 }
 
-/// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door
+/// #1030: a person who is no longer perceived is no longer drawn, also in a world where a place has no drawn door;
+/// one who turns round in a doorway is drawn once (#1078)
 /// (`clients/3d-spike/scripts/checks/leave_view_check.gd`).
 #[test]
 #[ignore = "starts Godot"]
@@ -308,6 +309,20 @@ fn a_person_who_leaves_the_view_is_gone_in_every_world() {
         THREE_D,
         "res://scripts/checks/leave_view_check.gd",
         "leave_view_check: PASS",
+    );
+}
+
+/// #1080: a person who leaves the view while sitting down, seated or getting up comes back as somebody who walks, with
+/// a drawn door near or none, and is drawn once at any moment (#1078)
+/// (`clients/3d-spike/scripts/checks/leave_seat_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/leave_seat_check.gd",
+        "leave_seat_check: PASS",
     );
 }
 
