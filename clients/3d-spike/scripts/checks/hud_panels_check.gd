@@ -206,11 +206,31 @@ func _scrolling() -> void:
 		await _reached("a long inspect panel", inspect._scroll)
 		await _wheels("a long inspect panel", inspect)
 		await _still(what, boxes)
+		await _long_shop(about, menu, shop, boxes)
 		for panel: Node in [inspect, board, shop, menu]:
 			panel.free()
 	link.client.free()
 	link.free()
 	_hud.free()
+
+
+## A shop with 40 kinds of goods beside a short menu: every row can be reached, also when it is drawn anew.
+func _long_shop(about: String, menu: SliceOfferMenu, shop: SliceTradePanel, boxes: Array) -> void:
+	var what := "a shop with 40 rows, menu of %s" % menu.link.shown_text(about)
+	_fill(menu, shop, about, 4)
+	for i in 36:
+		shop.rows.append(shop.rows[i % 4].duplicate())
+	shop.rows[39]["text"] = LONG
+	shop._draw(menu.link.client.latest)
+	await _judge(what, boxes + [shop._box])
+	await _reached(what, shop._scroll)
+	shop._scroll.scroll_vertical = 200
+	await process_frame
+	shop._draw(menu.link.client.latest)
+	for i in 4:
+		await process_frame
+	if shop._scroll.scroll_vertical != 200:
+		_fail("%s: drawn anew, the list moves from 200 to %d" % [what, shop._scroll.scroll_vertical])
 
 
 func _reached(what: String, scroll: MineWorldFittedScroll) -> void:
