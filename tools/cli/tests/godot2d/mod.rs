@@ -53,6 +53,37 @@ pub fn echo(tag: &str, line: &str) {
     let _ = writeln!(std::io::stderr().lock(), "[{tag}] {line}");
 }
 
+/// Judges the `SKIP` lines of a check's output `out`: a case the check could not measure. A passing test's output is
+/// not shown, so in CI a skip fails the test, or a check that measured nothing would read as green (#720); elsewhere it
+/// is printed, with the command that fetches the cast's bodies. Every test that runs a check which prints `SKIP` calls
+/// this (`scripts/test_ci_execution.py`).
+pub fn no_skip(script: &str, out: &str) {
+    judge_skips(script, out, std::env::var_os("CI").is_some());
+}
+
+/// [`no_skip`], told whether this is CI.
+pub fn judge_skips(script: &str, out: &str, ci: bool) {
+    let skipped: Vec<&str> = out
+        .lines()
+        .filter(|l| l.trim_start().starts_with("SKIP"))
+        .collect();
+    if skipped.is_empty() {
+        return;
+    }
+    for line in &skipped {
+        echo(script, line);
+    }
+    echo(
+        script,
+        "for the cast's bodies: git lfs pull --include \"clients/3d-spike/assets/characters/cast/**\"",
+    );
+    assert!(
+        !ci,
+        "{script} skipped a case, so this CI job measured less than it says; it needs \
+         `.github/actions/cast-lfs` before its Godot step: {skipped:?}"
+    );
+}
+
 /// The flags every harness launch of the 3D slice passes (ARC-291): trilinear filtering instead of
 /// anisotropic (the hosted macOS GPU cannot bind the anisotropic repeat samplers), and the low render
 /// cost (half render scale, GI none, no shadows, SSAO or glow) a software rasteriser can draw in time.

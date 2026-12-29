@@ -399,7 +399,8 @@ Everybody else's walk is drawn the same way, from their disclosed `walking`. At 
 16 m/s on screen: the honest picture of a fast-forwarded world, not a defect. The walk is over when the
 record is gone (arrived, stalled, no route, replaced or stopped). A `move` of your own — WASD — ends
 it. Keys move the body at `own speed × time_scale` and report a `move` every `max(0.5 m, an eighth of a
-second of travel)`, at most 1.9 m apart (`PROTOCOL.md` §6.2). Draw the record if you like (a route line,
+second of travel)`, at most 1.9 m and at least a tenth of a second apart (`PROTOCOL.md` §6.2; this module has it as
+`MineWorldKeyReports`, with the fastest speed whose strides can be reported so). Draw the record if you like (a route line,
 a heading); never compute one.
 
 ## 5. The shape of a client, as this module expects it

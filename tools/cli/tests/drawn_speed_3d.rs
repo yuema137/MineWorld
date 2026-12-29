@@ -87,19 +87,31 @@ fn long_street(name: &str, ben_in_the_way: bool) -> (headless::Scratch, String) 
 }
 
 /// #1050: at x12 a report could lie more than the server's stride from the one before it, and the body was put back
-/// two metres; and keys held against a person reported more often than the server's request budget allows.
+/// two metres; and keys held against a person, or with the run key, reported more often than the server's request budget
+/// allows.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test drawn_speed_3d -- --ignored"]
 async fn the_keys_reports_are_let_on_in_a_fast_world() {
-    for (name, scale, ben_in_the_way) in [
-        ("3d-long-street", "12", false),
-        ("3d-long-street-ben", "12", true),
-        ("3d-long-street-ben-8", "8", true),
+    for (name, scale, ben_in_the_way, jog) in [
+        ("3d-long-street", "12", false, false),
+        ("3d-long-street-ben", "12", true, false),
+        ("3d-long-street-ben-8", "8", true, false),
+        ("3d-long-street-jog", "8", false, true),
+        ("3d-long-street-ben-jog", "8", true, true),
     ] {
         let (_scratch, town) = long_street(name, ben_in_the_way);
-        let world = World::start(&["server", &town, "--time-scale", scale], None).await;
+        // the sustained rate of the default budget, with half its burst: too many a second is refused within seconds
+        let hosting = [
+            "server",
+            &town,
+            "--time-scale",
+            scale,
+            "--request-budget",
+            "10/10",
+        ];
+        let world = World::start(&hosting, None).await;
         let address = world.address;
-        let steps = json!([{ "walk_near": godot2d::worlds::ids(&town)["gus"] }]);
+        let steps = json!([{ "walk_near": godot2d::worlds::ids(&town)["gus"], "jog": jog }]);
         let (status, lines) = tokio::task::spawn_blocking(move || {
             let far = concat!(
                 "--slice-far-field-file=",

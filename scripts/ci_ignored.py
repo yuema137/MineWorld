@@ -62,8 +62,6 @@ NOT_RUN: dict[str, str] = {
     "mineworld-weather/moves_nobody::weather_moves_nobody": BY_HAND_SAVES,
     "mineworld-weather/moves_nobody::the_record_moves_nobody_but_process_ids": BY_HAND_SAVES,
     "save_retention::verify_from_retained_anchors_of_a_real_save": BY_HAND_SAVES,
-    "request_rate_2d::held_keys_walk_on_at_every_time_scale":
-        "needs Godot, about two minutes: how far held keys walk at x1 to x12 (#1050)",
     "request_rate_2d::the_2d_walker_submits_a_few_requests_a_second":
         "a wall-clock rate measured on an operator's machine; its trace is replayed by a test in `core`",
     "request_rate_2d::the_2d_walker_with_the_keys_submits_a_few_requests_a_second":
@@ -413,7 +411,13 @@ def elsewhere_cases(godot_targets: set[str]) -> list[tuple[str, bool]]:
 
     unused = without("pytest", worldgen) | {"no-workflow-names-this": [["uv", "run", "pytest", worldgen]]}
     renamed = ELSEWHERE | {"guide::cold_start": ".github/workflows/renamed.yml"}
+    # ci_layer.py holds `cold_start` only inside `ci_cold_start.py`; here a used layer runs it, so only the name is wrong.
+    inside, runner = "scripts/ci_layer.py", ["python3", "scripts/ci_layer.py", "self"]
+    held = {**ci_layer.LAYERS, "fast": [*ci_layer.LAYERS["fast"], runner]}
     return [
+        ("a listed file that a job runs and that holds the test's name only inside another name is an error",
+         "cold_start" in (ROOT / inside).read_text(encoding="utf-8") and
+         only("guide::cold_start", "it does not name the test", held, ELSEWHERE | {"guide::cold_start": f"{inside} self"})),
         ("a listed test whose subcommand no layer runs is an error, though another one of the file runs",
          any(replay in command and "restarts" in command for commands in without(replay, "replay").values()
              for command in commands) and only(resumed, "no job runs that", without(replay, "replay"))),
