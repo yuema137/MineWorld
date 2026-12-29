@@ -30,6 +30,10 @@ const HIPS_MM := 40.0
 const HAND_MM := 80.0
 ## Up again it stands by the sit point: the stool's clip ends 66 mm beside it. Without the clip's end it stays in the seat.
 const ON_POINT_M := 0.1
+## The drawn ground above the place's floor, as under the street's benches.
+const PAVEMENT_M := 0.14
+## The seat is where it is, whatever ground its sitter comes from.
+const SEATED_M := 0.02
 ## The arms' correction while standing, or nothing was tried.
 const HELD_OFF_DEG := 10.0
 
@@ -39,6 +43,7 @@ var _posed := {}
 var _last := {}
 var _most := {}
 var _watching := false
+var _seated_m := {}
 
 
 func _init() -> void:
@@ -59,6 +64,7 @@ func _run() -> void:
 		process_frame.connect(_drawn)
 		for kind: String in SEATS_M:
 			await _seat(kind, spec, WHOLE, false)
+			await _seat(kind, spec, WHOLE, false, PAVEMENT_M)
 			for after: float in BROKEN_OFF_S:
 				for resident in [false, true]:
 					await _seat(kind, spec, after, resident)
@@ -66,10 +72,21 @@ func _run() -> void:
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
-func _seat(kind: String, spec: Dictionary, after: float, resident: bool) -> void:
+func _seat(kind: String, spec: Dictionary, after: float, resident: bool, ground := 0.0) -> void:
 	var case := kind if after == WHOLE else "%s, %s told to get up after %.2f s" % [kind, "a resident" if resident else "a player", after]
+	if ground > 0.0:
+		case += " on a pavement"
 	var stage := Node3D.new()
 	root.add_child(stage)
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = Build.LAYER_WORLD
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10.0, 1.0, 10.0)
+	shape.shape = box
+	floor_body.add_child(shape)
+	stage.add_child(floor_body)
+	floor_body.position.y = ground - 0.5
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("sit-jumps")
 	_n = NPC.make_body(rng, NPC.Pose.PUPPET, 0.0, spec)
@@ -107,6 +124,11 @@ func _seat(kind: String, spec: Dictionary, after: float, resident: bool) -> void
 	if after == WHOLE:
 		await _until(func() -> bool: return body.seat._seat_phase == "idle")
 		await _wait(SAT_S)
+		var high := (_last["hips"] as Vector3).y
+		if ground == 0.0:
+			_seated_m[kind] = high
+		elif absf(high - _seated_m[kind]) > SEATED_M:
+			_fail("the %s: seated, the hips are %.0f mm higher than from level ground" % [case, (high - _seated_m[kind]) * 1000.0])
 	else:
 		await _wait(after)
 		if body.seat._seat_phase != "down":
@@ -117,6 +139,8 @@ func _seat(kind: String, spec: Dictionary, after: float, resident: bool) -> void
 		var stand_by := func(_which: String, offset: Vector3) -> void: _n.global_position += offset
 		body.seat_settled.connect(stand_by)
 		body.stand(true, DEPTH_M)
+	if after == 0.0 and body.is_sitting():
+		_fail("the %s: it sits, though nobody has seen it go down" % case)
 	await _until(func() -> bool: return not body.is_sitting())
 	await _wait(1.0)
 	_watching = false

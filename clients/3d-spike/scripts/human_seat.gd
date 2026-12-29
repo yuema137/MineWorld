@@ -107,6 +107,8 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	# Meanwhile a body about to sit down stands where the clip will start (the sit point, `depth_m` in front of the
 	# node); one to be placed seated at once is not drawn standing in the seat.
 	var entry := _bind_seat_cache()
+	if not _sitting and not measuring:
+		_stood_on = _ground_now()
 	# a stand asked for while this sit is still measuring cancels it ([method stand]), as another sit does: checked
 	# after every wait
 	var gen := _overtake()
@@ -263,6 +265,18 @@ func seat_loop_start() -> bool:
 	return false
 
 
+## How high above the body's node the ground is that it stood on, or will stand on: a street's bench stands on a pavement
+## 14 cm above the place's floor. Standing, `GroundContact` lifts the hips by it; seated it does not, and the body fell by it
+## in the first frame of sitting down (#1121). It passes into the seat's height as the pose does ([method _fit_seat]).
+var _stood_on := 0.0
+
+
+func _ground_now() -> float:
+	if h._ground == null or not h._ground.active:
+		return 0.0
+	return GroundContact.lift_for(0.0, 0.0, h._ground.ground_left, h._ground.ground_right, 0.0)
+
+
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
 ## body stands at once on the node. Asked for while the body is still going down, the sitting-down clip plays on to its
@@ -288,6 +302,8 @@ func stand(animate := false, depth_m := 0.0) -> void:
 		return
 	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
 		_seat_depth = depth_m / maxf(h.scale.y, 0.01)
+		if _seat_phase == "idle":
+			_stood_on = _ground_now()
 		_seat_phase = "up"
 		h._play("%s_up" % _seat_set, false)
 		return
@@ -842,7 +858,7 @@ func _fit_seat() -> void:
 	if (_seat_phase in ["down", "up"] or fading_in) and h_rest - h_seat > 1e-4:
 		blend = clampf((h_rest - h_now) / (h_rest - h_seat), 0.0, 1.0)
 	share = blend
-	var y_stand := -h._ground.sole_y if h._ground else 0.0
+	var y_stand := _stood_on + (-h._ground.sole_y if h._ground else 0.0)
 	# the grounded hips-over-seat holds only while the IK stands the feet on a drawn floor; else the take's own
 	if _seat_phase in ["down", "idle", "up"] and _seat_over_take > 0.0 and _seat_over_ik > 0.0:
 		var on := h.feet_on_floor()
