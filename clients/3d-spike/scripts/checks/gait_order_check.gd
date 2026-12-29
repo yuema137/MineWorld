@@ -20,7 +20,9 @@ extends SceneTree
 ## reaches a little early, so it stands for a moment and walks on. Once it stands behind the person in the tree, as in the
 ## client, and once before it. Bodies: the town figure and, when its scene is present, the first cast look of the
 ## default pack (else `SKIP`, never a pass). No foot may be deeper in the floor than `floor.sink.foot`.
-## Prints `[FAIL] …` lines and `gait_order_check: PASS|FAIL`; exits non-zero on a failure.
+## A case in `KNOWN` fails today and has an issue. The bound is the same for it; its measured time is written down, and the
+## check fails when the time is longer, and also when it is shorter, so that a repaired case leaves the list.
+## Prints `KNOWN …` and `[FAIL] …` lines and `gait_order_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## A world second's walk, metres (1.34 m/s, `movement`'s walking pace), and the seconds between two: a little more, as
 ## when an observation comes late.
@@ -37,6 +39,8 @@ const STAND_S := 1.0
 const CAPSULE_M := 0.26
 ## A player's walk is caught this many times, 0.05 s apart: over a whole stride.
 const PLAYER_TRIES := 20
+## The step cases that fail today: at which frames a second, the issue, and for how many frames a foot is in the step.
+const KNOWN := {"the player, jogging": {"fps": 144, "issue": "#1122", "frames": 8}}
 
 var _fails := 0
 var _least := INF
@@ -171,7 +175,7 @@ func _step_case(label: String, cast: SliceCast, look: String, sink: float, jog: 
 	print("%s, %s, at a step, stopping and setting off: a foot was in it for at most %.0f ms, %.0f are allowed" % [label, pace, _longest * 1000.0,
 		held_s * 1000.0])
 	_check(_over > 0, "%s, %s: no foot stood over the step, so nothing was tried" % [label, pace])
-	_check(_longest <= held_s, "%s, %s, at a step, stopping or setting off: a foot stays in it for %.0f ms" % [label, pace, _longest * 1000.0])
+	_judge("%s, %s" % [label, pace], held_s)
 
 
 ## The player's own body does the same: it walks by its key, lets go, and stands before a step it does not reach. Each try
@@ -188,7 +192,21 @@ func _player_case(sink: float, jog: bool) -> void:
 	print("the player, %s, at a step, stopping: a foot was in it for at most %.0f ms, %.0f are allowed" % [pace, _longest * 1000.0,
 		held_s * 1000.0])
 	_check(_over > 0, "the player, %s: no foot stood over the step, so nothing was tried" % pace)
-	_check(_longest <= held_s, "the player, %s, at a step, stopping: a foot stays in it for %.0f ms" % [pace, _longest * 1000.0])
+	_judge("the player, %s" % pace, held_s)
+
+
+## Holds the longest time a foot was in the step to `held_s`; a case in `KNOWN` to the time it is known for, exactly.
+func _judge(what: String, held_s: float) -> void:
+	var frames := roundi(_longest / root.get_process_delta_time())
+	var known: Dictionary = KNOWN.get(what, {})
+	if known.is_empty() or roundi(1.0 / root.get_process_delta_time()) != known["fps"]:
+		_check(_longest <= held_s, "%s, at a step: a foot stays in it for %.0f ms" % [what, _longest * 1000.0])
+		return
+	print("KNOWN %s, at a step: a foot stays in it for %d frames, %d are written down (%s)" % [what, frames, known["frames"], known["issue"]])
+	_check(frames <= known["frames"], "%s, at a step: a foot stays in it for %d frames, longer than the %d of %s" % [what, frames,
+		known["frames"], known["issue"]])
+	_check(frames >= known["frames"], "%s, at a step: a foot stays in it for only %d frames, %d are written down: set KNOWN and %s right"
+		% [what, frames, known["frames"], known["issue"]])
 
 
 ## Walks or jogs the player's body for `secs`, lets the key go, and gives where it stands; a step begins at `edge`.

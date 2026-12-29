@@ -200,7 +200,8 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
    A last modifier, `LegPace`, draws each leg on its way to that pose no faster than a person can turn a joint
    (`max_joint_deg_per_s`), or than the clip turns it in the same frame. So a foot at a step's edge goes up over some
    frames, and a jogging leg is never held back behind its clip (#1020). `scripts/checks/joint_speed_check.gd` holds
-   every joint of a drawn person to the same number.
+   every joint of a drawn person to the same number. A foot that is about to come over a step's edge is raised before it
+   is there: the rays also ask for the ground where the foot will be when the IK can hold it.
 5. **`ArmClearance`** (`arm_clearance.gd`, PR S26-ac revision 5, PR S26-ad): the arms clear the body standing,
    walking and jogging. The pipeline bakes, per body, per locomotion clip (`Stand`, `Walk`, `Jog_Fwd`) and per clip
    frame, the smallest shoulder abduction (and, where the forearm still meets the thigh, the smallest outward wrist

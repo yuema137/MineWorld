@@ -25,8 +25,10 @@
 ## 5. What is drawn follows the grounded pose no faster than a person can turn a joint (`max_joint_deg_per_s`), or than the
 ##    clip turns that joint in the same frame ([method _pace]): a foot whose ground changes at once, at a step's edge, goes
 ##    up over some frames, and a jogging leg is never held back behind its clip (#1020).
-## 6. Beyond `ik_distance_m` from the active camera the IK and the rays stand down (`GroundContact` keeps working).
-## 7. Two grounds more than `max_step_m` apart: the higher foot is not lifted, and the frame is `unreached`.
+## 6. A foot that comes to a step is raised before it is there: the ground is also asked where each ray point will be when the
+##    IK can hold it ([method _ground_ahead], #1020). A slope is not a step: only ground above the plane the foot is on counts.
+## 7. Beyond `ik_distance_m` from the active camera the IK and the rays stand down (`GroundContact` keeps working).
+## 8. Two grounds more than `max_step_m` apart: the higher foot is not lifted, and the frame is `unreached`.
 ##
 ## Nothing here is per body: the bone names are the retargeted skeleton's, the support points are the body's own
 ## (measured by `GroundContact` at runtime), and every tunable is in `foot_grounding.json` with its reason. It
@@ -315,9 +317,10 @@ func find_ground() -> void:
 	contact.ground_right = gr
 
 
-## The steps each ray point is coming to: what lies under it `look_s` further on its own way along the floor, which is as
-## long as the foot needs to be held on its ground, if that is higher than the slope it is on goes there. A foot that goes over a
-## step's edge is so raised before it is in the step, as a person lifts it (#1020).
+## The steps each ray point is coming to: what lies under it `look_s` further on its own way along the floor, if that is
+## higher than the ground it is on would be there (a slope goes on, a step does not). `look_s` is as long as the foot needs
+## to be held on its ground, so a foot that goes over a step's edge is raised before it is in the step, as a person lifts
+## it (#1020).
 func _ground_ahead(side: String, pts: PackedVector3Array, drawn: PackedVector3Array, hits: Dictionary,
 		space: PhysicsDirectSpaceState3D, up: Vector3) -> Dictionary:
 	var t := tunables()
@@ -327,12 +330,14 @@ func _ground_ahead(side: String, pts: PackedVector3Array, drawn: PackedVector3Ar
 	if going.size() != drawn.size():
 		return out
 	for i in ray_points(pts):
+		if not hits.has(i):
+			continue
 		var way := going[i] * look_s
 		way -= up * way.dot(up)
 		var q := PhysicsRayQueryParameters3D.create(drawn[i] + way + up * t["ray_up_m"],
 			drawn[i] + way - up * t["ray_down_m"], Build.LAYER_WORLD)
 		var hit := space.intersect_ray(q)
-		if not hits.has(i) or hit.is_empty() or up.angle_to(hit["normal"]) > deg_to_rad(t["max_foot_tilt_deg"]):
+		if hit.is_empty() or up.angle_to(hit["normal"]) > deg_to_rad(t["max_foot_tilt_deg"]):
 			continue
 		var n: Vector3 = hits[i][1]
 		if up.dot(hit["position"] - hits[i][0]) + n.dot(way) / n.dot(up) > AHEAD_MIN_M:
