@@ -41,6 +41,9 @@ const LINES := {
 		"Thu 8 Oct 2026, 7:00 AM", "Money: $25,000.00"],
 }
 
+## Wider than a line may be: a name of 60 letters in an act.
+const LONG := "Offer Bartholomew Featherstonehaugh-Cholmondeley of Lower Slaughter a cup of coffee (not now: too far away)  ·  needs 1.5 m"
+
 var _fails := 0
 var _hud: ControlsHud
 
@@ -69,6 +72,7 @@ func _run() -> void:
 			_hud.add_child(_hud._toast)
 			await _each_panel("%s status lines, %d needs" % [lines, needs])
 			_hud.free()
+	await _scrolling()
 	_same_look()
 	print("hud_panels_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -146,6 +150,130 @@ func _each_panel(where: String) -> void:
 	await _message(where, link, trade)
 	link.client.free()
 	link.free()
+
+
+## More entries than the view is high, and longer than a line may be (#1088): the panels keep their places, every
+## entry can be scrolled into sight, the arrow keys and the wheel scroll, and a new answer of the world leaves the
+## player where they were in the list.
+func _scrolling() -> void:
+	_hud = ControlsHud.new()
+	root.add_child(_hud)
+	_status(LINES["wide"], 7)
+	var link := FakeLink.new()
+	link.client = MineWorldClient.new()
+	link.client.latest = _seen()
+	link.client.observer = ME
+	link.things = SliceThings.new(link)
+	var trade := MineWorldTrade.new({}, func(id: String) -> String: return id, func(code: Variant) -> String: return str(code))
+	for about: String in [ME, GRACE]:
+		var menu := SliceOfferMenu.new()
+		menu.link = link
+		menu.things = link.things
+		var shop := SliceTradePanel.new()
+		shop.link = link
+		shop.menu = menu
+		shop.trade = trade
+		var board := SliceBoardPanel.new()
+		board.link = link
+		board.trade = trade
+		var inspect := SliceInspectPanel.new()
+		for panel: Node in [menu, shop, board, inspect]:
+			root.add_child(panel)
+		SliceMain.arrange(menu, shop, board, inspect)
+		_fill(menu, shop, about, 40)
+		for i in [1, 39]:
+			menu.entries[i]["label"] = LONG
+		menu.panels[0]["rows"].append(LONG)
+		for i in 60:
+			menu.panels[0]["rows"].append("Tulips × %d" % i)
+		menu._keys.opened()
+		menu._draw()
+		menu._draw_panels()
+		shop.close()
+		var what := "a long menu of %s" % link.shown_text(about)
+		var boxes := [menu._box, menu._have, inspect._box]
+		await _judge(what, boxes)
+		await _reached(what, menu._scroll)
+		if about == ME:
+			await _reached("what you have, a long list", menu._have_scroll)
+		await _keeps_place(what, menu)
+		var said := PackedStringArray()
+		for i in 60:
+			said.append(LONG)
+		menu.close()
+		inspect.present("Grace Liu", said)
+		await _judge("a long inspect panel", boxes)
+		await _reached("a long inspect panel", inspect._scroll)
+		await _wheels("a long inspect panel", inspect)
+		await _still(what, boxes)
+		for panel: Node in [inspect, board, shop, menu]:
+			panel.free()
+	link.client.free()
+	link.free()
+	_hud.free()
+
+
+func _reached(what: String, scroll: MineWorldFittedScroll) -> void:
+	var sight: Dictionary = await scroll.scrolled_into_sight()
+	if scroll.cut_off() <= 0.0 or sight["reached"] != sight["lines"]:
+		_fail("%s: %s can be scrolled into sight, %d pixels do not fit" % [what, sight, scroll.cut_off()])
+	else:
+		print("[PASS] %s: all %d lines can be reached" % [what, sight["lines"]])
+
+
+## While a player looks around the mouse has no place on the screen: the wheel scrolls the inspect panel all the same.
+func _wheels(what: String, inspect: SliceInspectPanel) -> void:
+	inspect.mouse_looks = func() -> bool: return true
+	var at := []
+	for button: MouseButton in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = true
+		Input.parse_input_event(event)
+		await process_frame
+		at.append(inspect._scroll.scroll_vertical)
+	var notch := SliceInspectPanel.WHEEL_PX
+	if at != [notch, 2 * notch, notch]:
+		_fail("%s: two notches of the wheel down and one up scroll to %s" % [what, at])
+	else:
+		print("[PASS] %s: the wheel scrolls it" % what)
+
+
+func _keeps_place(what: String, menu: SliceOfferMenu) -> void:
+	var fails := _fails
+	for i in 30:
+		await _key(KEY_DOWN)
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.get_parent() != menu._list or focused.get_index() < 25 \
+			or not menu._scroll.get_global_rect().grow(1.0).encloses(focused.get_global_rect()):
+		_fail("%s: after 30 presses of the arrow key the focus is on %s, out of sight" % [what, focused])
+		return
+	var index := focused.get_index()
+	# Where the arrow keys led, and with the wheel turned back to the top, where the focus is out of sight.
+	for wheeled in [0, -2000]:
+		menu._scroll.scroll_vertical += wheeled
+		await process_frame
+		var before := menu._scroll.scroll_vertical
+		menu.entries[0]["label"] += "."
+		menu._draw()
+		for i in 4:
+			await process_frame
+		focused = root.gui_get_focus_owner()
+		if focused == null or focused.get_index() != index or menu._scroll.scroll_vertical != before:
+			_fail("%s: a new answer moves the focus from %d to %s and the list from %d to %d" % [what, index,
+				focused, before, menu._scroll.scroll_vertical])
+	if fails == _fails:
+		print("[PASS] %s: the arrow keys scroll, and a new answer leaves the list where it was" % what)
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
 
 
 ## Panels open at the same time: N, B or Tab, and the inspect key do not shut each other out.

@@ -90,6 +90,10 @@ other open panel (`SliceMain.arrange` says which makes way for which). `scripts/
 The message at the bottom centre (`scripts/slice/hud_message.gd`) gives way to all of them and to the typed line: while
 one is in its place it stands at the free place nearest to it.
 
+A menu, what you have, the board and the inspect panel scroll when they are taller than the view
+(`SliceHudPanel.scrolls`), with the wheel or the arrow keys, and a line wider than 480 pixels wraps. While you look
+around, the wheel scrolls the inspect panel.
+
 A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
 choose an entry the world refuses now: the world answers. An invitation and how long to sleep are typed in the
 same line as talk. Entries this client cannot send, or that are done elsewhere, say so and cannot be chosen.

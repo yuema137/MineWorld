@@ -15,6 +15,8 @@ func _init(a_content: Control) -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# The bar's room is kept while nothing scrolls, so the width does not depend on the height.
 	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	# The arrow keys go from line to line: the line they reach is scrolled into sight.
+	follow_focus = true
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(content)
 
