@@ -95,7 +95,8 @@ A menu, what you have, the shop panel, the board and the inspect panel scroll wh
 entry to entry, so they scroll a menu, the shop panel and the board, and not what you have and the inspect panel, which
 have none. While you look around, the wheel scrolls the inspect panel.
 
-A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
+A menu shows exactly what the world offers, greyed with the world's reason when it says no. Greyed entries that read
+the same, such as nine seats too far away, are one line (`MineWorldMenuLines`, both clients). You can still
 choose an entry the world refuses now: the world answers. An invitation and how long to sleep are typed in the
 same line as talk. Entries this client cannot send, or that are done elsewhere, say so and cannot be chosen.
 
