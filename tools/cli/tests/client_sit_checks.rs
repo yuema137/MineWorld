@@ -256,6 +256,18 @@ fn getting_up_with_a_key_held_never_goes_back() {
     );
 }
 
+/// #1104: when the connection ends for good, the one line the player reads says so, and what became of each request and of a
+/// typed line that waited (`clients/3d-spike/scripts/checks/connection_end_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_player_is_told_what_the_end_of_the_connection_left_open() {
+    run(
+        THREE_D,
+        "res://scripts/checks/connection_end_check.gd",
+        "connection_end_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
@@ -305,6 +317,19 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
         TWO_D,
         "res://scripts/harness/walker_doors_check.gd",
         "walker_doors_check: PASS",
+    );
+}
+
+/// #857: the 3D body's hold at a doorway, step by step without a server: a step out is taken back until it is let across,
+/// one request at a time; a new press asks at once, and a refusal of the press before does not count against it
+/// (`clients/3d-spike/scripts/checks/doorway_hold_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_body_waits_at_a_doorway_until_it_is_let_across() {
+    run(
+        THREE_D,
+        "res://scripts/checks/doorway_hold_check.gd",
+        "doorway_hold_check: PASS",
     );
 }
 

@@ -14,9 +14,10 @@ extends SceneTree
 
 const ME := "9"
 const HERE := "1"
-## Seats of the default world's depiction: the point, its place's tags, and the way it faces (millidegrees).
-const SEATS := [["street-bench-north.1", ["street", "public"], 180000], ["window-stools.1", ["cafe", "public"], 0],
-	["table-1.1", ["cafe", "public"], 90000]]
+## Seats of the default world's depiction: the point, and the way it faces (millidegrees).
+const SEATS := [["street-bench-north.1", 180000], ["window-stools.1", 0], ["table-1.1", 90000]]
+## What the stand-in shows: one person at one seat, `standing` and `seated`.
+const SHOWN := "res://../../tests/fixtures/observations/sitting/getting-up.json"
 ## Frames from the client to the server and back again, each way: a near server and a far one.
 const DELAYS := [1, 9]
 const OBSERVE_EVERY := 6
@@ -30,7 +31,9 @@ class World extends MineWorldClient:
 	var delay := 0
 	var sits_at := ""
 	var at := Vector2.ZERO       ## millimetres
-	var place := {}              ## the place's entity
+	var point := {}              ## the seat: its key, position and facing
+	var tags := []               ## its place's
+	var shown := {}              ## [constant SHOWN]
 	var asked := []              ## every request, in order: [frame, action type]
 	var pushed := Vector2.INF    ## where somebody moves the person as they stand up
 	var body_seat: SlicePlayerSeat
@@ -101,16 +104,20 @@ class World extends MineWorldClient:
 			observed.emit(obs)
 
 	func now() -> MineWorldObservation:
-		var here := {"place": {"entity": HERE, "entity_type": "place"}, "local": {"x": at.x, "y": at.y, "z": 0}, "facing": null}
-		var posture := {} if sits_at == "" else {"seated": {"place": HERE, "point": sits_at, "since": 1}}
-		return MineWorldObservation.new({"observer": ME, "at": 100, "self_location": here, "relations": [], "events": [],
-			"entities": [place, {"id": ME, "entity_type": "person", "location": here, "tags": [],
-				"components": [{"component_type": "posture-state", "payload": posture}]}],
-			"affordances": [{"action_type": SliceIntents.STAND, "target": null, "payload": {}, "available": sits_at != "",
-				"unavailable_reason": null}]}, _acted)
+		var frame: Dictionary = shown["seated" if sits_at != "" else "standing"].duplicate(true)
+		var place: Dictionary = frame["entities"][0]
+		var person: Dictionary = frame["entities"][1]
+		place["tags"] = tags
+		place["components"][0]["payload"] = [point]
+		if sits_at != "":
+			person["components"][0]["payload"]["seated"]["point"] = sits_at
+		for location: Dictionary in [frame["self_location"], person["location"]]:
+			location["local"] = {"x": at.x, "y": at.y, "z": 0}
+		return MineWorldObservation.new(frame, _acted)
 
 
 var fails := 0
+var ended := 0
 var stage: Node3D
 var player: SlicePlayer
 var link: SliceLink
@@ -132,6 +139,7 @@ func _run() -> void:
 		for delay: int in DELAYS:
 			await _gets_up("%s, %d frames away" % [seat[0], delay], seat, delay, Vector2.INF)
 	await _gets_up("moved meanwhile", SEATS[0], 1, Vector2(400, 300))
+	_check(ended == SEATS.size() * DELAYS.size() + 1, "%d cases ran to their end" % ended)
 	print("stand_up_check: %s" % ("PASS" if fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
 
@@ -167,8 +175,9 @@ func _begin(seat: Array, delay: int) -> void:
 	world.delay = delay
 	world.body_seat = link.player_seat
 	world.at = Vector2(-900, -900)
-	world.place = {"id": HERE, "entity_type": "place", "location": null, "tags": seat[1], "components": [
-		{"component_type": "sit-points", "payload": [{"key": seat[0], "at": {"x": 0, "y": 0}, "facing": seat[2]}]}]}
+	world.shown = JSON.parse_string(FileAccess.get_file_as_string(SHOWN))
+	world.point = {"key": seat[0], "at": {"x": 0, "y": 0}, "facing": seat[1]}
+	world.tags = Array(link.seating.rule.points.filter(func(p: Dictionary) -> bool: return p["point"] == seat[0])[0]["tags"])
 	link.client = world
 	world.submitted_request.connect(link._on_submitted)
 	world.observed.connect(link._on_observed)
@@ -240,6 +249,7 @@ func _gets_up(case: String, seat: Array, delay: int, pushed: Vector2) -> void:
 	_check(first > 10, "%s: the first move was sent after %d frames, before anything was walked" % [case, first])
 	_check(link.correction.history.is_empty(), "%s: %d corrections" % [case, link.correction.history.size()])
 	_check(off < 2.0, "%s: at rest %.0f mm from where the world has the player" % [case, off])
+	ended += 1
 	stage.queue_free()
 	for i in 3:
 		await physics_frame
