@@ -233,9 +233,8 @@ func build(node: Node3D, place: String, shape: Dictionary, frame: Vector3,
 
 
 ## The height (scene y) furnishing `key` of `shape` stands at, the place's frame origin at `frame`: the
-## lowest terrain `depiction` draws under its middle and its solids' corners, so that on a slope no side of
-## it hangs in the air. The place's floor where no terrain is drawn. It is the terrain in a room too: in a
-## world with terrain whose rooms' floors lie off it, this must learn the room's floor first (none does).
+## lowest ground `depiction` draws under its middle and its solids' corners (terrain, a deck, a platform or a
+## room's floor), so that on a slope no side of it hangs in the air. The place's floor where no terrain is drawn.
 static func foot_of(frame: Vector3, shape: Dictionary, key: String, depiction: SliceDepiction) -> float:
 	if depiction == null or is_nan(depiction.terrain_under(frame.x, frame.z)):
 		return frame.y

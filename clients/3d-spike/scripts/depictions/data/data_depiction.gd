@@ -181,7 +181,7 @@ func ground_at(mm: Vector2) -> Vector3:
 
 
 ## The height (scene y) a body stands at over scene point (x, z): a deck's surface where a deck covers it
-## (ARC-178), else the drawn terrain, else the street's surface.
+## (ARC-178), a room's floor where a room is drawn, else the drawn terrain, else the street's surface.
 func ground_height(x: float, z: float) -> float:
 	var o := frame_origin()
 	var mm := Vector2((x - o.x) * 1000.0, (o.z - z) * 1000.0)
@@ -191,6 +191,9 @@ func ground_height(x: float, z: float) -> float:
 	var platform: Variant = DepictionStations.surface_at(_section("stations"), self, mm)
 	if platform != null:
 		return o.y + float(platform)
+	var room: Variant = DepictionInteriors.floor_at(_section("buildings"), self, x, z)
+	if room != null:
+		return room
 	return terrain.height_at(x, z) if terrain != null else o.y
 
 

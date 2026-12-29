@@ -442,8 +442,8 @@ corner. Every block marked *cited* needs a non-empty `source`.
   "lights"?: [{"at_mm", "up_m" (0…`storey_m`], "energy" (0…16], "range_m" (0…30], "colour"?}] (≤ 8)}`. Only a
   building that `depicts` a place has one (`DEPICTION_MALFORMED`). The room is the footprint less half the
   wall's thickness: the floor's finish lies 6 mm over the lowest ground under the footprint, the ceiling one
-  `storey_m` above it. A **fitting** is a part of the room's shell that the world states as a solid naming no
-  furnishing — an oven wall, a fitted counter, a stair — drawn as a block from the ground under its centre to
+  `storey_m` above it. The floor is ground, as a platform is: people and furnishings stand on it. A **fitting** is a part of the room's shell that the world states as a solid naming no
+  furnishing — an oven wall, a fitted counter, a stair — drawn as a block from the floor to
   `height_m`, in its material, and colliding as drawn on the world layer, so the geometry probe meets it
   where the server's solid is; its box lies inside the footprint (`DEPICTION_OUT_OF_RANGE`). Furniture is
   never a fitting: every free-standing piece is the world's `body: furnishings` (§5, `ARC-307`). A **light**
