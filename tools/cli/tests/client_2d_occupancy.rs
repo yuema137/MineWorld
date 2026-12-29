@@ -270,7 +270,7 @@ async fn held_keys_walk_on_at_every_time_scale() {
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
 async fn held_keys_are_only_held_back_by_a_small_budget() {
     let save = SaveDir::new("held-back-2d");
-    // about 5 m in the second: the street ends about seven metres on, and there the world stops the body
+    // about 4 m in the second, along a wall; about 2 m if each refusal puts the body back
     let server = Server::start(&[
         "server",
         MARKET_TOWN,
@@ -296,6 +296,6 @@ async fn held_keys_are_only_held_back_by_a_small_budget() {
         !refused.is_empty() && refused.iter().all(|code| code == "rate_limited"),
         "the budget, and only the budget, refused: {refused:?}"
     );
-    assert!(walked["m"].as_f64().expect("a number") >= 4.0, "{walked}");
     assert_eq!(*seen, json!({ "put_back": 0, "messages": 0 }));
+    assert!(walked["m"].as_f64().expect("a number") >= 3.0, "{walked}");
 }
