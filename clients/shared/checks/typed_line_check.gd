@@ -19,16 +19,30 @@ func _run() -> void:
 	var line := MineWorldLineInput.new()
 	root.add_child(line)
 	await process_frame
-	var menu := Button.new()
+	# As in the clients: what is hidden is the box around the button.
+	var menu := PanelContainer.new()
+	var entry := Button.new()
+	menu.add_child(entry)
 	root.add_child(menu)
-	MineWorldLateFocus.give(menu)
+	MineWorldLateFocus.give(entry)
 	await process_frame
-	_check(menu.has_focus(), "a control just built takes the keys")
-	MineWorldLateFocus.give(menu)
+	_check(entry.has_focus(), "a control just built takes the keys")
+	entry.release_focus()
+	MineWorldLateFocus.give(entry)
+	menu.visible = false
+	await process_frame
+	_check(not entry.has_focus(), "a menu that closed in the frame it was drawn in takes no keys")
+	menu.visible = true
+	MineWorldLateFocus.give(entry)
 	menu.visible = false
 	line.ask("chosen in the frame the menu was drawn in", PackedStringArray(), Callable())
 	await _type("abc")
 	_check(line.typed() == "abc", "a menu that closed takes no key from the line, which held '%s'" % line.typed())
+	menu.visible = true
+	MineWorldLateFocus.give(entry)
+	await process_frame
+	await _type("d")
+	_check(line.typed() == "abcd", "a menu that opens takes no key from the line, which held '%s'" % line.typed())
 	line.cancel()
 	menu.free()
 	var form := MineWorldNoticeForm.new(line, func(_offered: Dictionary, input: Dictionary) -> String:

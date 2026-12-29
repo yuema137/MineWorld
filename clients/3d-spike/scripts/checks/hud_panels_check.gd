@@ -215,6 +215,10 @@ func _message(where: String, link: SliceLink, trade: MineWorldTrade) -> void:
 				"three speech captions"]:
 			for typing in [false, true]:
 				_hud.toast(said)
+				if said == "You bought Bread":
+					# It is being read already when the panel opens over it.
+					for i in 5:
+						await process_frame
 				if open.contains("menu"):
 					_fill(menu, shop, GRACE if open.contains("Grace") else ME, 14 if open.contains("14") else 8)
 				if open.contains("captions"):
@@ -321,7 +325,8 @@ func _fill(menu: SliceOfferMenu, shop: SliceTradePanel, about: String, rows: int
 	menu.entries = []
 	for i in rows:
 		menu.entries.append({"index": i, "label": "Give something (not now: too far away)  ·  needs 1.5 m",
-			"enabled": i % 3 != 2, "available": i % 3 == 0})
+			"enabled": i % 3 != 2, "available": i % 3 == 0, "action_type": "act-%d" % i, "target": null, "about": "",
+			"kind": "complete"})
 	menu.panels = [{"title": "What you have", "rows": ["Bread × 3", "Coffee × 1 (2 of 4 portions left)", "Tulips × 12"]}]
 	menu._box.visible = true
 	menu._have.visible = menu._self
