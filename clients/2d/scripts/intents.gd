@@ -35,6 +35,8 @@ const TRADE_INPUTS := {
 ## module reads it: a text notice on a topic I may publish on.
 const BOARD_INPUTS := {
 	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
+	"subscribe": {"ask": [], "row": ["unfollowed"], "label": "board.follow"},
+	"unsubscribe": {"ask": [], "row": ["followed"], "label": "board.unfollow"},
 }
 
 ## The posture actions the walk-then-sit chain names (S34-e §5.2, `clients/shared/sitting/sit_chain.gd`): both are
@@ -166,6 +168,9 @@ func compose(affordance: Dictionary, input: Variant) -> String:
 			# The topic as the record names it and the text as typed (#1021). The minutes as typed, in seconds.
 			payload = {"topic": input.get("topic"), "body": {"text": input.get("text", "")},
 				"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}
+		"subscribe", "unsubscribe":
+			# The topic as the record names it (#1045).
+			payload = {"topic": input.get("topic")}
 		"talk":
 			payload = {"utterance": String(input)}
 		"invite":

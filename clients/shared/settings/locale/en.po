@@ -676,6 +676,21 @@ msgstr "This client cannot write this kind of notice yet"
 msgid "board.badge"
 msgstr "{count} new"
 
+msgid "board.follow.title"
+msgstr "Topics you can follow"
+
+msgid "board.follow.yes"
+msgstr "{topic}  ·  you follow this"
+
+msgid "board.follow.no"
+msgstr "{topic}  ·  you do not follow this"
+
+msgid "board.follow"
+msgstr "Follow"
+
+msgid "board.unfollow"
+msgstr "Stop following"
+
 # Menu entries, one per action type a System Pack declares. {target}: the person the action is
 # directed at; {item}: the thing its payload names.
 msgid "action.move"
@@ -799,8 +814,38 @@ msgstr "Penalize {target}"
 msgid "action.vote"
 msgstr "Vote"
 
+msgid "action.vote.yes"
+msgstr "Vote yes"
+
+msgid "action.vote.no"
+msgstr "Vote no"
+
+msgid "action.vote.yes.enact"
+msgstr "Vote yes: \"{rule}\" should come into force"
+
+msgid "action.vote.no.enact"
+msgstr "Vote no: \"{rule}\" should not come into force"
+
+msgid "action.vote.yes.repeal"
+msgstr "Vote yes: \"{rule}\" should be repealed"
+
+msgid "action.vote.no.repeal"
+msgstr "Vote no: \"{rule}\" should stay in force"
+
+msgid "action.vote.done"
+msgstr "You voted"
+
 msgid "action.propose"
 msgstr "Propose a vote"
+
+msgid "action.propose.enact"
+msgstr "Propose a vote: \"{rule}\" should come into force"
+
+msgid "action.propose.repeal"
+msgstr "Propose a vote: \"{rule}\" should be repealed"
+
+msgid "action.propose.done"
+msgstr "You proposed a vote"
 
 msgid "action.pick-up"
 msgstr "Pick up {item}"

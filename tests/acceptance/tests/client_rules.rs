@@ -45,7 +45,7 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 48] = [
+const ACTION_LITERALS: [(&str, &str, &str); 52] = [
     (
         "clients/2d/scripts/intents.gd",
         "sleep-until",
@@ -172,6 +172,16 @@ const ACTION_LITERALS: [(&str, &str, &str); 48] = [
     ),
     (
         "clients/2d/scripts/intents.gd",
+        "subscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
+        "unsubscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
         "throw",
         "composed by the 2D client's only submitter as the offered complete throw with `toward` set to \
          the clicked floor point (S12 PR 13d, ARC-342); the server decides the throw",
@@ -275,6 +285,16 @@ const ACTION_LITERALS: [(&str, &str, &str); 48] = [
         client_3d!("scripts/slice/intents.gd"),
         "publish-notice",
         "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "subscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "unsubscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
     ),
     (
         client_3d!("scripts/human.gd"),
