@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## Everything follows from two numbers the protocol publishes: the longest stride (2 m; reported 1.9 m apart at most) and
 ## the request budget (10 a second). A body reports every half metre; faster than 4 m/s, eight times a second; and
-## never two reports within a tenth of a second. That bounds the speed too: between two reports it goes on for the gap
-## and at most one step of the frame, and that travel has to stay a stride.
+## while a key is held never two strides within a tenth of a second. That bounds the speed too: between two reports it
+## goes on for the gap and at most one step of the frame, and that travel has to stay a stride.
 ##
 ## A cadence, not a rule of the world: the server judges every stride.
 
