@@ -98,8 +98,8 @@ func _ready() -> void:
 		print("RESULT ", JSON.stringify({"token": token, "result": result, "t_ms": Time.get_ticks_msec(),
 			"unix_ms": Many.unix_ms()})))
 	app.link.refused.connect(func(code: String, token: String, _detail: String) -> void:
-		if token == "":
-			return  # a refused join
+		if token == "" and app.link.state != "seated":
+			return  # a refused join; once seated, a frame whose token the server could not read
 		_results.append({"refused": code})
 		print("RESULT ", JSON.stringify({"token": token, "refused": code, "t_ms": Time.get_ticks_msec(),
 			"unix_ms": Many.unix_ms()})))
