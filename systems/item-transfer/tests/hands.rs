@@ -162,3 +162,31 @@ fn a_pick_up_is_refused_with_a_reason_and_writes_nothing() {
     );
     assert_eq!(town.holdings("cafe"), vec![("apple".to_owned(), 1)]);
 }
+
+/// Two people choose while both still see the one apple, as slow deciders can (#936): the first request takes it, and
+/// the second is refused `not-here`, writes nothing, and no longer sees it.
+#[test]
+fn of_two_who_choose_the_last_one_the_second_is_told_it_is_gone() {
+    let mut town = Town::begun(true, &[("bob", "{ apple: 1 }")]);
+    put_down(&mut town, "bob", "apple", 1);
+    let offered = |town: &Town, who: &str, at: i64| {
+        let seen = town.observation(who, t(at));
+        let mut offers = seen.affordances().iter();
+        offers.any(|it| it.action_type().as_str() == "pick-up" && it.is_available())
+    };
+    assert!(offered(&town, "alice", 2) && offered(&town, "carol", 2));
+    let first = pick_up(&mut town, "alice", "apple", 2);
+    assert!(matches!(first.result(), ActionResult::Accepted { .. }));
+    let second = pick_up(&mut town, "carol", "apple", 3);
+    assert_eq!(
+        *second.result(),
+        ActionResult::Rejected(Rejection::System {
+            code: RejectionCode::new("not-here").expect("a code"),
+            detail: None,
+        })
+    );
+    assert!(second.events().is_empty());
+    assert!(!offered(&town, "carol", 4));
+    assert_eq!(town.holdings("alice"), owned(&[("apple", 1)]));
+    assert_eq!(town.holdings("carol"), owned(&[]));
+}

@@ -325,9 +325,10 @@ fn one_sandwich_beside_two_hungry_people_feeds_one_of_them() {
     // The other's thought falls on the same second, where the world has just changed, so it is put off by one.
     let mut others = asked.iter().filter(|it| it.who != taker);
     let too_late = others.find(|it| it.at >= taken_at).expect("is asked too");
+    assert!(too_late.at <= taken_at + 1, "asked at once");
     assert!(
-        too_late.at <= taken_at + 1,
-        "both grow hungry at one second"
+        food_band(reached[0]) >= 2 && food_band(too_late) >= 2,
+        "both are hungry"
     );
     let sees = |it: &Asked| it.saw.to_string().contains("\"action_type\":\"pick-up\"");
     assert!(sees(reached[0]) && !sees(too_late), "it is gone by then");
@@ -344,6 +345,20 @@ fn one_sandwich_beside_two_hungry_people_feeds_one_of_them() {
         .map(|it| it["holder"].clone())
         .collect();
     assert_eq!(ate, [taker]);
+}
+
+/// How hungry the person asked feels, in what they see: `drive` acts from band 2, hungry.
+fn food_band(it: &Asked) -> u64 {
+    let find = |list: &Value, key: &str, wanted: &Value| -> Value {
+        let mut list = list.as_array().expect("a list").iter();
+        list.find(|found| &found[key] == wanted)
+            .expect("is there")
+            .clone()
+    };
+    let me = find(&it.saw["entities"], "id", &it.saw["observer"]);
+    let felt = find(&me["components"], "component_type", &"motives".into());
+    let food = find(&felt["payload"]["motives"], "id", &"food".into());
+    food["band"].as_u64().expect("a band")
 }
 
 /// Twelve hours at Ivy's, where Bo has put down `sandwiches`: what happened, and what Ivy and Ed saw and asked for.
