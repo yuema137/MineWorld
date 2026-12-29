@@ -12,12 +12,12 @@
 | Q2 (17b) | Each pack may say what a person can do at the places that are their own, also when they are elsewhere |
 | Q3 (17c) | Wes reads that he can sleep at The Flats |
 | Q4 (17d) | `go` joins the acts that the rules name, in the same change |
-| Q5 (17e) | The replay of the final wording is granted, at most US$0.50. Its marks were fixed before the first call (§9, AC-5). Slice b was to be built only if it passes. **It failed one mark** (§9.1) |
+| Q5 (17e) | The replay of the final wording is granted, at most US$0.50. Its marks were fixed before the first call (§9, AC-5). Slice b was to be built only if it passes. **It failed one mark** (§9.1). A second replay, of the text the code writes, passed all three on 2026-12-28 (§9.2) |
 | Q6 (17f) | The dialogue test reports how often memories are quoted and no longer fails because of it. Its results before and after cannot be compared |
 
 **Timing:** everything that changes the prompt lands before the paid comparison, in one step.
 
-**State:** slice a has code behind a switch that is off (#953). The replay failed one of its three marks by 0.06 points (§9.1), and the question is with the operator. That replay did not test the exact text the code writes: 41 % of the entries in its lists of places read otherwise (2,593 of 6,372, §9.1). Until the answer, slice b is written as a draft with the wording unchanged, and neither this document nor #953 nor slice b is merged.
+**State:** slice a has code behind a switch that is off (#953). The first replay failed one of its three marks by 0.06 points (§9.1). **The second replay asked the text the code writes and passed all three (§9.2, 2026-12-28).** The first replay did not test the exact text the code writes: 41 % of the entries in its lists of places read otherwise (2,593 of 6,372, §9.1). The wording is unchanged since the first replay.
 **Audit base:** `origin/main @ 77d9ea4c7`. Open work read at: #871, #939, #912, #935, #937, #906.
 **A public contract changes (slice b):** `mineworld_presence::PerceptionProvider`, which every System Pack implements, gains two methods with empty defaults, and presence discloses one new record. No pack must change. The kernel, `contracts/`, the wire frames, the protocol version and saves do not change.
 **Relates to:** `ARC-34`, `ARC-281`, `ARC-363`, `ARC-396`, `ARC-402`; #945; [`audit-emergence.md`](audit-emergence.md) Q-EM-3, Q-EM-5; [`mt-conversation.md`](mt-conversation.md) Q-MC-5 and §7; [`pr-lm-daily-life.md`](pr-lm-daily-life.md) D-LDL-1. Slice b needs an ARC record; its number is taken when the code starts.
@@ -240,6 +240,21 @@ The first five change in slice a, the others do not. Counted over the 11,915 req
 - **The replayed text is not letter for letter what the code writes** ([check](evidence/places-of-mine/replay-final-list.txt)). Slice b's code was run on all 404 prompts. Of 6,372 entries in the lists of places, 3,779 are the same and all uses stand at the same places. The other 2,593 are places whose name the person has not learned: the replay showed `somewhere (2)` or `my home`, and the code shows the kind (`apartments/residential (my home; I can sleep there)`, in 146 prompts). This comes from the tags on `ways` that #871 teaches to the name book, not from slice b. The replay plan asks for a new replay in such a case; that is part of the question to the operator.
 - **For later marks:** the bound is computed exactly, or the number of draws and the seed are fixed beforehand.
 - Reported without a mark: at night "nothing" falls by 43.8 points and speaking rises by 16.2. Setting out for work at midday: +0.6 [-1.6, 3.2]. Wes sets out for The Flats in 6.7 % of answers [0.0, 16.7], before in none.
+
+### 9.2 The second replay: the text the code writes, 2026-12-28
+
+**Result: PASS, on all three marks.** 3,312 of 3,312 answers, US$0.8625, one run ([plan, fixed before the first call](evidence/places-of-mine/replay-code-plan.md), [table](evidence/places-of-mine/replay-code-table.txt)). Both arms are written by the real code from the same 404 stored thoughts. Points are the text with the change minus the text without it, with an exact 95 % interval over people.
+
+| Mark | Result | |
+| --- | --- | --- |
+| Night, sets out for home: at least +10, interval above 0 | 2.5 % → 24.8 %, +22.27 [16.80, 27.87] | PASS |
+| Midday, sets out for home: upper end below 5 | 0.4 % → 2.4 %, +2.00 [0.11, 4.75] | PASS |
+| Night, sets out for work, those who read `I work there`: upper end below 5 | +0.67 [0.00, 1.67] | PASS |
+
+- **Midday is a narrow pass, and probably not zero.** The interval lies above 0. With the change 4 of 79 people set out for home in at least one answer, without it 1; one person did so in 5 of 6 answers. The mark says that the mean effect is below 5 points, not that there is none.
+- Reported without a mark: "nothing" falls by 34.35 points at night and by 11.92 at midday; speaking rises by 10.76 and 7.59. Setting out for work at midday: +0.63 [-1.69, 3.16]. Wes sets out for The Flats in 11.7 % of answers, before in none (5 people, [0.00, 25.00]).
+- The code merged with `main` at `193a12e74` writes both arms' prompts byte for byte as they were asked.
+- Not shown: whether people sleep more in a running world (AC-6 to AC-8).
 
 ## 10. Commits
 
