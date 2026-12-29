@@ -47,8 +47,9 @@ one. Lakeside's cottages (place 3) are drawn as a yard, not by `SliceShells`; th
   from behind, the house's back wall ends 3 m above the ground, and from inside the park one looks up into a hollow house. Before
   #1147 the wall stood there, and people walked through it. Recommended: where the art stands over a place without a ceiling, the
   cut is closed from below at the walls' height, over the house's own footprint. The house then stands over an open passage instead
-  of a hole; seen from high behind, its wall still ends 3 m above the ground. Drawn in the trial (§7). Not recommended: leaving the brick in the park (people walk through it again), or moving the park (a change to the
-  world, and to every record made in it).
+  of a hole; seen from high behind, its wall still ends 3 m above the ground. Drawn in the trial (§7). Not recommended:
+  leaving the brick in the park (people walk through it again), or moving the park (a change to the world, and to every record made
+  in it).
 
 ## 4. Camera
 
@@ -61,7 +62,7 @@ stays visible at every angle. At 2.7 m it would be 0.83 m.
 
 The slab throws the sun's shadow, so by day only the sky's ambient light and the door light the room: readable, but blue and dark. By
 night the client dims the sky to 3 % (`SliceSun.PHASE_SKY`), and the room is black: at 19:00 the mean brightness of the picture in
-house 1 is 1 of 255. So the rooms need lamps, not only a warmer ambient.
+house 1 is 1 of 255. So the rooms need a light of their own.
 
 - **C-7 Two ceiling lamps per room and the interior probe** of the authored rooms (`SliceMain.INTERIOR_AMBIENT`). A lamp has a drawn
   shade under the slab, the colour of Lakeside's lamps (`#ffe0b0`) and a shadow, so it does not shine through walls. They burn all
@@ -81,13 +82,18 @@ house 1 is 1 of 255. So the rooms need lamps, not only a warmer ambient.
   | Office, 08:00 | 68 | 86 | 109 |
   | Office, 19:00 | 27 | 57 | 88 |
 
+  "Sky only" is the room without lamps and without the probe; both other columns have both. The probe alone was not drawn, so its
+  share is not known.
+
   Recommended: 300 lux. At 100 lux people with their back to the lamp are hard to read in the evening.
-- **Seen beside it:** the lamp of the shop sign outside the office casts no shadow and makes a bright spot on the inside of the
-  office's wall, today as well. It goes with this change: that lamp must not reach into the room.
+- **Seen beside it:** a bright spot on the inside of the office's wall, without any of the new lamps. It comes through the wall, so
+  from a lamp without a shadow next door; most likely the one behind a shop window (`town.gd`, range 7.5 m, no shadow). The build
+  finds the lamp and keeps it out of the room.
 
 ## 6. Cost
 
-One box and one collider per room; a probe, if chosen, is rendered once. Not measured.
+Per room: one box, one collider, a probe that is rendered once, and two lamps with a shadow each. Not measured. The build measures the
+frame time in rooms 1 and 9 with and without the lamps, before it goes to review.
 
 ## 7. Acceptance
 
@@ -98,7 +104,8 @@ One box and one collider per room; a probe, if chosen, is rendered once. Not mea
   stays under the slab and the body stays visible.
 - `shell_door_walls_check` expects the slab's colliders and the higher cut.
 - Around every cut room, seen from outside at 2.8 m and from above, no line of sight enters between the drawn wall and the house.
-- From below and from behind, no line of sight enters the house over the park (C-6).
+- From below, no line of sight enters the house over the park (C-6).
+- Every room whose style has lamps is lit at 19:00 as at the strength decided, and no lamp lights the far side of a wall.
 - Pictures in the running game, before and after, from inside, from the street, from behind and from above.
 
 **The trial, 2026-12-29** (running game, macOS, on #1147 with walls at 3.0 m; not committed). Rooms 1 and 9 with the slab, at 08:00 and
