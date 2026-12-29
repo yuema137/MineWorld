@@ -223,8 +223,9 @@ link is a `SkeletonModifier3D` on the body's skeleton, in this order:
 
 Every tunable of step 4 is in `assets/characters/foot_grounding.json` with its reason; the bounds its probe
 (`tools/feet_course.gd`, judged by `cast.py feet`) is held to are in
-`tools/character_pipeline/contact_tolerances.json`. Seated (`Human.sit`), steps 3–4 stand down: the seat is the
-contact. Beyond `ik_distance_m` from the camera, step 4 stands down and step 3 keeps working.
+`tools/character_pipeline/contact_tolerances.json`; the faults known today are written down per body in
+`feet_record.json` beside it, and the nightly fails on more of them, and on fewer until the file says so.
+Seated (`Human.sit`), steps 3–4 stand down: the seat is the contact. Beyond `ik_distance_m` from the camera, step 4 stands down and step 3 keeps working.
 
 The ground the rays meet is what is **drawn**: every drawn step (a kerbstone, a door step, a threshold) has its
 own collider on `LAYER_WORLD` (`Build.step`, PR S36-P4b). The slopes that let the player's capsule walk up a step

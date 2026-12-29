@@ -20,6 +20,9 @@ A foot is named by the stretch of the course it is over itself, not the one its 
 crosses the shoe, the probe also measures the shoe at the step's edge (`foot_sole.gd`); how many verdicts that
 changes is printed, so the count never falls silently (#1002).
 
+The faults that are known today are written down per body in `feet_record.json` (`mwcast/feet_record.py`), and
+`cast.py feet` fails on more of them, and on fewer until the file says so.
+
 Every body, foot and course segment prints its worst sink and float and the margin to its bound. `run` stages
 nothing: the probe runs in the client project itself (`--path clients/3d-spike`), which the nightly's slice
 probes have imported already.
@@ -126,7 +129,8 @@ class Verdict:
     # walked frames, the hops among them, and the frames in which no foot is within both bounds
     walked: int = 0
     hops: list[Hop] = field(default_factory=lambda: list[Hop]())
-    unsupported: int = 0
+    unsupported: Counter[str] = field(default_factory=lambda: Counter[str]())
+    bodies: list[str] = field(default_factory=lambda: list[str]())
     # failures by the support points alone that the measurement at a step's edge clears, and the ones it adds
     edge_cleared: list[str] = field(default_factory=lambda: list[str]())
     edge_added: int = 0
@@ -148,7 +152,7 @@ class Verdict:
                 f"failing foot-frames by stretch: {rows}",
                 f"neither foot down while walking, by stretch: {hop_rows}",
                 f"  {hopped.total()} of {self.walked} walked frames in {len(self.hops)} hops, the longest "
-                f"{longest} frames; no foot within both bounds in {self.unsupported}",
+                f"{longest} frames; no foot within both bounds in {self.unsupported.total()}",
                 f"measured at a step's edge: {len(self.edge_cleared)} foot-frames failed by the support "
                 f"points alone and pass, {self.edge_added} passed and fail",
                 *(f"  cleared: {line}" for line in self.edge_cleared),
@@ -212,6 +216,7 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> Verdict:
                 sides[side] = cast(dict[str, object], foot_row)
             rows.append((number, str(frame.get("segment", "?")), sides))
         verdict.frames += len(rows)
+        verdict.bodies.append(name)
         for side in SIDES:
             planted = _runs([bool(feet[side].get("planted", False)) for _, _, feet in rows])
             for (number, segment, feet), is_planted in zip(rows, planted, strict=True):
@@ -232,7 +237,7 @@ def _judge_hops(
         walks = isinstance(body, int | float) and body > 0.0 and segment != JOGGED
         if walks:
             verdict.walked += 1
-            verdict.unsupported += not any(
+            verdict.unsupported[name] += not any(
                 -verdict.sink_bound_mm <= height <= verdict.float_bound_mm for height in (left, right)
             )
         if not walks or min(left, right) <= verdict.float_bound_mm:

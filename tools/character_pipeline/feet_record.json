@@ -1,0 +1,230 @@
+{
+  "format": 1,
+  "about": "The foot course's known faults per scene and body (cast.py feet, mwcast/feet_record.py; #1002, #1162). A number may only fall: cast.py feet --run OUT --write-record.",
+  "scenes": {
+    "course, seed 1": {
+      "alba-ferreira": {
+        "failing": 13,
+        "hopping": 15,
+        "unsupported": 85
+      },
+      "alice-moreau": {
+        "failing": 3,
+        "hopping": 12,
+        "unsupported": 53
+      },
+      "bob-achterberg": {
+        "failing": 2,
+        "hopping": 17,
+        "unsupported": 57
+      },
+      "bruno-lindqvist": {
+        "failing": 13,
+        "hopping": 28,
+        "unsupported": 98
+      },
+      "carol-mensah": {
+        "failing": 3,
+        "hopping": 7,
+        "unsupported": 37
+      },
+      "celia-okafor": {
+        "failing": 6,
+        "hopping": 8,
+        "unsupported": 63
+      },
+      "dario-russo": {
+        "failing": 2,
+        "hopping": 16,
+        "unsupported": 74
+      },
+      "dev-raman": {
+        "failing": 16,
+        "hopping": 16,
+        "unsupported": 47
+      },
+      "elin-berg": {
+        "failing": 4,
+        "hopping": 7,
+        "unsupported": 28
+      },
+      "erin-walsh": {
+        "failing": 10,
+        "hopping": 24,
+        "unsupported": 59
+      },
+      "felix-okafor": {
+        "failing": 8,
+        "hopping": 15,
+        "unsupported": 65
+      },
+      "finn-halvorsen": {
+        "failing": 2,
+        "hopping": 6,
+        "unsupported": 53
+      },
+      "grace-liu": {
+        "failing": 0,
+        "hopping": 8,
+        "unsupported": 41
+      },
+      "greta-novak": {
+        "failing": 2,
+        "hopping": 18,
+        "unsupported": 77
+      },
+      "hana-sato": {
+        "failing": 3,
+        "hopping": 10,
+        "unsupported": 66
+      },
+      "hugo-marchetti": {
+        "failing": 0,
+        "hopping": 16,
+        "unsupported": 67
+      },
+      "ines-duarte": {
+        "failing": 3,
+        "hopping": 11,
+        "unsupported": 53
+      },
+      "ivan-petrov": {
+        "failing": 1,
+        "hopping": 11,
+        "unsupported": 71
+      },
+      "nils-aaltonen": {
+        "failing": 8,
+        "hopping": 30,
+        "unsupported": 78
+      },
+      "otto-brandt": {
+        "failing": 12,
+        "hopping": 44,
+        "unsupported": 90
+      },
+      "vera-lindgren": {
+        "failing": 1,
+        "hopping": 15,
+        "unsupported": 95
+      },
+      "wes-calloway": {
+        "failing": 3,
+        "hopping": 24,
+        "unsupported": 89
+      }
+    },
+    "street, seed 1": {
+      "alba-ferreira": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "alice-moreau": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "bob-achterberg": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "bruno-lindqvist": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "carol-mensah": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "celia-okafor": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "dario-russo": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "dev-raman": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "elin-berg": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "erin-walsh": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "felix-okafor": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "finn-halvorsen": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "grace-liu": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "greta-novak": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "hana-sato": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "hugo-marchetti": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "ines-duarte": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "ivan-petrov": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "nils-aaltonen": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "otto-brandt": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      },
+      "vera-lindgren": {
+        "failing": 13,
+        "hopping": 1,
+        "unsupported": 29
+      },
+      "wes-calloway": {
+        "failing": 0,
+        "hopping": 0,
+        "unsupported": 0
+      }
+    }
+  }
+}

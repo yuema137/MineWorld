@@ -9,7 +9,7 @@ from typing import cast
 
 import pytest
 
-from mwcast import cli
+from mwcast import cli, feet_record
 from mwcast.feet import FeetError, judge
 from mwcast.tolerances import Tolerances
 
@@ -168,6 +168,33 @@ def test_the_cli_judges_a_file_and_fails_on_a_sunk_planted_foot(
     out = capsys.readouterr().out
     assert "FAIL bob right foot, segment kerb_down, frame 4: -140.0 mm" in out
     assert "feet: PASS" in out and "feet: FAIL" in out
+
+
+def test_known_faults_are_held_exactly_and_the_record_is_never_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(feet_record, "PATH", tmp_path / "feet_record.json")
+
+    def feet(name: str, faults: int, *more: str) -> int:
+        sunk = [_frame(n, "stairs", (-40.0, True), (0.0, True)) for n in range(faults)]
+        report = tmp_path / "feet.json"
+        document = _report(*sunk, _frame(99, "flat", (0.0, True), (0.0, True)), body=name)
+        report.write_text(json.dumps(document), encoding="utf-8")
+        return cli.main(["feet", str(report), *more])
+
+    assert feet("bob", 2) == 1  # nothing is written down yet
+    assert feet("bob", 2, "--write-record") == 0
+    assert feet("bob", 2) == 0
+    assert "PASS, with the known faults" in capsys.readouterr().out
+    assert feet("bob", 3) == 1
+    assert "FAIL worse than recorded: bob: 9 failing frames, 6 are recorded" in capsys.readouterr().out
+    assert feet("bob", 3, "--write-record") == 1
+    assert "not raised" in capsys.readouterr().err
+    assert feet("bob", 1) == 1
+    assert "write it down (--write-record): bob: 3 failing frames, 6 are recorded" in capsys.readouterr().out
+    assert feet("bob", 1, "--write-record") == 0
+    assert feet("bob", 2) == 1  # the repair is not lost again
+    assert feet("eve", 1) == 1  # a new body has no known fault
 
 
 CLIENT = Path(__file__).resolve().parents[3] / "clients/3d-spike"
