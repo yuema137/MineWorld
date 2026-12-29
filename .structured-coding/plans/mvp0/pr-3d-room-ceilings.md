@@ -47,7 +47,7 @@ one. Lakeside's cottages (place 3) are drawn as a yard, not by `SliceShells`; th
   from behind, the house's back wall ends 3 m above the ground, and from inside the park one looks up into a hollow house. Before
   #1147 the wall stood there, and people walked through it. Recommended: where the art stands over a place without a ceiling, the
   cut is closed from below at the walls' height, over the house's own footprint. The house then stands over an open passage instead
-  of a hole. Not recommended: leaving the brick in the park (people walk through it again), or moving the park (a change to the
+  of a hole; seen from high behind, its wall still ends 3 m above the ground. Drawn in the trial (§7). Not recommended: leaving the brick in the park (people walk through it again), or moving the park (a change to the
   world, and to every record made in it).
 
 ## 4. Camera
@@ -59,11 +59,31 @@ stays visible at every angle. At 2.7 m it would be 0.83 m.
 
 ## 5. Light
 
-The slab throws the sun's shadow, so the sun no longer falls on the floor from above, only through the door. Godot's sky ambient
-still reaches the room, so it is not black, but flat and bluish. The authored rooms have an interior probe with a warm ambient.
-**Q-CEIL-1:** the same probe in these rooms (one per room, `SliceMain.INTERIOR_AMBIENT`), or the sky ambient only?
-Recommended: the probe. In the pictures of the trial (sky ambient only) both rooms are readable, but blue and dark, darkest at the
-ceiling; that is the look of a shed, not of a home or an office.
+The slab throws the sun's shadow, so by day only the sky's ambient light and the door light the room: readable, but blue and dark. By
+night the client dims the sky to 3 % (`SliceSun.PHASE_SKY`), and the room is black: at 19:00 the mean brightness of the picture in
+house 1 is 1 of 255. So the rooms need lamps, not only a warmer ambient.
+
+- **C-7 Two ceiling lamps per room and the interior probe** of the authored rooms (`SliceMain.INTERIOR_AMBIENT`). A lamp has a drawn
+  shade under the slab, the colour of Lakeside's lamps (`#ffe0b0`) and a shadow, so it does not shine through walls. They burn all
+  day, as the lamps of the authored rooms do: the world knows no lamps, and a client must not invent that somebody switched one.
+  A part `lamps` in `places/shells.yaml`, with `null` for none, as `ceiling` (C-2).
+- **Q-CEIL-1, the strength.** The reference: 10 to 20 foot-candles (108 to 215 lux) for living rooms, 20 to 50 (215 to 538 lux) for a
+  home office, the Illuminating Engineering Society's figures as quoted by Penn State, EGEE 102, §8.3
+  (<https://courses.ems.psu.edu/egee102/node/2363>). The trial compared 100 and 300 lux.
+  The client has no lux: its exposure is fixed for a sunny street, where 300 lux would be black. So only the ratio 1 to 3 is real.
+  **The anchor is our choice:** Lakeside's lamps, which light a floor of 8 by 5 m with 0.15 of the client's units on average, count
+  as 100 lux.
+
+  | Mean brightness of the picture (0 to 255) | sky only | 100 lux | 300 lux |
+  |---|---|---|---|
+  | House 1, 08:00 | 50 | 71 | 97 |
+  | House 1, 19:00 | 1 | 35 | 71 |
+  | Office, 08:00 | 68 | 86 | 109 |
+  | Office, 19:00 | 27 | 57 | 88 |
+
+  Recommended: 300 lux. At 100 lux people with their back to the lamp are hard to read in the evening.
+- **Seen beside it:** the lamp of the shop sign outside the office casts no shadow and makes a bright spot on the inside of the
+  office's wall, today as well. It goes with this change: that lamp must not reach into the room.
 
 ## 6. Cost
 
@@ -81,12 +101,14 @@ One box and one collider per room; a probe, if chosen, is rendered once. Not mea
 - From below and from behind, no line of sight enters the house over the park (C-6).
 - Pictures in the running game, before and after, from inside, from the street, from behind and from above.
 
-**The trial, 2026-12-29** (running game, macOS, on #1147 with walls at 3.0 m and a slab, no probe; not committed): rooms 1 and 9 are
-closed, the slot between wall and house is gone, and from the street, from behind and from above the houses look as they do without
-the slab. The camera's own height and the slab's collider were not tried out by hand. The park still shows the slot, because the
-trial cut the house up to the slab's top there too; C-5 keeps that cut at the walls' top.
+**The trial, 2026-12-29** (running game, macOS, on #1147 with walls at 3.0 m; not committed). Rooms 1 and 9 with the slab, at 08:00 and
+19:00, with the sky only and with lamps of two strengths; the park at 08:00 and 17:00 with the houses open and closed from below.
+- Rooms 1 and 9 are closed, the slot between wall and house is gone, and from the street, from behind and from above the houses look
+  as they do without the slab.
+- From the yard and from below, house 3 closed reads as a house over a passage. From high behind there is no difference.
+- Not tried: the camera against the slab, the cost in frame time, and a person who walks through while the lamps throw shadows.
 
 ## 8. Not known
 
 - Whether a thrown thing's arc passes 3.0 m inside a room: the world decides the arc, and it knows no ceiling.
-- How the rooms look with the probe (§5), and the park with the house closed from below (C-6): neither was drawn yet.
+- What two shadow lamps per room cost in frame time (§6).
