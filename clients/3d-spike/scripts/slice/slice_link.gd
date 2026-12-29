@@ -25,19 +25,16 @@ const MOVE_ACTION := "move"
 
 ## THE REPORTING RULE (`PROTOCOL.md` sec.6.2): report a `move` before the body has
 ## travelled MAX_STRIDE (2 m) since the last position the server accepted. The
-## body is reported every REPORT_DIST of travel, a quarter of that bound: at the
-## controller's 3.10 m/s jog that is every ~0.16 s, against the rule's ~0.65 s.
+## cadence is `MineWorldKeyReports`, the same in both clients: at the
+## controller's 3.10 m/s jog a report every ~0.16 s, against the rule's ~0.65 s.
 ## It is a request cadence, not a rule this client enforces -- the server decides
-## every stride. A faster body (the keys at the time scale, `ARC-391`) reports
-## every eighth of a second of travel instead, never more than REPORT_MOST apart
-## (`PROTOCOL.md` sec.6.2): about 8.5 reports a second at 12x.
-const REPORT_DIST := 0.50
-const REPORT_MOST := 1.90
-const REPORTS_PER_S := 8.0
+## every stride.
+const REPORT_DIST := MineWorldKeyReports.LEAST_M
+const REPORT_MOST := MineWorldKeyReports.STRIDE_M
 const REPORT_TURN := deg_to_rad(20.0)
-## The shortest gap between two reports, so a body standing still and turning
-## does not flood the connection.
-const REPORT_GAP := 0.08
+## The shortest gap between two reports, so a body standing still and turning, or pressing into somebody, does not
+## flood the connection.
+const REPORT_GAP := MineWorldKeyReports.GAP_S
 ## A jump moves the body in height only (`Player.JUMP_HEIGHT`). Height is never
 ## reported: the world's places are floors, and reporting a body 0.45 m in the
 ## air would be reporting a rendered moment as a world fact. So a jump straight
@@ -686,9 +683,7 @@ func _physics_process(delta: float) -> void:
 		report_position(at)
 		return
 	var speed := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.pressed_travel / _since)
-	# One step short of the longest report: the body is a step farther when it is next asked about (#1050).
-	var report_at := minf(REPORT_MOST - speed * delta, maxf(REPORT_DIST, speed / REPORTS_PER_S))
-	if _since < REPORT_GAP or (flat < report_at and turned < REPORT_TURN):
+	if _since < REPORT_GAP or (flat < MineWorldKeyReports.travel_m(speed, delta) and turned < REPORT_TURN):
 		return
 	report_position(at)
 

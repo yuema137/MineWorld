@@ -204,7 +204,7 @@ func _physics_process(delta: float) -> void:
 		player.body.follow(delta, 0.0, float(scale))
 		return
 	var to: Vector3 = _seat["point"]
-	player.global_position = here.move_toward(to, minf(player.world_speed * scale, Player.KEY_CEILING) * delta)
+	player.global_position = here.move_toward(to, minf(player.world_speed * scale, MineWorldKeyReports.fastest(delta)) * delta)
 	player.turn_held(rotate_toward(player.held_yaw, _seat["yaw"], deg_to_rad(Player.TURN_DEG_PER_S) * scale * delta))
 	player.body.follow(delta, player.global_position.distance_to(here) / delta, float(scale))
 	if player.global_position.is_equal_approx(to) and is_zero_approx(angle_difference(player.held_yaw, _seat["yaw"])):

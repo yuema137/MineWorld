@@ -62,8 +62,6 @@ NOT_RUN: dict[str, str] = {
     "mineworld-weather/moves_nobody::weather_moves_nobody": BY_HAND_SAVES,
     "mineworld-weather/moves_nobody::the_record_moves_nobody_but_process_ids": BY_HAND_SAVES,
     "save_retention::verify_from_retained_anchors_of_a_real_save": BY_HAND_SAVES,
-    "request_rate_2d::held_keys_walk_on_at_every_time_scale":
-        "needs Godot, about two minutes: how far held keys walk at x1 to x12 (#1050)",
     "request_rate_2d::the_2d_walker_submits_a_few_requests_a_second":
         "a wall-clock rate measured on an operator's machine; its trace is replayed by a test in `core`",
     "request_rate_2d::the_2d_walker_with_the_keys_submits_a_few_requests_a_second":

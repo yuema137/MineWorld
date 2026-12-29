@@ -286,6 +286,18 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
     );
 }
 
+/// #1050: held keys walk on at every time scale the host offers, and ask within the server's published numbers
+/// (`clients/2d/scripts/harness/key_reports_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn held_keys_report_within_the_servers_numbers_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/key_reports_check.gd",
+        "key_reports_check: PASS",
+    );
+}
+
 /// PR CC-d §5 c5: the 3D caption of a heard line lasts its speaking time at the clock's scale, and the talk line
 /// holds a line while talk is offered `busy` (`clients/3d-spike/scripts/checks/caption_check.gd`).
 #[test]
