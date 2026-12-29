@@ -44,6 +44,13 @@ The course with seed 1, 22 bodies, on #1135 at `74d456938` (the list is ac4ee's,
 | Ramps | 9 | not separated here |
 | Flat | 2 | not separated here |
 
+**Two numbers that are easy to mix up.** A "failing foot-frame" is one foot that is wrong in one picture.
+
+- **28** are on the stairs. This is the number of the question in §10, which is about stairs only.
+- **44** are on stairs and kerbs together (28 + 14 + 2). This is the most that clips for stairs *and* kerbs could change.
+
+Both are out of about 28,800 pictures of the whole course, and the 28 are part of the 44.
+
 - A clip for steps could change at most the 44 frames at stairs and kerbs. **How many of them come from the flat clip is not known.**
   Others come from the grounding's own rules, and from the body rising by a whole step in one picture (#1164). The course can draw
   the walk with the leg correction off (`cast.py feet --no-ik`); that run is commit 1 of any implementation (§8).
@@ -141,7 +148,8 @@ no errors). This plan adds nothing for kerbs and asks only about the stairs.
 Today no world has one; stairs are only on our test course. People there climb three and a half stairs a second, so a recording of a
 real person does not fit. Kerbs and door steps are repaired separately (#1135, #1017).
 
-*Price:* on the test course, a foot on the stairs is wrong 28 times in about 28,800 pictures, and that stretch does not stop a merge. If you
+*Price:* on the test course, a foot on the **stairs** is wrong 28 times in about 28,800 pictures (the 16 more at kerbs are not part of this
+question), and that stretch does not stop a merge. If you
 want a stair in a world later, people must also learn to walk slower on it.
 
 *Recommended: yes, leave it.*
