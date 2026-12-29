@@ -907,6 +907,16 @@ var _hud_money: Label = null
 var _hud_badge: Label = null
 
 
+## Which panel makes way for which when they are open together: the menu for none, the shop panel for the menu, the
+## board for both, and the inspect panel, there only while its key is held, for all. `inspect` is null without a HUD.
+static func arrange(menu: SliceOfferMenu, shop: SliceTradePanel, board: SliceBoardPanel,
+		inspect: SliceInspectPanel) -> void:
+	var panels := menu.boxes() + shop.boxes() + board.boxes()
+	if inspect != null:
+		panels += inspect.boxes()
+	SliceHudPanel.give_way(panels)
+
+
 func _trade() -> void:
 	trade = MineWorldTrade.new(SliceIntents.TRADE_INPUTS.merged(SliceIntents.BOARD_INPUTS), link.things.name_of,
 		func(reason: Variant) -> String:
@@ -932,6 +942,7 @@ func _trade() -> void:
 	board_panel.link = link
 	board_panel.trade = trade
 	add_child(board_panel)
+	arrange(offer_menu, trade_panel, board_panel, _inspect)
 	link.client.observed.connect(board_panel.refresh)
 	board_panel.opened.connect(func() -> void: _hold_input(true))
 	board_panel.closed.connect(func() -> void: _hold_input(false))

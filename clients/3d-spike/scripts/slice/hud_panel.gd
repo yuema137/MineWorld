@@ -22,10 +22,12 @@ const GAP_PX := 12.0
 
 ## func(size: Vector2, view: Vector2) -> Vector2: where the top left corner should be when nothing is in the way.
 var wanted: Callable
-## Other panels this one stands clear of while they are visible.
+## Other panels this one stands clear of while they are visible; set by `give_way`.
 var clear_of: Array[SliceHudPanel] = []
 ## A panel whose content scrolls may be as low as this many pixels; 0 for one that keeps its height.
 var least_height := 0.0
+## func() -> float: the height its content would have beyond what is drawn; none for a panel that does not scroll.
+var cut_off := Callable()
 var _placed_for: Array = []
 
 
@@ -35,12 +37,19 @@ func _init(a_wanted: Callable) -> void:
 	theme_type_variation = &"HudPanel"
 
 
+## Each of `panels` stands clear of every one before it, and of none after it. So two panels never make way for each
+## other, which would push them to and fro.
+static func give_way(panels: Array[SliceHudPanel]) -> void:
+	for i in panels.size():
+		panels[i].clear_of = panels.slice(0, i)
+
+
 func _ready() -> void:
 	visibility_changed.connect(place, CONNECT_DEFERRED)
-	minimum_size_changed.connect(place, CONNECT_DEFERRED)
 
 
-## The status lines change while a panel is open.
+## The status lines and the content change while a panel is open. Once in a frame and not at every change of size:
+## a place that changes the size, which changes the place, must never hold up the frame.
 func _process(_delta: float) -> void:
 	place()
 
@@ -55,14 +64,16 @@ func place() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var taken := taken_by_others()
 	var near: Vector2 = wanted.call(needed, view)
-	var now := [needed, view, near, taken]
+	var whole := needed + Vector2(0.0, cut_off.call() if cut_off.is_valid() else 0.0)
+	var now := [whole, view, near, taken]
 	if now == _placed_for:
 		return
 	_placed_for = now
-	var at := spot(needed, near, taken, view, least_height)
+	var at := spot(whole, near, taken, view, least_height)
 	if at != position:
 		position = at
 		moved.emit()
+		size = get_combined_minimum_size()
 
 
 ## The rectangles the panel may not cover: the status lines shown now and the panels it stands clear of.

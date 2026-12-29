@@ -49,6 +49,7 @@ func _ready() -> void:
 	_column.add_theme_constant_override("separation", 4)
 	scroll = MineWorldFittedScroll.new(_column)
 	_box.add_child(scroll)
+	_box.cut_off = scroll.cut_off
 	_box.moved.connect(scroll.fit)
 	add_child(_box)
 	_box.visible = false
@@ -56,6 +57,10 @@ func _ready() -> void:
 
 func is_open() -> bool:
 	return _box.visible
+
+
+func boxes() -> Array[SliceHudPanel]:
+	return [_box]
 
 
 ## Where the board is drawn, for the probe.

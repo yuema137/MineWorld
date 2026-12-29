@@ -86,7 +86,7 @@ street's townspeople are scenery.
 The board, the menus, the shop panel and the inspect panel are all `SliceHudPanel`
 (`scripts/slice/hud_panel.gd`), with one look, `scripts/slice/hud_panels.tres`. Text in them has at least the
 4.5:1 contrast of WCAG 2.2 over the brightest view, and a panel stands where it covers no status line and no
-panel open beside it. `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
+other open panel (`SliceMain.arrange` says which makes way for which). `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
 
 A menu shows exactly what the world offers, greyed with the world's reason when it says no. You can still
 choose a greyed entry: the world answers.
