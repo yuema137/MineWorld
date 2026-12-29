@@ -25,6 +25,11 @@ extends CanvasLayer
 const CONTROLS_MENU := "hint.controls_menu"
 const CONTROLS_MOUSE := "hint.controls"
 
+## The status lines under the camera line: how far in from either side, where the first stands, and the next.
+const LINE_X := 18.0
+const FIRST_LINE_Y := 62.0
+const LINE_STEP := 24.0
+
 ## Display names' keys, by CameraRig.MODE_NAMES. Wording is presentation.
 const MODE_TITLES := {
 	"first person": "camera.first_person",
@@ -37,7 +42,9 @@ var _controls_key := CONTROLS_MOUSE
 var _mode: Label
 var _mode_name := ""
 var _toast: SliceHudMessage
-var _lines := 0
+var _lines: Array[Label] = []
+## What the status lines said, and the width they had, when they were last given their places.
+var _placed_for: Array = []
 
 
 static func attach(parent: Node, player: Player, esc_opens_menu := false) -> ControlsHud:
@@ -76,12 +83,37 @@ func _build(player: Player) -> void:
 
 
 ## One more status line under the camera line, for a scene's own state (the
-## slice's semantic place, its server connection). Lines stack downward.
+## slice's semantic place, its server connection). Lines stack downward. One that
+## is wider than the view wraps, and those below it make room (#1133).
 func add_line(text: String) -> Label:
-	_lines += 1
-	var l := _line(text, Vector2(18, 38 + 24 * _lines), 15)
+	var l := _line(text, Vector2(LINE_X, FIRST_LINE_Y + LINE_STEP * _lines.size()), 15)
+	_lines.append(l)
 	add_child(l)
 	return l
+
+
+func _place_lines() -> void:
+	if _lines.is_empty():
+		return
+	var widest := get_viewport().get_visible_rect().size.x - 2.0 * LINE_X
+	var now: Array = [widest]
+	for l in _lines:
+		now.append(l.text)
+	if now == _placed_for:
+		return
+	_placed_for = now
+	var y := FIRST_LINE_Y
+	for l in _lines:
+		l.position.y = y
+		y += LINE_STEP
+		var drawn := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			l.get_theme_font_size("font_size")).x
+		var wraps := drawn > widest
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size.x = widest if wraps else 0.0
+		l.size = Vector2(l.custom_minimum_size.x, 0.0)
+		if wraps:
+			y += (l.get_line_count() - 1) * (l.get_line_height() + l.get_theme_constant("line_spacing"))
 
 
 ## A small dot at the centre of the screen: where the camera's targeting ray
@@ -196,6 +228,7 @@ func caption(text: String, seconds: float = -1.0) -> void:
 
 
 func _process(delta: float) -> void:
+	_place_lines()
 	if _captions.is_empty():
 		return
 	var before := _captions.size()

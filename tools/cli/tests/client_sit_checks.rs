@@ -243,6 +243,18 @@ fn the_players_way_to_a_seat_and_back() {
     );
 }
 
+/// #1104: when the connection ends for good, the one line the player reads says so, and what became of each request and of a
+/// typed line that waited (`clients/3d-spike/scripts/checks/connection_end_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_player_is_told_what_the_end_of_the_connection_left_open() {
+    run(
+        THREE_D,
+        "res://scripts/checks/connection_end_check.gd",
+        "connection_end_check: PASS",
+    );
+}
+
 /// #784: the recorded sitting clips are played by the seat states only, and those are entered by the seat's transitions.
 #[test]
 #[ignore = "starts Godot"]
