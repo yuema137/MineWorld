@@ -72,7 +72,8 @@ give Bob the scarf), then `./mineworld-2d --seat bob` (accept the visitor's invi
 
 ## 5. Controls
 
-Click to walk, or WASD / the arrow keys. E over a person (or a click) opens their menu; Q (or a click on
+Click to walk, or WASD / the arrow keys; while a menu is open the arrow keys move through its entries, and WASD still
+walks. E over a person (or a click) opens their menu; Q (or a click on
 yourself) opens yours. I shows your things, H your conversations, N the notice board. Esc opens the
 settings menu (language, 12/24-hour clock, window and display, the read-only key map, Quit). On a ball or
 a box: kick, throw, or "Throw the ball at…" then click the floor (Esc or a right click cancels).
