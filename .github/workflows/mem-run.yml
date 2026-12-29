@@ -1,0 +1,18 @@
+name: mem-run
+on:
+  push:
+    branches: ["mem-run/**"]
+permissions:
+  contents: read
+jobs:
+  two:
+    name: the two repaired files on the join
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: b3798ffc23b269122b8c71cb85f404131d306c99 }
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", enable-cache: false }
+      - run: CARGO_INCREMENTAL=0 cargo build --locked -p mineworld-cli --bin mineworld
+      - run: git rev-parse HEAD && uv run --locked pytest -v --tb=short -p no:cacheprovider cognition/lm-controller/tests/test_fr1_bob.py cognition/lm-controller/tests/test_inspect_recollected_run.py
