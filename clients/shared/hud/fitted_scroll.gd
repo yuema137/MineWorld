@@ -33,7 +33,7 @@ func _fit() -> void:
 
 ## For the harnesses: how many of the content's lines and buttons there are, and how many can be scrolled fully
 ## into sight. Leaves the content where it was.
-func reach() -> Dictionary:
+func scrolled_into_sight() -> Dictionary:
 	var before := scroll_vertical
 	var reached := 0
 	for child: Control in content.get_children():

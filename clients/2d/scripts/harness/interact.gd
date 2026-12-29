@@ -287,10 +287,10 @@ func _print_board_box() -> void:
 	if app.board_panel.is_shown():
 		var box: Rect2 = app.board_panel.box_rect()
 		var view := get_viewport().get_visible_rect().size
-		var reach: Dictionary = await app.board_panel.scroll.reach()
+		var seen: Dictionary = await app.board_panel.scroll.scrolled_into_sight()
 		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x, "top": box.position.y,
 			"bottom": box.end.y, "view": [view.x, view.y], "content": app.board_panel.scroll.content.size.y,
-			"lines": reach["lines"], "reached": reach["reached"]}))
+			"lines": seen["lines"], "reached": seen["reached"]}))
 
 
 ## The trade steps (S31-e §5.12): the panel opens with the menu; a press goes through `trade_panel.press`, the
