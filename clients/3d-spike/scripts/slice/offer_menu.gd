@@ -172,7 +172,7 @@ func refresh(obs: MineWorldObservation) -> void:
 		close()
 		return
 	var offered: Array = obs.affordances("", "" if _self else subject)
-	entries = _build(offered)
+	entries = _build(obs, offered)
 	var signature := JSON.stringify(entries.map(func(e: Dictionary) -> Array:
 		return [e["label"], e["enabled"], e["available"]]))
 	if signature != _signature:
@@ -192,7 +192,7 @@ func refresh(obs: MineWorldObservation) -> void:
 ## views" report's `affordances` (PR 16e, `clients/protocol/ADOPTION.md` §7; 2D's `entries_for`).
 func entries_for(obs: MineWorldObservation, id: String) -> Array:
 	var as_self := id == link.client.observer
-	return _build(obs.affordances("", "" if as_self else id))
+	return _build(obs, obs.affordances("", "" if as_self else id))
 
 
 ## The player chose entry `index` (a click, Enter, or the harness -- one path). Reads no verdict.
@@ -219,7 +219,7 @@ func choose(index: int) -> String:
 
 ## Entries for the offers, in their order. Asks `intents` what it composes; reads no verdict itself
 ## (`_entry` does).
-func _build(offered: Array) -> Array:
+func _build(obs: MineWorldObservation, offered: Array) -> Array:
 	var built: Array = []
 	for affordance in offered:
 		var type := String(affordance.get("action_type", ""))
@@ -236,20 +236,23 @@ func _build(offered: Array) -> Array:
 			kind = "board"
 		elif SliceIntents.filled_by_world(type):
 			kind = "refused"
-		var entry := _entry(affordance, kind)
+		var entry := _entry(obs, affordance, kind)
 		entry["index"] = built.size()
 		built.append(entry)
 	return built
 
 
 ## One entry: what the affordance is, the server's verdict on it as data, and its label.
-func _entry(affordance: Dictionary, kind: String) -> Dictionary:
+func _entry(obs: MineWorldObservation, affordance: Dictionary, kind: String) -> Dictionary:
 	var type := String(affordance.get("action_type", ""))
 	var available := bool(affordance.get("available", false))
 	var reason: Variant = affordance.get("unavailable_reason")
 	var about := about_of(affordance)
 	var target: Variant = affordance.get("target")
-	var label := things.action_label(type, "" if target == null else String(target), about)
+	var label := MineWorldBallotWords.label(affordance,
+		func(component: String) -> Variant: return obs.component_value(obs.observer(), component))
+	if label == "":
+		label = things.action_label(type, "" if target == null else String(target), about)
 	var shown := label
 	if kind == "unsupported":
 		shown = MineWorldText.text("ui.unsupported", {"label": label})

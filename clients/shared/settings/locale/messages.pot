@@ -860,6 +860,26 @@ msgstr ""
 msgid "board.badge"
 msgstr ""
 
+#. Topics you can follow
+msgid "board.follow.title"
+msgstr ""
+
+#. {topic}  ·  you follow this
+msgid "board.follow.yes"
+msgstr ""
+
+#. {topic}  ·  you do not follow this
+msgid "board.follow.no"
+msgstr ""
+
+#. Follow
+msgid "board.follow"
+msgstr ""
+
+#. Stop following
+msgid "board.unfollow"
+msgstr ""
+
 #. Walk
 msgid "action.move"
 msgstr ""
@@ -1020,8 +1040,48 @@ msgstr ""
 msgid "action.vote"
 msgstr ""
 
+#. Vote yes
+msgid "action.vote.yes"
+msgstr ""
+
+#. Vote no
+msgid "action.vote.no"
+msgstr ""
+
+#. Vote yes: "{rule}" should come into force
+msgid "action.vote.yes.enact"
+msgstr ""
+
+#. Vote no: "{rule}" should not come into force
+msgid "action.vote.no.enact"
+msgstr ""
+
+#. Vote yes: "{rule}" should be repealed
+msgid "action.vote.yes.repeal"
+msgstr ""
+
+#. Vote no: "{rule}" should stay in force
+msgid "action.vote.no.repeal"
+msgstr ""
+
+#. You voted
+msgid "action.vote.done"
+msgstr ""
+
 #. Propose a vote
 msgid "action.propose"
+msgstr ""
+
+#. Propose a vote: "{rule}" should come into force
+msgid "action.propose.enact"
+msgstr ""
+
+#. Propose a vote: "{rule}" should be repealed
+msgid "action.propose.repeal"
+msgstr ""
+
+#. You proposed a vote
+msgid "action.propose.done"
 msgstr ""
 
 #. Pick up {item}

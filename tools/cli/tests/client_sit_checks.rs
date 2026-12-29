@@ -8,7 +8,8 @@
 //!
 //! A check passes only when Godot exits cleanly AND prints its PASS line, and no script error was
 //! printed: a parse error can end a script run with exit code 0. A check that needs a cast body prints `SKIP` in a
-//! checkout without the cast's LFS files; where [`CAST_FETCHED`] is set, that is a failure.
+//! checkout without the cast's LFS files. In CI that is a failure (#720): a passing test's output is not shown, so a
+//! check that measured nothing would read as green. One real body, `nils-aaltonen`, is enough for all of them.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test client_sit_checks -- --ignored --test-threads=1
@@ -24,9 +25,6 @@ use std::process::Command;
 const SHARED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/shared");
 const TWO_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/2d");
 const THREE_D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/3d-spike");
-
-/// Set by `.github/actions/cast-lfs` in every job that has checked the cast's files out.
-const CAST_FETCHED: &str = "MINEWORLD_CAST_FETCHED";
 
 /// Imports `project`, runs `script` in it headless and asserts the run printed `pass_line`.
 fn run(project: &str, script: &str, pass_line: &str) {
@@ -61,17 +59,28 @@ fn run_with(engine: &[&str], project: &str, script: &str, pass_line: &str) {
         "{script} printed a script error"
     );
     assert!(!out.contains("[FAIL]"), "{script} reported a failed case");
-    if std::env::var_os(CAST_FETCHED).is_some() {
-        let skipped: Vec<&str> = out.lines().filter(|l| l.starts_with("SKIP ")).collect();
-        assert!(
-            skipped.is_empty(),
-            "{script} skipped a case in a job that has the cast's files: {skipped:?}"
-        );
-    }
+    godot2d::no_skip(script, &out);
     assert!(
         out.lines().any(|l| l.starts_with(pass_line)),
         "{script} printed no `{pass_line}` line"
     );
+}
+
+/// #720: a skipped case fails in CI however the line is written, and only there; any other output passes.
+#[test]
+fn a_skipped_case_fails_in_ci_and_only_there() {
+    let judged = |out: &str, ci: bool| {
+        std::panic::catch_unwind(|| godot2d::judge_skips("a check", out, ci)).is_ok()
+    };
+    for skip in ["SKIP cast body: none", "SKIP: none", "  SKIPPED none"] {
+        let out = format!("a check: 1 case\n{skip}\na check: PASS");
+        assert!(!judged(&out, true), "{skip:?} passed in CI");
+        assert!(
+            judged(&out, false),
+            "{skip:?} failed on a developer's machine"
+        );
+    }
+    assert!(judged("a check: nothing to SKIP\na check: PASS", true));
 }
 
 #[test]
@@ -388,6 +397,17 @@ fn enter_does_only_an_act_the_player_went_to() {
             "menu_keys_check: PASS",
         );
     }
+}
+
+/// The entries about a ballot say what is chosen, in both languages (`clients/shared/checks/ballot_words_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_ballots_choices_can_be_told_apart() {
+    run(
+        SHARED,
+        "res://checks/ballot_words_check.gd",
+        "ballot_words_check: PASS",
+    );
 }
 
 /// #1021: under real key events both questions of a notice take typing, one Esc closes the typed line, and what

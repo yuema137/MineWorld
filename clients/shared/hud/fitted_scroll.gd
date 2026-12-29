@@ -42,6 +42,23 @@ func cut_off() -> float:
 	return maxf(content.get_combined_minimum_size().y - custom_minimum_size.y, 0.0)
 
 
+## For the harnesses: scrolls `control` into sight and clicks it with the mouse, through the engine's input.
+func click(control: Control) -> void:
+	ensure_control_visible(control)
+	for i in 2:
+		await get_tree().process_frame
+	var at := get_viewport().get_screen_transform() * control.get_global_rect().get_center()
+	for pressed: Variant in [null, true, false]:
+		var event: InputEventMouse = InputEventMouseMotion.new() if pressed == null else InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		if event is InputEventMouseButton:
+			(event as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+			(event as InputEventMouseButton).pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+
+
 ## For the harnesses: how many of the content's lines and buttons there are, and how many can be scrolled fully
 ## into sight. Leaves the content where it was.
 func scrolled_into_sight() -> Dictionary:
