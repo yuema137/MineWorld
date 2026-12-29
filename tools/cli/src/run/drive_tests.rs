@@ -40,6 +40,41 @@ struct Asked {
     request: Option<ActionRequest>,
 }
 
+/// Somebody who puts down whatever they hold and does nothing else: the only way food comes to lie in a place.
+struct Leaver(ModelId);
+
+impl SeatModel for Leaver {
+    fn id(&self) -> &ModelId {
+        &self.0
+    }
+
+    fn decide(&self, consult: &Consult<'_>) -> Option<ActionRequest> {
+        let seen = consult.observation;
+        let mut offers = seen.affordances().iter();
+        let offer =
+            offers.find(|it| it.action_type().as_str() == "put-down" && it.is_available())?;
+        offer.request(seen.observer(), |payload| {
+            serde_json::to_vec(payload).expect("encodes")
+        })
+    }
+
+    fn busiest_draw(&self) -> PerHour {
+        PerHour::ZERO
+    }
+
+    fn addressed(&self, _: EntityId, _: &EventEnvelope) -> Option<WorldTime> {
+        None
+    }
+
+    fn occasions(&self) -> Occasions {
+        Occasions::Perceived
+    }
+
+    fn lattice(&self) -> Lattice {
+        Lattice::Off
+    }
+}
+
 /// What a run let its watcher see.
 #[derive(Default)]
 struct Watch {
@@ -115,6 +150,26 @@ impl OccasionProvider for Named {
     }
 }
 
+fn pack_at(town: &Path) -> Result<WorldPack, String> {
+    let roots = PackRoots::new(vec![ENTITIES.into()], None).map_err(|error| error.to_string())?;
+    WorldPack::read_with(town, &roots).map_err(|error| error.to_string())
+}
+
+/// Each seat's own model, watched: all of them `drive`.
+fn watched(
+    pack: &WorldPack,
+    watch: &Arc<Watch>,
+) -> Result<Vec<Option<Arc<dyn SeatModel>>>, String> {
+    let resolved = resolve(pack, &DecisionArgs::default())?;
+    let seats = 0..pack.seats().iter().count();
+    let model = |k| {
+        let model = Arc::clone(resolved.drives(k).expect("a drive seat").model());
+        assert_eq!(model.id().as_str(), "drive");
+        Some(Arc::new(Watched(model, Arc::clone(watch))) as Arc<dyn SeatModel>)
+    };
+    Ok(seats.map(model).collect())
+}
+
 /// Drives pair-town in `save` to `until` seconds after its genesis; the occasion lines.
 fn driven(
     save: &Path,
@@ -133,16 +188,8 @@ fn driven_in(
     cadence: (i64, Lattice),
     until: i64,
 ) -> Result<Vec<String>, String> {
-    let roots = PackRoots::new(vec![ENTITIES.into()], None).map_err(|error| error.to_string())?;
-    let pack = WorldPack::read_with(town, &roots).map_err(|error| error.to_string())?;
-    let resolved = resolve(&pack, &DecisionArgs::default())?;
-    let models: Vec<_> = (0..pack.seats().iter().count())
-        .map(|k| {
-            let model = Arc::clone(resolved.drives(k).expect("a drive seat").model());
-            assert_eq!(model.id().as_str(), "drive");
-            Some(Arc::new(Watched(model, Arc::clone(watch))) as Arc<dyn SeatModel>)
-        })
-        .collect();
+    let pack = pack_at(town)?;
+    let models = watched(&pack, watch)?;
     let providers = pack
         .occasion_providers()
         .into_iter()
@@ -239,6 +286,103 @@ fn a_consult_on_a_facts_own_instant_is_put_off() {
     let lines = driven(&on, &watch, (4, Lattice::On), SPAN).expect("runs");
     assert_same(&log(&on), &log(&off), "every 4 s");
     assert!(count(&lines, "deferred") > 10, "{lines:?}");
+}
+
+/// #936: Bo leaves six sandwiches at Ivy's and Ed's. The café is shut from 07:30, nobody has any money, and no place is
+/// one to look for company in, so they stay at home. Each takes a sandwich once hungry, and eats it. Ivy, whose hands
+/// are full of candles, first puts one down.
+#[test]
+fn food_left_beside_a_hungry_person_is_picked_up_and_eaten() {
+    let town = scratch("drive-left-town").within("pair-town");
+    food_left_at_home(town.path());
+    let pack = pack_at(town.path()).expect("loads");
+    let mut models = watched(&pack, &Arc::new(Watch::default())).expect("resolves");
+    let mut seats = pack.seats().iter();
+    let bo = seats
+        .position(|seat| seat.to_string() == "bo")
+        .expect("a seat");
+    models[bo] = Some(Arc::new(Leaver(ModelId::new("leaver").expect("an id"))));
+    let save = scratch("drive-left");
+    let lines = run_to(
+        &save,
+        &pack,
+        &models,
+        pack.occasion_providers(),
+        OFF,
+        12 * HOUR,
+    )
+    .expect("runs");
+    assert_eq!(count(&lines, "refused"), 0, "{lines:?}");
+    let history = facts(&log(&save));
+    let of = |kind: &str| -> Vec<Value> {
+        let kind = history.iter().filter(|it| it.event_type().as_str() == kind);
+        kind.map(|it| serde_json::from_slice(it.payload().payload()).expect("a payload"))
+            .collect()
+    };
+    let person = |name: &str| {
+        let mut named = of("named").into_iter();
+        let found = named.find(|it| it["name"] == name).expect("is named");
+        found["person"]["entity"].clone()
+    };
+    for name in ["Ivy", "Ed"] {
+        let who = person(name);
+        let moved = of("items-transferred");
+        let took = moved.iter().filter(|it| it["to"] == who).count();
+        let put = moved.iter().filter(|it| it["from"] == who).count();
+        let ate = of("items-consumed")
+            .iter()
+            .filter(|it| it["holder"] == who)
+            .count();
+        assert_eq!((took, ate), (1, 1), "{name} took and ate");
+        assert_eq!(put, usize::from(name == "Ivy"), "{name} put down");
+    }
+}
+
+/// Pair-town where all three are at Ivy's, which is Ed's home too, as the test above tells it.
+fn food_left_at_home(at: &Path) {
+    copy(Path::new(PAIR), at);
+    let edit = |file: &str, edits: &[(&str, &str)]| {
+        let mut text = std::fs::read_to_string(at.join(file)).expect("reads");
+        for (from, to) in edits {
+            assert_eq!(text.matches(from).count(), 1, "{file}: {from}");
+            text = text.replace(from, to);
+        }
+        std::fs::write(at.join(file), text).expect("writes");
+    };
+    edit(
+        "world.yaml",
+        &[
+            ("  - consumption\n", "  - consumption\n  - item-transfer\n"),
+            ("  - sandwich\n", "  - sandwich\n  - candle\n"),
+        ],
+    );
+    let shut = ("until: \"20:00\"", "until: \"07:30\"");
+    edit("organizations/cafe-company.yaml", &[shut]);
+    edit("places/park.yaml", &[("tags: [park", "tags: [meadow")]);
+    let penniless = ("wallet: 2500000", "wallet: 1");
+    let candles = ("\nhome:", "\nholdings: { candle: 6 }\n\nhome:");
+    edit("people/ivy.yaml", &[penniless, candles]);
+    edit(
+        "people/ed.yaml",
+        &[
+            penniless,
+            ("home: { place: home-ed }", "home: { place: home-ivy }"),
+            ("  place: home-ed", "  place: home-ivy"),
+            ("{ x: 3000, y: 3000 }", "{ x: 3000, y: 5000 }"),
+        ],
+    );
+    let sandwiches = ("\nhome:", "\nholdings: { sandwich: 6 }\n\nhome:");
+    edit(
+        "people/bo.yaml",
+        &[
+            penniless,
+            sandwiches,
+            ("  place: park", "  place: home-ivy"),
+            ("{ x: 9000, y: 6000 }", "{ x: 5000, y: 3000 }"),
+        ],
+    );
+    let candle = "tags: [gift]\nitem: { category: goods, name: Candle }\n";
+    std::fs::write(at.join("items/candle.yaml"), candle).expect("writes");
 }
 
 /// T-12, P5: whoever asks for something and is asked again asks for something else, for what they did changed what

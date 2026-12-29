@@ -3382,7 +3382,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { pick-up: { nourishes: true } }, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
@@ -3397,11 +3397,17 @@ models:
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
-- **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
-- **`make-room`** (#962): when the Person can carry no more and some shop they know of is open, wherever they are, they
-  put down one thing that does not nourish them, submitted as `put-down`: of the kind they hold most of, ties as below,
-  so a spare one goes before the only one. The world marks no thing as a present or as needed for work, so among kinds
-  held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses nothing.
+- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
+  before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
+  world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
+  walking past food that lies on the way, as past any other shop: the walk already serves the want.
+- **`make-room`** (#962): when the Person can carry no more and a free hand would feed them, they put down one thing that
+  does not nourish them, submitted as `put-down`. A free hand would feed them when some shop they know of is open,
+  wherever they are, or when food lies here and their list holds `pick-up` (#936). They put down one of the kind they hold
+  most of, ties as below, so a spare one goes before the only one. The world marks no thing as a present or as needed for
+  work, so among kinds held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses
+  nothing.
 - **Full hands go with me** (#962). No shop can sell anything to a Person whose hands are full, and they know it anywhere:
   in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
   refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
