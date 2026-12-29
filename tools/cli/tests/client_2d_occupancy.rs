@@ -20,6 +20,8 @@ mod godot2d;
 mod headless;
 mod support;
 
+use std::time::Duration;
+
 use godot2d::worlds::start;
 use godot2d::{World, evidence, passed};
 use mineworld_contracts::ActionResult;
@@ -167,11 +169,15 @@ async fn a_held_key_goes_in_when_somebody_leaves() {
     walk_into_the_shop(world.address, "sid", &places["shop"]).await;
     let steps = json!([{ "hold_into_doorway": { "tag": "shop", "seconds": 20 } }]);
     let (drive, _dir) = start(world.address, PLAYER, "2d-occupancy-room", &steps, &[]);
-    drive
-        .until("the refusal", |lines| {
-            lines.iter().any(|line| line.contains("place-full"))
-        })
-        .await;
+    // Somebody on the street sees sue walk to the door; seconds later, when she was refused, sam leaves.
+    let mut watcher = Client::connect(world.address).await;
+    watcher.join("gus").await;
+    let began = where_is(&mut watcher, &places["sue"]).await;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
+    while where_is(&mut watcher, &places["sue"]).await == began {
+        assert!(tokio::time::Instant::now() < deadline, "sue never set out");
+    }
+    tokio::time::sleep(Duration::from_secs(7)).await;
     walk_to(world.address, "sam", &places["street"], (12_000, 3_000)).await;
     let (status, lines) = drive.finish().await;
     assert!(status.success() && passed(&lines), "{}", lines.join("\n"));
@@ -182,4 +188,15 @@ async fn a_held_key_goes_in_when_somebody_leaves() {
         Some(places["shop"].as_str()),
         "the held key brings the body in: {hold}"
     );
+}
+
+/// Where the next observation shows the person `id` in its place, millimetres.
+async fn where_is(watcher: &mut Client, id: &str) -> Option<(i64, i64)> {
+    let seen = watcher.observation().await;
+    let person = seen
+        .entities()
+        .iter()
+        .find(|entity| entity.id().raw().to_string() == id)?;
+    let local = person.location()?.local()?;
+    Some((local.x().value().into(), local.y().value().into()))
 }
