@@ -776,14 +776,15 @@ def _feet(args: argparse.Namespace) -> int:
         verdict = feet.judge(report, tolerances)
         scene = feet_record.key(report)
         counts = feet_record.measured(verdict)
+        whole = args.run is not None and not args.only
         if args.write_record:
             if scene is None or args.tolerances is not None:
                 raise feet.FeetError(
                     "--write-record: only a run with the grounding on and the project's bounds"
                 )
-            feet_record.write(scene, counts)
+            feet_record.write(scene, counts, whole)
         recorded = feet_record.load().get(scene or "", {})
-        worse, better = feet_record.compare(counts, recorded)
+        worse, better = feet_record.compare(counts, recorded, whole)
     except (feet.FeetError, pose_sheet.PoseSheetError, ToleranceError) as exc:
         print(f"feet: {exc}", file=sys.stderr)
         return 1

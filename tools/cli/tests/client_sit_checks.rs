@@ -228,6 +228,21 @@ fn no_joint_turns_faster_than_a_persons() {
     }
 }
 
+/// #1020: a person who walks over a step, either way, up or down, has neither a foot in it nor both feet off the ground
+/// for longer than today, and is not lifted when it is put beside one.
+#[test]
+#[ignore = "starts Godot"]
+fn a_walk_over_steps_keeps_the_feet_on_them() {
+    for fps in ["60", "144"] {
+        run_with(
+            &["--fixed-fps", fps],
+            THREE_D,
+            "res://scripts/checks/step_walk_check.gd",
+            "step_walk_check: PASS",
+        );
+    }
+}
+
 /// #699: the head lags behind the body by the game's time, by the reviewed length at any frame rate, and goes on from its
 /// pose after a seat.
 #[test]

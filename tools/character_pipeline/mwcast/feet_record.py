@@ -2,10 +2,11 @@
 
 The flat walking clip on kerbs and stairs leaves faults that need their own repair, so `cast.py feet` cannot
 ask for none. `feet_record.json` writes down, per scene and body, how many there are. The course is
-deterministic, on macOS and Linux alike, so the numbers are compared exactly:
+deterministic, so the numbers are compared exactly:
 
 - more than is written down **FAILs**: something got worse, and the body and the number are named;
 - fewer **FAILs** too, and says to run `--write-record`, so a repair is kept and cannot be lost again;
+- a person in the file whom a whole run did not draw **FAILs** (`--write-record` takes them out);
 - `--write-record` lowers a number and enters a body or a scene that is not in the file. It never raises
   one: that is a hand edit of the file, with its reason, in a reviewed change.
 
@@ -35,11 +36,12 @@ Record = dict[str, dict[str, Counts]]
 
 
 def measured(verdict: Verdict) -> dict[str, Counts]:
-    """Per body: failing planted feet, walked frames with neither foot down, and no foot within bounds."""
-    counts = {
-        body: {"failing": 0, "hopping": 0, "unsupported": verdict.unsupported.get(body, 0)}
-        for body in verdict.bodies
-    }
+    """Per body: planted feet out of bounds, and walked frames with neither foot down.
+
+    The frames with no foot within bounds are printed (`Verdict.split`) and not held: there are over a
+    thousand, and they fall when hops rise.
+    """
+    counts = {body: {"failing": 0, "hopping": 0} for body in verdict.bodies}
     for failure in verdict.failures:
         counts[failure.body]["failing"] += 1
     for hop in verdict.hops:
@@ -63,9 +65,11 @@ def load() -> Record:
     return cast(Record, document["scenes"])
 
 
-def compare(counts: Mapping[str, Counts], recorded: Mapping[str, Counts]) -> tuple[list[str], list[str]]:
-    """What is worse than recorded, and what is better, one line each."""
-    worse: list[str] = []
+def compare(
+    counts: Mapping[str, Counts], recorded: Mapping[str, Counts], whole: bool = False
+) -> tuple[list[str], list[str]]:
+    """What is worse than recorded, and what is better. `whole`: everybody should be in `counts`."""
+    worse = [f"{body}: recorded, but not in this run" for body in recorded if whole and body not in counts]
     better: list[str] = []
     for body, now in counts.items():
         for name, count in now.items():
@@ -78,7 +82,7 @@ def compare(counts: Mapping[str, Counts], recorded: Mapping[str, Counts]) -> tup
     return worse, better
 
 
-def write(scene: str, counts: Mapping[str, Counts]) -> None:
+def write(scene: str, counts: Mapping[str, Counts], whole: bool = False) -> None:
     """Lower the scene's numbers to `counts` and enter what is new. Raises rather than raise a number."""
     record = load()
     bodies = record.setdefault(scene, {})
@@ -87,6 +91,9 @@ def write(scene: str, counts: Mapping[str, Counts]) -> None:
     if worse:
         raise FeetError("the record is not raised:\n" + "\n".join(worse))
     bodies.update(counts)
+    if whole:
+        for gone in set(bodies) - set(counts):
+            del bodies[gone]
     document = {
         "format": FORMAT,
         "about": ABOUT,

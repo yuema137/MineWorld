@@ -197,6 +197,13 @@ def test_known_faults_are_held_exactly_and_the_record_is_never_raised(
     assert feet("eve", 1) == 1  # a new body has no known fault
 
 
+def test_a_recorded_person_missing_from_a_whole_run_is_reported() -> None:
+    recorded = {"bob": {"failing": 0, "hopping": 0}, "eve": {"failing": 1, "hopping": 0}}
+    drawn = {"eve": {"failing": 1, "hopping": 0}}
+    assert feet_record.compare(drawn, recorded) == ([], [])
+    assert feet_record.compare(drawn, recorded, whole=True) == (["bob: recorded, but not in this run"], [])
+
+
 CLIENT = Path(__file__).resolve().parents[3] / "clients/3d-spike"
 
 

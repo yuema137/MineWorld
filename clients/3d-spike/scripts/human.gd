@@ -132,8 +132,8 @@ var _jog_mps := JOG_CLIP_MPS
 
 ## Healthy adults reach for a glass, at a speed of their own choosing, in 1.01 s (SD 0.22; the 16 younger ones; PeerJ,
 ## 2023, table 2, https://pmc.ncbi.nlm.nih.gov/articles/PMC10740664/).
-const REACH_S := 1.0
-## Where the reference body's hand is going, 1 at the strap and 0 off it. It takes REACH_S for the whole way, whatever the
+const HAND_RAISE_S := 1.0
+## Where the reference body's hand is going, 1 at the strap and 0 off it. It takes HAND_RAISE_S for the whole way, whatever the
 ## speed does meanwhile: with the speed's own share it was back at the strap within three frames of a stop (#1020).
 var _grip_goal := 1.0
 ## How many times faster than a real walk the body is played: the hand is too.
@@ -864,7 +864,7 @@ func _on_animated() -> void:
 	if _arms:
 		_arms.animated()
 	if _posture and _body == Body.REFERENCE:
-		_gripped = move_toward(_gripped, _grip_goal, get_process_delta_time() * _grip_lapse / REACH_S)
+		_gripped = move_toward(_gripped, _grip_goal, get_process_delta_time() * _grip_lapse / HAND_RAISE_S)
 		_posture.grip_weight = smoothstep(0.0, 1.0, _gripped)
 
 
