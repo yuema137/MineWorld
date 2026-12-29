@@ -752,9 +752,10 @@ async fn an_unavailable_walk_is_still_asked_for() {
 }
 
 /// `pr-research-parity.md` §4.6, D-RP-7 (M-a6): the client draws a walk at the speed the world walks
-/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %, measured against the wall
-/// clock over the frames the drawn body moved. A frame over 1/30 s is left out; when those are more than
-/// the frames measured, the test fails, because the rest would not speak for the walk. A client that
+/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %. Each step is divided by the
+/// engine's time for the frame that drew it, and the engine's time is held against the wall clock over the
+/// whole walk (`_drawn_walk` in the client's `drive.gd`). A frame over 1/30 s is left out; when those are
+/// more than the frames measured, the test fails, because the rest would not speak for the walk. A client that
 /// drew every walk at one constant speed fails at one scale or the other.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
