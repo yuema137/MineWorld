@@ -7,7 +7,7 @@ extends Node
 ## Output, one line each, for a person and for the Rust tests that read it:
 ## ```text
 ## REQUEST {token, request}      every request the client sent, as sent (the AC-W10 transcript)
-## RESULT {token, result}        every answer
+## RESULT {token, result}        every answer; {token, refused} for a request the server refused before the world saw it
 ## PLACE <id> <tags>             the observer's place changed
 ## EVIDENCE {…}                  a measured fact a test compares against its own oracle
 ## SHOWN {…}                     what the client draws, as data (places, doorways as drawn, people,
@@ -96,6 +96,12 @@ func _ready() -> void:
 	app.link.resolved.connect(func(token: String, _a: String, result: Dictionary) -> void:
 		_results.append(result)
 		print("RESULT ", JSON.stringify({"token": token, "result": result, "t_ms": Time.get_ticks_msec(),
+			"unix_ms": Many.unix_ms()})))
+	app.link.refused.connect(func(code: String, token: String, _detail: String) -> void:
+		if token == "" and app.link.state != "seated":
+			return  # a refused join; once seated, a frame whose token the server could not read
+		_results.append({"refused": code})
+		print("RESULT ", JSON.stringify({"token": token, "refused": code, "t_ms": Time.get_ticks_msec(),
 			"unix_ms": Many.unix_ms()})))
 	app.link.observed.connect(_on_observed)
 	app.walker.reconciled.connect(_on_reconciled)
