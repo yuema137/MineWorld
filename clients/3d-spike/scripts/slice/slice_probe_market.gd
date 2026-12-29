@@ -234,6 +234,9 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
 				return {"topic": r["topic"], "lines": Array(r["lines"]),
 					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
+				"following": slice.board_panel.following.map(func(r: Dictionary) -> Dictionary:
+				return {"topic": r["topic"], "followed": r["followed"], "title": r["title"],
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -308,6 +311,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("board"):
 		if String(step["board"]) in ["write", "draft"]:
 			return await _write(i, step, link)
+		if String(step["board"]) == "follow":
+			return await _follow(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
 		await _print_board_box()
@@ -422,6 +427,25 @@ func _write(i: int, step: Dictionary, link: SliceLink) -> String:
 		line.type_and_send(String(step["minutes"]))
 	if _requests.size() == sent_before:
 		return "nothing was sent"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Clicks the button of `step.topic` on the open board with the mouse, through the engine's input (#1045): the
+## same step as the 2D client's.
+func _follow(i: int, step: Dictionary, link: SliceLink) -> String:
+	var button := slice.board_panel.follow_button(String(step["topic"]))
+	if button == null:
+		return "the board has no button for %s" % step["topic"]
+	var sent_before := _requests.size()
+	await slice.board_panel.scroll.click(button)
+	if _requests.size() == sent_before:
+		return "the click sent nothing"
 	var token: String = _requests[_requests.size() - 1]["token"]
 	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
 		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
