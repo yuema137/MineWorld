@@ -991,8 +991,8 @@ func _asked(req: Dictionary, done: bool) -> Variant:
 		String(req.get("about", "")), done)
 
 
-## The connection dropped: every offer sent and not yet answered is said to be unknown, never resent
-## (D-16d-7). A talk's words are dropped with it.
+## The connection dropped: everything asked for and not yet answered is said to be unknown, never resent
+## (D-16d-7). So is a line of talk (#1133); its words are dropped with it.
 func _forget_pending() -> void:
 	_tell_unanswered()
 	# A request that finds the connection dead ends it from inside its own sending, and is noted only after that.
@@ -1001,10 +1001,11 @@ func _forget_pending() -> void:
 
 
 func _tell_unanswered() -> void:
-	for req in intents.drop_pending():
-		if req.has("about"):
-			_say_of_the_end("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
-				"ui.result.unknown", {"action": _asked(req, false)})
+	for noted: Dictionary in intents.drop_pending():
+		# What a key asked for is noted with its one subject, a person or a thing.
+		var req := noted.merged({"about": noted["target"]})
+		_say_of_the_end("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
+			"ui.result.unknown", {"action": _asked(req, false)})
 
 
 ## The position the body reports with an interaction: where it stands now, in the place it is drawn

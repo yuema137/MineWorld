@@ -12,15 +12,21 @@ extends SceneTree
 ## 1. with nothing under way it is the plain line; 2. with one request, with two, and with a typed line waiting it says each
 ## of them once; 3. a request already told of when a reconnect began is not told of again; 4. the request whose own sending
 ## finds the connection dead is told of too; 5. an open typing field is closed, and words typed in it for somebody, or
-## entered without a connection, are said to be unsent.
+## entered without a connection, are said to be unsent; 6. a line of talk already sent is told of like any other request, and
+## its words are not repeated; 7. however long the status line gets, all of it is in the view, and no status line lies on another.
 ##
 ## Prints `[FAIL] …` lines and `connection_end_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## How many things the check judges: a script error that ends a part early must not read as a pass.
-const JUDGED := 68
+const JUDGED := 136
 const WHY := "The world has gone home."
 const SHOVE := {"action": "shove", "target": "16", "about": ""}
 const STAND := {"action": "stand", "target": "", "about": ""}
+## As the keys note them: a line of talk with its words, and a ball that is kicked.
+const TALK := {"action": "talk", "target": "16", "words": "good evening"}
+const KICK := {"action": "kick", "target": "31"}
+const NEED := "hunger: very hungry — 1849 / 2000 kcal (2100 kcal a day)"
+const VIEW := Vector2i(1600, 900)
 
 var _fails := 0
 var _judged := 0
@@ -41,10 +47,13 @@ func _run() -> void:
 			await _end(language, "two requests", [SHOVE, STAND], false, again)
 			await _end(language, "a typed line waiting", [], true, again)
 			await _end(language, "a request and a typed line", [SHOVE], true, again)
+			await _end(language, "a line of talk on its way", [TALK], false, again)
+			await _end(language, "a kick and a line of talk", [KICK, TALK], false, again)
 		await _end_by_sending(language)
 		await _end_while_typing(language, "words for somebody", "good evening", false)
 		await _end_while_typing(language, "nothing typed yet", "", false)
 		await _end_while_typing(language, "words for another act", "coffee", true)
+		await _fits(language)
 	_check(_judged == JUDGED, "%d of %d things were judged" % [_judged, JUDGED])
 	print("connection_end_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -65,7 +74,7 @@ func _end(language: String, what: String, asked: Array, typed: bool, again: bool
 	link.client.disconnect_from_world(WHY)
 	var due := [MineWorldText.text("link.disconnected", {"reason": WHY})]
 	for request: Dictionary in ([] if again else asked):
-		due.append(MineWorldText.text("ui.result.unknown", {"action": link._asked(request, false)}))
+		due.append(MineWorldText.text("ui.result.unknown", {"action": _worded(request, link)}))
 	if typed and not again:
 		due.append(MineWorldText.text("ui.talk.not-sent", {"target": link.shown_label("16")}))
 	_judge(what, made["said"], due)
@@ -117,6 +126,72 @@ func _end_while_typing(language: String, what: String, typed: String, other: boo
 		_judge(what + ", then words entered", made["said"], due)
 	(made["stage"] as Node).queue_free()
 	await process_frame
+
+
+## What a request asked for, as the catalog words it with the name of its one subject.
+func _worded(request: Dictionary, link: SliceLink) -> String:
+	var subject := link.things.name_of(request["target"]) if request["target"] != "" else ""
+	return MineWorldText.text("action." + request["action"], {"target": subject, "item": subject})
+
+
+## The status lines of the slice, the world's among them, while the last line said grows: four requests and a typed line
+## are more than one line holds.
+func _fits(language: String) -> void:
+	root.size = VIEW
+	root.content_scale_size = VIEW
+	var hud := ControlsHud.new()
+	root.add_child(hud)
+	hud._toast = SliceHudMessage.new()
+	hud.add_child(hud._toast)
+	var place := hud.add_line("place: Brightwork Studio")
+	var world := hud.add_line("")
+	var looking := hud.add_line("looking at: -")
+	var need := hud.add_line(NEED)
+	var needs := SliceNeedsHud.new()
+	hud.add_child(needs)
+	needs._hud = hud
+	needs._show_bar(0, 600, 1000, need)
+	var bar: Control = needs._bars[0]
+	await _drawn()
+	var stood := [looking.global_position, need.global_position, bar.global_position]
+	var least := 1
+	for asked: Array in [[], [SHOVE], [SHOVE, STAND, TALK], [SHOVE, STAND, TALK, KICK, SHOVE, STAND]]:
+		var made := _start()
+		var link: SliceLink = made["link"]
+		for i in asked.size():
+			link.intents._pending["t%d" % i] = asked[i]
+		(made["talk"] as SliceTalkLine).held.hold("16", "good evening")
+		link.client.disconnect_from_world(WHY)
+		var last: Dictionary = made["said"].back()
+		world.text = MineWorldText.text("hud.world", {"status": MineWorldText.text(last["key"], last["args"])})
+		await _drawn()
+		var what := "%s, the status line with %d requests" % [language, asked.size()]
+		var at := world.get_global_rect()
+		_check(Rect2(Vector2.ZERO, VIEW).encloses(at) and world.get_visible_line_count() == world.get_line_count()
+			and at.size.x >= world.get_theme_font("font").get_multiline_string_size(world.text, HORIZONTAL_ALIGNMENT_LEFT,
+				VIEW.x if world.autowrap_mode == TextServer.AUTOWRAP_OFF else int(at.size.x), 15).x,
+			"%s: not all of it is in the view: %s, %d of %d lines" % [what, at, world.get_visible_line_count(), world.get_line_count()])
+		_check(world.get_line_count() >= least, "%s: it has %d lines, fewer than a shorter text" % [what, world.get_line_count()])
+		least = world.get_line_count()
+		var lines: Array[Label] = [place, world, looking, need]
+		for i in range(1, lines.size()):
+			_check(lines[i].get_global_rect().position.y >= lines[i - 1].get_global_rect().end.y,
+				"%s: status line %d lies on the one above it" % [what, i])
+		_check(is_equal_approx(bar.global_position.y - need.global_position.y, SliceNeedsHud.BAR_Y_OFFSET),
+			"%s: the bar at %s is not beside its need at %s" % [what, bar.global_position, need.global_position])
+		print("FITS %s: %d lines, %s" % [what, world.get_line_count(), at])
+		(made["stage"] as Node).queue_free()
+	_check(least > 1, "%s: the longest line never needed a second one, so nothing was tried" % language)
+	world.text = "world: offline"
+	await _drawn()
+	_check([looking.global_position, need.global_position, bar.global_position] == stood,
+		"%s: the lines do not go back when the long one is gone" % language)
+	hud.free()
+
+
+func _drawn() -> void:
+	for i in 4:
+		await process_frame
 
 
 ## The slice's link and typed line in a stage of their own, and everything the link says from here on.
