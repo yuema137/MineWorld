@@ -5,13 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
-  controller:
-    name: "${{ matrix.what }} ${{ matrix.shard }}"
+  retention:
+    name: "retention ${{ matrix.what }}"
     strategy:
       fail-fast: false
       matrix:
-        what: ["a2b96a6b9f7d9e9b918aadd4c141b78fd29da344", "2cc9591eb659ae410409ede77ac01a964d4e2e35"]
-        shard: ["1/3", "2/3", "3/3"]
+        what: ["074963d4ac3f0c51fe148b3bef2f2459e931fbac", "8603531dd9d7ab1f96271871d797901047c821b2"]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -21,8 +20,29 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - uses: ./.github/actions/layer
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          layer: python
-          areas: cognition/lm-controller
-          shard: ${{ matrix.shard }}
+          context: .
+          target: toolchain
+          load: true
+          tags: mineworld-toolchain:ci
+          cache-from: type=gha,scope=toolchain
+      - name: The three tests, by name (pytest fails on a name that matches nothing)
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.mineworld-ci-cargo"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --volume "$RUNNER_TEMP:$RUNNER_TEMP:ro" \
+            --volume "$HOME/.mineworld-ci-cargo:$HOME/.mineworld-ci-cargo" --workdir "$GITHUB_WORKSPACE" \
+            --env HOME=/tmp --env CARGO_HOME="$HOME/.mineworld-ci-cargo" --env CARGO_INCREMENTAL=0 \
+            --env CARGO_PROFILE_DEV_DEBUG=line-tables-only mineworld-toolchain:ci bash -euc '
+              git rev-parse HEAD
+              cargo build --locked -p mineworld-cli
+              uv sync --locked --all-packages --all-extras --all-groups
+              T=cognition/lm-controller/tests
+              uv run --locked pytest -v -rA -m real_binary \
+                "$T/test_home_retention_real.py::test_consolidate_in_a_shared_home_of_real_people_holds_every_gate" \
+                "$T/test_retention_real.py::test_consolidate_holds_the_bound_and_coverage_on_the_real_history" \
+                "$T/test_retention_real.py::test_keep_all_is_held_by_the_host_on_the_real_history" | tee /tmp/out
+              grep -q "3 passed" /tmp/out'
