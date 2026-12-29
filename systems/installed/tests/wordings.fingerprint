@@ -74,8 +74,8 @@ happenings happening-began actor	Market day began at {0}.
 happenings happening-began other	Market day began at {0}.
 happenings happening-ended actor	Market day ended at {0}.
 happenings happening-ended other	Market day ended at {0}.
-inventory items-consumed actor	I finished {0}.
-inventory items-consumed other	{0} finished {1}.
+inventory items-consumed actor	I had {0}.
+inventory items-consumed other	{0} had {1}.
 inventory items-transferred actor	I handed {0} to {1}.
 inventory items-transferred actor	I picked {0} up at {1}.
 inventory items-transferred actor	I put {0} down at {1}.

@@ -9,7 +9,7 @@ bodies	object-placed	where a thing lies when it is made
 bodies	place-shaped	the building of the world
 calendar	day-began	midnight; the date is read as it is
 calendar	daylight-changed	every day's light; read as it is
-consumption	meal-ended	what was eaten is told when it is eaten (inventory)
+consumption	meal-ended	what I had is told as I have it (inventory); an end beside it would make two lines of one meal
 economy	postage-paid	the payment beside it says it
 economy	postage-refused	the letter that was not sent says it (messages)
 economy	prices-adjusted	a price is read at the shop as it is

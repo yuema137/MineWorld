@@ -39,10 +39,28 @@ FACTS = {
     for name, each in RECORDED.items()
 }
 """By their names: the kind, or a name of `SECOND`."""
-NOT_A_FACT = frozenset({"day-began", "shift-started", "acquaintance-authored"})
+NOT_A_FACT = frozenset(
+    {
+        "day-began",
+        "shift-started",
+        "acquaintance-authored",
+        "alarm-set",
+        "fell-asleep",
+        "happening-announced",
+        "happening-began",
+        "happening-ended",
+        "items-consumed",
+        "message-not-sent",
+        "message-undeliverable",
+        "portion-used",
+        "weather-changed",
+        "woke",
+    }
+)
 """Kinds the source names without reading a payload: a new day only makes a seller's notice due, `told.LEFT_OUT` names
 the start of a shift and a tie from before the world to leave them out, and the tie's kind also keeps it out of the recent
-events."""
+events. The other eleven have a wording (`ARC-396`), which memory shows as it is, and `told.LEFT_OUT` names them to leave
+them out."""
 
 
 def _me(name: str) -> EntityId:
