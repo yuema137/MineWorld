@@ -1,0 +1,68 @@
+# Issue #1021 — a player writes a text notice in the 2D and 3D clients
+
+**Status:** released by the coordinating maintainer session on 2026-12-28. This is a plan, not a frozen operator
+design: it changes no contract, no ownership boundary and no frozen invariant. If the work turns out to need one
+of these, it stops and goes back. It builds on the board part of issue #926 (`publishing_rows`).
+
+## 1. The gap
+
+The world offers `publish-notice` to a person who may publish on a topic. An outside agent, the price clerk and
+the scheduled controller can take the offer; a human cannot. Neither client's `intents.gd` composes it, so both
+menus list it as not supported.
+
+## 2. What the player does
+
+On the board (key N) every text topic I may publish on has the button "Post a notice". It asks for the text, then
+for the number of minutes the notice stands. Enter sends. Esc closes the line and sends nothing.
+
+A text that was typed and entered is kept until the world accepts a notice with it. If the notice is refused, or
+the player presses Esc at the second question, pressing the button again opens the line with that text in it, to be
+edited. The text is kept in memory per topic and dropped when the client joins another world.
+
+## 3. What is reused
+
+| Part | Reused |
+| --- | --- |
+| text entry | `MineWorldLineInput` (`clients/shared/hud/line_input.gd`), asked twice. It gains one optional argument, the text it opens with |
+| panels | `clients/2d/scripts/hud/board_panel.gd` and `SliceBoardPanel` |
+| reader | `MineWorldTrade.publishing_rows`; its rows gain buttons |
+| words of a refusal | each client's existing line for the result of a request, with the existing `reason.*` words |
+
+New: `MineWorldNoticeForm` (`clients/shared/trade/notice_form.gd`), the two questions and the kept texts, once for
+both clients. It sends nothing itself: the client gives it a callable of its own `intents.gd`.
+
+## 4. The request
+
+Only the two `intents.gd` name `publish-notice` and build the payload
+`{ topic, body: { text }, valid_for }`. The target is the offer's, the topic is the one of the person's own `topics`
+record, the text is what was typed, unchanged, and `valid_for` is the typed minutes times 60. A line that is not a
+whole number is sent as 0, and the server refuses it by its bound, as with `sleep`.
+
+## 5. What the clients do not decide
+
+The button is there when the offer is made and the record says `may_publish` for a topic of kind `text`. An offer
+marked unavailable is worded with its reason and greyed, and is still sent when pressed. No client counts posts,
+measures the text or compares the minutes with the bounds; the bounds of the record are only shown, in the second
+question and as its two suggestions.
+
+## 6. Not in this change (issue #1022)
+
+- Topics of kind `prices`: the board says that this client cannot write that kind of notice yet.
+- The limit of 280 bytes for a text is not in the `topics` record. The player learns it from the refusal. A new
+  field is a contract question.
+
+## 7. A 3D detail
+
+The typed line can now close while the board stays open. `slice_main.gd` gave the interaction menu its keys back
+only when the line was the last thing holding the game, and closing the board did not do it. The one input gate
+gives them back when it opens.
+
+## 8. Checks
+
+| Check | Proves |
+| --- | --- |
+| `clients/shared/checks/trade_check.gd` | the button for a publisher of a text topic; none without the offer, without `may_publish` or on a `prices` topic; still there when the offer is unavailable; the form keeps a refused text and forgets an accepted one |
+| `tools/cli/tests/client_trade.rs` (real server, 2D and 3D) | a publisher posts from the board and a subscribed reader sees it; too long, a time out of range and one too many each show the server's reason; after a refusal the line opens with the text; the visitor has no button; in 3D the menu opens again afterwards |
+| `client_rules`, `client_text` | no rule in a client, no action type outside `intents.gd`, words complete in both languages |
+
+The `client_trade` test must fail with the client files of `main`.
