@@ -246,6 +246,19 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 - `just_woken_below_milli` and `just_woken_minutes` are declared, checked at load and written down now, so that RS-2 does not change the section's schema again.
 - The reason `rested` stands last in the list, after `shoved` of #957, on which this is built.
 
+### 7.2 RS-2 without `Restrains` (2026-12-30)
+
+`Restrains` is designed (#909, AA-2) and not built. What does not need it is built on a branch of its own, `impl/rested-refusal`: the rule, as
+`falling_asleep::not_sleepy_enough(world, person)`. It reads the person's needs, their waking and the world's values, and keeps nothing.
+
+- **Still to do when the trait is on main:** `needs` declares its restraint and answers `not-sleepy-enough` for `sleep` and `sleep-until`; the words; both clients' display; the
+  dispatch halves of AC-5 and AC-13; AC-7; AC-10.
+- **The trait as designed is enough:** `WorldRead` carries the instant (`at`), so a restraint that depends on the time needs no other argument.
+- `systems/consumption/tests/needs_falling_asleep.rs`, 8 tests in the Ferry House. The people there ask the rule before they lie down. AC-2 moved there from RS-1's tests and no longer
+  holds a copy of the two levels.
+- **One bar is wider than §8 says.** AC-14 allows two minutes. The minute of `just_woken_below_milli` alone, 04:29, comes out as 04:26. The pack stores tiredness in whole thousandths, and
+  at that hour the level falls by 0.004 a minute. The published formulas, rounded the same way at bed and at waking, give 04:26 too. The test allows three minutes in this one column.
+
 ## 8. Acceptance
 
 | | What must hold | Mutant to catch |

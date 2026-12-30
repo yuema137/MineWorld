@@ -56,6 +56,7 @@ mod disclose;
 
 pub mod component;
 pub mod event;
+pub mod falling_asleep;
 pub mod feeling;
 pub mod felt;
 pub mod felt_hunger;

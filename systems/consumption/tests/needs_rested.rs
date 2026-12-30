@@ -6,7 +6,6 @@
 //!
 //! ```text
 //! an_ordinary_night_ends_by_itself_in_the_morning        AC-1
-//! long_nights_in_bed_settle_at_the_laboratorys_hours     AC-2, the refusal of RS-2 played by the test
 //! a_day_sleep_after_a_night_awake_is_short               AC-3
 //! whichever_comes_first_wakes_and_only_once              AC-4
 //! each_value_of_a_world_moves_its_own_minute             AC-14, first and last column
@@ -19,9 +18,14 @@
 //! the_next_change_of_the_word_is_told_to_the_second      ARC-398 with the new word
 //! the_block_is_refused_by_name                           §5.4
 //! ```
+//!
+//! Who falls asleep, and when, is `needs_falling_asleep.rs`.
 
 #[path = "needs_world/mod.rs"]
 mod support;
+
+#[path = "needs_world/nights.rs"]
+mod nights;
 
 use mineworld_contracts::WorldTime;
 use mineworld_needs::watch::slept_enough_at;
@@ -31,58 +35,9 @@ use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend
 use mineworld_presence::OccasionProvider;
 use mineworld_sdk::interactions::{self, Section};
 use mineworld_sleep::{Asleep, Sleep, Woke, WokeReason};
-use serde_json::{Value, json};
+use nights::{MINUTE, clock, genesis, house, near, night, section, wakings};
+use serde_json::json;
 use support::{Assembled, HOUR, Kind, Town, accepted, assemble_with, compose, facts_of};
-
-const MINUTE: i64 = 60;
-
-/// The clock time `hours:minutes` on `day`, counted from the midnight before genesis.
-fn clock(day: i64, hours: i64, minutes: i64) -> WorldTime {
-    WorldTime::from_seconds((day * 24 + hours) * HOUR + minutes * MINUTE)
-}
-
-/// Every world here begins at 07:00 on day 0.
-fn genesis() -> WorldTime {
-    clock(0, 7, 0)
-}
-
-/// `configure/needs.yaml` with this `rested` block.
-fn section(rested: &Value) -> String {
-    json!({ "parameters": [ { "tiredness_model": "three-process", "rested": rested } ] })
-        .to_string()
-}
-
-fn house(rested: &Value) -> Town {
-    Town::begun_with(Kind::FerryHouse, &section(rested), genesis())
-}
-
-/// `who`'s wakings: when, why, and how many minutes they slept.
-fn wakings(town: &Town, who: &str) -> Vec<(WorldTime, WokeReason, i64)> {
-    let who = town.id(who);
-    facts_of::<Woke>(&town.log)
-        .into_iter()
-        .filter(|(_, woke)| woke.person().entity_id() == who)
-        .map(|(at, woke)| {
-            let slept = i64::try_from(woke.slept()).expect("a sleep");
-            (at, woke.reason(), slept / MINUTE)
-        })
-        .collect()
-}
-
-/// `who` goes to bed at `bed` for up to `minutes` and is left alone until the alarm would have rung; the last waking.
-fn night(town: &mut Town, who: &str, bed: WorldTime, minutes: u16) -> (WorldTime, WokeReason, i64) {
-    town.pass_to(bed);
-    assert!(accepted(&town.sleep(who, minutes)), "to bed at {bed:?}");
-    town.pass_to(WorldTime::from_seconds(
-        bed.seconds() + i64::from(minutes) * MINUTE + 1,
-    ));
-    *wakings(town, who).last().expect("they woke")
-}
-
-/// Within a minute: both sides are whole minutes, each rounded its own way. The design allows two.
-fn near(found: WorldTime, expected: WorldTime) -> bool {
-    (found.seconds() - expected.seconds()).abs() <= MINUTE
-}
 
 /// AC-1: up since 07:00 and rested, no early alarm: the later the bed, the later the morning, and the shorter the night.
 #[test]
@@ -98,58 +53,6 @@ fn an_ordinary_night_ends_by_itself_in_the_morning() {
         assert!(near(woke, wakes), "bed {bed:?}: {woke:?}, not {wakes:?}");
         assert_eq!(wakings(&town, "tove").len(), 1, "one waking");
         assert!(!town.world.read().has_component::<Asleep>(town.id("tove")));
-    }
-}
-
-/// AC-2: 14 days of long times in bed. Falling asleep while rested is not refused by the world yet (RS-2), so the
-/// person here does not try then, by the design's two levels. The mean of the last seven days is the laboratory's.
-#[test]
-fn long_nights_in_bed_settle_at_the_laboratorys_hours() {
-    let in_bed = |spans: &[(i64, i64)], hour: i64| {
-        spans.iter().any(|(from, to)| {
-            if from < to {
-                (*from..*to).contains(&hour)
-            } else {
-                hour >= *from || hour < *to
-            }
-        })
-    };
-    for (spans, expected) in [(&[(18, 8)][..], 8.8), (&[(21, 9), (13, 17)][..], 8.9)] {
-        let mut town = house(&json!({}));
-        let tove = town.id("tove");
-        let mut slept = 0;
-        for minute in 1..=14 * 24 * 60 {
-            let now = WorldTime::from_seconds(genesis().seconds() + minute * MINUTE);
-            town.pass_to(now);
-            let wants = in_bed(spans, now.seconds().rem_euclid(24 * HOUR) / HOUR);
-            let asleep = town.world.read().has_component::<Asleep>(tove);
-            if asleep && minute > 7 * 24 * 60 {
-                slept += 1;
-            }
-            if asleep && !wants {
-                assert!(accepted(&town.wake("tove")), "out of bed");
-            }
-            if asleep || !wants {
-                continue;
-            }
-            let level = {
-                let read = town.world.read();
-                let found = needs_interactions::parameters(&read, tove);
-                let needs = read.component::<Needs>(tove).expect("needs");
-                needs
-                    .alertness_without_inertia_micro(now, &found)
-                    .expect("three-process")
-            };
-            let just_woken = wakings(&town, "tove")
-                .last()
-                .is_some_and(|(woke, ..)| now.seconds() - woke.seconds() < 120 * MINUTE);
-            let limit = if just_woken { 10_000_000 } else { 11_380_000 };
-            if level < limit {
-                assert!(accepted(&town.sleep("tove", 840)), "falls asleep");
-            }
-        }
-        let hours = f64::from(slept) / 60.0 / 7.0;
-        assert!((hours - expected).abs() <= 0.2, "{spans:?}: {hours:.2} h");
     }
 }
 

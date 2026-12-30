@@ -20,8 +20,9 @@
 //!                                                   off. Ingre et al. 2014
 //! ```
 //!
-//! `just_woken_below_milli` and `just_woken_minutes` say when a rested person cannot fall asleep. They are read by
-//! nothing yet: that refusal goes through the kernel's `Restrains`, which is not built (RS-2 of the design).
+//! `just_woken_below_milli` and `just_woken_minutes` say when a rested person cannot fall asleep
+//! ([`crate::falling_asleep`]). No act is refused for it yet: that goes through the kernel's `Restrains`, which is not
+//! built (RS-2 of the design).
 
 use core::fmt;
 
@@ -52,9 +53,10 @@ pub struct Rested {
     /// The level at which a sleep ends by itself, in thousandths of `S + C + U`: 11 380 (Ingre et al. 2014).
     pub wakes_from_milli: u32,
     /// The level from which somebody who has just woken cannot fall asleep again, in thousandths of `S + C + U`:
-    /// 10 000 (ours; the laboratory's long nights come out with it). Read by nothing yet.
+    /// 10 000 (ours; the laboratory's long nights come out with it). No act is refused for it yet.
     pub just_woken_below_milli: u32,
-    /// How long after waking somebody has just woken, in minutes: 120 (Ingre et al. 2014). Read by nothing yet.
+    /// How long after waking somebody has just woken, in minutes: 120 (Ingre et al. 2014). No act is
+    /// refused for it yet.
     pub just_woken_minutes: u16,
     /// How long the body lets every sleep last at least, in minutes: 60 (Ingre et al. 2014).
     pub first_sleep_minutes: u16,
