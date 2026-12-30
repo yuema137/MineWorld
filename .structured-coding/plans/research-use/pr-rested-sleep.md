@@ -219,8 +219,8 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| RS-1 | [ ] `needs`: the section, its refusal in `linear` and when `just_woken_below` is above `wakes_from`, the watch while asleep, `slept-enough`; `sleep`: `rested`; clients' and models' words for the reason; `MODULE_SPEC.md`; ARC | [ ] AC-1 to AC-4, AC-8, AC-9, AC-14 | [ ] |
-| RS-3 | [ ] the word, in both languages | [ ] AC-6 | [ ] |
+| RS-1 | [x] `needs`: the section, its refusal in `linear` and when `just_woken_below` is above `wakes_from`, the watch while asleep, `slept-enough`; `sleep`: `rested`; clients' and models' words for the reason; `MODULE_SPEC.md`; `ARC-428` | [x] AC-1 to AC-4, AC-8, AC-9, AC-14 (RS-1's columns); §7.1 | [ ] |
+| RS-3 | [x] the word, in both languages | [x] AC-6; §7.1 | [ ] |
 | RS-2, after the code of #909 AA-2 | [ ] the restraint, its words, both clients' display | [ ] AC-5, AC-7, AC-10 to AC-13, AC-14 | [ ] |
 
 `needs` and `sleep` raise their `VERSION`, so older saves of worlds with either are refused by name. This holds even where the rule is off. So **the merge itself**, and not only the switch, must not fall between two arms of a paid comparison. It lands in the common window for changes that refuse older saves (2026-12-29).
@@ -228,6 +228,20 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 **RS-1 is not switched on in any world before RS-2,** because alone it gives way E. **RS-3 is merged before or with RS-2:** once inertia has its own word, `drowsy` begins at S + C + U of 8.5, below every refusal, so nobody reads `drowsy` and is refused.
 
 **Paid runs.** Two paid comparisons are approved: speaking and acting together, own reasons and noticed items (about 14 dollars); and hunger in waves (about 11 dollars). The section stays off in both, and in the report made from them.
+
+### 7.1 The build of RS-1 and RS-3 (2026-12-30)
+
+- `systems/consumption/tests/needs_rested.rs`, 13 tests in the Ferry House, all PASS at the first run of the finished code: every waking minute of AC-1, AC-3 and AC-14
+  is within two minutes of the one worked out before the code.
+- **AC-2 is not finished.** The world does not refuse yet (RS-2), so the test's own controller does not try to sleep while the refusal would hold. With it the hours are
+  8.8 and 8.9, each within 0.2. To be repeated with the world's refusal.
+- AC-8 is shown in the Ferry House: without the block no watch, no new fact, the alarm alone wakes, and the configured section has the same bytes. A bundled world against its base:
+  still to be run.
+- **Planted faults, 10 of 10 caught**, after a control run: the time of day left out; the first hour left out; the level and the first hour taken from the defaults; the watch parked asleep; no
+  watch without an overcome limit; a pause after a slept-out collapse; the word whenever inertia lifts it; the word in every world; the word's next change ignored. "Inertia counted"
+  does not apply: the model has no inertia while asleep. The defaults of `just_woken_below_milli` and `just_woken_minutes` are read by nothing before RS-2.
+- `just_woken_below_milli` and `just_woken_minutes` are declared, checked at load and written down now, so that RS-2 does not change the section's schema again.
+- The reason `rested` stands last in the list, after `shoved` of #957, on which this is built.
 
 ## 8. Acceptance
 
