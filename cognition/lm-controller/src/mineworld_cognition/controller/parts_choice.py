@@ -174,13 +174,21 @@ def judged(
     heard: str,
     locale: str,
     names_in: str | None = None,
+    gone: str | None = None,
 ) -> tuple[Judged | None, Judged | None]:
     """The words half and the act half, each judged alone; `None` for a half that is not in the answer, `talk: none`
-    and `act: nothing` included. `names_in`: as `validate`'s."""
+    and `act: nothing` included. `names_in` and `gone`: as `validate`'s."""
 
     def alone(part: SocialChoice) -> Judged:
         return validate(
-            part, situation, memory, fillables, heard=heard, locale=locale, names_in=names_in
+            part,
+            situation,
+            memory,
+            fillables,
+            heard=heard,
+            locale=locale,
+            names_in=names_in,
+            gone=gone,
         )
 
     speaks = choice.talk in ("say", "end")

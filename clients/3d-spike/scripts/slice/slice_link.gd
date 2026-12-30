@@ -25,19 +25,16 @@ const MOVE_ACTION := "move"
 
 ## THE REPORTING RULE (`PROTOCOL.md` sec.6.2): report a `move` before the body has
 ## travelled MAX_STRIDE (2 m) since the last position the server accepted. The
-## body is reported every REPORT_DIST of travel, a quarter of that bound: at the
-## controller's 3.10 m/s jog that is every ~0.16 s, against the rule's ~0.65 s.
+## cadence is `MineWorldKeyReports`, the same in both clients: at the
+## controller's 3.10 m/s jog a report every ~0.16 s, against the rule's ~0.65 s.
 ## It is a request cadence, not a rule this client enforces -- the server decides
-## every stride. A faster body (the keys at the time scale, `ARC-391`) reports
-## every eighth of a second of travel instead, never more than REPORT_MOST apart
-## (`PROTOCOL.md` sec.6.2): about 8.5 reports a second at 12x.
-const REPORT_DIST := 0.50
-const REPORT_MOST := 1.90
-const REPORTS_PER_S := 8.0
+## every stride.
+const REPORT_DIST := MineWorldKeyReports.LEAST_M
+const REPORT_MOST := MineWorldKeyReports.STRIDE_M
 const REPORT_TURN := deg_to_rad(20.0)
-## The shortest gap between two reports, so a body standing still and turning
-## does not flood the connection.
-const REPORT_GAP := 0.08
+## The shortest gap between two reports, so a body standing still and turning, or pressing into somebody, does not
+## flood the connection.
+const REPORT_GAP := MineWorldKeyReports.GAP_S
 ## A jump moves the body in height only (`Player.JUMP_HEIGHT`). Height is never
 ## reported: the world's places are floors, and reporting a body 0.45 m in the
 ## air would be reporting a rendered moment as a world fact. So a jump straight
@@ -122,11 +119,15 @@ var objects: SliceObjects
 ## When the drawn body must take the server's position (SD-E8, ARC-50). No
 ## other code moves the body to a server position (I-S14-4).
 var correction := SliceCorrection.new()
+## Keeps the body on this side of a doorway until the world has let it across (#857).
+var doorway := DoorwayHold.new()
 ## How many reports carried the wished stride (press-through), for the log and the probe.
 var press_reports := 0
 var _unknown_said := false
 ## What the player was told of the connection's end, or null while it has not ended.
 var _ended: MineWorldText.Ref = null
+## The lines that [member _ended] holds, as worded: one said again is shown again and not added again.
+var _told := []
 ## EntityId string -> the label last shown for it, so someone heard after they
 ## have left view is still named as they were seen
 var _labels := {}
@@ -206,6 +207,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	client.refused.connect(_on_refused)
 	client.disconnected.connect(func(reason: String) -> void:
 		_ended = null
+		_told.clear()
 		_say_of_the_end("disconnected: %s" % reason, "link.disconnected", {"reason": _shown_reason(reason)})
 		_forget_pending())
 	things = SliceThings.new(self)
@@ -213,6 +215,7 @@ func start(address: String, seat: String, invite: String, nickname: String) -> v
 	client.closing.connect(func(reason: String, _detail: String) -> void:
 		_say("the server closed the connection: %s" % reason, "link.server_closed",
 			{"reason": _shown_reason(reason)}, true))
+	intents.unsent.connect(_on_unsent)
 	client.connect_to_world(address, seat, invite, nickname)
 	_say("connecting to %s as %s" % [address, seat], "link.connecting", {"address": address, "seat": seat})
 
@@ -227,11 +230,18 @@ func _say(log_line: String, key: String, args: Dictionary = {}, notice := false,
 
 
 ## What the player is told when the connection is lost. Once it has ended, each further line is added to the one that
-## says so (#1104): there is one place for a message, and none of them may hide another.
+## says so (#1104): there is one place for a message, and none of them may hide another. A line it holds already is not
+## added again: all of it is only shown again.
 func _say_of_the_end(log_line: String, key: String, args: Dictionary, log_detail := "") -> void:
 	if _ended != null:
-		args = {"said": _ended, "more": MineWorldText.ref(key, args)}
-		key = "link.disconnected.more"
+		var line := MineWorldText.text(key, args)
+		if _told.has(line):
+			key = _ended.key
+			args = _ended.args
+		else:
+			_told.append(line)
+			args = {"said": _ended, "more": MineWorldText.ref(key, args)}
+			key = "link.disconnected.more"
 	if _ended != null or key == "link.disconnected":
 		_ended = MineWorldText.ref(key, args)
 	_say(log_line, key, args, true, log_detail)
@@ -436,6 +446,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		_say(where, "link.in_place" if drawn else "link.in_place_undrawn",
 			{"place": shown_label(place)}, false, "place %s" % place)
 		here = place
+		doorway.moved_to(place, player)
 	_hear(obs)
 	_wear(obs)
 	# Nothing can be drawn in a place the layout has not bound to the scene.
@@ -456,15 +467,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 	if _reconcile:
 		_reconcile = false
 		if typeof(me) == TYPE_DICTIONARY and player != null:
-			player.global_position = to_scene(place, me) + Vector3(0, 0.02, 0)
-			player.velocity = Vector3.ZERO
-			player.end_glide()
-			_last_pos = player.global_position
-			# The facing it stands in is the baseline too: a body placed and never turned has
-			# nothing to report. Left at 0, any placed yaw over REPORT_TURN sent one spurious
-			# `move` whenever a physics frame ran before the first deliberate report.
-			_last_yaw = player.rotation.y
-			correction.adopted(_mm(me), place)
+			_put_body(place, me)
 			_say("placed where the world says you are", "link.placed", {}, false,
 				"%s %s" % [place, JSON.stringify(me)])
 	elif typeof(me) == TYPE_DICTIONARY and player != null and not player_seat.holds():
@@ -509,7 +512,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		if not seen.has(id):
 			gone[id] = (figures[id] as Node3D).global_position
 	var change := _figures.observe(seen)
-	seating.observe(obs, _figures, layout)
+	seating.observe(obs, _figures, layout, on_drawn_ground)
 	if player != null:
 		if not player.move_wished.is_connected(player_seat.move_wished):
 			player.move_wished.connect(player_seat.move_wished)
@@ -632,6 +635,9 @@ func _wear(obs: MineWorldObservation) -> void:
 ## How far above and below its place's floor a person is looked for on the drawn ground, metres.
 ## (A presentation tolerance, not a rule: the server's floor is planar and decides nothing here.)
 const GROUND_SEARCH_M := 1.0
+## How far above and below the drawn ground's height the player's body looks for what it stands on (`_stands_at`): twice a
+## kerb.
+const PUT_SEARCH_M := 0.3
 
 
 ## A person stands on what is drawn (`DECISIONS.md` ARC-178): the depiction's ground colliders (the group
@@ -683,14 +689,22 @@ func _physics_process(delta: float) -> void:
 	_since += delta
 	# A correction is being drawn, or its suspension holds: nothing is reported
 	# until every request sent before it is answered (ARC-50).
-	if not correction.may_report() or player.gliding():
-		return
+	var may_report := correction.may_report() and not player.gliding()
 	# Which of the world's places the body is in, by this slice's volumes and the
 	# places the layout bound them to. In the door's reveal it is in no volume,
 	# and there is nothing to report.
 	var volume := SliceShells.keep(world_root, SliceWorld.place_at(world_root, player.global_position),
 		layout.volumes.get(here, ""), player.global_position)
 	var at := layout.place_of_volume(volume)
+	if (volume == "" or at != "") and doorway.waits(player, here, at):
+		# Across the threshold: report the body on the far side, now, and keep it on this side until the
+		# answer. Whether the door may be crossed is the movement system's answer, not this client's.
+		if may_report and _since >= REPORT_GAP and doorway.asks(at):
+			doorway.asked(report_position(at), at, player)
+		doorway.hold(player)
+		return
+	if not may_report:
+		return
 	if at == "":
 		if volume != "" and not _unknown_said:
 			# a room no disclosed doorway has bound (a world without one)
@@ -699,8 +713,7 @@ func _physics_process(delta: float) -> void:
 				"link.no_passage", {"place": volume})
 		return
 	if at != here:
-		# Across the threshold: report the body on the far side, now. Whether the
-		# door may be crossed is the movement system's answer, not this client's.
+		# Accepted across, and not yet seen there: reported where the world let it.
 		if _since >= REPORT_GAP:
 			report_position(at)
 		return
@@ -714,8 +727,8 @@ func _physics_process(delta: float) -> void:
 	if _since >= REPORT_GAP and _rests_unreported(at):
 		report_position(at)
 		return
-	var report_at := minf(REPORT_MOST, maxf(REPORT_DIST, Vector2(player.velocity.x, player.velocity.z).length() / REPORTS_PER_S))
-	if _since < REPORT_GAP or (flat < report_at and turned < REPORT_TURN):
+	var speed := maxf(Vector2(player.velocity.x, player.velocity.z).length(), player.pressed_travel / _since)
+	if _since < REPORT_GAP or (flat < MineWorldKeyReports.travel_m(speed, delta) and turned < REPORT_TURN):
 		return
 	report_position(at)
 
@@ -746,7 +759,7 @@ func report_position(place := "") -> String:
 	_last_yaw = player.rotation.y
 	_since = 0.0
 	if player.press_dir != Vector3.ZERO:
-		p = player.intended_point()
+		p = player.intended_point(_press_room(place))
 		press_reports += 1
 		print("[link] pressing into someone or something: reporting the wished stride, %.2f m past the body"
 			% Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length())
@@ -757,6 +770,20 @@ func report_position(place := "") -> String:
 		_location(place, local))
 	_tokens[tok] = MOVE_ACTION
 	return tok
+
+
+## How far past the body a press may be reported, metres: the wished stride goes on growing while nothing is reported,
+## and all of it from where the world last had the body has to stay a stride (#1050).
+func _press_room(place: String) -> float:
+	if correction.baseline == Vector2.INF or correction.baseline_place != place:
+		return REPORT_DIST
+	var ahead := _mm(to_world(place, player.global_position)).distance_to(correction.baseline) / 1000.0
+	return maxf(0.0, REPORT_MOST - ahead)
+
+
+## Where the world has the body, in the scene: the newest observation's own position.
+func _held_at() -> Vector3:
+	return to_scene(here, {"x": _prev_auth.x, "y": _prev_auth.y})
 
 
 ## Every request this connection sends, as the protocol module sent it: the
@@ -829,10 +856,42 @@ func press_e() -> void:
 		ask_words_facing()
 
 
-## Draw the body where the world holds it on the next observation, and take that as correction's baseline (as on
-## the first view): after standing up, the drawn body and the server's `at` differ on purpose (SD-34f-5).
+## The point of what the body stands on at `at`: a carriageway below its place's floor, a doorstep above it. `at` where
+## nothing is drawn within PUT_SEARCH_M. It asks the physics, which knows a collider only some frames after it was made: in
+## the frame in which the town is drawn this answers `at`, or what stood there before.
+func _stands_at(at: Vector3) -> Vector3:
+	if world_root == null or not world_root.is_inside_tree():
+		return at
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * PUT_SEARCH_M, at + Vector3.DOWN * PUT_SEARCH_M,
+		Build.LAYER_WORLD | Build.LAYER_WALK_AID)
+	var hit := world_root.get_world_3d().direct_space_state.intersect_ray(q)
+	return at if hit.is_empty() or (hit["normal"] as Vector3).y <= 0.7 else Vector3(at.x, (hit["position"] as Vector3).y, at.z)
+
+
+## Put the body where the world holds it, and take that as correction's baseline: on the first view, and after standing
+## up, when the drawn body and the server's `at` differ on purpose (SD-34f-5).
+func _put_body(place: String, local: Variant) -> void:
+	player.global_position = _stands_at(on_drawn_ground(to_scene(place, local))) + Vector3(0, 0.02, 0)
+	player.velocity = Vector3.ZERO
+	player.end_glide()
+	doorway.forget()
+	_last_pos = player.global_position
+	# The facing it stands in is the baseline too: a body placed and never turned has nothing to report. Left at 0,
+	# any placed yaw over REPORT_TURN sent one spurious `move` whenever a physics frame ran before the first
+	# deliberate report.
+	_last_yaw = player.rotation.y
+	correction.adopted(_mm(local), place)
+
+
+## Draw the body where the newest observation holds it, now: the next one may be a tenth of a second off, and by then a
+## player with a key held has walked on and would be put back (#1070). Only where the newest shows no place this scene
+## draws does the body wait for one that does.
 func adopt_server_position() -> void:
-	_reconcile = true
+	var held: Variant = client.latest.self_location().get("local")
+	if client.latest.place() == here and layout.is_drawn(here) and typeof(held) == TYPE_DICTIONARY:
+		_put_body(here, held)
+	else:
+		_reconcile = true
 
 
 ## The drawn body stays where it is, although the world holds it elsewhere on purpose: correction starts again from the
@@ -876,7 +935,7 @@ func say_held(target: String, words: Dictionary) -> void:
 	args["target"] = shown_label(target)
 	if args.has("who"):
 		args["who"] = shown_label(String(args["who"]))
-	if _ended != null:
+	if _ended != null or not client.is_seated():
 		_say_of_the_end("a line for %s was not sent" % display_label(target), words["key"], args, "target %s" % target)
 		return
 	_say("holding a line for %s: the world says talking is busy" % display_label(target), words["key"], args,
@@ -912,6 +971,7 @@ func _on_resolved(token: String, action_id: String, result: Variant) -> void:
 	# observation shows where the world holds the body, and the correction rule
 	# draws it there (`PROTOCOL.md` sec.6.2, ARC-50).
 	correction.answered(token, action_id)
+	doorway.answered(token, kind == "accepted", player, _held_at())
 	if kind == "accepted" and what == MOVE_ACTION:
 		return  # the steady stream of position reports; not worth a toast
 	var log_detail := "%s %s -> %s %s" % [what, token, kind, JSON.stringify(result)]
@@ -946,6 +1006,7 @@ func _on_refused(code: String, token: String, _detail: String) -> void:
 		"result": "refused", "code": code })
 	player_seat.answered(token, false)
 	correction.answered(token, "")
+	doorway.answered(token, false, player, _held_at())
 	if req.has("about"):
 		_say("refused (%s): %s" % [req["action"], code], "ui.result.refused",
 			{"action": _asked(req, false), "code": code}, true, "token %s" % token)
@@ -994,16 +1055,29 @@ func _asked(req: Dictionary, done: bool) -> Variant:
 ## The connection dropped: everything asked for and not yet answered is said to be unknown, never resent
 ## (D-16d-7). So is a line of talk (#1133); its words are dropped with it.
 func _forget_pending() -> void:
+	doorway.forget()
 	_tell_unanswered()
 	# A request that finds the connection dead ends it from inside its own sending, and is noted only after that.
 	_tell_unanswered.call_deferred()
 	player_seat.connection_lost()
 
 
+## Asked for without a connection: the player is told that it was not sent (#1142), each time. No request repeats itself:
+## a held key asks once.
+func _on_unsent(noted: Dictionary) -> void:
+	var req := _with_subject(noted)
+	_say_of_the_end("%s about %s: not sent, there is no connection" % [req["action"], req["about"]],
+		"ui.result.not-sent", {"action": _asked(req, false)})
+
+
+## What a key asked for is noted with its one subject, a person or a thing.
+static func _with_subject(noted: Dictionary) -> Dictionary:
+	return noted.merged({"about": noted["target"]})
+
+
 func _tell_unanswered() -> void:
 	for noted: Dictionary in intents.drop_pending():
-		# What a key asked for is noted with its one subject, a person or a thing.
-		var req := noted.merged({"about": noted["target"]})
+		var req := _with_subject(noted)
 		_say_of_the_end("%s about %s: unknown, the connection dropped" % [req["action"], req["about"]],
 			"ui.result.unknown", {"action": _asked(req, false)})
 

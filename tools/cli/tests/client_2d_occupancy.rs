@@ -23,10 +23,10 @@ mod support;
 use std::time::Duration;
 
 use godot2d::worlds::start;
-use godot2d::{World, evidence, passed};
+use godot2d::{Drive, MARKET_TOWN, World, evidence, passed, tagged};
 use mineworld_contracts::ActionResult;
 use serde_json::{Value, json};
-use support::Client;
+use support::{Client, SaveDir, Server};
 
 const TOWN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/occupancy-town");
 const PLAYER: &str = "sue";
@@ -222,4 +222,80 @@ async fn where_is(watcher: &mut Client, id: &str) -> Option<(i64, i64)> {
         .find(|entity| entity.id().raw().to_string() == id)?;
     let local = person.location()?.local()?;
     Some((local.x().value().into(), local.y().value().into()))
+}
+
+/// #1050: held keys walk on at every speed a hosted world offers, and no report of theirs is refused. The street ends
+/// about seven metres on: a held key goes on asking there, and has to keep to the server's request budget.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
+async fn held_keys_walk_on_at_every_time_scale() {
+    for scale in ["1", "8", "11", "12", "24"] {
+        let save = SaveDir::new("held-keys-2d");
+        // the sustained rate of the default budget, with half its burst: too many a second is refused within seconds
+        let server = Server::start(&[
+            "server",
+            MARKET_TOWN,
+            "--save",
+            save.path(),
+            "--time-scale",
+            scale,
+            "--request-budget",
+            "10/10",
+        ])
+        .await;
+        let drive = Drive::start(server.address, "visitor", &["--drive=keys", "--hold=4"]);
+        let (status, lines) = drive.finish().await;
+        assert!(status.success(), "{scale}x: the client ran to its end");
+        let speed = evidence(&lines, "keys")[0]["drawn_speed"]
+            .as_f64()
+            .expect("a speed");
+        let walked = &evidence(&lines, "keys_walked")[0];
+        let [m, s] = ["m", "s"].map(|key| walked[key].as_f64().expect("a number"));
+        println!("MEASURED keys at {scale}x: {m:.2} m in {s:.2} s at {speed:.2} m/s");
+        let refused: Vec<Value> = tagged(&lines, "RESULT ")
+            .into_iter()
+            .filter(|answer| answer.get("refused").is_some())
+            .collect();
+        assert!(refused.is_empty(), "{scale}x: {refused:?}");
+        assert!(
+            m >= (0.5 * speed * s).min(6.0),
+            "{scale}x: {m:.2} m in {s:.2} s at {speed:.2} m/s"
+        );
+    }
+}
+
+/// #1158: a budget too small for the keys' reports holds them back, and nothing else: the body goes on, is never put
+/// back, and no message says that anything was refused.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_occupancy -- --ignored"]
+async fn held_keys_are_only_held_back_by_a_small_budget() {
+    let save = SaveDir::new("held-back-2d");
+    // about 4 m in the second, along a wall; about 2 m if each refusal puts the body back
+    let server = Server::start(&[
+        "server",
+        MARKET_TOWN,
+        "--save",
+        save.path(),
+        "--time-scale",
+        "4",
+        "--request-budget",
+        "3/3",
+    ])
+    .await;
+    let drive = Drive::start(server.address, "visitor", &["--drive=keys", "--hold=1"]);
+    let (status, lines) = drive.finish().await;
+    assert!(status.success(), "the client ran to its end");
+    let refused: Vec<Value> = tagged(&lines, "RESULT ")
+        .into_iter()
+        .filter_map(|answer| answer.get("refused").cloned())
+        .collect();
+    let walked = &evidence(&lines, "keys_walked")[0];
+    let seen = &evidence(&lines, "keys_seen")[0];
+    println!("MEASURED keys at 3/3: {walked}, {seen}, refused {refused:?}");
+    assert!(
+        !refused.is_empty() && refused.iter().all(|code| code == "rate_limited"),
+        "the budget, and only the budget, refused: {refused:?}"
+    );
+    assert_eq!(*seen, json!({ "put_back": 0, "messages": 0 }));
+    assert!(walked["m"].as_f64().expect("a number") >= 3.0, "{walked}");
 }

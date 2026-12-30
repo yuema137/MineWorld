@@ -216,11 +216,11 @@ fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
 }
 
 /// #699: the head lags behind the body by the game's time, by the reviewed length at any frame rate, and goes on from its
-/// pose after a seat.
+/// pose after a seat. At 90 frames a second its spans are no whole number of frames (#1139).
 #[test]
 #[ignore = "starts Godot"]
 fn the_heads_lag_goes_by_the_games_time() {
-    for fps in ["60", "144"] {
+    for fps in ["60", "90", "144"] {
         run_with(
             &["--fixed-fps", fps],
             THREE_D,
@@ -228,6 +228,19 @@ fn the_heads_lag_goes_by_the_games_time() {
             "head_lag_check: PASS",
         );
     }
+}
+
+/// #1121: no drawn frame moves a person's hips or hands by a jump while they sit down on a chair or a stool, sit and get
+/// up: the body starts where the clip starts, and the arms' standing correction goes with the cross-fade.
+#[test]
+#[ignore = "starts Godot"]
+fn sitting_down_and_getting_up_draws_no_jump() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/sit_jumps_check.gd",
+        "sit_jumps_check: PASS",
+    );
 }
 
 /// #930: the player's body walks to a seat and turns before it sits, stops when the player asks to stand, and is at the sit
@@ -240,6 +253,44 @@ fn the_players_way_to_a_seat_and_back() {
         THREE_D,
         "res://scripts/checks/seat_way_check.gd",
         "seat_way_check: PASS",
+    );
+}
+
+/// #1199, #1180: begun in any place and walked through from there, each recorded world and a town with doors at three heights
+/// has every place at the same point, and the street's floor on its drawn ground.
+#[test]
+#[ignore = "starts Godot"]
+fn every_place_lies_at_one_point_in_every_game() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/same_places_check.gd",
+        "same_places_check: PASS",
+    );
+}
+
+/// #1180: put on the street's pavement or on a slope by the world, the player stands on the ground drawn there at once.
+#[test]
+#[ignore = "starts Godot"]
+fn a_player_put_somewhere_stands_on_the_ground_there() {
+    run_with(
+        &[],
+        THREE_D,
+        "res://scripts/checks/player_placed_check.gd",
+        "player_placed_check: PASS",
+    );
+}
+
+/// #1070: a movement key held while the player gets up: no frame puts the player back, near a server and far from it, on a
+/// seat left by the recorded clip and on seats left in one frame.
+#[test]
+#[ignore = "starts Godot"]
+fn getting_up_with_a_key_held_never_goes_back() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/stand_up_check.gd",
+        "stand_up_check: PASS",
     );
 }
 
@@ -307,6 +358,43 @@ fn a_held_key_waits_before_a_refused_doorway_in_2d() {
     );
 }
 
+/// #1108: while a menu is open the arrow keys move through its entries and do not walk the player; the letters do walk
+/// (`clients/2d/scripts/harness/menu_arrows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_arrow_keys_belong_to_an_open_menu_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/menu_arrows_check.gd",
+        "menu_arrows_check: PASS",
+    );
+}
+
+/// #1050: held keys walk on at every time scale the host offers, and ask within the server's published numbers
+/// (`clients/2d/scripts/harness/key_reports_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn held_keys_report_within_the_servers_numbers_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/harness/key_reports_check.gd",
+        "key_reports_check: PASS",
+    );
+}
+
+/// #857: the 3D body's hold at a doorway, step by step without a server: a step out is taken back until it is let across,
+/// one request at a time; a new press asks at once, and a refusal of the press before does not count against it; after a
+/// connection lost meanwhile the same door is asked for again (`clients/3d-spike/scripts/checks/doorway_hold_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_3d_body_waits_at_a_doorway_until_it_is_let_across() {
+    run(
+        THREE_D,
+        "res://scripts/checks/doorway_hold_check.gd",
+        "doorway_hold_check: PASS",
+    );
+}
+
 /// #719: a renderer that names a decoration its pack has no picture for: the 2D town is drawn without it, again after the
 /// layout changes, and it is said once (`clients/2d/scripts/harness/missing_dressing_check.gd`).
 #[test]
@@ -328,6 +416,18 @@ fn the_3d_caption_lasts_its_line_and_the_talk_line_waits_for_the_offer() {
         THREE_D,
         "res://scripts/checks/caption_check.gd",
         "caption_check: PASS",
+    );
+}
+
+/// The texts of a drawn sign stand apart, and a departures board's texts stay on it
+/// (`clients/3d-spike/scripts/checks/sign_lines_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn no_two_lines_of_a_sign_overlap() {
+    run(
+        THREE_D,
+        "res://scripts/checks/sign_lines_check.gd",
+        "sign_lines_check: PASS",
     );
 }
 
@@ -359,6 +459,56 @@ fn a_person_who_left_the_view_from_a_seat_comes_back_walking() {
     );
 }
 
+/// #1170: a resident who has got up, or sets off from standing, turns as fast as a person does, never in one frame
+/// (`clients/3d-spike/scripts/checks/figure_turns_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_resident_turns_as_fast_as_a_person() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/figure_turns_check.gd",
+        "figure_turns_check: PASS",
+    );
+}
+
+/// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
+/// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_rail_on_a_slope_falls_with_the_ground() {
+    run(
+        THREE_D,
+        "res://scripts/checks/rail_slope_check.gd",
+        "rail_slope_check: PASS",
+    );
+}
+
+/// #1181: every seat the client draws lies where it was measured, whatever else its scripts, models and bindings change.
+#[test]
+#[ignore = "starts Godot"]
+fn every_seat_is_drawn_where_it_was_measured() {
+    run(
+        THREE_D,
+        "res://scripts/checks/seats_drawn_check.gd",
+        "seats_drawn_check: PASS",
+    );
+}
+
+/// #1149: a place's floor is flat and the terrain drawn there need not be: every furnishing and every scattered
+/// boulder of Lakeside stands on the ground drawn under it. #1009: in five worlds, wherever a body can stand, the floor
+/// that is drawn is the ground, within 3 mm
+/// (`clients/3d-spike/scripts/checks/things_on_ground_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn what_lakeside_draws_stands_on_the_ground_under_it() {
+    run(
+        THREE_D,
+        "res://scripts/checks/things_on_ground_check.gd",
+        "things_on_ground_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).
@@ -372,6 +522,31 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
     );
 }
 
+/// #1143: beside a doorway the third-person cameras stay on the player's side of the wall, and shorten their boom in
+/// small steps when the player turns or walks towards an edge
+/// (`clients/3d-spike/scripts/checks/camera_doorway_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn the_camera_beside_a_doorway_stays_with_the_player() {
+    run(
+        THREE_D,
+        "res://scripts/checks/camera_doorway_check.gd",
+        "camera_doorway_check: PASS",
+    );
+}
+
+/// #1149: a piece drawn by repeating a model, as Lakeside's bread racks, stays on the footprint the world gives it, and
+/// what stands on it stands on a board (`clients/3d-spike/scripts/checks/furniture_runs_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_run_of_furniture_stays_on_its_footprint() {
+    run(
+        THREE_D,
+        "res://scripts/checks/furniture_runs_check.gd",
+        "furniture_runs_check: PASS",
+    );
+}
+
 /// #1074: every text in the 3D panels reaches WCAG 2.2's 4.5:1 over the brightest view, and no panel covers a
 /// status line, leaves the view or covers another, and the message gives way to all of them
 /// (`clients/3d-spike/scripts/checks/hud_panels_check.gd`).
@@ -382,6 +557,18 @@ fn the_3d_panels_can_be_read_and_cover_no_status_line() {
         THREE_D,
         "res://scripts/checks/hud_panels_check.gd",
         "hud_panels_check: PASS",
+    );
+}
+
+/// Every row of a long notice on the 2D board starts at the same place; the 3D board's case is in `hud_panels_check`
+/// (`clients/2d/scripts/checks/board_rows_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_long_notice_is_set_in_evenly_in_2d() {
+    run(
+        TWO_D,
+        "res://scripts/checks/board_rows_check.gd",
+        "board_rows_check: PASS",
     );
 }
 
