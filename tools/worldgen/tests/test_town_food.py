@@ -237,3 +237,16 @@ def test_the_same_seed_deals_the_same() -> None:
     people = _adults(3, kcal)
     assert _household(people, foods, settings, 7) == _household(people, foods, settings, 7)
     assert len({str(_household(people, foods, settings, s).holdings) for s in range(20)}) > 3
+
+
+def test_a_small_thing_is_dealt_only_if_it_brings_the_household_nearer() -> None:
+    """Over 200 draws, a fish somebody was dealt left them nearer to their target than without it."""
+    foods = [Food("hardtack", 900, 300, 6), Food("dried-fish", 250, 200, 3)]
+    with_fish = 0
+    for seed in range(200):
+        dealt = _household([Adult("ada", 1800)], foods, SALTMARSH, seed)
+        target, total = 1800 * SHARE * dealt.days, _kcal(dealt, foods)["ada"]
+        if dealt.holdings["ada"].get("dried-fish"):
+            with_fish += 1
+            assert abs(total - target) < abs(total - 250 - target), (seed, dealt)
+    assert with_fish > 20

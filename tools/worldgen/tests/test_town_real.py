@@ -53,6 +53,44 @@ def _without_bodies(pack: Path) -> None:
         path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
 
 
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("residents", [30, 100])
+def test_every_resident_starts_with_food_and_with_money_for_more(
+    binary: Path, tmp_path: Path, residents: int, seed: int
+) -> None:
+    """R-1 and R-3 (pr-day-one-residents.md §4.2), judged by the world itself and not by the generator."""
+    out = tmp_path / f"larkfield-{residents}"
+    write(generate(load_spec(SPEC), TABLES, residents, seed, binary, "ibc"), out)
+    fed = _check_residents(binary, out)
+    assert fed.returncode == 0, fed.stdout + fed.stderr
+    rows = [line for line in fed.stdout.splitlines() if " kcal " in line]
+    assert len(rows) == residents, fed.stdout
+    assert all(row.count("PASS") == 2 for row in rows), fed.stdout
+
+
+def test_a_resident_whose_food_is_taken_away_is_named(binary: Path, tmp_path: Path) -> None:
+    pack = _write(binary, tmp_path, 30, "ibc")
+    robbed = sorted((pack / "people").glob("*.yaml"))[0]
+    doc = cast(dict[str, object], yaml.safe_load(robbed.read_text(encoding="utf-8")))
+    del doc["holdings"]
+    robbed.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    refused = _check_residents(binary, pack)
+    assert refused.returncode == 1
+    assert refused.stderr.rstrip().endswith(f": {robbed.stem}"), refused.stderr
+
+
+def _check_residents(binary: Path, pack: Path) -> subprocess.CompletedProcess[str]:
+    command = [str(binary), "validate", str(pack), "--residents", "resident"]
+    command += ["--first-food", str(REPOSITORY / "tools/worldgen/data/groceries.yaml")]
+    command += [
+        "--packs",
+        str(REPOSITORY / "entities"),
+        "--packs",
+        str(REPOSITORY / "presentation"),
+    ]
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
 PACE = 900
 """`run`'s default pace, in world seconds."""
 
