@@ -4,7 +4,7 @@
 //! who      a seat assigned an external model, driven by its fallback; a seat a connection has driven and left
 //! what     the acts the installed Systems declare (`System::own_will`): this crate names none of them
 //! how      `decide` sees the observation without those offers, so the model makes its next choice
-//! same     id, busiest_draw, addressed, occasions and lattice are the model's own: when the seat is consulted
+//! same     id, busiest_draw, addressed, lines_counted, occasions and lattice are the model's own: when the seat is consulted
 //!          does not move
 //! ```
 
@@ -78,6 +78,10 @@ impl SeatModel for LeavesOwnWill {
 
     fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         self.model.addressed(observer, fact)
+    }
+
+    fn lines_counted(&self) -> usize {
+        self.model.lines_counted()
     }
 
     fn occasions(&self) -> Occasions {

@@ -24,7 +24,7 @@ use mineworld_installed_models::Model;
 use mineworld_kernel::World;
 use mineworld_worldpack::{ClassName, Classed, PackRoots, WorldPack};
 
-use crate::described;
+use crate::{described, remembering};
 
 /// What `run`'s header and the server's `town:` statement say about an external model's seat.
 pub const RUN_HOSTS_NONE: &str =
@@ -163,12 +163,16 @@ pub fn list(
     }
 }
 
-/// Every seat of `pack`, resolved under the operator's flags.
+/// Every seat of `pack`, resolved under the operator's flags, and refused when a seat's person remembers too few
+/// lines for the model that drives it (`remembering.rs`).
 pub fn resolve(pack: &WorldPack, args: &DecisionArgs) -> Result<ResolvedDecisions, String> {
     let roster = roster(pack);
     let (list, origin) = list(pack, &roster, args.file.as_deref())?;
-    list.resolve(&roster, origin, &args.seat_models)
-        .map_err(|refusal| format!("[mineworld] {refusal}"))
+    let resolved = list
+        .resolve(&roster, origin, &args.seat_models)
+        .map_err(|refusal| format!("[mineworld] {refusal}"))?;
+    remembering::check(pack, &resolved)?;
+    Ok(resolved)
 }
 
 /// What `mineworld decisions` was asked.

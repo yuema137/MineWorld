@@ -240,9 +240,9 @@ async fn dialogue(socket: &mut Socket, welcome: &Value) {
         .expect("Bob perceived");
     let target = bob["id"].clone();
     assert!(!target.is_null(), "observed Person identity");
-    // Bob's rule answers a line with a chance (75 %), so one line alone fails about one run in four: up to four
-    // lines are said, each given a bounded wait, and any one answer passes (red-team #565).
-    for attempt in 0..4 {
+    // The fixture's decision list has Bob answer every line he may, and he has three things to tell (`ARC-420`). A
+    // line may still meet an invitation he answers first, so up to three are said, each given a bounded wait.
+    for attempt in 0..3 {
         let utterance = format!("launcher living reply witness {attempt}");
         let token = format!("living-talk-{attempt}");
         socket.send(Message::Text(json!({"t":"submit", "token":token, "request":{
@@ -254,18 +254,17 @@ async fn dialogue(socket: &mut Socket, welcome: &Value) {
             result["result"]["accepted"].is_object(),
             "nearby talk accepted"
         );
-        let reply = tokio::time::timeout(
-            Duration::from_secs(15),
-            answered(socket, welcome, &target, &utterance),
-        );
+        let reply =
+            tokio::time::timeout(Duration::from_secs(15), answered(socket, welcome, &target));
         if reply.await.is_ok() {
             return;
         }
     }
-    panic!("Bob answered none of four lines");
+    panic!("Bob answered none of three lines");
 }
 
-async fn answered(socket: &mut Socket, welcome: &Value, target: &Value, utterance: &str) {
+/// Waits for what `target` tells the observer of their own day, by `rule`'s default sentences.
+async fn answered(socket: &mut Socket, welcome: &Value, target: &Value) {
     until(socket, |v| {
         let body = match v["t"].as_str() {
             Some("observation") => &v["observation"],
@@ -278,9 +277,11 @@ async fn answered(socket: &mut Socket, welcome: &Value, target: &Value, utteranc
                 event["event_type"] == "spoke"
                     && said["speaker"]["entity"] == *target
                     && said["listener"]["entity"] == welcome["observer"]
-                    && said["utterance"]
-                        .as_str()
-                        .is_some_and(|line| line.contains(&format!("You said \"{utterance}\"")))
+                    && said["utterance"].as_str().is_some_and(|line| {
+                        line.starts_with("My day says ")
+                            || line.starts_with("After that: ")
+                            || line.starts_with("That is all I have to tell")
+                    })
             })
         })
     })
@@ -340,7 +341,7 @@ pub fn played_town_and_private_clock_controls() {
         "[both]\nworld = \"social-cafe\"\nseat-2d = \"alice\"\nseat-3d = \"wanderer\"\n",
     );
     // Deterministic fixture: Bob is available to talk; Carol has a due trip after release. No shipped
-    // world is edited, and neither controller is replaced or told the expected action.
+    // world is edited, and neither controller is replaced or told the expected action; Bob's answers every line.
     let people = bundle.runtime().join("worlds/social-cafe/people");
     for (name, from, to) in [
         ("bob", "place: apartments", "place: cafe"),
@@ -353,6 +354,19 @@ pub fn played_town_and_private_clock_controls() {
         let path = people.join(format!("{name}.yaml"));
         fs::write(&path, fs::read_to_string(&path).unwrap().replace(from, to)).unwrap();
     }
+    let world = bundle.runtime().join("worlds/social-cafe");
+    fs::write(
+        world.join("decisions.yaml"),
+        "models: { rule: { parameters: { conversation: { answers_percent: 100 } } } }\ndefault: rule\n",
+    )
+    .unwrap();
+    let manifest = fs::read_to_string(world.join("world.yaml")).unwrap();
+    assert!(!manifest.contains("\ndecisions:"), "the town lists none");
+    fs::write(
+        world.join("world.yaml"),
+        manifest + "\ndecisions: decisions.yaml\n",
+    )
+    .unwrap();
     let mut launcher = Background {
         bundle: &bundle,
         child: bundle

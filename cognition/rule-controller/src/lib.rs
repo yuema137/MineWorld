@@ -193,6 +193,8 @@ pub mod price;
 /// Observation readers shared by the decision models: what an observation discloses, decoded once
 /// (`pr-dl-b-motivated.md` SD-DLb-1).
 pub mod read;
+/// What a resident says: the greetings and what they tell of their own day, as data (`ARC-420`).
+pub mod words;
 
 pub use model::{Rule, RuleParameters};
 pub use paced::PacedRuleController;
@@ -235,3 +237,6 @@ mod price_tests;
 
 #[cfg(test)]
 mod governance_tests;
+
+#[cfg(test)]
+mod words_tests;

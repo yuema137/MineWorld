@@ -237,6 +237,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-415](ARC-415.md) | A fact told to me in its owner's words makes me think, once, and only as news |
 | [ARC-416](ARC-416.md) | A home is slept in by the people who live there and by those they ask to stay |
 | [ARC-417](ARC-417.md) | Packs say what a person can do at the places that are their own, and that person is told wherever they are |
+| [ARC-420](ARC-420.md) | A resident without a language model tells of their own day, one thing for each line, and then stops |
 
 ## DEP — Dependencies, and building our own instead
 

@@ -1,0 +1,10 @@
+models:
+  rule:
+    parameters:
+      conversation:
+        answers_percent: 100
+        greetings: ["Hei der."]
+        tells:
+          - "Nå er det {label}, til {until}."
+          - "Så kommer {next_label} klokka {next_from}."
+default: rule

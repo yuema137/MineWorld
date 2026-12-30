@@ -372,6 +372,7 @@ Social Café: 58.8 / 22.3 / 0.1. Lakeside: 38.0 / 11.0 / 2.1. Talk forbidden in 
 Overhearing removed: identical behaviour (rule reads only lines addressed to it). Memory off: 0 by construction.
 - **Conclusion.** Rule people do learn *of* others second-hand, but only as quoted reply text. The content is
   whatever greeting was quoted, so this is attribution, not information anybody chose to pass on.
+  *Note, 2026-12-29 (`ARC-420`): since then rule people quote nobody. Runs from before cannot be compared with later ones on this.*
 - **Measurement failure, recorded.** The pre-registered quote-depth histogram is unreliable. A quotation cut with
   "…" loses its closing quote, so nesting scraped from text over-counts depth (depth 3 more frequent than depth 2).
   Depth is not reported.

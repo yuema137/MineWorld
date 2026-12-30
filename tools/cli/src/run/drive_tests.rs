@@ -58,6 +58,10 @@ impl SeatModel for Leaver {
         })
     }
 
+    fn lines_counted(&self) -> usize {
+        0
+    }
+
     fn busiest_draw(&self) -> PerHour {
         PerHour::ZERO
     }
@@ -114,6 +118,10 @@ impl SeatModel for Watched {
         });
         assert!(self.1.dies_at != Some(asked.len()), "the process dies here");
         request
+    }
+
+    fn lines_counted(&self) -> usize {
+        self.0.lines_counted()
     }
 
     fn busiest_draw(&self) -> PerHour {

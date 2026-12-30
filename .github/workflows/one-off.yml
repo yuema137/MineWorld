@@ -1,0 +1,19 @@
+name: words-run
+on:
+  push:
+    branches: ["words-run/**"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install
+      - run: cargo clippy --locked --all-targets -p mineworld-rule-controller -p mineworld-motivated -p mineworld-decision -p mineworld-cli -p mineworld-launch -- -D warnings
+      - if: always()
+        run: cargo test --locked --no-fail-fast -p mineworld-rule-controller -p mineworld-motivated -p mineworld-decision --lib
+      - if: always()
+        run: cargo test --locked --no-fail-fast -p mineworld-cli --bins --test own_words --test reply_consults --test hosted_replies --test run_restart --test social_composition --test ac15_one_alice --test decisions --test own_will -- --nocapture

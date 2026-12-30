@@ -3,7 +3,7 @@
 //! default `rule`, run until the clock passes two world hours, then interrupted and the save read back.
 //!
 //! ```text
-//! line's end   every reply that quotes a line ("I remember you. You said …") comes exactly at the line's end,
+//! line's end   every answer (a resident telling of their own day, `ARC-420`) comes exactly at the line's end,
 //!              max(h + 1, until) (CC-d), although the lattice is C × S world seconds (600 at 60×, 300 at 300×):
 //!              the seat's reply consult, held by the server's slot and run inside the tick (D-b-7). The host
 //!              never scales the line's duration (M-6 (b): h + d × S would put it minutes late)
@@ -47,15 +47,7 @@ fn spoke(fact: &EventEnvelope) -> Option<Spoke> {
     })
 }
 
-/// How the rule quotes a line: at most 80 characters, then an ellipsis (`act.rs` `reply_to`).
-fn quoted(said: &str) -> String {
-    match said.char_indices().nth(80) {
-        None => said.to_owned(),
-        Some((boundary, _)) => format!("{}…", &said[..boundary]),
-    }
-}
-
-/// Every reply that quotes a line, as `(line's instant, line's end, reply's instant)`.
+/// Every answer, to the newest line its speaker was told before it, as `(line's instant, line's end, reply's instant)`.
 fn replies(facts: &[EventEnvelope]) -> Vec<(i64, i64, i64)> {
     let lines: Vec<(i64, Spoke)> = facts
         .iter()
@@ -70,11 +62,7 @@ fn replies(facts: &[EventEnvelope]) -> Vec<(i64, i64, i64)> {
         }) else {
             continue;
         };
-        let opening = format!(
-            "I remember you. You said \"{}\"",
-            quoted(line.utterance().as_str())
-        );
-        if reply.utterance().as_str().starts_with(&opening) {
+        if social::is_answer(reply.utterance().as_str()) {
             found.push((*line_at, line.until().seconds(), *reply_at));
         }
     }
@@ -112,7 +100,7 @@ async fn hosted(scale: &str, cadence: &str, name: &str) {
         .filter(|(line, ends, reply)| *reply != (*ends).max(line + 1))
         .collect();
     println!(
-        "scale {scale}, cadence {cadence}: {} quoted replies, {} not at their line's end",
+        "scale {scale}, cadence {cadence}: {} answers, {} not at their line's end",
         answered.len(),
         late.len()
     );
@@ -136,10 +124,18 @@ async fn a_hosted_seat_answers_a_line_at_its_end_at_300x() {
     hosted("300", "1", "hosted-replies-300").await;
 }
 
-/// Of so many lines, some must be answered: `rule` answers three in four, `motivated` (below) every one.
+/// So many lines at most: every one is answered (below), but a line may meet an invitation being answered first.
 const LINES: usize = 12;
 
-/// `motivated` drives everybody and answers every line it may, so its case rests on no draw.
+/// `rule` drives everybody and answers every line it may, so its case rests on no draw; more tells than the default's,
+/// so that there is one for every line said.
+const RULE: &str = "models: { rule: { parameters: { conversation: { answers_percent: 100, tells: [\
+    \"My day says {label}, until {until}.\", \"My day says {label}.\", \"After that: {next_label}.\", \
+    \"My day says {label}, still.\", \"After that: {next_label}, from {next_from}.\", \
+    \"My day says {label}, as before.\", \"After that: {next_label}, still.\", \
+    \"That is all I have to tell at the moment.\"] } } } }\ndefault: rule\n";
+
+/// `motivated` drives everybody and answers every line it may.
 const MOTIVATED: &str =
     "models: { motivated: { parameters: { reply_floor: 1000 } } }\ndefault: motivated\n";
 
@@ -156,16 +152,27 @@ fn bob(seen: &WireObservation) -> EntityId {
         .id()
 }
 
+/// How many answers of `bob` the observer remembers.
+fn answers_of(view: &WireObservation, bob: EntityId) -> usize {
+    support::own_history(view).map_or(0, |history| {
+        history
+            .heard()
+            .iter()
+            .filter(|heard| heard.speaker().entity_id() == bob)
+            .filter(|heard| social::is_answer(heard.utterance().as_str()))
+            .count()
+    })
+}
+
 /// Alice, a client, says up to [`LINES`] lines to Bob, each made by `line` and begun when he may be spoken to, until
 /// he has answered three. Every reply comes at its line's end.
-async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, words: &str) {
-    let name = format!(
-        "hosted-spoken-{scale}-{cadence}-{}",
-        model.map_or("rule", |_| "motivated")
-    );
+async fn spoken_to(scale: &str, cadence: &str, model: &str, lasts: i64, words: &str) {
+    let (_, id) = model.rsplit_once("default: ").expect("a default");
+    let name = format!("hosted-spoken-{scale}-{cadence}-{}", id.trim());
     let save = SaveDir::new(&name);
     let list = save.path().to_owned() + ".decisions.yaml";
-    let mut arguments = vec![
+    std::fs::write(&list, model).expect("the decision list is written");
+    let arguments = [
         "server",
         CAFE,
         "--town",
@@ -176,11 +183,9 @@ async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, 
         cadence,
         "--save",
         save.path(),
+        "--decisions",
+        &list,
     ];
-    if let Some(model) = model {
-        std::fs::write(&list, model).expect("the decision list is written");
-        arguments.extend(["--decisions", &list]);
-    }
     let mut server = Server::start(&arguments).await;
     let mut alice = Client::connect(server.address).await;
     let (me, _) = alice.join("alice").await;
@@ -198,21 +203,11 @@ async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, 
         let view = alice
             .observation_where("my line over", |view| may_talk_to(view, bob))
             .await;
-        let heard = view
-            .entity(me)
-            .and_then(|mine| {
-                mine.components()
-                    .iter()
-                    .find(|record| record.component_type().as_str() == "conversation-history")
-            })
-            .map(|record| record.payload().to_string());
-        answers = heard.map_or(0, |heard| heard.matches("You said").count());
+        answers = answers_of(&view, bob);
     }
     server.interrupt();
     drop(server);
-    if model.is_some() {
-        std::fs::remove_file(&list).expect("the decision list is removed");
-    }
+    std::fs::remove_file(&list).expect("the decision list is removed");
     // Only what Alice and Bob said to each other: others in the town answer lines of this length too.
     let mut facts = social::facts_of(&Tables::read(Path::new(save.path())));
     facts.retain(|fact| {
@@ -243,7 +238,7 @@ fn long_line() -> String {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_line_said_across_a_one_second_lattice_is_answered_by_rule() {
-    spoken_to("1", "1", None, 2, "How is it going?").await;
+    spoken_to("1", "1", RULE, 2, "How is it going?").await;
 }
 
 /// Scale 1 on the default cadence, a consult every five seconds: a town as a person plays it. One falls inside every
@@ -252,22 +247,22 @@ async fn a_line_said_across_a_one_second_lattice_is_answered_by_rule() {
 async fn a_six_second_line_at_scale_one_is_answered_by_rule() {
     let words =
         "Hello Bob, I have just come in from the market and I wonder how your day has been.";
-    spoken_to("1", "5", None, 6, words).await;
+    spoken_to("1", "5", RULE, 6, words).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_line_said_across_a_sixty_second_lattice_is_answered_by_rule() {
-    spoken_to("60", "1", None, 75, &long_line()).await;
+    spoken_to("60", "1", RULE, 75, &long_line()).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_line_said_across_a_one_second_lattice_is_answered_by_motivated() {
-    spoken_to("1", "1", Some(MOTIVATED), 2, "How is it going?").await;
+    spoken_to("1", "1", MOTIVATED, 2, "How is it going?").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_line_said_across_a_sixty_second_lattice_is_answered_by_motivated() {
-    spoken_to("60", "1", Some(MOTIVATED), 75, &long_line()).await;
+    spoken_to("60", "1", MOTIVATED, 75, &long_line()).await;
 }
 
 /// The world instant `server` stands at.
@@ -289,21 +284,16 @@ async fn passes(server: &Server, instant: i64) {
 
 /// Alice says `words` to Bob, and waits until he has answered them and is done speaking.
 async fn answered_by(alice: &mut Client, me: EntityId, bob: EntityId, words: &str) {
-    alice
+    let before = alice
         .observation_where("Bob may be spoken to", |view| may_talk_to(view, bob))
         .await;
+    let before = answers_of(&before, bob);
     alice
         .talk_accepted(support::talk(me, bob, words), bob)
         .await;
-    let quoted = format!("You said \\\"{words}\\\"");
     alice
         .observation_where("Bob's answer, said to its end", |view| {
-            let mine = view.entity(me).expect("I see myself");
-            let heard = mine
-                .components()
-                .iter()
-                .any(|record| record.payload().to_string().contains(&quoted));
-            heard && may_talk_to(view, bob)
+            answers_of(view, bob) > before && may_talk_to(view, bob)
         })
         .await;
 }
@@ -364,16 +354,34 @@ async fn a_line_answered_before_a_restart_is_not_answered_again_after_it() {
     std::fs::remove_file(&list).expect("the decision list is removed");
 
     let facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    let lines: Vec<(i64, Spoke)> = facts
+        .iter()
+        .filter_map(|fact| Some((fact.at().seconds(), spoke(fact)?)))
+        .collect();
+    // Bob's answers from Alice's line `words` until her next one.
     let answers = |words: &str| -> Vec<i64> {
-        let opening = format!("I remember you. You said \"{words}\"");
-        facts
+        let mine: Vec<i64> = lines
             .iter()
-            .filter_map(|fact| Some((fact.at().seconds(), spoke(fact)?)))
+            .filter(|(_, line)| line.speaker().entity_id() == me)
+            .filter(|(_, line)| line.listener().entity_id() == bob)
+            .map(|(at, _)| *at)
+            .collect();
+        let said = lines
+            .iter()
+            .find(|(_, line)| {
+                line.speaker().entity_id() == me && line.utterance().as_str() == words
+            })
+            .map(|(at, _)| *at)
+            .expect("said");
+        let next = mine.into_iter().find(|at| *at > said).unwrap_or(i64::MAX);
+        lines
+            .iter()
+            .filter(|(at, _)| (said..next).contains(at))
             .filter(|(_, line)| {
                 line.speaker().entity_id() == bob && line.listener().entity_id() == me
             })
-            .filter(|(_, line)| line.utterance().as_str().starts_with(&opening))
-            .map(|(at, _)| at)
+            .filter(|(_, line)| social::is_answer(line.utterance().as_str()))
+            .map(|(at, _)| *at)
             .collect()
     };
     println!("answered at {:?} and {:?}", answers(BEFORE), answers(AFTER));

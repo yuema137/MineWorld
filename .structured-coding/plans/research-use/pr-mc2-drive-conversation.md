@@ -99,7 +99,8 @@ in the café; all `drive`. 3 days, seeds 1–2:
 - **I-MC2-3 (cadence).** MT-2's I-MT2-4 with conversation: every input is a band or a discrete disclosure; history
   forgetting is published (F-MC2-3).
 - **I-MC2-4 (no refusal).** `drive` talks only when `talk` is offered available (CC-d's floor).
-- **I-MC2-5 (legacy unchanged).** `rule` bytes and goldens unchanged.
+- **I-MC2-5 (legacy unchanged).** `rule` bytes and goldens unchanged by this PR. *`ARC-420` replaced the echo of `rule` and
+  `motivated` on 2026-12-29; the baseline is `rule` as it stands on this PR's base.*
 - **I-MC2-6 (fallback tagged).** Every fallback request is journaled with `driver: fallback` and its cause.
 
 ## 3. Design
