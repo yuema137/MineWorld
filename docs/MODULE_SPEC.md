@@ -2990,7 +2990,8 @@ refused.
   changes only at such an instant or when the person eats, and its next change can be named exactly. The level, the reserve
   and everything the body does are unchanged.
 
-  **Usual meal times** (`systems/needs/src/usual_meals.rs`). Nobody starts with one, and no file can author one. A Person has
+  **Usual meal times** (`systems/needs/src/usual_meals.rs`). No World Pack can author one, and nobody
+  starts with one unless the run gives it (below). A Person has
   at most 8, each a second of the day and a strength 0 … 1 000. Eating acts within 60 min of a first act are one meal, which
   happened at that first act and counts from the act that brings it to `meal_counts_from_kcal`; what was eaten counts in
   full, whatever the reserve's cap discards. A meal within `meal_match_minutes` of a usual time (the nearest, on the 24 h
@@ -2999,13 +3000,20 @@ refused.
   without a meal loses that share of its strength, and is gone below 50. Misses are counted when the times are read and
   written at the next meal: no fact, no Process, no timer.
 
+  `mineworld run … --save DIR --usual-meals FILE` gives people usual meal times to begin with, for a world whose days are too few
+  to learn them in: `{ "from": "…", "people": { "ada": [["07:30", 877], ["18:05:30", 640]], "bo": [] } }`, a time of day and a
+  strength of 50 … 1 000 each. Every seat's Person must be named; an empty list is no habit. Genesis states one internal fact a
+  person, `usual-meals-given`; the save keeps it, and the times are then learned and lost like any others. The same command on the
+  same save goes on; other times for a world already begun, or any for one begun without, are refused, and so is a person whose hunger is no reserve
+  (`needs-usual-meals-no-reserve`).
+
   **The record** under `meal-swells` adds `felt_hunger` beside `hunger` (still the level); `words.hunger` and the `felt` entry follow
   the felt hunger. It is additive to schema 3, and a `level` record is unchanged. A usual meal time, or a swell to come, is
   disclosed to nobody, the person included. `motivation`'s `food` urge reads the felt hunger through `needs`' own function;
   a Controller that decides on the number `hunger` keeps reading the level.
 
-  **Saves.** `NeedsSystem` is version 5; the configured fact and `needs-interactions` are schema 5. `Needs` stores the usual
-  times only under `meal-swells` and keeps schema 3. Saves from earlier builds are refused as above.
+  **Saves.** `NeedsSystem` is version 6; the configured fact and `needs-interactions` are schema 5. `Needs` learns usual
+  times only under `meal-swells`; those a run gives are kept under `level` too, where nothing reads them. It keeps schema 3. Saves from earlier builds are refused as above.
 
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
@@ -4602,7 +4610,7 @@ mineworld server <world> [--listen ADDRESS] [--invite TOKEN] [--agent SEAT]... [
                          [--packs DIR]...
 mineworld validate <world> [--packs DIR]...
 mineworld replay <world> --save DIR [--packs DIR]...
-mineworld run <world> --headless --seed N --days N [--save DIR] [--decisions FILE]
+mineworld run <world> --headless --seed N --days N [--save DIR [--usual-meals FILE]] [--decisions FILE]
                       [--seat-model SEAT=MODEL]... [--packs DIR]...
 mineworld decisions <world> [--decisions FILE] [--seat-model SEAT=MODEL]... [--json] [--packs DIR]...
 mineworld inspect <save-directory> [--last N]

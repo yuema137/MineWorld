@@ -6,7 +6,7 @@
 
 | Q | Ruling |
 | --- | --- |
-| Q-FN-1 | Yes: hunger swells around the person's own learned meal times. Off by default, free runs first |
+| Q-FN-1 | Yes: hunger swells around the person's own learned meal times. Off by default, free runs first. *Amended 2026-12-29 (54c): a run may give the times to begin with* |
 | Q-FN-2 | The feeling only: after about two missed meals a person feels low on energy. No penalty on thinking, work or walking within days |
 | Q-FN-4 | Yes: about US$11, hard stop US$13, with the energy word, and only after the free runs of §7.1 have passed |
 | D-FN-5 | Yes: a changed feeling is told with the word before. Off by default |
@@ -22,6 +22,15 @@ Company ([`pr-fn2-company.md`](pr-fn2-company.md)) is not part of this freeze an
 | 2026-12-23 | §7.1, third criterion (R1) | More hours at an empty reserve count against a setting only if they are 10 % or more **and** at least 0.25 h a person-day more than with ebb 0. Before, 10 % alone was enough | `drive` people eat from `hungry`, hours before the reserve is empty, so the hours with ebb 0 may be close to none. Then one late meal would be more than 10 % and would fail a sound setting. The 0.25 h is chosen; it has no source |
 | 2026-12-24 | §5, second row; §12.1 | **The `Needs` component and the disclosed record stay at schema 3.** Before, "component schema bump" | A record carries its component's number, and every reader refuses a number it does not know, so a bump would blind the clients, the agent, the LM seat, `rule` and `motivated` in every world with `needs`, though the feature is off. The new fields are absent by default. Accepted by the red team and the coordinator, on proof that every reader reads the new record |
 | 2026-12-23 | §7.1 (R2) | The same hours are also reported without the "food in reach" filter, and the pairing of the arms is stated | What is in reach depends on stock and money, which the setting itself can change |
+
+## Addition 54c: DESIGN FROZEN (operator approved 2026-12-29, item 54c)
+
+The item: "开始时，程序在内部记一笔每个人平常几点吃饭？每组都一样，居民看不到。" (at the beginning the program notes, internally, when each person usually
+eats; every group alike; the residents do not see it). The rulings: "全部同意", and for the whole list "我看了 … 方向基本都同意，但是要注意generic 不要hardcode".
+
+It amends Q-FN-1 and D-FN-2 in one point, and `ARC-401` item 2 with them; each is marked in place. **A run may give people usual meal times to
+begin with.** That any run of any world can do so with a file, and not only that experiment, is our generic form of the item. The rule, its
+numbers and what a person is told stay as frozen. One fact is added, `usual-meals-given`, internal to `needs`. §12.4 is the contract.
 
 **Audit base:** `origin/main @ 3402ec52d`. **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.
 **Owner:** `needs`. **Decision record:** `ARC-401`.
@@ -149,7 +158,7 @@ meal_counts_from_kcal: 200         # 1 … 100 000 authored: a snack makes no ha
 
 **Why at most 400.** With an empty reserve and a strong habit the felt value between swells is 1,000 − ebb. At 400 that is 600, still `hungry`. At 401 it is `peckish` and at 700 `fine`: a starving person would feel nothing between meal times. If a world changes the word thresholds, the limit is 1,000 less its `hungry` threshold.
 
-**Nobody starts with a usual time.** World files cannot author one for a profile. `needs` stores up to 8 pairs of *time of day* and *strength* per Person:
+**Nobody starts with a usual time** (*amended 2026-12-29, 54c: unless the run gives one, §12.4*). World files cannot author one for a profile. `needs` stores up to 8 pairs of *time of day* and *strength* per Person:
 
 | Event | Effect |
 | --- | --- |
@@ -349,7 +358,7 @@ the hours at which LM people eat. The file is the only way to give a person a us
 
 | Q | In plain words | Recommendation | Cost |
 | --- | --- | --- | --- |
-| Q-FN-1 | Hungry people feel hungrier around the times they usually eat, and a little less between. The times come only from their own past meals. That a hunger *hormone* does this during a fast is measured. That the *feeling* does is our inference; we found no study that followed it. For language-model people it will probably work like a reminder that the body sets. Build it? | **RULED 2026-12-23: yes**, off by default, free runs first | At most 5 more thoughts a day for a starving person, none for one who eats. Rule-driven (`drive`) people eat later between meal times. Old saves of worlds with needs stop loading, which H-1 costs anyway |
+| Q-FN-1 | Hungry people feel hungrier around the times they usually eat, and a little less between. The times come only from their own past meals (*amended 2026-12-29, 54c: or from the run, at the beginning*). That a hunger *hormone* does this during a fast is measured. That the *feeling* does is our inference; we found no study that followed it. For language-model people it will probably work like a reminder that the body sets. Build it? | **RULED 2026-12-23: yes**, off by default, free runs first | At most 5 more thoughts a day for a starving person, none for one who eats. Rule-driven (`drive`) people eat later between meal times. Old saves of worlds with needs stop loading, which H-1 costs anyway |
 | Q-FN-2 | After about two missed meals people feel low on energy. They do not think, work or walk worse until weeks in. For thinking, good studies support this for about two days. For work and walking we have only one small study. Is that enough consequence? | **RULED 2026-12-23: the feeling only.** Any penalty we added now would have an invented size | A small PR; and H-1, already approved, turned on in the research world |
 | Q-FN-3 | Withdrawn. It asked what to do if the rule does no more than a reminder. That is the likely result, and Q-FN-1 now says so | — | — |
 | Q-FN-4 | May we spend on testing whether it helps language-model people eat at all? If it does not help, it stays off for language-model people. Five pairs of runs can show only a large effect | **RULED 2026-12-23: yes, with the energy word**, after the free runs pass | About US$11, hard stop US$13. Without the energy word US$7, hard stop US$9 |
@@ -377,6 +386,7 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | Freeze | [x] 2026-12-23; corrections R1 and R2 the same day, before any run |
 | FN-1 | [x] implementation, but for the open items of §12.1 · [ ] validation: part, see §12.2 · [ ] logic review |
 | FN-4 (free runs) | [x] "food in reach" reviewed 2026-12-23 (R1, R2) · [ ] run · [ ] read |
+| 54c | [x] implementation, `--usual-meals`, §12.4 · [x] validation, 2026-12-29: Market Town, Social Café and two research worlds equal fact by fact to main `1e2a0cd5b` without the option; `needs_usual_meals_given` 8, `usual_meals` 3, `needs` 38, `posture_life`, `punctuality`, `food_energy`, `sleep_until`, `client_3d_undrawn` pass · [x] logic review (red team PASS); nine planted faults, each caught by at least one test |
 | FN-5 | [x] implementation, `[controller] feeling_change` · [x] validation, §12.3 · [ ] logic review |
 | FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-6 (paid arms) | [ ] registered · [ ] run · [ ] read |
@@ -440,3 +450,26 @@ The line is `feeling_due`'s in the LM seat; `Felt` already kept the words of the
 | the present word given as the word before | 4 |
 | the word last told given as the word before | `test_the_word_before_is_the_previous_observations_though_i_was_never_told_it` |
 | on without being asked for | 3 |
+
+### 12.4 Addition 54c: a run gives its people usual meal times (2026-12-29)
+
+**Why.** By the numbers of §3 a habit needs about a week of meals. A paid run of three days would therefore measure a rule that has not begun to act. The
+people of such a run begin with habits learned in a free world of the same kind.
+
+**Contract.**
+
+| | |
+| --- | --- |
+| Given by | `mineworld run … --save DIR --usual-meals FILE`. The file's form and its checks belong to `needs` (`GivenMeals`); the host reads the file and states the facts with the rest of genesis |
+| The file | `{ "from": text?, "people": { KEY: [["hh:mm" or "hh:mm:ss", strength], …] } }`. At most 8 times a person, strength 50 … 1 000, no time twice, no unknown field. An empty list says "no habit". Every seat's Person must be named |
+| The fact | `usual-meals-given { person, times }`, schema 1, owner and only hearer `needs`, `SystemInternal`, after all other facts of genesis |
+| What it does | sets the person's usual meal times as if their last meal had counted at the world's first instant. From then on they are learned and lost like any others |
+| Refused | an unknown key or no person's; a person whose hunger is no reserve of kcal (`needs-usual-meals-no-reserve`, when genesis is reduced); a save begun with other times, or without any. The same command on the same save goes on, and so does a resume without the option |
+| Under `level` | the times are kept, and nothing reads or teaches them, so every other fact of the world is the same. A world nobody gives times to keeps none, as today |
+| Who is told | nobody (§3, D-FN-4) |
+| Saves | `NeedsSystem` is version 6: it states and hears one more fact, so saves of earlier builds with `needs` are refused. It lands first in the common window for such changes, alone, and brings Market Town's visitor save recorded again (`tools/cli/tests/fixtures/visitor-in-flats/`) |
+
+**Generic.** No person, place, food or hour is in the code. The limits of the file are the rule's own (`MOST_TIMES`, `FADED_BELOW`), and the tests run on two worlds that are not
+shipped, with other people, other hours, other learning speeds and another daily use.
+
+**Not included.** A server cannot be given a file. A world file still cannot author a usual meal time: whether a World Pack should is a question of its own.
