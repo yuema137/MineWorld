@@ -292,6 +292,10 @@ Started 2026-12-29 on main `b47eb6d56`, branch `impl/mc1-conversation-world`.
 - **T-7, what moves (seed 0, three days, against the same worlds without MC-1).** Market Town 11,553 facts to 11,552: one `relationship-changed` fewer (20 to 19), 47 of 161 ends name
   somebody unanswered, 6 are departures (4 of them walk-outs). Social Café 13,851 facts, the count of every kind unchanged; 109 of 373 ends name somebody unanswered, 2 are walk-outs. An older
   save is refused by name: "system 'conversation' is v9 here, but the save was written by the older v8".
+- **Planted mistakes, 2026-12-30:** M-1/M-8, M-2 (at the line, and at the end), M-4, M-5, M-6, M-7, M-9, M-10, the floor kept when leaving, and a farewell in flight taken for a departure: all caught.
+  M-6 survived at first, because the end of a conversation brings the balance up to date itself; a world where talk is no company (`contact_from` empty) shows the order, and T-4 now has one. Planting
+  "a departure in the same place" survives and must: `presence` states `person-entered-place` only for another place, so that condition is a guard. M-3 itself is T-2's "talking to somebody else ... is no departure".
+- **AC-MC1-3, 2026-12-30:** `cargo tree -i`: `relationships` is used only by `installed-systems` and `motivated`, `motivation` only by `installed-systems`.
 - `sleep`'s `asleep` is in `systems/sleep/facts` (crate `mineworld-sleep-facts`), beside `systems/needs/facts`.
 
 - 2026-12-22, r3 (above). **Readers of both facts, to change together:** `relationships` (−10, −15), `motivation` (+100, +60) and MC-2's `drive`
@@ -303,6 +307,6 @@ Started 2026-12-29 on main `b47eb6d56`, branch `impl/mc1-conversation-world`.
 
 | Commit | Implementation | Validation | Review | Evidence |
 | --- | --- | --- | --- | --- |
-| C1 | [ ] | [ ] | [ ] | |
-| C2 | [ ] | [ ] | [ ] | |
-| C3 | [ ] | [ ] | [ ] | |
+| C1 | [x] | [x] T-1, T-2, T-5, T-6 PASS; clippy PASS | [ ] red team | macOS, joined with main |
+| C2 | [x] | [x] T-3, T-4 PASS | [ ] red team | macOS, joined with main |
+| C3 | [x] | [x] T-7 (counts above), T-8 (`en`), T-9 `tools/cli/tests/silence_checkpoint.rs` PASS | [ ] red team | macOS, joined with main |

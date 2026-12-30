@@ -88,3 +88,17 @@ fn a_balance_is_never_above_its_scale() {
     let [ignored, left] = endings("scale", entry);
     assert_eq!((ignored, left), ([1_000, 990, 990], [1_000, 990, 990]));
 }
+
+/// In a world where talk is no company, nothing else brings the balance to the end of the conversation: the time
+/// before it is still counted first, and the whole step comes after it.
+#[test]
+fn the_step_is_added_after_the_time_before_it_where_talk_is_no_company() {
+    let no_company = r#""contact_from": { "open": [], "close": [] }"#;
+    let off = endings(
+        "alone-off",
+        &format!(r#"{no_company}, "unanswered_balance": 0, "departed_balance": 0"#),
+    );
+    let on = endings("alone-on", &format!(r#"{no_company}, "start": 0"#));
+    assert_eq!(on[0][0], off[0][0] + 100);
+    assert_eq!(on[1][0], off[1][0] + 60);
+}
