@@ -22,6 +22,9 @@ from typing import Any
 
 import pytest
 import test_lockstep_seat
+from mineworld_sdk.reconnect import NotConnected
+from mineworld_sdk.resuming import ResumingSeat
+from mineworld_sdk.wire.contract import ActionRequest
 from mineworld_sdk.wire.ids import EventId
 from scripted_seat import OBSERVER, FakeClock, Link, ScriptedServer, perceived, spoke, until
 from support import run
@@ -43,6 +46,7 @@ from test_words_and_act_seats import (
     _Turns,  # pyright: ignore[reportPrivateUsage]
 )
 
+from mineworld_cognition.backend.model import ModelBackend
 from mineworld_cognition.controller.held_act import HeldActs
 from mineworld_cognition.controller.log import replay_log
 from mineworld_cognition.record import RecordingBackend
@@ -62,7 +66,9 @@ def _said(words: dict[str, Any], act: dict[str, Any]) -> str:
 BOTH, QUIET = _said(BYE, MOOR), _said(SILENT, NOTHING)
 
 
-def _quay(at: int, *, place: str | None = None, open_now: bool = True) -> dict[str, Any]:
+def _quay(
+    at: int, *, place: str | None = None, open_now: bool = True, why: str = "precondition_failed"
+) -> dict[str, Any]:
     """Bob beside me, my boat to moor and bread for sale. Nothing here ever says that I am speaking."""
     seen = _observation(at, speaking_until=None)
     talk = seen["affordances"][0]
@@ -70,7 +76,7 @@ def _quay(at: int, *, place: str | None = None, open_now: bool = True) -> dict[s
     moor = {**bread, "action_type": "moor", "payload": {"berth": "north"}}
     if not open_now:
         moor = {key: value for key, value in moor.items() if key != "payload"}
-        moor |= {"available": False, "unavailable_reason": "precondition_failed"}
+        moor |= {"available": False, "unavailable_reason": why}
     if place is not None:
         seen["self_location"]["place"]["entity"] = place
     return seen | {"affordances": [talk, moor, bread]}
@@ -279,10 +285,13 @@ class _Hosted:
     """The real `SeatRunner` on a scripted quay, whose lines last to `ends`."""
 
     ends = 40
+    sees_at_once = False
+    """The offers of the moment after my words reach me before the answer to them."""
 
     def __init__(self, root: Path, *answers: str) -> None:
         self.root = root
         self.model = _Turns(*answers)
+        self.answering: ModelBackend = self.model
         self.link = Link(_welcome_at_scale(12), self.frame(1, 30))
         self.server = ScriptedServer(self.link)
         self.sent: list[str] = []
@@ -296,7 +305,7 @@ class _Hosted:
 
     async def plays(self, then: Callable[[], Any], **controller: Any) -> None:  # noqa: ANN401
         given: dict[str, Any] = ON | controller
-        runner = _runner(self.root, self.server, self.model, FakeClock(), None, **given)
+        runner = _runner(self.root, self.server, self.answering, FakeClock(), None, **given)
         task = asyncio.create_task(runner.run())
         await until(lambda: "join" in self.link.kinds(), "the join")
         await then()
@@ -307,7 +316,7 @@ class _Hosted:
         self.link.say(perceived("2", _line("2", at=30)))
         await until(lambda: len(self.model.requests) == 1, "the consult on Bob's line")
         await self.answers()
-        assert self.sent == ["talk", "moor"]
+        assert self.sent == ["talk"] if self.sees_at_once else ["talk", "moor"]
 
     async def answers(self) -> None:
         await _settle()
@@ -320,6 +329,9 @@ class _Hosted:
             result = (
                 {"rejected": "busy"} if self.refuses(kind) else {"accepted": {"events": [event]}}
             )
+            if kind == "talk" and self.sees_at_once:
+                self.link.say(self.frame(2, 31, open_now=False, why="busy"))
+                await _settle()
             answer = {"t": "result", "token": submit["token"], "result": result}
             self.link.say(json.dumps(answer | {"action_id": str(6 + len(self.sent))}))
             if kind == "talk":
@@ -446,6 +458,52 @@ def test_hosted_moved_elsewhere_and_a_restart(tmp_path: Path) -> None:
         third.server = ScriptedServer(third.link)
         run(third.plays(nothing))
         assert _submits(third.link) == [], "it was taken out before it was sent"
+
+
+def test_hosted_offers_that_already_say_busy_cost_no_request_and_the_log_replays(
+    tmp_path: Path,
+) -> None:
+    hosted = _Hosted(tmp_path, BOTH, QUIET)
+    hosted.sees_at_once = True
+    cassette = tmp_path / "cassette.jsonl"
+    asked = hosted.model
+    hosted.answering = RecordingBackend(asked, cassette, binding="local", model="fake-model")
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        await hosted.sees(3, 40)
+
+    run(hosted.plays(then))
+    run(hosted.answering.aclose())
+    assert hosted.sent == ["talk", "moor"] and len(asked.requests) == 1
+    (record,) = _decisions(tmp_path)
+    assert _ends(record) == {"words": "accepted", "act": "held"} and record.answers == ("accepted",)
+    report = run(replay_log(tmp_path / "store" / "alice.decisions.jsonl", cassette))
+    assert (report.checked, report.mismatches) == (1, ())
+
+
+def test_hosted_between_two_connections_it_stays_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hosted = _Hosted(tmp_path, BOTH, QUIET)
+    submit, refused = ResumingSeat.submit, list[str]()
+
+    async def unconnected(self: ResumingSeat, request: ActionRequest) -> Any:  # noqa: ANN401
+        if len(hosted.sent) == 2 and not refused:
+            refused.append(request.action_type)
+            raise NotConnected
+        return await submit(self, request)
+
+    monkeypatch.setattr(ResumingSeat, "submit", unconnected)
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        await hosted.sees(2, 40)
+        assert (refused, hosted.sent) == (["moor"], ["talk", "moor"]), "nothing was sent"
+        await hosted.sees(3, 41)
+
+    run(hosted.plays(then))
+    assert hosted.sent == ["talk", "moor", "moor"]
 
 
 def test_hosted_stopped_between_taking_it_out_and_sending_it(
