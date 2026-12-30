@@ -77,6 +77,9 @@ var share := 0.0
 var still_to_rise := 0.0
 ## Whether the seat being sat on was `cut` for this body ([method seat_cut]): then it is also left without a clip.
 var _seat_was_cut := false
+## Whether the seat was taken by the cross-fade and not by the recorded clip. A `stand` without a depth then leaves it the
+## same way, and whoever moves the body between the seat and its sit point follows [member share] (#1221).
+var _by_fade := false
 
 
 ## Sit with the `Hips` joint `seat_y` high, at once (the seated loop of the set whose take sits that high; no
@@ -160,6 +163,7 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	measuring = false
 	if _seat_was_cut:
 		animate = false
+	_by_fade = not animate
 	_seat_y = surface_y + (over if over > 0.0 else 0.0)
 	_seat_ik_on = true
 	_seat_depth = depth_m / maxf(h.scale.y, 0.01) if animate else 0.0
@@ -306,7 +310,8 @@ func stand(animate := false, depth_m := 0.0) -> void:
 		h._play(Human.MOVE_STATE, true)
 		h.seat_settled.emit("up", h.global_transform.basis * Vector3(0.0, 0.0, depth_m / maxf(h.scale.y, 0.01)))
 		return
-	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
+	var by_fade := _seat_was_cut or (animate and _by_fade and depth_m <= 0.0)
+	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not by_fade:
 		_seat_depth = depth_m / maxf(h.scale.y, 0.01)
 		if _seat_phase == "idle":
 			_stood_on = _ground_now()
@@ -316,7 +321,7 @@ func stand(animate := false, depth_m := 0.0) -> void:
 	if _seat_phase == "off":
 		_tells_off = _tells_off or animate
 		return
-	if _seat_was_cut and _seat_phase == "idle" and _drawn_state() == "%s_idle" % _seat_set:
+	if by_fade and _seat_phase == "idle" and _drawn_state() == "%s_idle" % _seat_set:
 		# left as it was taken: the pose cross-fades and the height follows the drawn hips ([method _fit_seat]). Left in
 		# one frame, the body stood while the limit on the legs' turning still held them as on the seat (#1169).
 		# `_stood_on` stays the ground it sat down from: the feet's ground now is the plane they hang at
@@ -326,7 +331,7 @@ func stand(animate := false, depth_m := 0.0) -> void:
 		return
 	_leave_seat()
 	h._play(Human.MOVE_STATE, true)
-	if animate and _seat_was_cut:
+	if animate and by_fade:
 		# nobody has seen it seated: a caller that asked for the clip still hears that standing ended
 		h.seat_settled.emit("up", Vector3.ZERO)
 
