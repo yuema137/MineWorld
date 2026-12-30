@@ -755,14 +755,12 @@ func clip_position(clip: String) -> Variant:
 
 ## Each locomotion clip's weight in what the body draws, {clip: 0..1}: the 1D blend space's own, linear between
 ## neighbouring points (below walking pace Stand 1 - b / walk and Walk b / walk; above it `set_gait` pins the blend
-## to the walk or the jog point, so one of them is 1). All 0 in any state but `move` (sitting down, seated, getting
-## up). `ArmClearance` sums its per-clip corrections by them.
+## to the walk or the jog point, so one of them is 1), times how much of the pose is locomotion ([method _move_share]).
+## `ArmClearance` sums its per-clip corrections by them.
 func clip_weights() -> Dictionary:
 	var out := {"Stand": 0.0, "Walk": 0.0, "Jog_Fwd": 0.0}
-	if _tree == null or seat._sitting:
-		return out
-	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
-	if playback != null and String(playback.get_current_node()) != MOVE_STATE:
+	var share := _move_share()
+	if share <= 0.0:
 		return out
 	var blend: Variant = _tree.get("parameters/move/Locomotion/blend_position")
 	if typeof(blend) not in [TYPE_FLOAT, TYPE_INT]:
@@ -776,7 +774,26 @@ func clip_weights() -> Dictionary:
 		var v := (b - _walk_mps) / maxf(_jog_mps - _walk_mps, 1e-3)
 		out["Walk"] = 1.0 - v
 		out["Jog_Fwd"] = v
+	for clip: String in out:
+		out[clip] *= share
 	return out
+
+
+## How much of the drawn pose is locomotion, 0..1: 1 standing or walking, 0 in a seat's clips, and between them the
+## engine's own cross-fade ([constant SEAT_XFADE_S]). Cut off at the fade's start instead, the arms' correction, some
+## 20 degrees, went in one frame, and the hand with it by up to 13 cm (#1121).
+func _move_share() -> float:
+	if _tree == null:
+		return 0.0
+	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if playback == null:
+		return 1.0
+	var from := String(playback.get_fading_from_node())
+	var length := playback.get_fading_length()
+	var arrived := clampf(playback.get_fading_position() / length, 0.0, 1.0) if from != "" and length > 0.0 else 1.0
+	if String(playback.get_current_node()) == MOVE_STATE:
+		return arrived
+	return 1.0 - arrived if from == MOVE_STATE else 0.0
 
 
 ## Drive the body from a ground speed measured elsewhere -- the same contract the

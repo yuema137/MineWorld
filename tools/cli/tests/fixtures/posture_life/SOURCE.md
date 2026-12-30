@@ -128,3 +128,9 @@ posture-withheld independence check was not repeated.
 `history` fingerprint (11 414 facts, `e0c3da59…` → `7b3dd9cc…`). Every other line is unchanged, so no decision moved, and Lakeside and Social
 Café came out byte-identical. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so
 the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-26 (Market Town only; PR LT-s #977, `ARC-416`, on its merge with main `eaeb8ba07`, after FN-1).** `sleep`'s section has a new
+parameter, `own_home_only`, off here, so the genesis fact that states the section has other bytes. Only the `history`
+line moved (11 414 facts, fingerprint `7b3dd9cc37c6e04e` → `e0305cab454432a9`); every other line is unchanged, so no
+decision moved. Lakeside's and Social Café's files came out byte-identical. Written by the test's own writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not repeated.
