@@ -120,11 +120,10 @@ def check(run: Path, worlds: Path) -> int:
         counts["with a sleeper I can talk to"] += bool(sleepers)
         if told.count(WAKES) != (1 if sleepers else 0):
             problems.append(f"{where}: {len(sleepers)} sleepers, and {told!r}")
-        marks = sum(len(each.listed) - len(each.label) for each in sleepers)
         if rest != old:
             problems.append(f"{where}: another line differs")
         lines = sum(len(sentence.encode()) + 1 for sentence in told)
-        grown.append(lines + marks - gone)
+        grown.append(lines - gone)
         if counts["checked"] % 150 == 1:
             examples.append(told)
     for what, count in counts.most_common():

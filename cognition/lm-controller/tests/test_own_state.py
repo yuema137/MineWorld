@@ -70,9 +70,13 @@ def _situation(raw: dict[str, Any]) -> Situation:
 
 
 def _page(raw: dict[str, Any]) -> str:
+    return _shown(_situation(raw))
+
+
+def _shown(situation: Situation) -> str:
     trigger = Trigger(event=EventId("9"), kind="arrived", speaker=None, words="")
     memory = MemorySection(lines=())
-    request = build_request(EntityKey("seat"), Persona(), _situation(raw), memory, trigger, ())
+    request = build_request(EntityKey("seat"), Persona(), situation, memory, trigger, ())
     return request.messages[1].text
 
 
@@ -161,27 +165,54 @@ def test_that_talk_wakes_is_said_once_however_many_sleep_and_only_of_those_i_can
         assert WAKES not in page
 
 
-def test_a_sleeper_is_marked_wherever_the_page_lists_whom_i_can_talk_to() -> None:
+def test_a_sleeper_is_marked_among_the_people_here_and_nowhere_else() -> None:
+    """A second mark, on the lists of whom I can talk to, went with fewer people being woken who had asked for it."""
     raw = _room(BOB)
     names = {person.entity: person.label for person in _situation(raw).present}
     bob, eve = names[EntityId(BOB)], names[EntityId(EVE)]
-    lines = _page(raw).splitlines()
-    talk = next(line for line in lines if line.startswith("I can talk to: "))
-    assert f"{bob} (asleep)" in talk and eve in talk and f"{eve} (asleep)" not in talk
+    page = _page(raw)
+    here, talk = (
+        next(line for line in page.splitlines() if line.startswith(head)).removeprefix(head)
+        for head in ("People here: ", "I can talk to: ")
+    )
+    assert f"{bob} (asleep)" in here.split(", ") and eve in here.split(", ")
+    assert {bob, eve} <= set(talk.split(", "))
+    assert f"{bob} (asleep)" not in page.replace(here, "")
 
+
+def test_no_sleeper_is_marked_among_those_i_can_talk_to_when_a_line_ends() -> None:
+    raw = _room(BOB)
+    names = {person.entity: person.label for person in _situation(raw).present}
+    bob, eve = names[EntityId(BOB)], names[EntityId(EVE)]
     after = _situation(raw).model_copy(update={"talk_to": (), "talk_after": (bob, eve)})
-    trigger = Trigger(event=EventId("9"), kind="arrived", speaker=None, words="")
-    request = build_request(
-        EntityKey("seat"), Persona(), after, MemorySection(lines=()), trigger, ()
+    assert f"When that line ends I can talk to: {bob}, {eve}" in _shown(after).splitlines()
+
+
+def test_a_lighthouse_shows_its_sleeper_once_and_says_its_own_rule() -> None:
+    """No bundled world: other people, another place, and a rule of a pack that exists only here."""
+    song = "A song wakes whoever rests here."
+    lighthouse = Situation(
+        me="Ines",
+        place="Lamp Room",
+        at=7_200,
+        present=(
+            Person(label="Tomé", entity=EntityId(BOB), asleep=True, description="a grey coat"),
+            Person(label="Old Kwame", entity=EntityId(EVE)),
+        ),
+        talk_to=("Old Kwame", "Tomé"),
+        offers=(),
+        own_state=(song,),
     )
-    assert (
-        f"When that line ends I can talk to: {bob} (asleep), {eve}"
-        in request.messages[1].text.splitlines()
-    )
+    lines = _shown(lighthouse).splitlines()
+    at = lines.index("People here: Tomé (a grey coat) (asleep), Old Kwame")
+    assert lines[at + 1] == "I can talk to: Old Kwame, Tomé"
+    assert lines.count(song) == 1 and sum("(asleep)" in line for line in lines) == 1
 
 
 @pytest.mark.parametrize("act", ["say", "end"])
-def test_a_sleeper_is_addressed_by_the_name_alone_or_as_the_page_marks_it(act: str) -> None:
+def test_a_sleeper_is_addressed_by_the_name_alone_or_with_the_mark_of_the_people_here(
+    act: str,
+) -> None:
     situation = _situation(_room(BOB))
     names = {person.entity: person.label for person in situation.present}
     bob, eve = names[EntityId(BOB)], names[EntityId(EVE)]
