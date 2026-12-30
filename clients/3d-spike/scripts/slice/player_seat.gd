@@ -248,7 +248,7 @@ func _rise() -> void:
 		return
 	phase = "rising"
 	_log_line("STAND_UP")
-	# a cut seat is left in one frame and still reports the end of standing (`Human.stand`)
+	# a cut seat is left without a clip and still reports the end of standing (`Human.stand`)
 	human.stand(true, 0.0 if _cut else _depth)
 
 

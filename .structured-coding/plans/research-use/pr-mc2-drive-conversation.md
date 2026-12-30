@@ -99,7 +99,9 @@ in the café; all `drive`. 3 days, seeds 1–2:
 - **I-MC2-3 (cadence).** MT-2's I-MT2-4 with conversation: every input is a band or a discrete disclosure; history
   forgetting is published (F-MC2-3).
 - **I-MC2-4 (no refusal).** `drive` talks only when `talk` is offered available (CC-d's floor).
-- **I-MC2-5 (legacy unchanged).** `rule` bytes and goldens unchanged.
+- **I-MC2-5 (legacy unchanged).** `rule` bytes and goldens unchanged. *Note 2026-12-29 (operator, item 51, #888): except by
+  [`pr-line-while-busy.md`](pr-line-while-busy.md): a line stays answerable while it is the last one of a running conversation, its yes or no is
+  drawn once, and a person is also asked when their own line ends.*
 - **I-MC2-6 (fallback tagged).** Every fallback request is journaled with `driver: fallback` and its cause.
 
 ## 3. Design
@@ -135,6 +137,13 @@ models:
 - **Leave.** When `solitude` or another motive out-bands the engaged conversation by the margin: the first offered act
   serving it, `end-conversation` (farewell) before walking; walking away is a walk-out (MC-1 consequences).
 - **Length and frequency** follow from the two balances and competing motives (Mastroianni et al. 2021).
+
+> **Amendment, 2026-12-29 (operator, item 45b; #1134).** The bid of a line said to me also wins while I am content, if no
+> other motive is at or past its `act_from`, my wish for company is at least `choice.takes_company_from` (default: just above
+> its middle), and my regard for the speaker is not in the lowest of `partner.regard_bands`. `keep_margin_bands` does not
+> hold an answer back: it belongs to the conversation I am in. Who starts a talk does not change. Reasons, limits and tests:
+> [`pr-accepts-company.md`](pr-accepts-company.md) §9. The `cafe` and `park` in the list above are the bundled default of a
+> list that every world writes itself; no rule names them.
 
 ### D-MC2-2 · Content candidates (stage plan §6.1, without own experience)
 
