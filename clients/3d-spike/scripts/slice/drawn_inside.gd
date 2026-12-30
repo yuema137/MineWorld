@@ -10,8 +10,11 @@
 ##   - a closed surface: 1 inside, 0 outside. Parts of one thing that overlap: 2 where they do, so inside.
 ##   - a surface with an opening (a box without its bottom): over a half inside it, falling to about a half in the
 ##     opening. Such a thing has an inside, and its edge lies near the opening.
-##   - a flat open sheet (a leaf, a wall drawn as one face): under a half at any point, so nothing is ever inside it. A
+##   - one flat open sheet (a leaf, a wall drawn as one face): under a half at any point, so nothing is ever inside it. A
 ##     body that goes through it is not found by this rule.
+##   - several open sheets that face one way, close behind each other, in one thing: their numbers add up, so close behind them
+##     the rule says inside where nothing is (two sheets of 1 m, 1 cm apart: 0.92 at 5 cm). The caller must know that a thing
+##     is drawn so.
 ##   - a bent open sheet (a cloth, two faces of a corner): over a half close in its fold, on the side its faces turn
 ##     their backs to, and under it further out. What is counted there is a matter of the bend, not of a body it has.
 ##   - a surface turned inside out, or drawn twice with both faces: -1 or 0, so nothing is inside.
