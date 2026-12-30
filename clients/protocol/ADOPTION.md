@@ -130,7 +130,11 @@ observed(observation)                        a fresh view, for this observer onl
 perceived(events, through)                   with perceive_from: facts this observer learned, oldest
                                              first, never dropped or repeated; `through` is the
                                              cursor (PROTOCOL.md §5.8)
-resolved(token, action_id, result)           the world's answer to one request
+resolved(token, action_id, result)           the world's answer to one request: always a dictionary;
+                                             its key is `accepted`, `rejected` or `unavailable`.
+                                             `unavailable`, a plain word on the wire, comes as
+                                             {"unavailable": "unavailable"}. Show any key you do
+                                             not know as a refusal, `unknown` among them
 refused(code, token, detail)                 the frame was not accepted; nothing happened. A wrong
                                              invite is `unauthorized`, another revision is
                                              `protocol_mismatch` — each followed by `closing`
@@ -403,7 +407,8 @@ second of travel)`, at most 1.9 m apart, and at least a tenth of a second apart 
 this module has it as `MineWorldKeyReports`, with the fastest speed whose strides can be reported so).
 A stride refused `rate_limited` is no answer about the place: leave the body where you draw it, say
 nothing, and report where it is once `retry_after_ms` (`MineWorldClient.retry_after_ms`) has passed.
-Ask for a `walk-to` refused so again after the same time: only the newest one, and none once a key was pressed.
+Ask for a `walk-to` refused so again after the same time: only the newest one, and none once a key was
+pressed, a menu was opened or the person was asked to sit down.
 Draw the record if you like (a route line, a heading); never compute one.
 
 ## 5. The shape of a client, as this module expects it
