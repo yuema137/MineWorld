@@ -2,8 +2,9 @@
 //!
 //! ```yaml
 //! - eat                                    # an act the world offers complete
+//! - { pick-up: { nourishes: true } }       # take food that lies here
 //! - { buy: { nourishes: true } }
-//! - make-room                              # my hands are full, so no shop can sell me food: put a thing down
+//! - make-room                              # my hands are full, so I can take no food: put a thing down
 //! - { invite: { kind: coffee } }
 //! - approach                               # walk up to somebody here I would have to come nearer to invite
 //! - { walk-to: { home: own } }
@@ -22,7 +23,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// The act audit (`docs/decisions/ARC-398.md`): every act `drive` may submit, and what an accepted one
 /// changes in the actor's own Observation. An act that changed nothing there would be chosen again at the
 /// next consult, for ever.
-pub const EFFECTS: [(&str, &str); 12] = [
+pub const EFFECTS: [(&str, &str); 13] = [
     ("accept-invitation", "participation"),
     ("decline-invitation", "invitations"),
     ("join-group-activity", "participation"),
@@ -32,11 +33,14 @@ pub const EFFECTS: [(&str, &str); 12] = [
     ("end-conversation", "the end-conversation offer"),
     ("eat", "holdings"),
     ("drink", "holdings"),
+    ("pick-up", "holdings"),
     ("buy", "holdings"),
     ("put-down", "holdings"),
     ("sleep-until", "asleep"),
 ];
 
+/// Taking what lies in the place I am in.
+pub(crate) const PICK_UP: &str = "pick-up";
 /// The act `make-room` submits.
 const PUT_DOWN: &str = "put-down";
 
@@ -56,9 +60,12 @@ const MAKE_ROOM: &str = "make-room";
 pub enum Entry {
     /// An act the world offers complete, by its action type.
     Offered(String),
+    /// Take something that lies here and nourishes me. Whose it is, the world does not say.
+    PickUp,
     /// Buy something here that nourishes me.
     Buy,
-    /// Put down something that does not nourish me, when my hands are full: I could take no food at any shop.
+    /// Put down something that does not nourish me, when my hands are full: I could take no food at any shop, nor any
+    /// that lies here.
     MakeRoom,
     /// Ask somebody here to do this with me.
     Invite(ActivityKind),
@@ -74,6 +81,7 @@ impl Entry {
     pub fn act(&self) -> &str {
         match self {
             Self::Offered(act) => act,
+            Self::PickUp => PICK_UP,
             Self::Buy => "buy",
             Self::MakeRoom => PUT_DOWN,
             Self::Invite(_) => "invite",
@@ -119,10 +127,10 @@ pub enum Open {
     Open,
 }
 
-/// `buy`'s filter: `nourishes: true` is required, so a list never buys what it cannot use.
+/// The filter of `buy` and `pick-up`: `nourishes: true` is required, so a list never takes what it cannot use.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct BuyFilter {
+struct FoodFilter {
     nourishes: bool,
 }
 
@@ -195,6 +203,10 @@ impl<'de> Visitor<'de> for EntryVisitor {
                 "FilterMissing: 'buy' does not say what",
                 "{ buy: { nourishes: true } }",
             )),
+            PICK_UP => Err(refused(
+                "FilterMissing: 'pick-up' does not say what",
+                "{ pick-up: { nourishes: true } }",
+            )),
             PUT_DOWN => Err(refused(
                 "FilterMissing: 'put-down' does not say what",
                 MAKE_ROOM,
@@ -214,11 +226,15 @@ impl<'de> Visitor<'de> for EntryVisitor {
         audited::<A::Error>(&act)?;
         let entry = match act.as_str() {
             "invite" => Entry::Invite(map.next_value::<InviteFilter>()?.kind),
-            "buy" => {
-                if !map.next_value::<BuyFilter>()?.nourishes {
+            "buy" | PICK_UP => {
+                if !map.next_value::<FoodFilter>()?.nourishes {
                     return Err(refused("nourishes: false", "nourishes: true"));
                 }
-                Entry::Buy
+                if act == PICK_UP {
+                    Entry::PickUp
+                } else {
+                    Entry::Buy
+                }
             }
             "walk-to" => {
                 let filters = map.next_value::<WalkTo>()?;
@@ -265,7 +281,8 @@ impl Serialize for Entry {
         let mut map = serializer.serialize_map(Some(1))?;
         match self {
             Self::Offered(_) | Self::Approach | Self::MakeRoom => {}
-            Self::Buy => map.serialize_entry("buy", &BuyFilter { nourishes: true })?,
+            Self::PickUp => map.serialize_entry(PICK_UP, &FoodFilter { nourishes: true })?,
+            Self::Buy => map.serialize_entry("buy", &FoodFilter { nourishes: true })?,
             Self::Invite(kind) => {
                 map.serialize_entry("invite", &InviteFilter { kind: kind.clone() })?;
             }
@@ -288,15 +305,22 @@ impl JsonSchema for Entry {
         let complete: Vec<&str> = EFFECTS
             .iter()
             .map(|(act, _)| *act)
-            .filter(|act| !matches!(*act, "invite" | "buy" | "walk-to" | PUT_DOWN))
+            .filter(|act| !matches!(*act, "invite" | "buy" | "walk-to" | PICK_UP | PUT_DOWN))
             .chain([APPROACH, MAKE_ROOM])
             .collect();
         let walk = <WalkTo as JsonSchema>::json_schema(generator);
         schemars::json_schema!({
-            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
+            "description": "One thing that serves the motive: an act the world offers complete, `approach` (walk up to somebody here to invite them), `make-room` (put down something that does not nourish me, when my hands are full), `{ pick-up: { nourishes: true } }`, `{ buy: { nourishes: true } }`, `{ invite: { kind } }` or `{ walk-to: { home, tags, shop, stay } }`.",
             "anyOf": [
                 { "type": "string", "enum": complete },
                 { "type": "object", "properties": {
+                    "pick-up": {
+                        "description": "Take a kind that lies here and nourishes me: `{ nourishes: true }`.",
+                        "type": "object",
+                        "properties": { "nourishes": {
+                            "description": "Always `true`: only what nourishes me.", "type": "boolean"
+                        } }
+                    },
                     "buy": {
                         "description": "Buy a kind sold here that nourishes me: `{ nourishes: true }`.",
                         "type": "object",

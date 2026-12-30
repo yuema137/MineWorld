@@ -96,7 +96,7 @@ use mineworld_group_activity::{
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
 use mineworld_decision::{Draw, PerHour, mix};
 use mineworld_movement::{Destination, Passage, WalkTo};
-use mineworld_sleep::SleepUntil;
+use mineworld_sleep::{InviteToStay, SleepUntil};
 use serde_json::Value;
 
 use crate::act::{GREETINGS, Walked, head_for, record, reply_to, walk_to};
@@ -162,7 +162,7 @@ pub(crate) const WALKING_ROLL: PerHour = GREETS.plus(APPROACHES).plus(LEAVES).pl
 /// Every action type this rule builds a request for by name: its own bands decide them, so the generic
 /// offered band leaves them out of its draw (`offered.rs`, `DECISIONS.md` `ARC-151`). A band that comes to
 /// decide another action by name adds its type here.
-pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 13] = [
+pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 14] = [
     Talk::ACTION_TYPE,
     // conversation's farewell, offered complete in every running conversation: this rule has no
     // farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
@@ -179,6 +179,9 @@ pub(crate) const DECIDED_BY_NAME: [ActionTypeId; 13] = [
     // Offered complete with the next morning (pr-nightlife N2-I1b, F1): residents sleep by `sleep` in the needs
     // band, never fourteen hours until 07:00 by chance.
     SleepUntil::ACTION_TYPE,
+    // Offered complete at home for every visitor where `own_home_only` holds: nobody has a guest for the
+    // night by chance (LT-s, I-s-5).
+    InviteToStay::ACTION_TYPE,
     // posture's, by slug: only the rest band sits, and nobody stands by chance (S34-d1 SD-d-3, F-d-2).
     ActionTypeId::from_static(crate::rest::SIT),
     ActionTypeId::from_static(crate::rest::STAND),

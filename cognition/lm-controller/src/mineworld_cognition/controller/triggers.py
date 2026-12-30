@@ -332,6 +332,16 @@ class Pending:
         joined = first.trigger.model_copy(update={"words": "\n".join(lines)})
         self._waiting[0] = first._replace(trigger=joined)
 
+    def reworded(self, line: str, now: str) -> None:
+        """Says `now` in place of `line` in what waits, and changes nothing where `line` is not said."""
+        for turn, waiting in enumerate(self._waiting):
+            lines = waiting.trigger.words.split("\n")
+            if waiting.trigger.kind in WORDED_KINDS and line in lines:
+                words = "\n".join(now if each == line else each for each in lines)
+                self._waiting[turn] = waiting._replace(
+                    trigger=waiting.trigger.model_copy(update={"words": words})
+                )
+
     def _offer_line(self, trigger: Trigger, heard_at: int, received_at: float) -> None:
         lines = [waiting for waiting in self._waiting if waiting.trigger.kind == "spoken_to"]
         self.superseded += len(self._waiting) - len(lines)

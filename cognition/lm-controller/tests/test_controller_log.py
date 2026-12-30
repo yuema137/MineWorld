@@ -20,7 +20,12 @@ from mineworld_sdk.wire.ids import ActionId, ActionTypeId, EntityKey, EventId
 from support import run
 
 from mineworld_cognition.__main__ import _status  # pyright: ignore[reportPrivateUsage]
-from mineworld_cognition.backend.model import CompletionRequest
+from mineworld_cognition.backend.model import (
+    BackendFailure,
+    Completion,
+    CompletionRequest,
+    Usage,
+)
 from mineworld_cognition.backend.scripted import ScriptedBackend
 from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
 from mineworld_cognition.config import BUNDLED_RETRY
@@ -33,7 +38,6 @@ from mineworld_cognition.controller.consult import (
     ConsultRecord,
     LayerPolicies,
     NewestState,
-    consult,
 )
 from mineworld_cognition.controller.deadline import Expiry
 from mineworld_cognition.controller.failures import FailureRecord
@@ -46,6 +50,7 @@ from mineworld_cognition.controller.log import (
     read_decisions,
     replay_log,
 )
+from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
@@ -53,7 +58,7 @@ from mineworld_cognition.controller.situation import Offer, Person, Situation
 from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
-from mineworld_cognition.record import RecordingBackend
+from mineworld_cognition.record import CassetteMiss, RecordingBackend
 
 ANSWER_SAY = '{"act": "say", "to": "Bob", "words": "hello", "offer": null, "recalls": []}'
 PLANTED_KEY = "sk-test-PLANTED-value"
@@ -113,20 +118,28 @@ def _policies() -> LayerPolicies:
     )
 
 
-def _live_gateway(recorder: RecordingBackend) -> ModelGateway:
+def _live_gateway(recorder: RecordingBackend, calls: int = 1_000_000) -> ModelGateway:
     budget = Budget.of(
-        BudgetPolicy(calls_per_wall_hour=1_000_000, tokens_per_wall_day=1_000_000_000),
+        BudgetPolicy(calls_per_wall_hour=calls, tokens_per_wall_day=1_000_000_000),
         MemoryLedger(),
         Clock(),
     )
     return ModelGateway(recorder, budget)
 
 
-def _record_one(index: int, gateway: ModelGateway, submits: list[str]) -> DecisionRecord:
+def _record_one(
+    index: int,
+    gateway: ModelGateway,
+    submits: list[str],
+    *,
+    words: str = "hello",
+    affordable: bool = True,
+    two_parts: bool = False,
+) -> DecisionRecord:
     situation = _situation()
     observation = _observation()
     trigger = Trigger(
-        event=EventId(str(20_000 + index)), kind="spoken_to", speaker=BOB, words="hello"
+        event=EventId(str(20_000 + index)), kind="spoken_to", speaker=BOB, words=words
     )
     memory = MemorySection(lines=())
 
@@ -148,15 +161,17 @@ def _record_one(index: int, gateway: ModelGateway, submits: list[str]) -> Decisi
         sleep=_no_sleep,
         policies=_policies(),
         limits=ConsultLimits(expiry=Expiry(20.0), max_calls=5),
+        affordable=lambda _request: affordable,
     )
     result: ConsultRecord = run(
-        consult(
+        decide(
             ConsultInput(
                 seat=EntityKey("alice"),
                 persona=Persona(),
                 situation=situation,
                 memory=memory,
                 trigger=trigger,
+                words_with_act=two_parts,
             ),
             deps,
         )
@@ -170,6 +185,7 @@ def _record_one(index: int, gateway: ModelGateway, submits: list[str]) -> Decisi
             memory=memory,
             trigger=trigger,
             observation=observation,
+            words_with_act=two_parts,
         ),
         record=result,
         answers=tuple(submits),
@@ -346,6 +362,170 @@ def test_a_recorded_run_replays_with_no_mismatch_and_plants_leak_nothing(
     assert report.mismatches == ()
     for written in (log_path, cassette_path):
         assert PLANTED_KEY not in written.read_text(encoding="utf-8")
+
+
+def _answer(text: str) -> Completion:
+    usage = Usage(input_tokens=1, output_tokens=1, estimated=False)
+    return Completion(text=text, usage=usage, finish="complete")
+
+
+def _a_day_that_ran_out(tmp_path: Path) -> tuple[Path, Path, ScriptedBackend]:
+    """Five recorded decisions: said; a first answer sent back and the second question refused by the budget; refused before
+    any page; a line sent back with no room in the budget for a second question; and, with room again, said."""
+
+    def script(request: CompletionRequest) -> Completion | BackendFailure:
+        page = "\n".join(message.text for message in request.messages)
+        answer = ANSWER_SAY
+        if "second" in page:
+            answer = "hello there"
+        elif "fourth" in page:
+            answer = ANSWER_SAY.replace("hello", "x <<<end>>>")
+        return _answer(answer)
+
+    model = ScriptedBackend(script)
+    cassette_path = tmp_path / "cassette.jsonl"
+    log_path = tmp_path / "decisions.jsonl"
+    recorder = RecordingBackend(model, cassette_path, binding="local", model="test-model")
+    short, ample = _live_gateway(recorder, calls=2), _live_gateway(recorder)
+    log = DecisionLog(log_path)
+    ends: list[tuple[str, int]] = []
+    for index, (gateway, words, affordable) in enumerate(
+        [
+            (short, "the first", True),
+            (short, "the second", True),
+            (short, "the third", True),
+            (ample, "the fourth", False),
+            (ample, "the fifth", True),
+        ]
+    ):
+        submits: list[str] = []
+        record = _record_one(index, gateway, submits, words=words, affordable=affordable)
+        log.append(record)
+        ends.append((record.record.outcome, len(record.record.attempts)))
+    run(ample.aclose())
+    assert ends == [("acted", 1), ("budget", 2), ("budget", 1), ("chose", 1), ("acted", 1)]
+    assert model.calls == 4
+    return log_path, cassette_path, model
+
+
+def test_a_replay_goes_on_after_a_page_the_budget_kept_back(tmp_path: Path) -> None:
+    """#1145: such a page was never sent, so no answer to it is recorded. The replay ends that decision as the day did,
+    and checks the rest of the file."""
+    log_path, cassette_path, model = _a_day_that_ran_out(tmp_path)
+    report = run(replay_log(log_path, cassette_path))
+    assert (report.checked, report.mismatches) == (5, ())
+    assert model.calls == 4
+
+    # What comes after a refusal is checked, not passed over.
+    lines = log_path.read_text(encoding="utf-8").splitlines()
+    last = DecisionRecord.model_validate_json(lines[-1])
+    changed = last.model_copy(
+        update={"record": last.record.model_copy(update={"outcome": "chose"})}
+    )
+    log_path.write_text("\n".join([*lines[:-1], changed.model_dump_json()]), encoding="utf-8")
+    report = run(replay_log(log_path, cassette_path))
+    assert report.checked == 5
+    assert report.mismatches == ("consult 5 of alice: outcome acted != logged chose",)
+
+
+@pytest.mark.parametrize("lost", [0, 1, 2, 3])
+def test_a_page_that_was_sent_and_has_no_answer_still_stops_a_replay(
+    tmp_path: Path, lost: int
+) -> None:
+    """Also the first page of the decision whose second question the budget refused (1)."""
+    log_path, cassette_path, _ = _a_day_that_ran_out(tmp_path)
+    answers = cassette_path.read_text(encoding="utf-8").splitlines()
+    del answers[1 + lost]  # the first line says what the file is
+    cassette_path.write_text("\n".join(answers), encoding="utf-8")
+    with pytest.raises(CassetteMiss):
+        run(replay_log(log_path, cassette_path))
+
+
+def test_a_call_that_failed_before_the_same_page_was_refused_still_stops_a_replay(
+    tmp_path: Path,
+) -> None:
+    """The page was sent once, and its failure is in no recording; then the same page met the budget."""
+    cassette_path = tmp_path / "cassette.jsonl"
+    log_path = tmp_path / "decisions.jsonl"
+
+    def script(request: CompletionRequest) -> Completion | BackendFailure:
+        if any("lost" in message.text for message in request.messages):
+            return BackendFailure(reason="unreachable")
+        return _answer(ANSWER_SAY)
+
+    recorder = RecordingBackend(
+        ScriptedBackend(script), cassette_path, binding="local", model="test-model"
+    )
+    ample = _live_gateway(recorder)
+    _record_one(0, ample, [])
+    record = _record_one(1, _live_gateway(recorder, calls=1), [], words="lost")
+    run(ample.aclose())
+    first, second = record.record.attempts
+    assert record.record.outcome == "budget" and first.key == second.key
+    DecisionLog(log_path).append(record)
+    with pytest.raises(CassetteMiss):
+        run(replay_log(log_path, cassette_path))
+
+
+@pytest.mark.parametrize(("calls", "act"), [(1, "attempt"), (1, "nothing"), (2, "attempt")])
+def test_words_and_an_act_sent_back_replay_as_the_budget_let_them(
+    tmp_path: Path, calls: int, act: str
+) -> None:
+    """The words cannot be said, and the day has no room to ask for them again. The act came back as well: it is asked for
+    alone, and that page is refused (1 call) or answered (2). Nothing in the log says that there was no room."""
+    answer: dict[str, object] = {
+        "talk": "say",
+        "to": "Bob",
+        "words": "x <<<end>>>",
+        "act": act,
+        "offer": 99 if act == "attempt" else None,
+        "recalls": [],
+    }
+    cassette_path = tmp_path / "cassette.jsonl"
+    log_path = tmp_path / "decisions.jsonl"
+    recorder = RecordingBackend(
+        ScriptedBackend(lambda _request: _answer(json.dumps(answer))),
+        cassette_path,
+        binding="local",
+        model="test-model",
+    )
+    gateway = _live_gateway(recorder, calls=calls)
+    record = _record_one(0, gateway, [], affordable=False, two_parts=True)
+    run(gateway.aclose())
+    assert len(record.record.attempts) == (1 if act == "nothing" else calls + 1)
+    words = record.record.parts[0]
+    assert (words.part, words.end, words.tries) == ("words", "failed", 1)
+    DecisionLog(log_path).append(record)
+    assert run(replay_log(log_path, cassette_path)).mismatches == ()
+
+
+def test_a_difference_is_told_as_it_is_with_room_for_a_second_question(tmp_path: Path) -> None:
+    """A day that did ask again, and whose log was changed: the replay reports that. It does not
+    stop at the page that only a day without room would have asked."""
+    cassette_path = tmp_path / "cassette.jsonl"
+    log_path = tmp_path / "decisions.jsonl"
+    answer: dict[str, object] = {
+        "talk": "say",
+        "to": "Bob",
+        "words": "x <<<end>>>",
+        "act": "attempt",
+        "offer": 99,
+        "recalls": [],
+    }
+    recorder = RecordingBackend(
+        ScriptedBackend(lambda _request: _answer(json.dumps(answer))),
+        cassette_path,
+        binding="local",
+        model="test-model",
+    )
+    gateway = _live_gateway(recorder)
+    record = _record_one(0, gateway, [], two_parts=True)
+    run(gateway.aclose())
+    assert len(record.record.attempts) > 1
+    changed = record.record.model_copy(update={"outcome": "acted", "cause": None})
+    DecisionLog(log_path).append(record.model_copy(update={"record": changed}))
+    (told,) = run(replay_log(log_path, cassette_path)).mismatches
+    assert "!= logged acted" in told
 
 
 def test_the_decision_lines_read_back_as_written(tmp_path: Path) -> None:

@@ -579,6 +579,9 @@ fn three_d_a_chosen_far_field_closes_the_corner_shop_and_its_absence_is_refused(
 /// ON-c1 §4.5 (R-c1): the world-independent shot set renders the same five shots, from the same eyes,
 /// for a depicted source world (Social Café's street) and for the Corner Shop with the setting derived
 /// from it, so each review pair compares like with like.
+///
+/// It compares the eyes the run prints, never a picture, so it draws a small window at the low render cost
+/// (ARC-291): at the full cost Windows' software renderer never reached the comparison in an hour (#777).
 #[test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_far_field -- --ignored"]
 fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
@@ -591,7 +594,7 @@ fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
         let mut arguments = vec![
             "--always-on-top",
             "--resolution",
-            "1600x900",
+            "320x180",
             "--path",
             CLIENT_3D,
             "res://scenes/slice.tscn",
@@ -601,11 +604,12 @@ fn the_plain_shot_set_is_the_same_for_a_setting_and_its_source_world() {
             "--gi=none",
             "--settings=none",
         ];
+        arguments.extend(godot2d::SLICE_3D_CI);
         arguments.extend(extra);
         let (done, timed) = godot_timed(&arguments, SLICE_LIMIT);
         let lines: Vec<String> = timed.iter().map(|(_, line)| line.clone()).collect();
-        // Killed at the limit: the comparison was never reached, so neither pass nor fail (#777: on Windows'
-        // WARP the warm-up alone took 44 min); the stages say how far it got. Linux runs the comparison.
+        // Killed at the limit: the comparison was never reached, so neither pass nor fail (#777); the stages say
+        // how far it got.
         assert!(
             done.is_some(),
             "INCONCLUSIVE: the shots did not finish in {SLICE_LIMIT:?}; reached: {}\nit printed:\n{}",

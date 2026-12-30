@@ -1,0 +1,7 @@
+entries a place whose name the person has not learned: `somewhere` or `my home` in the replay, its kind today, the same uses 2593
+entries all 6372
+entries other difference 0
+prompts midday 148
+prompts night 239
+prompts wes 17
+every other entry is the same, letter for letter

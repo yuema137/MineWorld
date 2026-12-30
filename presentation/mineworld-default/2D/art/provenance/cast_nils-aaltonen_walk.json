@@ -75,7 +75,7 @@
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
     },
-    "arm_table_sha256": "1c62526e26a23a8845833d5495832b37055c1ded538624544d5f709486a808a1"
+    "arm_table_sha256": "04b30a4c5de7aa2f0d178187982bf51b0bf21d0d7e80c72eea156f5bcdba3ac4"
   },
   "license": {
     "redistribution_allowed": true,

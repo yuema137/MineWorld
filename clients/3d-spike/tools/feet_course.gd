@@ -13,7 +13,9 @@
 ## coordinate literal), stands every body across three of them and walks the first body over the kerb and along it.
 ##
 ## Every frame, read in `skeleton_updated` (after every modifier): per foot, the least clearance of its support
-## points above the drawn surface under each of them (a ray per point), whether it is planted (G-8's drift rule,
+## points above the drawn surface under each of them (a ray per point) and, where a step crosses the shoe, of the shoe
+## at the step's edge (`FootSole`; the support points alone are kept as `points_mm`), the stretch of the course that
+## foot is over, whether it is planted (G-8's drift rule,
 ## the same one `FootGrounding` uses), and whether its ground is out of reach. Written to `<out>/feet.json`, which
 ## `cast.py feet` judges against the tolerance file. Every surface is a `Build.LAYER_WORLD` collider, so the
 ## grounding's rays meet what a scene would have; the clearance rays meet the drawn meshes themselves (a
@@ -37,6 +39,8 @@ const BUMP_M := 0.030
 ## Straddling an edge, the lower foot's inner edge stands this far from it, so the `Stand` loop's sway (about a
 ## centimetre) never carries it over the edge; a narrow stance then leaves the upper foot overhanging the edge.
 const STRADDLE_CLEAR_M := 0.03
+## A body starts this far before the course's first stretch; the ground reaches half a metre further back.
+const LEAD_M := 1.0
 
 var _args := {}
 var _stage: Node3D
@@ -48,9 +52,12 @@ var _edges: Array = []
 var _rows: Array = []
 var _cur: Dictionary = {}
 var _segment := ""
+## While a body walks the course: each foot's stretch is the one that foot is over, not the one its body is over.
+var _by_foot := false
 var _frame := 0
 var _body_speed := 0.0
 var _last_foot := {}
+var _sole: FootSole
 var _fails: Array[String] = []
 ## The street's builder: since 16f-d2 the street is pack art, and this is the authoring source's builder
 ## that draws it (`tools/presentation/social_cafe/`), outside the Godot project, loaded by its path.
@@ -119,6 +126,11 @@ func _run() -> void:
 		_rows = []
 		_cur = {}
 		_last_foot = {}
+		_sole = FootSole.of(h)
+		if not _sole.measured():
+			printerr("feet_course: the feet of %s could not be read" % entry["id"])
+			await SliceQuit.when_drained(self, 1)
+			return
 		h.skeleton.skeleton_updated.connect(_on_updated.bind(h))
 		if scene == "street":
 			await _street_run(h, course, first)
@@ -168,8 +180,8 @@ func _build_course() -> Dictionary:
 	var slope := deg_to_rad(_rng.randf_range(2.0, 10.0))
 	var riser := _rng.randf_range(0.15, 0.178)
 	var z := 0.0
-	_flat(z, z + 3.0, 0.0)
-	_segments.append([z, z + 3.0, "flat"])
+	_flat(z - LEAD_M - 0.5, z + 3.0, 0.0)
+	_segments.append([z - LEAD_M - 0.5, z + 2.4, "flat"])
 	z += 3.0
 	# a kerb up, a pavement, a kerb down
 	_flat(z, z + 2.5, kerb)
@@ -332,17 +344,19 @@ func _segment_at(z: float) -> String:
 ## Walk the course along +z at the body's walk speed, root on the ground under its centre; then straddle each edge.
 func _course_run(h: Human, course: Dictionary) -> void:
 	var speed := _walk_speed(h)
-	var z := -1.0
+	var z := -LEAD_M
 	h.rotation = Vector3.ZERO
 	await _stand_at(h, Vector3(0, 0, z), 0.0, SETTLE_FRAMES, "")
 	h.set_gait(speed)
 	_body_speed = speed
 	var length: float = course["length"]
+	_by_foot = true
 	while z < length - 0.5:
 		z += speed / FPS
 		_put(h, Vector3(0.0, 0.0, z))
 		_segment = _segment_at(z)
 		await process_frame
+	_by_foot = false
 	h.set_gait(0.0)
 	_body_speed = 0.0
 	# straddling: the body faces +x, so its feet are either side of the edge line (z = const)
@@ -352,7 +366,7 @@ func _course_run(h: Human, course: Dictionary) -> void:
 	# a jog over the first flat stretch: at a jog the clip leaves the floor on purpose, and its planted frames (if any)
 	# are judged like the walk's (S36-P2's finding: the jog's contact point drifts at about twice the gait speed)
 	var jog := h._jog_mps * h.scale.y
-	var zj := -1.0
+	var zj := -LEAD_M
 	h.rotation = Vector3.ZERO
 	await _stand_at(h, Vector3(0, 0, zj), 0.0, 0, "")
 	h.set_gait(jog)
@@ -529,16 +543,29 @@ func _on_updated(h: Human) -> void:
 		var least := INF
 		var under := INF
 		var least_at := Vector3.ZERO
+		var highest := -INF
+		var lowest := INF
+		var centre := Vector3.ZERO
 		for p: Vector3 in (by[side] as PackedVector3Array):
 			var w := to_world * p
+			centre += w / (by[side] as PackedVector3Array).size()
 			var g: Variant = _ground_at(w, JUDGE_LAYER, 0.4, 0.4)
 			if g == null:
 				continue
+			highest = maxf(highest, float(g))
+			lowest = minf(lowest, float(g))
 			if w.y - float(g) < least:
 				least = w.y - float(g)
 				under = float(g)
 				least_at = w
 		grounds[side] = under
+		var at_points := least
+		if highest - lowest >= FootSole.STEP_M:
+			var edge := _sole.over_step(side, _ground_at.bind(JUDGE_LAYER, 0.4, 0.4))
+			if float(edge.get("m", INF)) < least:
+				least = edge["m"]
+				under = edge["ground"]
+				least_at = edge["at"]
 		# planted: G-8's drift rule on the contact point (the lowest support point, the same vertex across frames),
 		# as S36-P2's gate and FootGrounding read it; the judge also asks for a run of 3 frames
 		var pts: PackedVector3Array = by[side]
@@ -565,6 +592,9 @@ func _on_updated(h: Human) -> void:
 		if least < INF:
 			row["at"] = [snappedf(least_at.x, 0.001), snappedf(least_at.y, 0.001), snappedf(least_at.z, 0.001)]
 			row["ground_mm"] = snappedf(under * 1000.0, 0.1)
+			row["points_mm"] = snappedf(at_points * 1000.0, 0.01)
+		if _by_foot:
+			row["segment"] = _segment_at(centre.z)
 		if least == INF:
 			row["planted"] = false
 		feet[side] = row
@@ -675,7 +705,23 @@ func _self_test(out: String) -> void:
 	var upper := 0 if b._feet.feet["left"]["y"] > b._feet.feet["right"]["y"] else 1
 	_check("straddle-step", absf(float(res[upper])) < 0.001 and absf(float(res[1 - upper])) < 0.005,
 		"upper foot %.2f mm, lower foot %.2f mm above its ground (feet at x %s)" % [float(res[upper]) * 1000.0, float(res[1 - upper]) * 1000.0, xs])
-	# 4. cost: 20 grounded bodies against 20 without, ms per frame per body
+	# 4. the shoe at a step's edge: the ungrounded body stands level at the step's height with the edge (x = 2) under
+	# its left foot. The edge lies under the sole's middle, where the town figure's arch is 11.4 mm above the foot's
+	# lowest point (measured 2026-12-27, the same on macOS and Linux); a millimetre either way is allowed
+	await _stand_at(a, Vector3(0.0, 0.0, 1.0), 0.0, 1, "")
+	var middle := 0.0
+	for p: Vector3 in (hs[a][2]["left"] as PackedVector3Array):
+		middle += (a.global_transform * p).x / (hs[a][2]["left"] as PackedVector3Array).size()
+	var sole := FootSole.of(a)
+	var read := []
+	for up: float in [0.0, 0.03]:
+		a.global_position = Vector3(2.0 - middle, _street().KERB_H + up, 1.0)
+		await _frames_n(2)
+		var over := sole.over_step("left", _ground_at.bind(JUDGE_LAYER, 0.4, 0.4))
+		read.append(float(over.get("m", INF)) - float(hs[a][0]) - up)
+	_check("edge-of-a-step", sole.measured() and read.all(func(m: float) -> bool: return absf(m - 0.0114) < 0.001),
+		"the sole at the edge is %s m above the foot's lowest point, at the step's height and 30 mm over it" % [read])
+	# 5. cost: 20 grounded bodies against 20 without, ms per frame per body
 	a.queue_free()
 	b.queue_free()
 	var cost := {}

@@ -58,17 +58,23 @@ impl MarketCopy {
         let scratch = mineworld_test_support::scratch!(empty name);
         let root = scratch.path().join("market-town");
         copy_tree(Path::new(MARKET_TOWN), &root);
-        let world = root.join("world.yaml");
-        let text = std::fs::read_to_string(&world).expect("readable");
-        let last = "\n  - home\n";
-        assert_eq!(text.matches(last).count(), 1, "`home` is the last system");
-        let text = text.replace(last, "\n  - home\n  - motivation\n");
-        std::fs::write(&world, text).expect("writable");
         let path = root.to_str().expect("a printable path").to_owned();
         Self {
             _scratch: scratch,
             path,
         }
+        .and_motivation()
+    }
+
+    /// This copy with `motivation` appended to its `systems`.
+    pub fn and_motivation(self) -> Self {
+        let world = Path::new(&self.path).join("world.yaml");
+        let text = std::fs::read_to_string(&world).expect("readable");
+        let last = "\n  - home\n";
+        assert_eq!(text.matches(last).count(), 1, "`home` is the last system");
+        let text = text.replace(last, "\n  - home\n  - motivation\n");
+        std::fs::write(&world, text).expect("writable");
+        self
     }
 
     /// The copy, its directory named `market-town` (a pack's id is its directory name): each

@@ -74,7 +74,7 @@ func action_label(type: String, target: String, about: String, done := false) ->
 func action_ref(type: String, target: String, about: String, done := false) -> Variant:
 	var args := {"target": name_of(target) if target != "" else "",
 		"item": name_of(about) if about != "" else ""}
-	return MineWorldText.code_ref("action", type + (".done" if done else ""), args)
+	return MineWorldText.code_ref("action", MineWorldText.act_code(type, args, done), args)
 
 
 ## The kinds the observer's place discloses: `[{item, category, name}]`, in the catalogue's order.

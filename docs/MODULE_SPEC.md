@@ -295,6 +295,29 @@ A pack must also implement `mineworld_presence::PerceptionProvider`, because eve
 answers for its own actions in an observation (`systems/presence/src/interaction.rs`). The provider's
 default methods offer nothing and disclose nothing, so a pack with no actions writes an empty `impl`.
 
+Two of its methods speak of places a person is not in (`ARC-417`). Both are empty by default:
+
+```text
+own_places(person)        the places this pack knows to be the person's own, each with the component that
+                          says so: OwnPlace::by::<Home>(place)
+uses(person, place)       what the person can do at that place by this pack, as whole sentences in the first
+                          person: Use::act::<Sleep>("I can sleep there"), vouched for by an action the pack
+                          provides, or Use::state::<Employment>("I work there"), by a component it owns,
+                          for what is no act
+```
+
+`uses` agrees with what the pack answers to a request made at that place, as far as the place decides; a test of the
+pack holds the two together. It is asked only of places that some pack calls the person's own. Presence joins the
+answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person about themself and never stored:
+
+```text
+[ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
+```
+
+Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
+and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
+already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
 
@@ -1636,23 +1659,29 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
     voting_minutes: 720            # how long a ballot is open, 15 … 43 200
 ballots:                           # optional, at most 64
   - { provision: lateness-fines, change: enact, day: 0, at: "18:00" }   # world day (0 = the first), HH:MM
+scheduled:                         # optional, at most 64 (ARC-385): ballot-free changes, list order at one instant
+  - { provision: lateness-fines, change: repeal, day: 9, at: "07:00" }
 ```
 
 Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
 exceeded; a ballot on a provision `provisions` does not declare; a ballot whose change does not apply to its
-provision at that point of the schedule, read as though every earlier ballot on it passed (`enact` of one in
-force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
+provision at that point of the schedule, read as though every earlier ballot on it passed and every earlier
+`scheduled:` change on it came due (`enact` of one in force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
 genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
 entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
-SystemInternal. At run time the pack states:
+SystemInternal. A `scheduled:` entry (`ARC-385`; *added 2026-12-09*, PR G20-B) is refused at load, by name, when
+its provision is not declared, its day is out of bound, another entry changes the same provision at the same
+instant, or its instant falls within a scheduled ballot's window on the same provision, opening to closing
+inclusive; at or before genesis it is refused as a ballot is. At run time the pack states:
 
 | Fact | Payload | Audience |
 | --- | --- | --- |
 | `ballot-opened` | `ballot`, `provision`, `change`, `closes_at`, `proposer` (absent when scheduled) | Public |
+| `scheduled-change-passed-over` | `provision`, `change`, `entry` (its index in `scheduled:`), `reason`: `already-in-force` or `not-in-force` — a scheduled ballot-free change that made no difference (`ARC-385`) | Public |
 | `ballot-passed-over` | `provision`, `change`, `entry` (its index in `ballots:`), `reason`: `already-open` (a Person's proposed ballot on the provision is open) or `change-not-applicable` (an earlier ballot did not pass) — a scheduled ballot that came due and opened nothing | Public |
 | `voted` | `ballot`, `voter`, `choice` | the voter only |
 | `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
-| `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+| `provision-enacted`, `provision-repealed` | schema 2 (`ARC-385`): `provision`, `ballot` (absent for a scheduled change), `by`: `ballot` or `schedule`; caused by the `ballot-closed` that passed, or by the provisions Process for a scheduled change | Public |
 
 **`show_effects`** (`ARC-412`; *added 2026-12-24*, PR BT-a). While a ballot on such a provision is open, each entry of a
 voter's `ballots` record also holds `effects`: a list of wordings, the same for every eligible voter, computed when read and
@@ -2673,6 +2702,28 @@ is byte-identical to one written before they existed.
   author widens or narrows it with rules, for example `- { action: sleep, place: bench, effect: permit }` in a
   park world, or `- { action: sleep, actor: guest, effect: forbid }`. A forbidden place answers the request
   with `PermissionDenied`.
+- **Whose home** (*added 2026-12-24*, `ARC-416`). `own_home_only`, off by default, narrows the pack's own
+  fallback and nothing else. Where it is in force for the sleeper at the place — it is a parameter, so a region or a
+  class of persons may have it alone — a `residential` place no rule decides admits only those whose recorded home it
+  is (`home`'s published `home_of`). A neighbour's home and a `residential` place nobody lives in are refused
+  `PermissionDenied`; one's own home that is not tagged `residential` is no bed either. A matching rule and
+  `default: forbid` still decide first. A person with no home sleeps, in such a world, where a rule permits it or where
+  they are asked to stay. Being
+  overcome by sleep asks no place rule, this one included. Written `true` anywhere, regions included, it requires the
+  `home` system: a world without it is refused at load, naming `home`. `sleep` declares no system dependency on
+  `home`. The checks run in this order: the bounds, the place, then whether the person is speaking.
+- **A guest for the night: `invite-to-stay {}`** (*added 2026-12-24*, `ARC-416`). The target may stay where the actor
+  is. Checked in this order: two living Persons, not one — `NoSupportedInteraction`; the
+  actor is awake — `Busy`; `own_home_only` in force for the
+  actor there — `NoSupportedInteraction`; it is the actor's home — `PermissionDenied`; the target is in the same place —
+  `TooFarAway`; the target is awake, asked only now so that nobody elsewhere learns it — `Busy`; it is not the target's
+  home, and the target could have a bed there (no rule or default forbids it, and the place is `residential` or a rule
+  permits it) — `NoSupportedInteraction`. It is offered, complete, only when all of them pass, and is not an action of the section. It states `invited-to-stay { host, guest, place, until }` to its two
+  participants alone (a `consequences` entry may switch `biography` on), with `until` the instant `sleep-until` would
+  be offered for: the first `morning_minute` more than `shortest_minutes` ahead, by the host's parameters there. While
+  now is before `until`, that home admits the guest as their own does; at `until` it no longer does, and a sleep already
+  begun runs to its alarm. The guest holds `stay-invitations`, at most one for each home, and is shown it as
+  `{ stays: [{ place, until }] }`, themself alone.
 - **Parameters.**
 
   | Field | Bound | Default | Meaning |
@@ -2681,6 +2732,7 @@ is byte-identical to one written before they existed.
   | `longest_minutes` | 60 … 840 | 840 | the longest `for`; an upper bound, not a norm |
   | `shortest_minutes` | 15 … 120 | 15 | the shortest `for`, a nap |
   | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
+  | `own_home_only` | `true` or `false` | `false` | a `residential` place is slept in only by the people whose home it is (`ARC-416`) |
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
@@ -2694,7 +2746,7 @@ is byte-identical to one written before they existed.
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
   overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
   `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
-  sleeper's own acts still wake them. `SleepSystem` is version 3.
+  sleeper's own acts still wake them. `SleepSystem` is version 4 (3 before `own_home_only` and `invite-to-stay`).
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk
@@ -3359,7 +3411,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, drink, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { pick-up: { nourishes: true } }, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
@@ -3374,11 +3426,17 @@ models:
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
-- **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
-- **`make-room`** (#962): when the Person can carry no more and some shop they know of is open, wherever they are, they
-  put down one thing that does not nourish them, submitted as `put-down`: of the kind they hold most of, ties as below,
-  so a spare one goes before the only one. The world marks no thing as a present or as needed for work, so among kinds
-  held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses nothing.
+- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
+  before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
+  world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
+  walking past food that lies on the way, as past any other shop: the walk already serves the want.
+- **`make-room`** (#962): when the Person can carry no more and a free hand would feed them, they put down one thing that
+  does not nourish them, submitted as `put-down`. A free hand would feed them when some shop they know of is open,
+  wherever they are, or when food lies here and their list holds `pick-up` (#936). They put down one of the kind they hold
+  most of, ties as below, so a spare one goes before the only one. The world marks no thing as a present or as needed for
+  work, so among kinds held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses
+  nothing.
 - **Full hands go with me** (#962). No shop can sell anything to a Person whose hands are full, and they know it anywhere:
   in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
   refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
@@ -4090,7 +4148,8 @@ A 3D pack that casts characters may also carry `characters/casting.yaml`. Per ca
 - the quality-tier control and band;
 - the licence policy.
 
-The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which S26-src2 writes into `DECISIONS.md`).
+The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which also says how much
+of this is built).
 
 The population profile and its seed are not in it. They are the world's own data, read through the
 `attributes` pack (step 30).
@@ -4591,7 +4650,7 @@ this invocation recorded); a summary of consults (lattice and step), requests by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
 fingerprint, which always covers the world's whole history; when a seat's model is consulted on what its Person perceives (`drive`), or runs outside the process, `walks`,
 the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
-places that do not serve them, #962), and one `occasions` line per such seat; and last, on its own line beginning `wall`, the elapsed real time. Everything
+places that do not serve them, #962); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.

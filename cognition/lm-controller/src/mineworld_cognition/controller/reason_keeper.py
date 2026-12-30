@@ -25,6 +25,7 @@ from mineworld_cognition.controller.daily import WALK_TO, reached_line, walk_des
 from mineworld_cognition.controller.reasons import Got, Sending, ToldReasons, Walk
 from mineworld_cognition.controller.received import ITEMS_TRANSFERRED, ItemsTransferred, holdings
 from mineworld_cognition.controller.situation import Situation, item_names, strong_feelings
+from mineworld_cognition.controller.walk_end import WALK_STARTED, WalkEnd
 from mineworld_cognition.memory import provenance
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
@@ -33,7 +34,6 @@ from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import decode
 from mineworld_cognition.memory.render.movement import Started
 
-WALK_STARTED = "walk-started"
 REASONS_META = "reasons"
 """The row of a hosted seat's memory that holds its `ReasonsState`."""
 HANDED_KEPT = 32
@@ -111,13 +111,19 @@ class ReasonKeeper:
                     self._now(walk=None)
 
     def observed(
-        self, observation: Observation, situation: Situation, *, walks: bool = True
+        self,
+        observation: Observation,
+        situation: Situation,
+        *,
+        walks: bool = True,
+        end: WalkEnd | None = None,
     ) -> None:
-        """`walks`: the observation shows what came of my last request; one from before it shows no walk yet."""
+        """`walks`: the observation shows what came of my last request; one from before it shows no walk yet. `end`: how
+        my last walk ended, if I was told."""
         walk, here = self.state.walk, observation.self_location
         if walks and walk is not None and not walk.ended and not situation.walking:
             place = None if here is None else here.place.entity
-            line = reached_line(situation.place, place, walk.to)
+            line = reached_line(situation.place, place, walk.to, end)
             over = walk.model_copy(
                 update={"ended": line, "arrived": place == walk.to, "at": observation.at}
             )
@@ -132,6 +138,11 @@ class ReasonKeeper:
         if got != self.state.got:
             self._now(got=got)
 
+    def reworded(self, line: str, now: str) -> None:
+        """The fact of a walk's end came after I had seen that it was over: `line` becomes `now`."""
+        if self.state.walk is not None and self.state.walk.ended == line:
+            self._now(walk=self.state.walk.model_copy(update={"ended": now}))
+
     def told(self, names: NameBook) -> ToldReasons:
         """What the next prompt says."""
         walk = self.state.walk
@@ -143,7 +154,11 @@ class ReasonKeeper:
 
     def ended(self, told: ToldReasons, *, answered: bool) -> None:
         """The consult whose prompt said `told` is over, `answered` by a model or not."""
-        if answered and told.walk is not None and told.walk == self.state.walk:
+        walk = self.state.walk
+        if not answered or told.walk is None or walk is None:
+            return
+        # The same walk, even if its end was reworded while the model was thinking.
+        if told.walk.model_copy(update={"ended": walk.ended}) == walk:
             self._now(walk=None)
 
     @property

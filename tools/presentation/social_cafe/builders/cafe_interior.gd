@@ -80,7 +80,9 @@ static func _wall_linings(n: Node3D, x0: float, x1: float, z_back: float,
 	var rug := MeshInstance3D.new()
 	rug.mesh = pm
 	rug.material_override = SlicePalette.rug()
-	rug.position = Vector3(x0 + 1.95, fy + 0.012, -4.30)
+	# 2 mm above the boards: what stands on the rug stands at the floor's height (the world knows no rug), so a ball,
+	# a chair and a shoe sink into it by as much (`item.rest.floor` allows 3 mm; it was 12 mm until #989)
+	rug.position = Vector3(x0 + 1.95, fy + 0.002, -4.30)
 	n.add_child(rug)
 
 
