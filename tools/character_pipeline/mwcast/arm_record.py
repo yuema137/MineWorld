@@ -159,13 +159,10 @@ def switch_window_failures(
 
 
 def arm_rate(repo_root: Path) -> float:
-    """`max_arm_deg_per_s`, resolved by reference as the client resolves it (`arm_clearance.json`)."""
+    """`max_arm_deg_per_s`, as the client reads it (`arm_clearance.json`)."""
     assets = repo_root / "clients/3d-spike/assets/characters"
-    ref = json.loads((assets / "arm_clearance.json").read_text())["tunables"]["max_arm_deg_per_s"][
-        "reference"
-    ]
-    source = json.loads((assets / str(ref["file"]).removeprefix("res://assets/characters/")).read_text())
-    return float(source["tunables"][str(ref["key"])]["value"])
+    tunables = json.loads((assets / "arm_clearance.json").read_text())["tunables"]
+    return float(tunables["max_arm_deg_per_s"]["value"])
 
 
 CLIP_TAGS = (("Stand", "stand", "stand_clip"), ("Walk", "walk", "walk_clip"), ("Jog_Fwd", "jog", "jog_clip"))

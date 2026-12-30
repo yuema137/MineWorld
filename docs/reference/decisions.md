@@ -296,6 +296,7 @@ How `drive` chooses.
 | `keep_margin_bands` | whole number | no | — | 0 to 3 | How many bands stronger another motive must be to interrupt what the person is doing, 0 … 3. |
 | `precedence` | list of [Motive](#decisions-motive) | no | — | — | Which motive comes first when two are in the same band: every motive once. |
 | `serves` | [PerMotive2](#decisions-permotive2) | no | — | — | What serves each motive, in the order tried. |
+| `takes_company_from` | [TakesCompany](#decisions-takescompany) | no | — | — | From how strong a wish for company on the person takes company they are offered, while nothing else has them. |
 | `unwanted_invitations` | [Unwanted](#decisions-unwanted) | no | — | — | What becomes of an invitation the person holds and is not going to take. |
 
 <a id="decisions-commute"></a>
@@ -885,6 +886,17 @@ One stance: how likely this seat favours one provision.
 | `base` | whole number | yes | — | — | Per mille, −1 000 … 2 000: the chance of favouring it before any adjustment. |
 | `per_own_lateness` | whole number | no | — | — | Per mille per lateness in my own disclosed `employment.late`, −1 000 … 1 000; 0 when unsaid. |
 | `provision` | text | yes | — | — | The provision's id. |
+
+<a id="decisions-takescompany"></a>
+
+#### `TakesCompany`
+
+From where on a person takes company that is offered: points of the wish for company, or `as-sought`, only where they would look for it too.
+
+**Type:** whole number or one of `as-sought`.
+
+- whole number
+- one of `as-sought`
 
 <a id="decisions-topicid"></a>
 
