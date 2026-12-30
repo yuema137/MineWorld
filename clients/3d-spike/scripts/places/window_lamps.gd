@@ -23,15 +23,15 @@ static func limit(art: Array, rooms: Array[AABB]) -> void:
 			lamp.set_meta(OWN, lamp.omni_range)
 		var own: float = lamp.get_meta(OWN)
 		var at := lamp.global_position
-		var range_m := own
+		var ends_at := own
 		for room in rooms:
-			range_m = minf(range_m, at.distance_to(at.clamp(room.position, room.end)))
-		if range_m < own and not lamp.has_meta(INDOORS):
+			ends_at = minf(ends_at, at.distance_to(at.clamp(room.position, room.end)))
+		if ends_at < own and not lamp.has_meta(INDOORS):
 			lamp.set_meta(INDOORS, _roofed(at, art))
 		if not lamp.get_meta(INDOORS, true):
 			continue
-		lamp.omni_range = range_m
-		lamp.visible = range_m > 0.0
+		lamp.omni_range = ends_at
+		lamp.visible = ends_at > 0.0
 
 
 ## The lamps of `art` that throw no shadow.
