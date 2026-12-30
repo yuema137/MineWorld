@@ -304,8 +304,10 @@ def test_a_false_hour_the_prompt_seems_to_state_is_listed() -> None:
 # --- where a value came from ----------------------------------------------------------------------------------------
 
 
-def _memory_line(text: str, *, mine: bool = False) -> SectionLine:
-    return SectionLine(level="with", text=text, citation=Citation.of(EventId("20")), mine=mine)
+def _memory_line(
+    text: str, *, mine: bool = False, level: Literal["with", "L1"] = "with"
+) -> SectionLine:
+    return SectionLine(level=level, text=text, citation=Citation.of(EventId("20")), mine=mine)
 
 
 @pytest.mark.parametrize(
@@ -321,6 +323,8 @@ def _memory_line(text: str, *, mine: bool = False) -> SectionLine:
         ),
         ({"heard": "Nine, I think."}, "told"),
         ({"memory": (_memory_line("33 notable moments, 9 mine"),)}, "unshown"),
+        ({"memory": (_memory_line("9 mine; Bob said to me: «Hello.»", level="L1"),)}, "unshown"),
+        ({"memory": (_memory_line("2 mine; Bob said to me: «At nine.»", level="L1"),)}, "told"),
         ({}, "unshown"),
     ],
 )

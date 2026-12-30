@@ -127,6 +127,11 @@ def test_a_rule_in_force_at_genesis_is_remembered_with_its_amounts_and_place(
             "SELECT fact.kind, access.gist FROM access JOIN fact USING (event_key) WHERE fact.kind IN "
             "('sold', 'items-transferred')"
         ).fetchall()
+        # Each sale she sees is two facts, the sale and its payment, and one line of hers (#941).
+        paid: list[tuple[str]] = connection.execute(
+            "SELECT access.salience FROM access JOIN fact USING (event_key) WHERE fact.kind = 'money-transferred' "
+            "AND fact.at IN (SELECT at FROM fact WHERE kind = 'sold')"
+        ).fetchall()
     finally:
         connection.close()
     assert sorted(rows) == [
@@ -144,3 +149,4 @@ def test_a_rule_in_force_at_genesis_is_remembered_with_its_amounts_and_place(
         assert re.fullmatch(r".+ bought .+ for \$\d+\.\d\d at The Daily Bean\.", gist), gist
     for _, gist in traded:
         assert "an item" not in gist and "items-transferred" not in gist, gist
+    assert paid == [("ambient",)] * len(sales)
