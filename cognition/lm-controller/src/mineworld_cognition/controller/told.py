@@ -29,10 +29,16 @@ from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.received import ITEMS_TRANSFERRED, SOLD
 from mineworld_cognition.controller.situation import item_names, observer_asleep
 from mineworld_cognition.controller.telling import Item, Notice, Telling, TellState
+from mineworld_cognition.controller.triggers import body_of, person_of
 from mineworld_cognition.memory.names import NameBook, one_line
 from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import worded
 
+WHO_ACTED: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+    {"ballot-opened": ("proposer",), "notice-published": ("notice", "publisher")}
+)
+"""Where the payload of a told kind names the person whose act it was. The first subject does not: a fine is about the person
+fined, and their manager decided it. A kind that names nobody who acted is not here, and is told."""
 OWN_ACT = "an act whose doer knows of it"
 NOT_COUNTED = "worded for memory (`ARC-396`); the thoughts it would raise are not counted"
 MOVED = (
@@ -95,13 +101,20 @@ class Told(Telling[ToldState]):
 
     def __init__(self, state: ToldState | None = None) -> None:
         super().__init__(ToldState() if state is None else state)
+        self._dated_after_s = 0
+
+    def dated_after(self, seconds: int) -> Self:
+        """A line about something more than `seconds` ago says when it was: I was not told at once (#1091)."""
+        self._dated_after_s = seconds
+        return self
 
     @classmethod
     def kept_as(cls, text: str | None) -> Self:
         return cls(None if text is None else ToldState.model_validate_json(text))
 
     def heard(self, facts: Sequence[PerceivedEvent], me: EntityId) -> None:
-        """Takes in what of `facts`, all new to me, is told to me."""
+        """Takes in what of `facts`, all new to me, is told to me. An act of mine that none of my requests led to was my
+        stand-in's, while no model answered or my controller was away."""
         state = self.state
         if state.since is None or not facts:
             return
@@ -117,8 +130,8 @@ class Told(Telling[ToldState]):
                 event=fact.id,
                 kind=fact.event_type,
                 wording=fact.wording,
-                stand_in=fact.at == state.replaced_at
-                and fact.provenance.controller_decision is not None,
+                stand_in=fact.provenance.controller_decision is not None
+                and (fact.at == state.replaced_at or _acted(fact) == me),
             )
             for fact in facts
             if fact.wording is not None
@@ -159,7 +172,12 @@ class Told(Telling[ToldState]):
             self._now(back=slept)
             return None
         waiting = tuple(
-            sorted((*state.back, *state.waiting), key=lambda news: event_key(news.event))
+            news.model_copy(update={"late": True})
+            if observation.at - news.at > self._dated_after_s
+            else news
+            for news in sorted(
+                (*state.back, *state.waiting), key=lambda news: event_key(news.event)
+            )
         )
         kinds = item_names(observation)
         lines: list[str] = []
@@ -207,6 +225,18 @@ class Told(Telling[ToldState]):
             of_kind = counts.setdefault(each.kind, {})
             of_kind[what] = of_kind.get(what, 0) + 1
         self._now(counts=counts)
+
+
+def _acted(fact: PerceivedEvent) -> EntityId | None:
+    """The person whose act `fact` states, where its kind names them."""
+    path = WHO_ACTED.get(fact.event_type)
+    if path is None:
+        return None
+    body = body_of(fact)
+    for step in path[:-1]:
+        inner = body.get(step)
+        body = inner if isinstance(inner, dict) else {}
+    return person_of(body, path[-1])
 
 
 def _concerns(fact: PerceivedEvent, me: EntityId) -> bool:

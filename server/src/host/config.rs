@@ -44,6 +44,10 @@ pub struct HostConfig {
     pub event_backlog: usize,
     /// Facts that may wait for a connection's `perceived` stream; past it, `lagged` (§5.8).
     pub perceived_backlog: usize,
+    /// How many of a person's newest perceived facts keep their words for a controller that comes back
+    /// (`PROTOCOL.md` §5.2, #1091); zero keeps none. At most half of what a client holds back before its
+    /// first observation (the Python SDK: 4 096), so that a backfill with words always fits.
+    pub words_kept: usize,
     /// Every Nth frame to a connection is a whole observation, the others deltas (§5.3, DEP-15).
     pub keyframe_every: NonZeroU32,
     /// How many `submit`s each seat may make, refused `rate_limited` beyond it (`PROTOCOL.md` §8,
@@ -102,6 +106,7 @@ impl Default for HostConfig {
             solo: false,
             event_backlog: 256,
             perceived_backlog: 4_096,
+            words_kept: 2_048,
             keyframe_every: NonZeroU32::new(50).unwrap_or(NonZeroU32::MIN),
             request_budget: Some(RequestBudget::DEFAULT),
         }

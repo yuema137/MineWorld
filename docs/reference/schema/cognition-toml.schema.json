@@ -413,6 +413,14 @@
           "title": "Think Every Minutes",
           "type": "integer"
         },
+        "told_dated_after_minutes": {
+          "default": 10,
+          "description": "With `notice_told`: how many world minutes ago something must have been for its line to say when it was, from 0 to 1440. So somebody who was away hears it as past. The default is ours, not measured.",
+          "maximum": 1440,
+          "minimum": 0,
+          "title": "Told Dated After Minutes",
+          "type": "integer"
+        },
         "words_with_act": {
           "default": false,
           "description": "Whether one answer may hold words and an act (`ARC-402`): the person speaks and does one thing, each judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte. In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most the requests one step allows, 5.",
@@ -695,6 +703,21 @@
           "default": null,
           "description": "Overrides `[controller]` think_every_minutes for this seat.",
           "title": "Think Every Minutes"
+        },
+        "told_dated_after_minutes": {
+          "anyOf": [
+            {
+              "maximum": 1440,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` told_dated_after_minutes for this seat.",
+          "title": "Told Dated After Minutes"
         },
         "words_with_act": {
           "anyOf": [

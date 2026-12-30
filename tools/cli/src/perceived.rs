@@ -100,8 +100,8 @@ fn print(
     for fact in facts {
         let fact = &fact;
         if json {
-            // Read back from a save, with no world as it was at the fact: unworded, as the server's backfill
-            // is (`ARC-396`; the PR design's §15 D-1).
+            // Read back from a save, with no world as it was at the fact: unworded (`ARC-396`; the PR design's
+            // §15 D-1). A running server's backfill has the words it kept, a restarted one's has none.
             let (event, form) = wire_fact(fact, FactReader::History).map_err(|error| {
                 format!(
                     "[mineworld] fact {} cannot be written: {error}",

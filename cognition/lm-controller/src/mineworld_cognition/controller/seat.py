@@ -390,7 +390,9 @@ class SeatRunner:
             if self._controller.keep_reasons:
                 self._reasons = ReasonKeeper.load(held.view)
             if self._controller.notice_told:
-                self._told = Told.load(held.view)
+                self._told = Told.load(held.view).dated_after(
+                    self._controller.told_dated_after_minutes * 60
+                )
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
             # writes, so it runs under the home's write lock (pr-s28f F-S28f-1).
             async with held.lock:
@@ -510,8 +512,8 @@ class SeatRunner:
                 if held is None or event_key(fact.id) > event_key(held)
             )
             if self._newest is None and any(fact.wording is not None for fact in batch.events):
-                # A worded fact is live, and the server sends the first observation right after the backfill (whose
-                # facts are never worded). Wait for it: `_watch` learns its units and names (`Situation.of`) before it
+                # A worded fact is live or from the end of the backfill, and the server sends the first observation
+                # right after the backfill. Wait for it: `_watch` learns its units and names (`Situation.of`) before it
                 # yields, and a remembered line is stored as text in what is known when it is absorbed (FR-1 B5).
                 await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)

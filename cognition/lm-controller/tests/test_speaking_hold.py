@@ -219,7 +219,7 @@ def _runner(
     backend: ModelBackend,
     clock: FakeClock,
     breaker: dict[str, Any] | None = None,
-    **controller: bool,
+    **controller: bool | int,
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {
