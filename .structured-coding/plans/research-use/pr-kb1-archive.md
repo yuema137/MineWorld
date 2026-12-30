@@ -517,11 +517,11 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
 
 | Commit | Implementation | Validation | Logic review |
 | --- | --- | --- | --- |
-| C1 | [x] | [x] `systems/archive/tests/filing.rs`, `section.rs`, `cost.rs`: PASS. Filing costs 4.3 ms (limit 20) | [ ] |
-| C2 | [x] | [x] `lookup.rs`: PASS. A look-up costs 0.26 ms (limit 5). T-22 in one process there, and with a killed server in `tools/cli/tests/look_up.rs` | [ ] |
-| C3 | [x] | [x] `town.rs`, `systems/installed/tests/filers.rs`: PASS | [ ] |
+| C1 | [x] | [x] `systems/archive/tests/filing.rs`, `section.rs`, `cost.rs`: PASS. Filing costs 4.3 ms (limit 20) | [x] by its author; the independent review is the PR's |
+| C2 | [x] | [x] `lookup.rs`: PASS. A look-up costs 0.26 ms (limit 5). T-22 in one process there, and with a killed server in `tools/cli/tests/look_up.rs`, on Linux, Windows and macOS | [x] as above |
+| C3 | [x] | [x] `town.rs`, `systems/installed/tests/filers.rs`: PASS | [x] as above |
 | C4 | [ ] waits for the change of `Employment` that `employment` version 5 begins with | [ ] | [ ] |
-| C5 | [ ] memory, reference and specification are done; the run of §10 needs C4 | [ ] T-18 and T-21 PASS; §10 not run | [ ] |
+| C5 | [ ] memory, reference and specification are done; the run of §10 needs C4 | [ ] T-18 PASS; T-21 PASS on Linux, Windows and macOS; §10 not run | [ ] |
 
 27 planted mistakes, the mutants of §8 that C1 to C3 own and three more, are each caught by a named test. They run again on the final head.
 `rule` looks things up by itself, because it takes complete offers it does not know: 43 times in a day of two residents in one room. That is
