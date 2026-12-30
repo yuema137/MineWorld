@@ -155,8 +155,10 @@ func _sit_all(seat: Dictionary, stage: Node3D, art: Array, ledge: AABB, slab: AA
 	var under := slab.position.y if slab.has_volume() else INF
 	var at: Vector3 = seat["at"]
 	var got := SliceProbeSeat.requested_bodies(SliceCast.load_pack(SlicePack.select().dir), PackedStringArray())
-	for m: Array in got["missing"]:
-		print("SKIP %s: %s" % m)
+	# a checkout with some of the cast's files judges those; `SKIP` is for one with none (`tools/cli/tests/godot2d/mod.rs`)
+	if not got["missing"].is_empty():
+		var without := ", ".join(got["missing"].map(func(m: Array) -> String: return m[0]))
+		print("%s: %s" % ["not judged, no files" if got["bodies"].size() > 1 else "SKIP the whole cast, no files", without])
 	var contact := SliceClipContact.new()
 	for b: Array in got["bodies"]:
 		var rng := RandomNumberGenerator.new()
