@@ -37,8 +37,8 @@ use support::{Client, Server, walk_to};
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const ARRIVAL: Duration = Duration::from_secs(5);
 
-/// Every world the 3D client can open by key: each directory of worlds/ with a world.yaml, and the CLI's
-/// commute-town (`tools/cli/tests/worlds/`).
+/// Every world the 3D client can open by key: each directory of worlds/ with a world.yaml, and two of the CLI's
+/// test worlds (`tools/cli/tests/worlds/`): commute-town, and ropewalk-homes, whose homes stand round a yard.
 fn worlds() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(Path::new(ROOT).join("worlds"))
         .expect("worlds/ lists")
@@ -46,7 +46,9 @@ fn worlds() -> Vec<PathBuf> {
         .filter(|path| path.join("world.yaml").is_file())
         .collect();
     found.sort();
-    found.push(Path::new(ROOT).join("tools/cli/tests/worlds/commute-town"));
+    for world in ["commute-town", "ropewalk-homes"] {
+        found.push(Path::new(ROOT).join("tools/cli/tests/worlds").join(world));
+    }
     found
 }
 

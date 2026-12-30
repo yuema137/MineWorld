@@ -537,6 +537,18 @@ fn what_lakeside_draws_stands_on_the_ground_under_it() {
     );
 }
 
+/// #1172: the houses round a yard are rooms a body walks into, in Lakeside and in a made-up world whose homes have
+/// other names, sizes and door sides (`clients/3d-spike/scripts/checks/homes_round_a_yard_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_body_walks_into_the_houses_round_a_yard() {
+    run(
+        THREE_D,
+        "res://scripts/checks/homes_round_a_yard_check.gd",
+        "homes_round_a_yard_check: PASS",
+    );
+}
+
 /// #973: a closed house door that is opened as a passage (3D-UP R-1) leaves the wall beside it solid to the
 /// camera and the pointing ray, and the pack's place art keeps its drawn steps recognisable as steps
 /// (`clients/3d-spike/scripts/checks/shell_door_walls_check.gd`).

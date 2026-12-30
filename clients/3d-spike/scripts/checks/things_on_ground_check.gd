@@ -5,8 +5,7 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/things_on_ground_check.gd
 ##
-## A place's floor is flat; the terrain drawn there need not be: the shore falls a metre and the yard rises
-## 0.6 m. The world is drawn from its depiction, its furnishings from the recorded observations
+## A place's floor is flat; the terrain drawn there need not be: the shore falls a metre. The world is drawn from its depiction, its furnishings from the recorded observations
 ## (`tests/fixtures/observations/layout/`), as the running client draws them. Of every furnishing, and of
 ## every boulder the depiction scatters, the lowest vertex drawn is held against the ground straight below it
 ## (the colliders of `Build.LAYER_WORLD`: terrain, decks, platforms and rooms' floors). It may lie no more

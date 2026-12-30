@@ -1,0 +1,11 @@
+routine:
+  - { from: "08:00", place: tar-lane, label: work }
+  - { from: "19:00", place: quince-cellar, label: home }
+
+home: { place: quince-cellar }
+
+location:
+  place: court
+  position: { x: 6000, y: 6000 }
+
+needs: { tiredness: 60 }

@@ -1,0 +1,5 @@
+tags: [street, public]
+note: The lane where everybody spends the day.
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 15000, y: 4000 } }

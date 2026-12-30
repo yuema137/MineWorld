@@ -1,0 +1,14 @@
+tags: [quince-cellar, residential, indoor]
+note: One room, the home of two.
+
+passages:
+  - to: court
+    here: { x: 2700, y: 4800 }
+    there: { x: 2500, y: 400 }
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 3600, y: 5200 } }
+  furnishings:
+    - { key: board, kind: table.round, at: { x: 1500, y: 1700 }, facing: 180000 }
+  solids:
+    - { min: { x: 1083, y: 1283 }, max: { x: 1917, y: 2117 }, height: 746, furnishing: board }

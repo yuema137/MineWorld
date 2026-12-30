@@ -170,7 +170,7 @@ fn lakeside_calibrated_scalar_rows_retain_the_frozen_coordinates() {
     let depiction = read("presentation/mineworld-default/3D/sit_points/lakeside.yaml");
     assert_eq!(depiction["format"], 1);
     let points = depiction["points"].as_array().unwrap();
-    assert_eq!(points.len(), 29);
+    assert_eq!(points.len(), 35);
     for row in evidence["legacy"]["rows"].as_array().unwrap() {
         let dep = points
             .iter()

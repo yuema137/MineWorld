@@ -216,7 +216,7 @@ fn without_bodies_or_posture(name: &str) -> headless::Scratch {
 fn nobody_stands_in_the_lake_in_thirty_days_and_bodies_stay_rare() {
     let world = lakeside();
     let rooms = rooms_of(&world);
-    assert_eq!(rooms.len(), 10, "every place is shaped");
+    assert_eq!(rooms.len(), 13, "every place is shaped");
     let report = thirty_days(&world, "lakeside-bodies-30", rooms.clone());
     println!(
         "{} requests; closest pair {}",

@@ -6,13 +6,13 @@ extends SceneTree
 ##
 ## In each world of WORLDS, begun on its street, the real link puts the real player (`SliceLink._put_body`) at every seat's
 ## sit point, at every doorway, all over the street (its carriageway lies 0.14 m below its floor) and, in Lakeside, all over
-## the places people live in: the cottages' yard rises 0.6 m to the north. The player's node is then at
+## the shore, which falls a metre to the water, and the rooms people live in. The player's node is then at
 ## most LIFT_M above the ground straight below it, and never under it by more than SUNK_M.
 ##
 ## Prints `[FAIL] …` lines and `player_placed_check: PASS|FAIL`; exits non-zero on a failure.
 
-## World -> the tag of the places whose whole floor is tried, as the street's is, besides every seat ("" for none).
-const WORLDS := {"social-cafe": "", "lakeside": "residential"}
+## World -> the tags of the places whose whole floor is tried, as the street's is, besides every seat.
+const WORLDS := {"social-cafe": [], "lakeside": ["shore", "residential"]}
 const LIFT_M := 0.05
 const SUNK_M := 0.01
 const GRID_M := 1.0
@@ -33,7 +33,7 @@ func _run() -> void:
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
 
 
-func _world(world: String, everywhere: String) -> void:
+func _world(world: String, everywhere: Array) -> void:
 	var w := RecordedWorld.draw(world, root)
 	var layout := SliceLayout.new()
 	layout.depiction = w.depiction
@@ -58,7 +58,7 @@ func _world(world: String, everywhere: String) -> void:
 		var place := o.place()
 		var points: Array = w.furnishings.sit_points.get(place, []).map(func(p: Dictionary) -> Dictionary: return p["at"])
 		points.append_array(layout.passages[place].map(func(p: Dictionary) -> Dictionary: return p["here"]))
-		if place == layout.street or everywhere != "" and o.entity(place)["tags"].has(everywhere):
+		if place == layout.street or everywhere.any(func(t: String) -> bool: return o.entity(place)["tags"].has(t)):
 			points.append_array(_floor_of(o.component_value(place, "place-shape")))
 		for at: Dictionary in points:
 			link._put_body(place, at)

@@ -1,0 +1,11 @@
+tags: [court, outdoor]
+note: A paved court with three doors on it and an arch to Tar Lane.
+
+# The arch, in the court's west edge.
+passages:
+  - to: tar-lane
+    here: { x: 400, y: 6000 }
+    there: { x: 14600, y: 2000 }
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 12000, y: 9000 } }

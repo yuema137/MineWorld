@@ -1,0 +1,56 @@
+# Ropewalk Homes: a test-only World Pack (`pr-lakeside-homes.md` §7, T-GEN): not a reference world.
+#
+# Three homes of three sizes round a court, each with its door on another side; three people live in one, one in
+# the next, two in the last. It is the proof that a yard with houses round it is content: no code may expect a
+# key, a number of people or a size of Lakeside's. The world begins at 22:30 with everybody out in the court, so
+# they walk home, and so every run of whole days ends at 22:30, when everybody should be at home.
+#
+# Nothing in any crate names this world; `tools/cli/tests/homes_round_a_yard.rs` reads it by path.
+
+world:
+  id: ropewalk-homes
+  name: Ropewalk Homes
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - bodies
+  - posture
+  - home
+  - sleep
+  - needs
+
+configure:
+  - needs
+
+places:
+  - court
+  - lamp-room
+  - mill-loft
+  - quince-cellar
+  - tar-lane
+
+population:
+  - ada
+  - bo
+  - cass
+  - dov
+  - esme
+  - fitz
+
+seats:
+  - ada
+  - bo
+  - cass
+  - dov
+  - esme
+  - fitz
+
+begins: "22:30"

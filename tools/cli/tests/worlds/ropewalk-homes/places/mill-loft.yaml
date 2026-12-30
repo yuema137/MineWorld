@@ -1,0 +1,14 @@
+tags: [mill-loft, residential, indoor]
+note: One room, the home of three.
+
+passages:
+  - to: court
+    here: { x: 400, y: 5200 }
+    there: { x: 11600, y: 3200 }
+
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 4000, y: 7000 } }
+  furnishings:
+    - { key: board, kind: table.round, at: { x: 1500, y: 2000 }, facing: 180000 }
+  solids:
+    - { min: { x: 1083, y: 1583 }, max: { x: 1917, y: 2417 }, height: 746, furnishing: board }

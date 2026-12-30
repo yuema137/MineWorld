@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "scope": {"world": "ropewalk-homes"},
+  "frame": {"origin_m": [-20, 0, 2]},
+  "street": {"tags": ["street"], "footprint_mm": [0, 0, 15000, 4000]},
+  "places": [
+    {"tags": ["court"], "label": "Court", "footprint_mm": [15000, -4000, 12000, 9000], "doorway_mm": [14600, 2000]},
+    {"tags": ["mill-loft"], "label": "mill-loft", "footprint_mm": [27000, -6000, 4000, 7000], "doorway_mm": [26600, -800]},
+    {"tags": ["lamp-room"], "label": "lamp-room", "footprint_mm": [13000, 5000, 7000, 4500], "doorway_mm": [19100, 4600]},
+    {"tags": ["quince-cellar"], "label": "quince-cellar", "footprint_mm": [14800, -9200, 3600, 5200], "doorway_mm": [17500, -3600]}
+  ],
+  "spawn": {"at_mm": [2000, 2000], "up_m": 0.1, "yaw_deg": -90},
+  "terrain": {"extent_mm": [-20000, -30000, 70000, 60000], "cell_m": 1.0, "blend_m": 2.0, "seed": 5, "layers": [{"name": "grass", "material": "leafy_grass", "repeat_m": 1.4}], "default_layer": "grass", "regions": [{"name": "everywhere", "polygon_mm": [[-20000, -30000], [50000, -30000], [50000, 30000], [-20000, 30000]], "height": {"flat_m": 0.0}, "layer": "grass"}]},
+  "buildings": [
+    {"name": "mill-loft", "depicts": ["mill-loft"], "footprint_mm": [[27000, -6000], [31000, -6000], [31000, 1000], [27000, 1000]], "storeys": 1, "storey_m": 2.6, "plinth_m": 0.0, "walls": {"material": "painted_plaster_wall"}, "roof": {"form": "gable", "ridge": "y", "pitch_deg": 35, "material": "roof_slates_03"}, "openings": [{"side": "w", "kind": "door", "storey": 0, "at_doorway": true, "width_m": 1.1, "height_m": 2.1, "state": "open"}], "interior": {"floor": {"material": "wood_floor_worn"}, "ceiling": {"material": "painted_plaster_wall"}}},
+    {"name": "lamp-room", "depicts": ["lamp-room"], "footprint_mm": [[13000, 5000], [20000, 5000], [20000, 9500], [13000, 9500]], "storeys": 1, "storey_m": 2.6, "plinth_m": 0.0, "walls": {"material": "painted_plaster_wall"}, "roof": {"form": "gable", "ridge": "x", "pitch_deg": 35, "material": "roof_slates_03"}, "openings": [{"side": "s", "kind": "door", "storey": 0, "at_doorway": true, "width_m": 0.9, "height_m": 2.1, "state": "open"}], "interior": {"floor": {"material": "wood_floor_worn"}, "ceiling": {"material": "painted_plaster_wall"}}},
+    {"name": "quince-cellar", "depicts": ["quince-cellar"], "footprint_mm": [[14800, -9200], [18400, -9200], [18400, -4000], [14800, -4000]], "storeys": 1, "storey_m": 2.6, "plinth_m": 0.0, "walls": {"material": "painted_plaster_wall"}, "roof": {"form": "gable", "ridge": "y", "pitch_deg": 35, "material": "roof_slates_03"}, "openings": [{"side": "n", "kind": "door", "storey": 0, "at_doorway": true, "width_m": 1.0, "height_m": 2.1, "state": "open"}], "interior": {"floor": {"material": "wood_floor_worn"}, "ceiling": {"material": "painted_plaster_wall"}}}
+  ],
+  "viewpoints": {"farfield": [{"id": "VP-R-1", "at_mm": [7500, 2000], "eye_m": 1.66, "roles": ["protected"]}]}
+}

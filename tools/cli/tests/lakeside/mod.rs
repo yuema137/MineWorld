@@ -350,7 +350,7 @@ impl Lake {
 
 // ── Scratch copies ─────────────────────────────────────────────────────────────────────────────────
 
-fn copy_dir(from: &Path, to: &Path) {
+pub fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).expect("a directory");
     for entry in std::fs::read_dir(from).expect("lists") {
         let entry = entry.expect("an entry");

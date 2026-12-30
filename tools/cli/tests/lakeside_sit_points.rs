@@ -36,14 +36,21 @@ const FILE: &str = "presentation/mineworld-default/3D/sit_points/lakeside.yaml";
 
 /// The design's table (S33-f §5.2 as revised; S34-c2's ledger BC-c2-1 … BC-c2-3): (place key, sit-point
 /// key, group, x, y, facing). One person per 600 mm of bench (SD-c-2, Q-S34c3-4: floor(length / 600)),
-/// centred, 260 mm in front of the bench's box; the bakery's points 260 mm behind each chair's box.
+/// centred, 260 mm in front of the bench's box; the bakery's and the cottages' (#1172) points 260 mm behind each
+/// chair's box.
 #[rustfmt::skip]
-const TABLE: [(&str, &str, &str, i32, i32, u32); 29] = [
+const TABLE: [(&str, &str, &str, i32, i32, u32); 35] = [
     ("bakery", "long-table.1", "long-table.chair-1", 1660, 1800, 270_000),
     ("bakery", "long-table.2", "long-table.chair-2", 1660, 2400, 270_000),
     ("bakery", "long-table.3", "long-table.chair-3", 1660, 3000, 270_000),
     ("bakery", "long-table.4", "long-table.chair-4", 1660, 3600, 270_000),
     ("bakery", "long-table.5", "long-table.chair-5", 1660, 4200, 270_000),
+    ("cottage-gate", "table.e", "table.chair-e", 3177, 4200, 270_000),
+    ("cottage-gate", "table.w", "table.chair-w", 623, 4200, 90_000),
+    ("cottage-hill", "table.e", "table.chair-e", 4577, 3600, 270_000),
+    ("cottage-hill", "table.w", "table.chair-w", 2023, 3600, 90_000),
+    ("cottage-pump", "table.n", "table.chair-n", 2400, 5577, 180_000),
+    ("cottage-pump", "table.s", "table.chair-s", 2400, 3023, 0),
     ("pier", "pier-bench.1", "pier-bench", 800, 1010, 0),
     ("pier", "pier-bench.2", "pier-bench", 1400, 1010, 0),
     ("pier", "pier-bench.3", "pier-bench", 2000, 1010, 0),
