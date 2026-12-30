@@ -38,24 +38,34 @@ The controller keeps no memory (`ARC-27`), so it has to see that the line is sti
 | | |
 | --- | --- |
 | **open** | the newest line I heard from somebody whose conversation with me still runs, when its end is that conversation's `until`. So nobody has said anything after it |
-| **my last line's end** | the latest `until` of a running conversation in which the newest line I heard from the other ends at another instant: that latest line is my own |
-| **answerable from** | the later of today's instant (`answerable_from`: the end of the line, one second after it began at the earliest) and my last line's end |
+| **my turn again** | one second after my own last line ended. Its end is the latest `until` of a running conversation in which the newest line I heard from the other ends at another instant: that latest line is my own |
+| **answerable from** | the later of today's instant (`answerable_from`: the end of the line, one second after it began at the earliest) and *my turn again* |
 | **considered** | at the consult in whose window that instant lies: after the last consult, up to now. The world must offer `talk` to the speaker, as today |
 
 A line said to somebody who is free is considered at the same instant as today. A line stays open as long as the conversation runs, which is the world's
 `gap` of silence; no other limit is needed.
 
-**3. A person is asked when their own line ends.** `addresses` answers with the line's end for its speaker too. The host needs no change. §23 E-4 names the end of
+**Why one second later.** At the second in which my line ends, the person I spoke to is asked. Were I asked in the same second and stood before them in the list of
+people, I would begin to speak to somebody else, and they would find me busy: their answer would be lost in place of the other. So they have the first turn. Listening does
+not keep me from speaking, so I can turn to the other while they answer, and their line is then open until I have finished. The second is that of `answerable_from`
+(nothing is answered at its own instant), not a new number.
+
+**When the derived end is wrong.** Two lines of a pair never overlap and a line lasts at least a second, so equal ends mean one line. But a line that I heard and that is not in my
+history (`remember: off`, or `remembered` smaller than the number of talkers) is taken for mine. Then another open line comes up a few seconds later or a second time, with the same draw. None is lost.
+
+**3. A person is asked one second after their own line ends.** `addresses` answers with that instant for the speaker too. The host needs no change; `occasion_lookback`, which
+tells a resumed run how far to look back, grows by the same second. §23 E-4 names the end of
 one's own activity as a moment to think.
 
 **4. The one who finished first is answered first.** The open lines are taken by the instant they ended, then by id. Today the lowest id is taken and the others are lost.
 
 **5. The yes or no belongs to the line, not to the instant.** The draw is made from the seed, the listener, the speaker and the instant the line began. So a line
-that got a "no" gets no second chance when it comes up again, after I answered somebody else. For `motivated` the line keeps its draw, and the threshold stays its scored one.
+that got a "no" from `rule` gets no second chance when it comes up again, after I answered somebody else. For `motivated` the draw stays and the score is taken anew: a no becomes a yes
+only when the person's own wish to answer has grown meanwhile. The draw has a salt of its own.
 When the first line gets a no, or has no answer, the next open one is looked at in the same consult.
 
-A line of which the instant was used for another act, such as eating, stays open. It is considered again only when the person says a line of their own while it is still
-open. That is a limit, and it is accepted.
+**The limit, accepted.** A line has one instant, and another only when the listener has said a line of their own while it is still open. So it can still pass unanswered when, at its
+instant, the listener does something else, such as eating, or answers an invitation, when its speaker is talking to a third person, or when its speaker is out of reach for a moment.
 
 ## What stays
 
@@ -95,21 +105,31 @@ open. That is a limit, and it is accepted.
 | a line answered is not answered again; one that got a "no" gets none later, over 64 seeds, also after I spoke to somebody else | the draw made from the instant; an answered line taken as open |
 | the silence gap has passed, or the pair is parted: never considered | a line open for ever |
 | three wait: they are answered in the order in which their lines ended | the lowest id first |
+| Wes ends a line to Alice while Ivan waits, with Wes before and after Alice in the list of people: both Alice and Wes answer | the consult at the end of the line itself |
+| a run stopped at the very second my line ends, and continued: I am still asked | the look-back not grown |
+| with `remember: off`, two talkers: nobody's line is lost by the wrong end, and `rule` answers no line twice | the derived end trusted |
 | a consult that comes while I speak, and one a second later: considered once, whatever the pace (60, 900, 1 s) | the window counted from the line's end alone |
 | the same history when the run is stopped at every line and continued | hidden memory |
-| `motivated`: the same cases | a second copy of the reading |
+| `motivated`: the same cases; with an unchanged score a no stays a no | a second copy of the reading; a new draw |
 | **nothing hardcoded:** a small world of its own, with other names, two people and a stranger, and a `gap` of 40 s in place of the default: a line 39 s old is open, one 41 s old is not | the default gap, or five minutes, in the code |
 | a save made before the change opens and goes on | the record declared |
 | the page of a seat with a language model is byte for byte the same | the record shown |
 
 **Counted before and after,** 30 days in the three bundled towns with the script of the audit: lines never considered, of all and of those said during an exchange
-with a third person; answers; the longest exchange. **Expected: the lines lost to the listener's own talking go to 0,** except where the speaker left or
-the conversation ended. If more than 1 in 20 of them stays lost, the build does not land before the reason is known. The other numbers are reported.
+with a third person; answers; the longest exchange; a no that became a yes. The lost ones are counted by cause:
+
+| Cause | Condition for landing |
+| --- | --- |
+| the listener was talking | **0**, except where the speaker left or the conversation ended |
+| the speaker was talking to somebody else | no more than today |
+| the instant went to another act or an invitation; the speaker was out of reach | reported |
+
+If one of the first two fails, the build does not land before the reason is known.
 
 ## Execution contract
 
 - **Base:** `main`, after or together with #740. A fresh branch. The base commit is recorded here at the first commit.
-- **Paths:** `systems/conversation/src/{component,system}.rs` and tests; `cognition/rule-controller/src/{read,paced}.rs`; `cognition/motivated/src/model.rs`; their tests; `tools/cli/tests/reply_consults.rs`;
+- **Paths:** `systems/conversation/src/{component,system}.rs` and tests; `cognition/rule-controller/src/{read,paced}.rs`; `cognition/motivated/src/model.rs`; `cognition/decision/src/model.rs` (`occasion_lookback`); their tests; `tools/cli/tests/reply_consults.rs`;
   recorded histories; `docs/MODULE_SPEC.md` (the record); a new decision record; the module text in `paced.rs`, which says today that a line lies in exactly one window.
 - **Commits:** (1) the record, with nothing decided otherwise; (2) the reading, the own line's end, order and draw, in both models; (3) recordings, counts, documents. Each with its tests.
 - **Stop and ask** when a save would be refused, when a contract, the host or a client would have to change, or when an exchange no longer ends.
