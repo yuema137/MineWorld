@@ -317,51 +317,59 @@ const WES_BUSY: [(i64, Do); 2] = [
     (1, Do::Say("wes", "dora", SEVEN)),
 ];
 
+/// Ivan's line and mine end in the same second.
+const BOTH_END: [(i64, Do); 2] = [
+    (0, Do::Say("ivan", "wes", THREE)),
+    (0, Do::Say("wes", "dora", THREE)),
+];
+
 /// The first case of #888, turned round. Whoever stands first in the roster, whom I spoke to and who waited for me both
-/// get what a free listener would have given them, and mine comes one second after my own line. Mutants: today's one
-/// instant per line; the consult at the end of my own line itself; the instant in the draw.
+/// get what a free listener would have given them, and mine comes one second after my own line. When ivan's line ends in
+/// the very second mine does, dora still has the first turn. Mutants: today's one instant per line; the consult at the
+/// end of my own line itself; ivan taken up in that second; the instant in the draw.
 #[test]
 fn a_line_that_ended_while_i_spoke_is_answered_as_if_i_had_been_free() {
     for (id, model) in models() {
-        for roster in [
-            ["wes", "dora", "ivan", "alice"],
-            ["dora", "ivan", "alice", "wes"],
-        ] {
-            let both: &[&str] = &["wes", "dora"];
-            let busy = Play::new(&model, &WES_BUSY).roster(roster).deciding(both);
-            let free = Play::new(&model, &WES_BUSY[..1])
-                .roster(roster)
-                .deciding(both);
-            let spoken_to = Play::new(&model, &WES_BUSY[1..])
-                .roster(roster)
-                .deciding(both);
-            let mut verdicts = Vec::new();
-            for (busy, free) in beside(&busy, &free) {
-                let would = answers(&free, "wes", "ivan", THREE);
-                let did = answers(&busy, "wes", "ivan", THREE);
-                verdicts.push(!would.is_empty());
-                if !would.is_empty() {
-                    assert_eq!(would, [3], "{id}: free, at the end of the line");
+        for (script, mine, turn) in [(WES_BUSY, SEVEN, 9), (BOTH_END, THREE, 4)] {
+            for roster in [
+                ["wes", "dora", "ivan", "alice"],
+                ["dora", "ivan", "alice", "wes"],
+            ] {
+                let play = |script: &[(i64, Do)]| {
+                    Play::new(&model, script)
+                        .roster(roster)
+                        .deciding(&["wes", "dora"])
+                };
+                let (busy, free, spoken_to) =
+                    (play(&script), play(&script[..1]), play(&script[1..]));
+                let mut verdicts = Vec::new();
+                for (busy, free) in beside(&busy, &free) {
+                    let would = answers(&free, "wes", "ivan", THREE);
+                    let did = answers(&busy, "wes", "ivan", THREE);
+                    verdicts.push(!would.is_empty());
+                    if !would.is_empty() {
+                        assert_eq!(would, [3], "{id}: free, at the end of the line");
+                    }
+                    assert_eq!(
+                        did,
+                        if would.is_empty() { vec![] } else { vec![turn] },
+                        "{id}, {roster:?}: {busy:?}"
+                    );
                 }
-                assert_eq!(
-                    did,
-                    if would.is_empty() { vec![] } else { vec![9] },
-                    "{id}, {roster:?}: {busy:?}"
-                );
+                both_occur(&verdicts);
+                // Dora has the first turn: what she would have said with nobody else about, she says.
+                let mut verdicts = Vec::new();
+                for (busy, alone) in beside(&busy, &spoken_to) {
+                    let would = answers(&alone, "dora", "wes", mine);
+                    verdicts.push(!would.is_empty());
+                    assert_eq!(
+                        answers(&busy, "dora", "wes", mine),
+                        would,
+                        "{id}, {roster:?}: {busy:?}"
+                    );
+                }
+                both_occur(&verdicts);
             }
-            both_occur(&verdicts);
-            // Dora has the first turn: what she would have said with nobody else about, she says.
-            let mut verdicts = Vec::new();
-            for (busy, alone) in beside(&busy, &spoken_to) {
-                let would = answers(&alone, "dora", "wes", SEVEN);
-                verdicts.push(!would.is_empty());
-                assert_eq!(
-                    answers(&busy, "dora", "wes", SEVEN),
-                    would,
-                    "{id}, {roster:?}: {busy:?}"
-                );
-            }
-            both_occur(&verdicts);
         }
     }
 }
