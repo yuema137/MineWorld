@@ -932,6 +932,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-archive"
+version = "0.1.0"
+dependencies = [
+ "mineworld-archive-filing",
+ "mineworld-authoring",
+ "mineworld-contracts",
+ "mineworld-governance",
+ "mineworld-kernel",
+ "mineworld-naming",
+ "mineworld-persistence",
+ "mineworld-presence",
+ "mineworld-recollection",
+ "mineworld-sdk",
+ "mineworld-sleep",
+ "mineworld-test-support",
+ "mineworld-worldpack",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mineworld-archive-filing"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "mineworld-kernel",
+ "serde",
+]
+
+[[package]]
 name = "mineworld-attributes"
 version = "0.1.0"
 dependencies = [
@@ -1146,6 +1177,7 @@ dependencies = [
 name = "mineworld-economy"
 version = "0.1.0"
 dependencies = [
+ "mineworld-archive-filing",
  "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-employment",
@@ -1207,6 +1239,7 @@ dependencies = [
 name = "mineworld-governance"
 version = "0.1.0"
 dependencies = [
+ "mineworld-archive-filing",
  "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-kernel",
@@ -1290,6 +1323,8 @@ version = "0.1.0"
 dependencies = [
  "acme-fishing",
  "mineworld-appearance",
+ "mineworld-archive",
+ "mineworld-archive-filing",
  "mineworld-attributes",
  "mineworld-bodies",
  "mineworld-calendar",
