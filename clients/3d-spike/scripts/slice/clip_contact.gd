@@ -17,7 +17,8 @@
 ##     them) sink below the floor by more than `floor.sink.foot` fails, naming the side; any other part below the
 ##     floor by more than that fails, naming the bone.
 ##
-## The floor's own triangles (any drawn triangle wholly lower than LOWEST_SEAT over the floor: cobbles, a kerb) and
+## The floor's own triangles (any drawn triangle wholly lower than LOWEST_SEAT over the floor that does not look down:
+## cobbles, a kerb) and
 ## what hangs beyond AROUND_M over it (open awnings and leaf cards) are left out of the solids; the floor is judged by
 ## its own bound.
 ##
@@ -39,7 +40,8 @@ const SAMPLE_HZ := 30.0
 const IDLE_S := 1.0
 ## How far around the seat drawn triangles are taken, metres: the clips' reach (a body's height) plus the slide.
 const AROUND_M := 2.0
-## A drawn surface wholly lower than this above the floor is the floor (cobbles, a kerb, a manhole), not a solid to
+## A drawn surface wholly lower than this above the floor is the floor (cobbles, a kerb, a manhole) unless it is an
+## underside, not a solid to
 ## clip: the seat probe's LOWEST_SEAT, its own line between a floor and a seat. The floor is judged by its own bound.
 const LOWEST_SEAT := SliceProbeSeat.LOWEST_SEAT
 ## The repository's tolerance file, from the Godot project (`clients/3d-spike`).
@@ -433,8 +435,8 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			out["inside"] = int(out["inside"]) + 1
 			var bn2 := bone_of[i]
 			var above: Vector3 = hit["position"]
-			if int(hit["tri"]) < int(solid["others_from"]) and absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) <= seat_m \
-					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m:
+			if int(hit["tri"]) < int(solid["others_from"]) and absf((hit["normal"] as Vector3).y) > 0.99 \
+					and absf(above.y - seat_top) <= seat_m and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m:
 				continue   # resting on the seat under the pelvis, within G-13's bound of its top: G-13's contact
 			var near := _nearest(solid, p)
 			var depth: float = near["d"]
