@@ -36,3 +36,12 @@ or coordinates.
 
 **Limitation accepted.** Until a doorway names where it leads, a neighbouring building looks
 generic until it has been entered once in the running instance.
+
+**Note, 2026-12-30 (#1026) — the 3D client sets a plainly drawn place one wall beyond its doorway.** Approved by the operator, 2026-12-29 (page item 32): "全部同意" ("I agree to all of it") and "方向基本都同意，但是要注意generic 不要hardcode" ("mind: generic, nothing hardcoded").
+Amends point 1 for the places the 3D client draws from their disclosure (`ARC-52`): with `here` and `there` on one spot
+two floors overlapped by both points' distance from their edges, and each room's walls stood in the other's floor. There
+the two floors now stand one wall thickness apart, edge to edge, with the doorway points opposite each other. Still by
+translation only. The other floor is disclosed only when it is stood in, so the place's origin is set then, before
+anything of it is drawn, by the doorway it was entered through, and never again; a second doorway into it may be out of
+line, and the layout names it with its distance. Where no floor is disclosed, or the two edges do not face each other, the
+points are glued as before. Places behind drawn doors and drawn streets do not move. The 2D client keeps point 1.

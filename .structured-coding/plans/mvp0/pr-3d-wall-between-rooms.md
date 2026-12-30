@@ -123,7 +123,21 @@ the origin set again at a second doorway (5); no ground in the strip (4); the cr
 
 | Id | Commit | Implementation | Validation | Review |
 | --- | --- | --- | --- | --- |
-| C1 | one wall thickness, read by all (no picture changes) | [ ] | [ ] | [ ] |
-| C2 | the probe measures the neighbours' walls (red on today's layout) | [ ] | [ ] | [ ] |
-| C3 | the gap, the strip, the crossing; `ARC-45` and `ARC-52` notes | [ ] | [ ] | [ ] |
+| C1 | one wall thickness, read by all (no picture changes) | [x] `8627888f0`, `f6684afcd` | [ ] | [ ] |
+| C2 | the probe measures the neighbours' walls (red on today's layout) | [x] `f71257040` | [ ] hosted run | [ ] |
+| C3 | the gap, the strip, the crossing; `ARC-45` and `ARC-52` notes | [x] | [ ] `wall_between_rooms_check` PASS on macOS; planted mistakes and the server run are hosted | [ ] |
 | C4 | pictures, all worlds, the evidence | [ ] | [ ] | [ ] |
+
+## 7. Ledger
+
+**What the build found, and how it differs from the text above.** The rule of §2 is unchanged.
+
+1. *Where a body in the strip is reported* (§2.2 says: the point of the far edge that lies opposite). The server lets nobody stand nearer to an edge than a body's radius (`bodies`, `Room::admits`) and moves whoever is put there by 250 mm, which the correction rule (`ARC-50`, 150 mm) then draws as a jerk. So the point reported is the opposite one a radius inside the far floor, and the same on the near side of a doorway. While the far floor is not disclosed, the doorway point itself is reported: the only point known to lie on it.
+2. *The body does not move when the neighbour's origin is set* (§2.1, point 2, says it does). The far edge is one wall beyond this edge before and after, so a body in the strip already stands right in relation to it; only the frame behind it is set. Where the edges turn out not to face each other the body is put where the world has it.
+3. *Which doorway sets the origin* (§2.1 leaves it open): the one the body came through, not another that had told of the place before. So nobody ever walks into a new place through a doorway out of line.
+4. *Rooms beside each other without a doorway* can also lie one wall apart (Lakeside's platform and ticket office). Both drew the whole wall in one plane. The halves are now asked of every room drawn, not only of those joined by a doorway (AC-WR-9).
+5. *Two places that both draw no walls* get the ground between them along the whole edge; a strip of doorway width left the ground open beside it.
+6. *A doorway point deeper than 0.5 m* (AC-WR-3 has one at 0.9 m) opened no wall at all, neither the invisible nor the drawn one. It now opens in its nearest wall. The bundled worlds have all their points at 0.4 m.
+7. *Turned round in the strip and refused* the body is put on the floor it belongs to.
+8. *`commute-town`* discloses no floors, so nothing there changes.
+9. The ceilings of #1150 are a design on main, not code; the ceiling's part of AC-WR-7 falls to that build, which reads `SliceShells.depths`.

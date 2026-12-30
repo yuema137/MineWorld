@@ -550,6 +550,19 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
     );
 }
 
+/// #1026: between two rooms drawn from the world's disclosure stands one wall: no wall is drawn in another room's floor,
+/// the body walks through the doorway on ground, asks for the crossing at the near edge and is always reported on a floor
+/// (`clients/3d-spike/scripts/checks/wall_between_rooms_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn one_wall_stands_between_two_plainly_drawn_rooms() {
+    run(
+        THREE_D,
+        "res://scripts/checks/wall_between_rooms_check.gd",
+        "wall_between_rooms_check: PASS",
+    );
+}
+
 /// #1143: beside a doorway the third-person cameras stay on the player's side of the wall, and shorten their boom in
 /// small steps when the player turns or walks towards an edge
 /// (`clients/3d-spike/scripts/checks/camera_doorway_check.gd`).

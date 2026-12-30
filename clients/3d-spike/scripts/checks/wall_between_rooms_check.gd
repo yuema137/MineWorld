@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/wall_between_rooms_check.gd
 ##
-## A made-up works: two halls side by side, a store behind the second that leads back to the first out of line, and a loft
+## A made-up works: two halls side by side, a drying loft behind the second that leads back to the first out of line, and a loft
 ## whose doorway is in a wall of the same side as the first hall's. The doorway points lie 0.25 m, 0.9 m and 0.4 m inside
 ## their floors and the wall is 0.35 m thick, so no bundled world's distance passes here by habit.
 ##
@@ -30,10 +30,10 @@ const SEEN_EVERY := 6
 const LAID_OVER := {"lakeside without its art": 6}
 ## The made-up world: place -> [floor west, south, east, north; doorways (x, y, to, there x, there y)], mm.
 const WORKS := {
-	"press-hall": [0, 0, 7000, 5000, [6100, 2000, "paint-hall", 250, 3000], [2000, 4600, "store", 3000, 3600],
+	"press-hall": [0, 0, 7000, 5000, [6100, 2000, "paint-hall", 250, 3000], [2000, 4600, "drying-loft", 3000, 3600],
 		[1500, 400, "loft", 1000, 400]],
-	"paint-hall": [0, 0, 4000, 6000, [250, 3000, "press-hall", 6100, 2000], [2000, 5600, "store", 1000, 400]],
-	"store": [0, 0, 5000, 4000, [1000, 400, "paint-hall", 2000, 5600], [3000, 3600, "press-hall", 2000, 4600]],
+	"paint-hall": [0, 0, 4000, 6000, [250, 3000, "press-hall", 6100, 2000], [2000, 5600, "drying-loft", 1000, 400]],
+	"drying-loft": [0, 0, 5000, 4000, [1000, 400, "paint-hall", 2000, 5600], [3000, 3600, "press-hall", 2000, 4600]],
 	"loft": [0, 0, 3000, 3000, [1000, 400, "press-hall", 1500, 400]],
 }
 
@@ -87,7 +87,7 @@ func _check_layout_and_drawing() -> void:
 	layout.depiction = SlicePlainDepiction.new()
 	var shells := SliceShells.new()
 	var first := {}
-	for place: String in ["press-hall", "paint-hall", "store", "press-hall", "loft", "store"]:
+	for place: String in ["press-hall", "paint-hall", "drying-loft", "press-hall", "loft", "drying-loft"]:
 		var bound := layout.origins.duplicate()
 		layout.learn(_seen(place))
 		shells.observe(_seen(place), layout, stage)
@@ -97,23 +97,23 @@ func _check_layout_and_drawing() -> void:
 		if place == "paint-hall":
 			_check(bound.has(place) and bound[place] != first[place], "%s is moved once its own floor is known" % place, str(bound))
 	_check_apart(layout, "press-hall", "paint-hall", true)
-	_check_apart(layout, "paint-hall", "store", true)
-	_check_apart(layout, "press-hall", "store", false)
-	_check(layout.askew.has("press-hall>store") and float(layout.askew["press-hall>store"]["distance"]) > 1.0
-		and layout.askew.has("store>press-hall"), "the second doorway into the store is named with its distance", str(layout.askew))
+	_check_apart(layout, "paint-hall", "drying-loft", true)
+	_check_apart(layout, "press-hall", "drying-loft", false)
+	_check(layout.askew.has("press-hall>drying-loft") and float(layout.askew["press-hall>drying-loft"]["distance"]) > 1.0
+		and layout.askew.has("drying-loft>press-hall"), "the second doorway into the drying loft is named with its distance", str(layout.askew))
 	_check(layout.askew.has("loft>press-hall") and "do not face" in layout.askew["loft>press-hall"]["why"],
 		"two doorways that do not face each other are named", str(layout.askew.keys()))
 	_check(not layout.askew.has("press-hall>paint-hall"), "a doorway in line is not named", str(layout.askew))
 	await _settle()
 	var drawn := _drawn(shells, layout)
-	for pair: Array in [["press-hall", "paint-hall"], ["paint-hall", "store"]]:
+	for pair: Array in [["press-hall", "paint-hall"], ["paint-hall", "drying-loft"]]:
 		var some := {}
 		for place: String in pair:
 			some[place] = drawn[place]
 		_check_faces("%s and %s" % pair, some, _ground(stage))
 		_check_inside("%s and %s" % pair, some, layout, 0)
 	_check_ground(layout, "press-hall", "paint-hall", true)
-	_check_ground(layout, "paint-hall", "store", true)
+	_check_ground(layout, "paint-hall", "drying-loft", true)
 	stage.queue_free()
 	await _settle()
 	_through += 1
@@ -150,7 +150,7 @@ class Server extends MineWorldClient:
 		var to: Dictionary = payload["to"]
 		moves.append([place, to["place"]["entity"], Vector2(to["local"]["x"], to["local"]["y"])])
 		open.append("move-%d" % moves.size())
-		submitted_request.emit(open[-1], {"action_type": "move", "actor_location": to})
+		submitted_request.emit(open[-1], {"action_type": SliceLink.MOVE_ACTION, "actor_location": to})
 		return open[-1]
 
 	func crossings() -> int:
@@ -316,15 +316,15 @@ func _check_turned() -> void:
 func _check_out_of_line() -> void:
 	var w := _begin("press-hall", Vector2(6000, 2000))
 	var link: SliceLink = w["link"]
-	for place: String in ["paint-hall", "store"]:   # seen before, so that the store has its place
+	for place: String in ["paint-hall", "drying-loft"]:   # seen before, so that the drying loft has its place
 		link.layout.learn(_seen(place))
 	(w["server"] as Server).at = Vector2(2000, 4000)
 	link._put_body("press-hall", {"x": 2000, "y": 4000, "z": 0})
 	var stood := _walk(w, Vector3.FORWARD, 80)
-	var at := link.layout.to_metres("store", link.player.global_position)
-	_check(link.here == "store" and Rect2(0, 0, 5, 4).has_point(at), "through a doorway out of line the body is put on the other floor",
+	var at := link.layout.to_metres("drying-loft", link.player.global_position)
+	_check(link.here == "drying-loft" and Rect2(0, 0, 5, 4).has_point(at), "through a doorway out of line the body is put on the other floor",
 		"%s, %s of it" % [link.here, at])
-	_check(stood.all(func(p: Vector3) -> bool: return p.z >= -5.0 - SAME_M or Rect2(0, 0, 5, 4).has_point(link.layout.to_metres("store", p))),
+	_check(stood.all(func(p: Vector3) -> bool: return p.z >= -5.0 - SAME_M or Rect2(0, 0, 5, 4).has_point(link.layout.to_metres("drying-loft", p))),
 		"and stands on a floor at every step", str(stood[-1]))
 	(w["stage"] as Node).queue_free()
 	await _settle()
