@@ -3,7 +3,8 @@
 //! ```text
 //! another world   net-loft, which is no bundled world: other names and labels, one greeting and two tells in another
 //!                 language, every line answered. Exactly these sentences are said, the n-th line of a speaker
-//!                 within one part of the listener's day gets the n-th tell, and the third gets nothing
+//!                 within one part of the listener's day gets the n-th tell, and the third gets nothing, unless it
+//!                 comes after a silence that ends a talk in that world: 30 minutes, not the pack's 5
 //! a town          30 days of the social café with no decision list: every line is a default greeting or a default
 //!                 tell filled from the speaker's own day, so nobody quotes anybody
 //! too short       a world whose people remember no more lines than there are tells is refused by name: for
@@ -22,9 +23,11 @@ use mineworld_conversation::Spoke;
 
 const LOFT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/net-loft");
 const DAY: i64 = 86_400;
+/// `gap` of net-loft's `configure/conversation.yaml`.
+const GAP: i64 = 1_800;
 
-/// Every line of a save, `(begun, speaker, listener, words)`, in log order.
-fn lines_of(save: &Path) -> Vec<(i64, EntityId, EntityId, String)> {
+/// Every line of a save, `(begun, speaker, listener, words, over)`, in log order.
+fn lines_of(save: &Path) -> Vec<(i64, EntityId, EntityId, String, i64)> {
     social::facts_of(&Tables::read(save))
         .iter()
         .filter_map(|fact| {
@@ -34,6 +37,7 @@ fn lines_of(save: &Path) -> Vec<(i64, EntityId, EntityId, String)> {
                 line.speaker().entity_id(),
                 line.listener().entity_id(),
                 line.utterance().as_str().to_owned(),
+                line.until().seconds(),
             ))
         })
         .collect()
@@ -95,7 +99,7 @@ fn says_only_what_the_list_says(name: &str, world: &Path) {
         "--seed",
         "5",
         "--days",
-        "6",
+        "12",
         "--save",
         save.to_str().expect("path"),
     ]);
@@ -113,7 +117,10 @@ fn says_only_what_the_list_says(name: &str, world: &Path) {
     // The k-th line a speaker says within one part of the listener's day.
     let mut told: BTreeMap<(EntityId, i64), usize> = BTreeMap::new();
     let mut seen = [0_usize; 3];
-    for (index, (at, speaker, listener, words)) in lines.iter().enumerate() {
+    // Lines past the tells, and how many of them were followed at once by a line of the listener: after a silence of
+    // more than 30 minutes, of 5 to 30, and shorter.
+    let mut past = [(0_usize, 0_usize); 3];
+    for (index, (at, speaker, listener, words, over)) in lines.iter().enumerate() {
         let answer = words != "Hei der.";
         if answer {
             // What this person was last told, by the only other one there.
@@ -135,9 +142,31 @@ fn says_only_what_the_list_says(name: &str, world: &Path) {
         let (since, _) = in_force(day_of(*listener), *at);
         let count = told.entry((*listener, since)).or_default();
         *count += 1;
-        seen[2] += usize::from(*count > 2);
+        if *count > 2 {
+            seen[2] += 1;
+            let before = lines[..index].iter().rev().find(|line| line.1 == *speaker);
+            let silence = at - before.expect("a third line has one before it").4;
+            let back = lines[index + 1..]
+                .iter()
+                .find(|line| line.1 == *listener)
+                .filter(|line| line.0 == *over);
+            let kind = &mut past[usize::from(silence <= GAP) + usize::from(silence <= 300)];
+            kind.0 += 1;
+            kind.1 += usize::from(back.is_some());
+        }
     }
-    println!("{name}: {} lines, {seen:?}", lines.len());
+    println!("{name}: {} lines, {seen:?}, {past:?}", lines.len());
+    let [new_talk, between, same_talk] = past;
+    assert!(
+        new_talk.0 >= 5 && between.0 >= 5,
+        "located: silences on both sides of the gap: {past:?}"
+    );
+    assert_eq!(new_talk.1, new_talk.0, "whoever comes back is greeted back");
+    // Nothing is answered, but the listener may be about to speak first at that very moment.
+    assert!(
+        between.1 * 4 < between.0 && same_talk.1 * 4 <= same_talk.0,
+        "within a talk no greeting comes back: {past:?}"
+    );
     assert!(
         seen.iter().all(|count| *count >= 5),
         "located: both tells are said, and lines past them are met with silence: {seen:?}"

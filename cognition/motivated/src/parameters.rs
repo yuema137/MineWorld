@@ -177,6 +177,12 @@ fn edition_schema(_: &mut SchemaGenerator) -> Schema {
 }
 
 impl MotivatedParameters {
+    /// The same parameters in a world where a silence longer than `gap` ends a talk.
+    pub(crate) fn in_a_world(mut self, gap: mineworld_contracts::SimDuration) -> Self {
+        self.settings.conversation = self.settings.conversation.in_a_world(gap);
+        self
+    }
+
     /// The settings a consult is decided with.
     pub fn settings(&self) -> &Settings {
         &self.settings
