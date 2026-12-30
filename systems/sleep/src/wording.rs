@@ -142,6 +142,7 @@ pub(crate) fn samples() -> Vec<WordingSample> {
             ada,
             seconds(86_400 + 7 * 3_600),
             How::Chosen,
+            false,
         ))
     }));
     for reason in [
@@ -247,7 +248,9 @@ mod tests {
     fn a_person_overcome_by_sleep_set_no_alarm() {
         let WordingSample {
             fact: set, actor, ..
-        } = sample(|ada, _| told::<AlarmSet>(&AlarmSet::new(ada, seconds(86_400), How::Overcome)));
+        } = sample(|ada, _| {
+            told::<AlarmSet>(&AlarmSet::new(ada, seconds(86_400), How::Overcome, false))
+        });
         assert_eq!(fact(&set, actor), None);
         for sample in samples() {
             let wording = fact(&sample.fact, sample.actor).expect("worded");
