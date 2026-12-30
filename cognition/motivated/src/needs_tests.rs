@@ -895,7 +895,7 @@ fn food_keeps_the_agenda_out_as_long_as_it_could_be_drawn_instead_of_staying() {
     let observation = Errand {
         agenda: Some(STREET),
         sells: true,
-        ..Errand::hungry(12 * 3_600, 900)
+        ..Errand::hungry(23 * 3_600, 900)
     }
     .build();
     let scored = |stay: u32| {
@@ -915,7 +915,7 @@ fn food_keeps_the_agenda_out_as_long_as_it_could_be_drawn_instead_of_staying() {
         (food, floor, best(|choice| *choice == Choice::Agenda) > 0)
     };
     let (mut below_staying, mut under_the_band) = (0, 0);
-    for stay in (100..=1_000).step_by(10) {
+    for stay in 1..=1_000 {
         let (food, floor, agenda) = scored(stay);
         assert_eq!(
             agenda,
