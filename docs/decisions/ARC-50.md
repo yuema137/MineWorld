@@ -36,6 +36,10 @@ adopted and built).
    point of the stride answered before it. The **heuristic form**, for an observation whose
    `acted_through` names no request the client recorded: the point of the newest answered `move`, and
    every point still in flight.
+   *(Amended 2026-12-29, #1210: placing the body, on the first view or after it got up, records the
+   observation that placed it, by its `acted_through` or its absence, with the position it held. A later
+   observation that reflects nothing newer is compared with that position. Before, such an observation
+   met the heuristic form and was compared with the first stride after it, and the player was put back.)*
 2. **One number.** When the server's position differs from the reference by more than **150 mm** —
    above the server's 1 mm quantization and its controller's 10 mm gap, below a visible jump, and the
    same tolerance as 12e's geometry probe and 16c's `DOOR_MATCH` — and (heuristically) from every point

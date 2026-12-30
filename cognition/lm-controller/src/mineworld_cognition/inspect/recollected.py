@@ -489,7 +489,8 @@ def _fact(claim: Quoted, record: DecisionRecord) -> FactWords:
 
 
 def _states(fact: FactWords, line: str) -> bool:
-    """What the controller asks of a quoted line (`validate`, C1 and C2)."""
+    """What the controller asks of a quoted line (`validate`, C1 and C2), with a person's full name always required (#785):
+    this report's figures are compared across dates, so its rule stays the one they were made with."""
     words = value_words(line)
     return anchored(fact, words) and states(fact, words)
 

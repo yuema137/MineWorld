@@ -189,6 +189,22 @@ impl Town {
         Self::of(pack(name, recollection))
     }
 
+    /// A town whose one ballot is about `provision`, and whose people hold what is lasting for `days`.
+    pub fn begun_with_a_rule_for(name: &str, provision: &str, days: u16) -> Self {
+        let section = format!("parameters:\n  - {{ held_days: 2, lasting_held_days: {days} }}\n");
+        let scratch = pack(name, Some(&section));
+        std::fs::write(
+            scratch.path().join("configure/governance.yaml"),
+            format!(
+                "provisions:\n  {provision}:\n    title: Lamps out by eleven\n    quorum: 2\n    \
+                 pass_permille: 501\n    voting_minutes: 90\nballots:\n  - {{ provision: {provision}, \
+                 change: enact, day: 0, at: \"01:00\" }}\n"
+            ),
+        )
+        .expect("writable");
+        Self::of(scratch)
+    }
+
     pub fn begun_with_market_days(name: &str) -> Self {
         Self::of(with_market_days(pack(name, Some(""))))
     }

@@ -40,7 +40,7 @@ world:
   name: Market Town
   # The pack's package identity (docs/DECISIONS.md ARC-53), never world state.
   version: 0.1.0
-  license: MIT
+  license: LicenseRef-MITNC-1.0
 
 # The framework versions this world is authored for (ARC-53).
 mineworld: "^0.1"
