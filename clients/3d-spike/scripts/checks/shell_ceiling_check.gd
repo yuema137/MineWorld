@@ -297,6 +297,13 @@ func _check_window_lamp() -> void:
 		stage.add_child(lamp)
 		lamp.global_position = at
 		return lamp
+	# a hood too small for a roof, and a crown over it that is not level
+	for over: Array in [[Vector3(0.3, 0.05, 0.3), Vector3(1.0, 2.1, 8.0), 0.0], [Vector3(6.0, 0.1, 6.0), Vector3(1.0, 5.0, 8.0), 0.4]]:
+		var piece := MeshInstance3D.new()
+		piece.mesh = BoxMesh.new()
+		(piece.mesh as BoxMesh).size = over[0]
+		stage.add_child(piece)
+		piece.global_transform = Transform3D(Basis(Vector3.RIGHT, over[2]), over[1])
 	var lamps := [made.call(Vector3(1.0, 2.0, 0.0), false), made.call(Vector3(-1.5, 2.0, 0.0), false),
 		made.call(Vector3(1.0, 2.0, 8.0), false), made.call(Vector3(1.0, 2.0, 0.0), true)]
 	var rooms: Array[AABB] = [AABB(Vector3(3.0, 0.0, -2.0), Vector3(4.0, 3.0, 12.0)), AABB(Vector3(-2.0, 0.0, -1.0), Vector3(1.0, 3.0, 2.0))]

@@ -2,12 +2,15 @@
 ## models say so), so it shone through the wall into a plainly drawn room next to it (#1150, C-10). It reaches only as far as
 ## the nearest such room, and one that hangs in what became such a room is out, as the art around it is cut away.
 ##
-## Indoors is: something of the art is drawn more than SHADE_M straight over it. A street lantern has only its own hood there,
-## and keeps its light on the street; what of it passes a wall still does.
+## Indoors is: a level surface of the art lies over the lamp and AROUND_M to each side of it, wider than its own shade. A
+## street lantern has only its hood and at most a tree's crown over it, and keeps its light on the street; what of that passes
+## a wall still does.
 class_name SliceWindowLamps
 extends RefCounted
 
-const SHADE_M := 0.5
+const AROUND_M := 0.4
+## Two points of a level surface differ in height by less than this.
+const LEVEL_M := 0.02
 ## The lamp's own range, and whether it hangs indoors, kept on it.
 const OWN := "own_range"
 const INDOORS := "indoors"
@@ -43,19 +46,23 @@ static func of(art: Array) -> Array[OmniLight3D]:
 
 
 static func _roofed(at: Vector3, art: Array) -> bool:
-	var from := at + Vector3.UP * SHADE_M
+	var points := [at, at + Vector3.RIGHT * AROUND_M, at + Vector3.LEFT * AROUND_M, at + Vector3.BACK * AROUND_M, at + Vector3.FORWARD * AROUND_M]
+	var over: Array = points.map(func(_p: Vector3) -> Array: return [])
 	for top: Variant in art:
 		if not is_instance_valid(top):
 			continue
 		for mi: MeshInstance3D in (top as Node).find_children("*", "MeshInstance3D", true, false):
 			if mi.mesh == null:
 				continue
-			var box := mi.global_transform * mi.get_aabb()
-			if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z or from.y > box.end.y:
+			var box := (mi.global_transform * mi.get_aabb()).grow(AROUND_M)
+			if at.x < box.position.x or at.x > box.end.x or at.z < box.position.z or at.z > box.end.z or at.y > box.end.y:
 				continue
 			var to := mi.global_transform.affine_inverse()
 			var faces := mi.mesh.get_faces()
 			for i in range(0, faces.size(), 3):
-				if Geometry3D.ray_intersects_triangle(to * from, to.basis * Vector3.UP, faces[i], faces[i + 1], faces[i + 2]) != null:
-					return true
-	return false
+				for k in points.size():
+					var hit: Variant = Geometry3D.ray_intersects_triangle(to * points[k], to.basis * Vector3.UP, faces[i], faces[i + 1], faces[i + 2])
+					if hit != null:
+						over[k].append((mi.global_transform * (hit as Vector3)).y)
+	return over[0].any(func(y: float) -> bool:
+		return over.all(func(ys: Array) -> bool: return ys.any(func(other: float) -> bool: return absf(other - y) < LEVEL_M)))
