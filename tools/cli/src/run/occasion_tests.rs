@@ -199,7 +199,7 @@ pub(super) fn run_to(
 ) -> Result<Vec<String>, String> {
     let seats: Vec<_> = pack.seats().iter().cloned().collect();
     let mut schedules: Vec<Option<SeatSchedule>> = seats.iter().map(|_| None).collect();
-    let mut begun = Begun::new(pack, Some(save))?;
+    let mut begun = Begun::new(pack, Some(save), None)?;
     let observers = resolve_seats(&begun, &seats)?;
     let mut tally = Tally::new(&begun.began);
     let pace = SimDuration::from_seconds(pace);

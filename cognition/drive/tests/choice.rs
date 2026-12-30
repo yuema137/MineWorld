@@ -871,3 +871,22 @@ fn the_defaults_and_their_canonical_form_are_one_block() {
         "{written}"
     );
 }
+
+#[test]
+fn what_i_am_told_of_my_own_state_changes_no_decision() {
+    let line =
+        |text: &str| serde_json::json!({ "words": { "text": text, "refs": [], "rule": null } });
+    let lines = serde_json::json!([line("With me: nothing."), line("I am eating.")]);
+    for scene in [
+        Scene::at(HOME).urge("food", 3).item_offer("eat", SOUP),
+        Scene::at(HOME).urge("sleep", 3).offer("sleep-until", None),
+        Scene::at(support::STREET)
+            .urge("food", 2)
+            .door(CAFE, &["cafe"])
+            .shop(CAFE, true, &[]),
+    ] {
+        let chosen = scene.chosen();
+        assert!(chosen.is_some());
+        assert_eq!(scene.record("own-state", 1, lines.clone()).chosen(), chosen);
+    }
+}

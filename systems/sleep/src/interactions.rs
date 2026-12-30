@@ -168,6 +168,13 @@ pub(crate) fn terms(read: &WorldRead<'_>, person: EntityId, place: PlaceId) -> S
     interactions::parameters::<SleepSystem>(read, place, &sleeper(person))
 }
 
+/// Whether being spoken to wakes a sleeper at `place`, for nobody in particular: the rule as anybody there can know it.
+/// What an entry says of one person or of a class of people is not in it, since that cannot be seen; whether a talk
+/// wakes somebody is read for that sleeper ([`terms`]).
+pub(crate) fn talk_wakes_here(read: &WorldRead<'_>, place: PlaceId) -> bool {
+    interactions::parameters::<SleepSystem>(read, place, &Roles::new()).woken_by_talk
+}
+
 /// The audience `fact` about `person` is stated with at `place`: the place unless the world's list
 /// narrows it.
 pub(crate) fn audience(

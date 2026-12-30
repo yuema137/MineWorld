@@ -8,12 +8,12 @@ use mineworld_kernel::{
     Emission, KernelError, Process, System, SystemDeclaration, SystemIdentity, SystemVersion,
     WorldRead, WorldView,
 };
-use mineworld_presence::{Offer, PerceptionProvider};
+use mineworld_presence::{Offer, OwnLine, PerceptionProvider};
 use mineworld_sdk::SystemPack;
 
 use crate::action::{Drink, Eat};
 use crate::codec::read_meal;
-use crate::meal::{MealEnded, finish, partake};
+use crate::meal::{MealEnded, finish, partake, tasting};
 use crate::offer::{category, living_person, meals};
 
 /// Eating and drinking what one carries.
@@ -170,5 +170,10 @@ impl PerceptionProvider for ConsumptionSystem {
         target: Option<EntityId>,
     ) -> Vec<Offer> {
         meals(world, observer, target)
+    }
+
+    /// What a person is eating or drinking, while the meal lasts (`src/meal.rs`).
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
+        tasting(world, person).into_iter().collect()
     }
 }

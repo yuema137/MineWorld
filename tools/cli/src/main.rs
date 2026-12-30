@@ -261,6 +261,10 @@ enum Subcommand {
         /// age, so re-running a killed command finishes the same world.
         #[arg(long, value_name = "DIR")]
         save: Option<PathBuf>,
+        /// The usual meal times people begin with, a JSON file by person key (ARC-401). They are given once, when
+        /// the save is created, and kept in it. Every seat's Person must be named; an empty list is no habit.
+        #[arg(long, value_name = "FILE", requires = "save")]
+        usual_meals: Option<PathBuf>,
         /// World seconds between a seat's lattice consults (default 900); a seat addressed by a line is
         /// also consulted when the line ends, at least one world second after it (ARC-392, ARC-393). A
         /// multiple of `--step`, and at most what each seat's model allows (rule: 1000). A run takes at most
@@ -701,6 +705,7 @@ async fn main() -> ExitCode {
             seed,
             days,
             save,
+            usual_meals,
             pace,
             step,
             lattice,
@@ -719,6 +724,7 @@ async fn main() -> ExitCode {
                 seed,
                 days,
                 save,
+                usual_meals,
                 roots,
                 pace: pace.map_or(run::PACE, seconds),
                 step: step.map_or(run::LOCKSTEP_STEP, seconds),

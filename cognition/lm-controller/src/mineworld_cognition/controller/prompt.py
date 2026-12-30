@@ -392,7 +392,7 @@ def told(
     what they can do here, after whom they can talk to. `unmet`: what of their last decision did not happen. `reasons`:
     why they did what they did, as they said it then."""
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
-    talk = ", ".join(situation.talk_to) or "nobody"
+    talk = ", ".join(map(situation.listed, situation.talk_to)) or "nobody"
     offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
     heard = _heard(trigger, situation)
     if reasons is not None:
@@ -434,7 +434,8 @@ def _floor(situation: Situation) -> list[str]:
         for line in situation.speaking
     ]
     if situation.talk_after:
-        lines.append("When that line ends I can talk to: " + ", ".join(situation.talk_after))
+        after = ", ".join(map(situation.listed, situation.talk_after))
+        lines.append(f"When that line ends I can talk to: {after}")
     return lines
 
 
@@ -528,11 +529,12 @@ def _present(person: Person) -> str:
     named = (
         f"{person.label} ({_quoted(person.description)})" if person.description else person.label
     )
-    return f"{named} (asleep)" if person.asleep else named
+    return person.marked(named)
 
 
 def _needs(situation: Situation) -> list[str]:
-    """The `How I feel` and sleep lines (S35 N-e). The packs' own words, untranslated; the times as `HH:MM`.
+    """The `How I feel` lines, what the packs say of my own state, and the sleep lines (S35 N-e, ARC-421). The packs' own
+    words, untranslated; the times as `HH:MM`.
     Nothing when neither is disclosed, so a world without the packs renders as it always did."""
     lines: list[str] = []
     if situation.feelings:
@@ -547,9 +549,7 @@ def _needs(situation: Situation) -> list[str]:
         # Omitted whole rather than cut: a truncated number would be a misleading one (ARC-370).
         if len(text.encode("utf-8")) <= NEED_LINE_BYTES:
             lines.append(text)
-    started = _started(situation)
-    if started is not None:
-        lines.append(started)
+    lines.extend(situation.own_state)
     if situation.asleep_since is not None:
         since = clock(situation.asleep_since)
         if situation.alarm is None:
@@ -559,19 +559,6 @@ def _needs(situation: Situation) -> list[str]:
             text = f"I am asleep since {since}; my alarm is at {alarm}."
             lines.append(cut(text, NEED_LINE_BYTES))
     return lines
-
-
-def _started(situation: Situation) -> str | None:
-    """The one bounded line naming the foods I have started (ARC-375): whole entries while they fit in
-    NEED_LINE_BYTES, never a cut number; `None` when none is started or not even one fits."""
-    line = None
-    for food in situation.opened:
-        entry = f"{food.name} ({food.left} of {food.of} portions left)"
-        text = f"Food I have started: {entry}" if line is None else f"{line}; {entry}"
-        if len(text.encode("utf-8")) > NEED_LINE_BYTES:
-            break
-        line = text
-    return line
 
 
 def _my_day(situation: Situation) -> list[str]:

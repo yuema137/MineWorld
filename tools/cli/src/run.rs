@@ -37,6 +37,7 @@ use mineworld_contracts::{
 };
 use mineworld_decision::{Lattice, SeatModel, Seed};
 use mineworld_kernel::{Dispatched, KernelError, World};
+use mineworld_needs::GivenMeals;
 use mineworld_persistence::{
     Creation, Durability, JournalEntry, PersistError, PersistenceBackend, PersistentWorld,
     SqliteBackend, WorldInput, WorldRevision, format,
@@ -59,6 +60,7 @@ mod host;
 mod occasion_tests;
 mod occasions;
 mod schedule;
+mod usual_meals;
 use occasions::Occasions;
 use schedule::{Beginning, ConsultSchedule, Going};
 
@@ -87,6 +89,9 @@ pub struct RunRequest {
     pub seed: u64,
     pub days: u64,
     pub save: Option<PathBuf>,
+    /// `--usual-meals`: the usual meal times people begin with, stated when the save is
+    /// created (`ARC-401`).
+    pub usual_meals: Option<PathBuf>,
     /// Where the world's requirements are resolved (`ARC-54`). Never saved: a resume resolves again.
     pub roots: PackRoots,
     /// World seconds between a paced seat's consults (`--pace`, default [`PACE`]). A measurement knob for the
@@ -134,7 +139,12 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     )?;
     let round = rounds(&pack, seats.len(), &external, pace, step)?;
 
-    let mut begun = Begun::new(&pack, request.save.as_deref())?;
+    let usual = request
+        .usual_meals
+        .as_deref()
+        .map(|file| usual_meals::read(file, &seats))
+        .transpose()?;
+    let mut begun = Begun::new(&pack, request.save.as_deref(), usual.as_ref())?;
     let genesis = begun.genesis;
     // Each seat's model, in roster order — the order `seats` is in.
     let models = decisions::seat_models(&resolved, begun.driven.world());
@@ -460,7 +470,11 @@ impl Begun {
 }
 
 impl Begun {
-    fn new(pack: &WorldPack, save: Option<&Path>) -> Result<Self, String> {
+    fn new(
+        pack: &WorldPack,
+        save: Option<&Path>,
+        usual: Option<&GivenMeals>,
+    ) -> Result<Self, String> {
         // A world this run creates begins where its pack says (`ARC-371`); a resumed save keeps its own.
         let at = pack.begins();
         let Some(save) = save else {
@@ -483,7 +497,11 @@ impl Begun {
         let file = SqliteBackend::file(save).display().to_string();
         if !SqliteBackend::exists(save) {
             // The save is made only once the world has assembled and begun in memory (`ARC-370`).
-            let assembled = pack.assemble().map_err(described)?;
+            let mut assembled = pack.assemble().map_err(described)?;
+            if let Some(usual) = usual {
+                let given = usual_meals::facts(usual, &assembled.world)?;
+                assembled.facts.extend(given);
+            }
             let (world, began) = PersistentWorld::create_with_backend(
                 assembled.world,
                 Creation {
@@ -516,11 +534,14 @@ impl Begun {
         let genesis = genesis_instant(&backend)?;
         let head = backend.head().map_err(stopped)?;
         let head_actor = head_input(&backend, head)?;
-        pack.check_configuration(&saved_genesis(&backend).map_err(stopped)?)
-            .map_err(described)?;
+        let begun_with = saved_genesis(&backend).map_err(stopped)?;
+        pack.check_configuration(&begun_with).map_err(described)?;
         let composed = pack.compose().map_err(described)?;
         let (world, resumed) =
             PersistentWorld::resume(Box::new(backend), composed.world).map_err(stopped)?;
+        if let Some(usual) = usual {
+            usual_meals::same_as_begun(usual, world.world(), &begun_with)?;
+        }
         let now = world.world().now().seconds();
         let next_action = world
             .highest_action_id()

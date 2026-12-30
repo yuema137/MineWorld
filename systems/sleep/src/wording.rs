@@ -9,6 +9,7 @@
 //! invited-to-stay   I invited {0} to stay the night here, until {1}.
 //!                   {0} invited me to stay the night at {1}, until {2}.
 //! invite-to-stay    invite {0} to stay the night here
+//! own-state     Talking to somebody asleep wakes them.
 //! ```
 //!
 //! `woke` with the reason `alarm` also ends the sleep of a person who was overcome and set none, and it does not say
@@ -25,6 +26,11 @@ use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 
 const fn named(id: EntityId, role: EntityRole) -> WordingRef {
     WordingRef::Entity { id, role }
+}
+
+/// What somebody awake is told where talk wakes a sleeper.
+pub(crate) fn talk_wakes() -> Option<Wording> {
+    words("Talking to somebody asleep wakes them.", Vec::new())
 }
 
 /// This pack's wording of `fact` for `observer`.
