@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use headless::{Tables, fresh, mineworld, stderr, stdout};
+use mineworld_contracts::EventEnvelope;
 use mineworld_persistence::format;
 use mineworld_test_support::Scratch;
 use serde_json::Value;
@@ -64,7 +65,7 @@ fn sleeps(save: &Path) -> BTreeMap<String, Vec<Slept>> {
         .expect("it loads");
     let mut all: BTreeMap<String, Vec<Slept>> = BTreeMap::new();
     for (_, bytes) in &Tables::read(save).facts {
-        let fact = format::decode(bytes, "fact").expect("a fact");
+        let fact: EventEnvelope = format::decode(bytes, "fact").expect("a fact");
         if fact.event_type().as_str() != "alarm-set" {
             continue;
         }
