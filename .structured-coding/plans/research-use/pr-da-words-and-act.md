@@ -34,6 +34,18 @@ only words wait for a line to end (D4); lost replies are stated and counted, and
   In five Market Town sessions **162 of 6,013** accepted model decisions said something and also carried the number of a listed offer (buy 67, give 56, drink 17, eat 14, pick up 5, put down 2, vote 1).
   **That is not 162 lost acts.** Buying, eating, drinking and picking up are mostly meant: 98 of 103 name the item in the spoken words. `give` is noisier: 17 of 56 name another person than the one spoken to, and 27 name an item the words do not mention.
   **At most about 127 look meant; 121 under the stricter test** of [`evidence/words-and-act/dropped_halves.py`](evidence/words-and-act/dropped_halves.py) (item said, and right person). The test reads words, not intentions.
+
+  > **Correction, 2026-12-29** (an independent check of the counting; the text above stays as it was approved). The three figures about gifts and the total are wrong. The five sessions ran with `shuffle_people`: the model reads the offers that name a person in a drawn order, but the
+  > decision log keeps the list as it stood before the draw (issue #1089). The script looked the number of an answer up in the log's list, so for a gift it found another gift. Read from the recorded page of the same attempt:
+  >
+  > | | As written above | Correct |
+  > | --- | --- | --- |
+  > | `give` that names another person than the one spoken to | 17 of 56 | **0 of 56** |
+  > | `give` that names an item the words do not mention | 27 of 56 | **7 of 56** (12.5 %) |
+  > | answers that look meant, the stricter test | 121 of 162 | **150 of 162** |
+  > | "at most about 127" | no script | withdrawn. It is the sum 98 + 29 gifts whose item was said; the same sum is now 98 + 49 = 147 |
+  >
+  > So `give` is **not** noisy in persons at all. Buying, eating, drinking and picking up keep their figures (98 of 103): those offers name no person and are never moved. `dropped_halves.py` now reads the page. **No act was carried out wrongly:** the program checks an answer against the list the model read. Only the count was wrong.
 - **F-DA-3. Saying is not doing.** 171 lines announced getting or eating food; 22 were followed by eating within the hour.
 - **F-DA-4. The reason is not kept.** On arrival the prompt says "I have arrived at …" and nothing about why. Of 88 arrivals of a
   famished person where food was for sale, 1 led to food and 74 to nothing or talk. Of 31 foods bought while famished, 1 was eaten within
@@ -115,6 +127,12 @@ But every "words and go" can become a last word without a farewell. Every run, a
 | B. A compound request in the contracts, accepted or refused as a whole | Changes a public contract, every System and every client, and makes a purchase fail because the listener was busy |
 | C. Consult the person again right after they spoke | No schema change, but one more thought after every line (about 1.7 calls each) |
 | D. Keep `say` and honour an `offer` beside it | Smallest change, but it would also carry out the noisy `give` answers of F-DA-2 |
+
+**Correction, 2026-12-29, on option D.** The reason given in the table falls: the `give` answers of F-DA-2 are not noisy (0 of 56 to another person, 7 of 56 with an unnamed item). **The choice stands on what is left:**
+
+- D covers only acts that are a numbered offer beside `say`. A farewell and a walk, or words and a walk, stay two decisions, because `go` names a place and `end` is an act of its own. "Goodbye, I'm off home" is one of the cases this design is for.
+- D saves only the schema. Which half goes first, what a refused half does and what is asked again have to be settled in the same way for D.
+- What speaks for D is that people already answered in this form, and 150 of 162 such answers look meant. That shows that they use it, not that it is enough.
 
 **Recommended:** two parts, two requests.
 
@@ -216,6 +234,8 @@ further, never a finding about people. A result between the bounds is INCONCLUSI
 | 3 | own reason | arrivals of a hungry person where food is for sale that end in nothing or talk are at least 10 points below arm 0 (74 of 77; corrected below, 74 of 88 in §1) in at least 4 of 5 seeds | — |
 | 4 | `received` | food bought while famished and eaten within 6 h is at least 10 points above arm 0 (2 of 31; corrected below, was 9 of 31) in at least 4 of 5 seeds | — |
 
+**Correction, 2026-12-29, before any measure by arm was read: where the 48 % comes from.** The share of mistaken gifts behind that bar is 7 of 56, **12.5 %**, not 27 of 56 (see F-DA-2). **The bar itself is unchanged** until the operator has decided. It is loose: a share between 12.5 % and 48 % would be worse than before and still not count as harm, so the report gives both figures.
+
 **Correction of two baselines, 2026-12-24, before any paid run. Arms, thresholds and harms are unchanged.** Only decisions made by the language model count in this experiment, not those of the rule that stands in for it. Two figures did not follow that:
 
 - **Arm 4: 2 of 31, not 9 of 31.** The purchases are the model's, but whoever ate was counted. The words above leave open who eats and what happens to a food in portions. Fixed here: a purchase counts when the model decided to eat **any portion** of it within 6 h. Every food eaten belongs to one purchase of its kind, the oldest first; a food begun before the purchase belongs to none. Within 6 h the model ate of 2, only the rule of 5, and 24 were not eaten. By seed: 1, 0, 1, 0, 0 of 8, 5, 9, 6, 3. **Limit:** a whole older food of the same kind, already in hand, is credited to the new purchase.
@@ -261,6 +281,8 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | G-DA-3 | One act at a time: "buy two things and leave" still takes three decisions |
 | G-DA-4 | A noisy `act` half is now carried out. If somebody names a gift by mistake, the gift is given. The experiment counts it |
 
+**Correction, 2026-12-29, on G-DA-4.** The gap is real but smaller than F-DA-2 made it look: 12 of the 162 second halves do not look meant, 7 of them gifts, and none of the gifts was for another person than the one spoken to.
+
 ## 8. Questions for the operator (all ruled as recommended, 2026-12-23)
 
 | Q | In plain words | Recommendation | Cost |
@@ -278,6 +300,7 @@ in flight and is not named above; or a `why` would have to leave the Controller.
 | Operator rulings (§8) | [x] Q-DA-1 to Q-DA-4 as recommended, 2026-12-23 |
 | Freeze | [x] 2026-12-23 |
 | Baselines of arms 3 and 4 | [x] corrected 2026-12-24 (§6), before any paid run; no threshold changed |
+| **Figures on gifts (F-DA-2)** | [x] corrected 2026-12-29 at F-DA-2, option D, the 48 % bar and G-DA-4. No arm, measure or bar changed. Open: the operator's answer on the bar |
 | **Bounded addition: the answer's length is its own setting** (coordinator, 2026-12-23) | `[controller] answer_tokens`, default 256, so a seat with nothing switched on sends the same bytes as before. In the five Market Town sessions of v2.3, **1,233 of 10,909 decision calls (11 %) were cut at 256 tokens, every one inside its citations** ([`evidence/words-and-act/answer_length.py`](evidence/words-and-act/answer_length.py)). The two-part form is estimated to need up to about 384, and more with `why`; 512 leaves room. If the length came with `words_with_act`, arm 2 would change two things |
 | **As built beside the frozen record** (bounded, 2026-12-24) | A row of `parts` also holds `events`, the facts its request caused, which tell the words' facts from the act's; and `cause`, what ended the half: without it, words that were never said beside an accepted act could not be counted. `refusals` holds what the world said to each refused request, because one answer can be refused twice and an attempt keeps one failure; a replay reads it. All are left out when empty |
 | **What the next prompt says of a half that did not come about** (2026-12-24, red team R1) | The one line of D-DA-1 is built as `What I chose to do ("Buy Bread for $4") did not happen: <the world's reason>.` and `What I wanted to say to Bob was not said: <reason>.` In front stands the decision's own time, `Day 2 21:40:`, as on a remembered line, since the next prompt may be a night later. The act is quoted as the person read it in their list: an offer's wording is the pack's own text, and turning it into "my buying of" would need a grammar for each language. It is said once, stays until a model has answered a prompt that held it, and is logged with the decision's input. A lockstep seat keeps it in its state file; a hosted seat in memory only, so if the cognition process restarts first, the person is not told |

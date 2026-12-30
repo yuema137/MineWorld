@@ -5,7 +5,8 @@
 ##
 ##   kerb, wall, gate   a block `height_m` tall and `width_m` thick, standing on the ground
 ##   quay, revetment    a wall from `drop_m` below the ground to `height_m` above it (the fall to the water)
-##   rail               posts every `posts_m`, `width_m` square, and a top and a middle rail, `height_m` tall
+##   rail               posts every `posts_m`, `width_m` square, and a top and a middle rail, `height_m` tall,
+##                      falling with the ground from one end of the line to the other
 ##
 ## Each edge collides on `Build.LAYER_ART` (ARC-52) as drawn (a rail as one box over its posts), so where an edge
 ## stands on a place's boundary the geometry probe finds it at the server's wall (12e); the server's
@@ -92,8 +93,12 @@ static func _draw(g: Node3D, e: Dictionary, p: Vector3, q: Vector3, mat: Materia
 			for k in posts + 1:
 				var at := p.lerp(q, float(k) / float(posts))
 				Build.box(g, at + Vector3(0.0, h * 0.5, 0.0), Vector3(w, h, w), mat)
+			var pitch := atan2(p.y - q.y, length)
+			var middle := (p + q) * 0.5
 			for rail_y in [h - w * 0.5, h * 0.5]:
-				Build.box(g, mid + Vector3(0.0, rail_y, 0.0), Vector3(w * 0.8, w * 0.8, length), mat, yaw)
-			Build.box_blocker(g, mid + Vector3(0.0, h * 0.5, 0.0), Vector3(w, h, length), yaw)
+				var bar := Build.box(g, middle + Vector3(0.0, rail_y, 0.0),
+					Vector3(w * 0.8, w * 0.8, p.distance_to(q)), mat, yaw)
+				bar.transform.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+			Build.box_blocker(g, middle + Vector3(0.0, h * 0.5, 0.0), Vector3(w, h, p.distance_to(q)), yaw, pitch)
 		_:
 			Build.box(g, mid + Vector3(0.0, h * 0.5, 0.0), Vector3(w, h, length), mat, yaw, true)

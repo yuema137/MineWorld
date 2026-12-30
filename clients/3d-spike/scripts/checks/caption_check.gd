@@ -83,6 +83,7 @@ func _lifetime(seconds: float, text: String) -> float:
 func _check_talk_line() -> void:
 	var link := FakeLink.new()
 	link.client = MineWorldClient.new()
+	link.client.state = MineWorldClient.State.SEATED
 	var line := SliceTalkLine.new(link, null)
 	root.add_child(link)
 	root.add_child(line)   # entering the tree runs its _ready: the signals it listens to are connected

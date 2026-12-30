@@ -317,6 +317,8 @@ func _hud() -> void:
 	add_child(toasts)
 	talk_line = MineWorldLineInput.new()
 	add_child(talk_line)
+	talk_line.opened.connect(func() -> void: walker.typing = true)
+	talk_line.closed.connect(func() -> void: walker.typing = false)
 	menu = Menu.new()
 	menu.intents = intents
 	menu.walker = walker
@@ -329,7 +331,7 @@ func _hud() -> void:
 	held_talk.readers = readers
 	add_child(held_talk)
 	menu.lines = held_talk
-	trade = MineWorldTrade.new(Intents.TRADE_INPUTS, func(id: String) -> String: return readers.thing(id),
+	trade = MineWorldTrade.new(Intents.TRADE_INPUTS.merged(Intents.BOARD_INPUTS), func(id: String) -> String: return readers.thing(id),
 		func(reason: Variant) -> String: return Words.reason(reason))
 	trade_panel = TradePanel.new()
 	trade_panel.intents = intents
@@ -343,8 +345,10 @@ func _hud() -> void:
 	menu.closed.connect(trade_panel.close)
 	board_panel = BoardPanel.new()
 	board_panel.trade = trade
+	board_panel.form = MineWorldNoticeForm.new(talk_line, intents.compose)
 	add_child(board_panel)
 	status.board = board_panel
+	status.readers = readers
 	menu.aim_chosen.connect(_on_aim_chosen)
 	settings_menu = MineWorldSettingsMenu.new()
 	add_child(settings_menu)
@@ -759,6 +763,7 @@ func close_game() -> void:
 ## own "walk to" entry when the world offers walking (D-b-3) — a choice, not a retry.
 func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 	walker.resolved(token, result, action_id)
+	board_panel.form.answered(token, result)
 	var asked: Dictionary = intents.take(token)
 	if asked.is_empty():
 		if result.has("rejected") or result.has("unavailable"):
@@ -784,7 +789,8 @@ func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 
 
 func _on_refused(code: String, token: String, _detail: String) -> void:
-	walker.refused(token)
+	if walker.refused(token, code, link.client.retry_after_ms):
+		return   # held back by the request budget and asked again: nothing the player wanted was refused (#1158)
 	if token == "" and not link.is_seated():
 		return   # a refused join: the join screen shows its code (PR 13e)
 	var asked: Dictionary = intents.take(token)

@@ -5,8 +5,9 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/seat_clips_check.gd
 ##
-## Bodies: the reference body, the town's body and the first cast look of the default pack (`SKIP` without its files). Then
-## the reference body's machine is broken in each way the rule names, and the rule must say so every time.
+## Bodies: the reference body, the town's body and the first cast look of the default pack whose files are here (`SKIP`
+## without any). Then the reference body's machine is broken in each way the rule names, and the rule must say so every
+## time.
 
 var _fails := 0
 
@@ -18,11 +19,14 @@ func _init() -> void:
 func _run() -> void:
 	var bodies := {"reference": {"kind": "reference"}, "town": {"kind": "town"}}
 	var cast := SliceCast.load_pack(SlicePack.select().dir)
-	var look: String = cast.looks.keys().min() if cast != null and not cast.looks.is_empty() else ""
-	var spec := cast.body_for(cast.character_for(look, "7")) if look != "" else {}
-	if String(spec.get("kind", "")) == "cast":
-		bodies["cast %s" % look] = spec
-	else:
+	var looks: Array = cast.looks.keys() if cast != null else []
+	looks.sort()
+	for look: String in looks:
+		var spec := cast.body_for(cast.character_for(look, "7"))
+		if String(spec.get("kind", "")) == "cast":
+			bodies["cast %s" % look] = spec
+			break
+	if bodies.size() == 2:
 		print("SKIP cast: no buildable cast body in this checkout")
 	for label: String in bodies:
 		var found := SliceActivities.loose_seat_clips(_machine(bodies[label]))
