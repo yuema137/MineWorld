@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 
 use mineworld_contracts::{
-    Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityKey, EntityType,
+    Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityType,
     EventEnvelope, LocalPosition, Location, Millimetres, PlaceId, WorldTime,
 };
 use mineworld_movement::{Barred, Destination, Move, WalkEnded, WalkTo, WayCleared};
