@@ -778,3 +778,44 @@ async fn a_line_waits_until_talk_is_offered_again() {
         reoffered.saturating_duration_since(*arrived)
     );
 }
+
+/// #1211: a seat out of reach is clicked, so a walk there is asked for and a sit is to follow. When the settings drop
+/// that walk, or another one replaces it before it is sent, the sit is forgotten too: the player goes to somebody through
+/// a message's "walk to" button and does not sit down at the end. A walk to the seat left alone does end in the sit.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_interact_stub -- --ignored"]
+async fn a_walk_to_somebody_does_not_end_in_the_sit_of_an_earlier_walk() {
+    let too_far = || Err(json!("too_far_away"));
+    let gift = json!({ "item": { "entity": "30", "entity_type": "item" }, "count": 1 });
+    let world = StubWorld {
+        people: two_people(),
+        place: vec![record(
+            "1",
+            "sit-points",
+            json!([{ "key": "stool", "at": { "x": 6000, "y": 3000, "z": 0 }, "facing": 0 }]),
+        )],
+        offers: vec![
+            offer("walk-to", None, None, Ok(())),
+            offer("sit", None, Some(json!({ "point": "stool" })), too_far()),
+            offer("give", Some(P), Some(gift), too_far()),
+        ],
+        too_far_for: Some("give"),
+        ..StubWorld::default()
+    };
+    let (address, log) = offering(world).await;
+    let (status, lines) = Drive::start(address, "carol", &["--drive=other-walk"])
+        .finish()
+        .await;
+    assert!(status.success() && passed(&lines), "the drive passes");
+    let log = log.lock().expect("log");
+    let asked: Vec<&str> = log
+        .submitted
+        .iter()
+        .map(|(_, request)| request["action_type"].as_str().expect("an action type"))
+        .collect();
+    assert_eq!(
+        asked,
+        ["give", "walk-to", "give", "walk-to", "walk-to", "sit"],
+        "the settings and another walk each forget the sit; a walk to the seat alone ends in it"
+    );
+}

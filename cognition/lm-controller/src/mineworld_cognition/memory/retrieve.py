@@ -10,7 +10,9 @@ reached; a line that does not fit is not emitted, even in part:
 - **L3** stable facts: the counterparts met most often (ties: the earliest first meeting, then the
   entity id string). When the world discloses standing ties in words (`RecallQuery.ties`, `ARC-400`), the
   people the query names come first, then the other ties in their record's order, then the rest as above;
-  a tie's line holds the owner's words, and is shown before any fact names the person;
+  a tie's line holds the owner's words, and is shown before any fact involves the person. Whoever I know no name
+  of has no line, a tie included, until I learn one: a stranger's would tell nobody apart, and a shop that sells
+  to me is a counterpart too and nobody I know (#995);
 - **L2** chapters, newest first;
 - **L1** episodes: first those with a counterpart the query names, newest first; then, for the trigger's
   words, those holding a notable record FTS5 (or `LIKE`) matches, ranked by the number of distinct terms
@@ -460,6 +462,8 @@ def _stable(
         order = list(dict.fromkeys([*present, *words, *order]))
     for person in order:
         fact = met.get(person)
+        if names.name(person) is None:
+            continue
         if person in words:
             text = tie_text(person, words[person], fact, names)
         elif fact is not None:

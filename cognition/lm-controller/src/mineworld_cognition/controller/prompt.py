@@ -607,7 +607,7 @@ def _home_and_part(situation: Situation) -> list[str]:
 def _heard(trigger: Trigger, situation: Situation) -> str:
     """Names the speaker by the label the situation lists them under, so a model with several people in reach knows
     whom it is answering (S10 P7 D-P7-6). A speaker who is not here goes by the name I know, and I am told that they
-    are not; one whose name I do not know is "Someone". Never an entity id (I-10)."""
+    are not; one whose name I do not know is "Someone", and I am told the same. Never an entity id (I-10)."""
     if trigger.kind == "arrived":
         return "Someone I know came into this place."
     if trigger.kind == "upcoming":
@@ -619,8 +619,8 @@ def _heard(trigger: Trigger, situation: Situation) -> str:
     present = None if trigger.speaker is None else labels.get(trigger.speaker)
     speaker = present or gone or "Someone"
     heard = f"{speaker} said to me: {HEARD_OPEN}{_quoted(trigger.words)}{HEARD_CLOSE}"
-    if gone is not None:
-        heard = f"{heard}\n{not_here(gone)}."
+    if present is None and trigger.speaker is not None:
+        heard = f"{heard}\n{not_here(gone or 'Whoever said it')}."
     talking = trigger.talking
     if talking is None:
         return heard
