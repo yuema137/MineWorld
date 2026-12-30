@@ -532,7 +532,8 @@ def _present(person: Person) -> str:
 
 
 def _needs(situation: Situation) -> list[str]:
-    """The `How I feel` and sleep lines (S35 N-e). The packs' own words, untranslated; the times as `HH:MM`.
+    """The `How I feel` lines, what the packs say of my own state, and the sleep lines (S35 N-e, ARC-419). The packs' own
+    words, untranslated; the times as `HH:MM`.
     Nothing when neither is disclosed, so a world without the packs renders as it always did."""
     lines: list[str] = []
     if situation.feelings:
@@ -547,9 +548,7 @@ def _needs(situation: Situation) -> list[str]:
         # Omitted whole rather than cut: a truncated number would be a misleading one (ARC-370).
         if len(text.encode("utf-8")) <= NEED_LINE_BYTES:
             lines.append(text)
-    started = _started(situation)
-    if started is not None:
-        lines.append(started)
+    lines.extend(situation.own_state)
     if situation.asleep_since is not None:
         since = clock(situation.asleep_since)
         if situation.alarm is None:
@@ -559,19 +558,6 @@ def _needs(situation: Situation) -> list[str]:
             text = f"I am asleep since {since}; my alarm is at {alarm}."
             lines.append(cut(text, NEED_LINE_BYTES))
     return lines
-
-
-def _started(situation: Situation) -> str | None:
-    """The one bounded line naming the foods I have started (ARC-375): whole entries while they fit in
-    NEED_LINE_BYTES, never a cut number; `None` when none is started or not even one fits."""
-    line = None
-    for food in situation.opened:
-        entry = f"{food.name} ({food.left} of {food.of} portions left)"
-        text = f"Food I have started: {entry}" if line is None else f"{line}; {entry}"
-        if len(text.encode("utf-8")) > NEED_LINE_BYTES:
-            break
-        line = text
-    return line
 
 
 def _my_day(situation: Situation) -> list[str]:

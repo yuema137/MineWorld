@@ -1345,6 +1345,11 @@ also carries, among the observer's own components, what they can do there, in th
 It is knowledge, not an Affordance: nothing can be submitted from it, and the act is judged when it is attempted. It is told
 to the observer alone, and says nothing of who else lives or works there.
 
+**What a person knows about their own state** (`ARC-419`). The Observation also carries, among the observer's own components,
+sentences in which the Systems say what is so with the observer: what they have with them, their money, what they are eating. Each
+System words its own state; a Controller or a client may show the sentences without knowing what they mean. They are told to the
+observer alone.
+
 ## 15.2 Affordance: the world's answer about what can be attempted
 
 A Controller or a client still has to know what it may try. A 3D client shows a prompt over the

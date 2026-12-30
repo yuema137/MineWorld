@@ -157,33 +157,18 @@ def test_a_felt_hunger_record_is_told_in_the_feeling_s_word() -> None:
     assert "650" not in text
 
 
-def _opened(raw: dict[str, Any], opened: Any) -> dict[str, Any]:  # noqa: ANN401 (a pack's raw JSON)
-    """The recording with an `opened-units` record (ARC-375) beside my holdings."""
-    edited = json.loads(json.dumps(raw))
-    me = next(e for e in edited["entities"] if e["id"] == edited["observer"])
+def test_a_started_food_is_not_named_by_the_controller() -> None:
+    """Its pack says it, among what I have with me (`ARC-419`, `test_own_state.py`)."""
+    raw = recorded("market-town-night")
+    told: dict[str, Any] = json.loads(json.dumps(raw))
+    me = next(e for e in told["entities"] if e["id"] == told["observer"])
+    started = {"item": {"entity": "19", "entity_type": "item"}, "left": 2, "of": 3}
     me["components"].append(
         {
             "component_type": "opened-units",
-            "entity": edited["observer"],
-            "payload": {"opened": opened},
+            "entity": told["observer"],
+            "payload": {"opened": [started]},
             "schema_version": 1,
         }
     )
-    return edited
-
-
-APPLE = {"entity": "19", "entity_type": "item"}
-
-
-def test_a_started_food_is_one_bounded_line_named_from_the_catalogue() -> None:
-    raw = recorded("market-town-night")
-    text = user_text(_opened(raw, [{"item": APPLE, "left": 2, "of": 3}]))
-    line = "Food I have started: Apple (2 of 3 portions left)"
-    assert text.count(line) == 1, text
-    assert "Food I have started" not in user_text(raw)
-    for broken in [
-        [{"item": APPLE, "left": 3, "of": 3}],
-        [{"item": APPLE, "left": True, "of": 3}],
-        [{"item": {"entity": "99999", "entity_type": "item"}, "left": 1, "of": 2}],
-    ]:
-        assert "Food I have started" not in user_text(_opened(raw, broken))
+    assert user_text(told) == user_text(raw)

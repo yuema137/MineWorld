@@ -314,6 +314,22 @@ answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person 
 [ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
 ```
 
+A third method speaks of the person's own state (`ARC-419`), and is empty by default too:
+
+```text
+own_state(person)         what this pack lets the person know about their own state, as whole sentences in the first
+                          person: OwnLine::state::<Wallet>("My money: {0}."), vouched for by a component the pack
+                          owns, or OwnLine::act::<Eat>("I am eating {0}."), by an action it provides.
+                          .about(people) when a sentence concerns others: told only while one of them is perceived
+```
+
+Presence joins the answers into `own-state` (`systems/presence/src/own_state.rs`), in the order in which the world composed
+the packs, told to that person about themself, never stored and never declared:
+
+```text
+[ { "words": Wording, "about": [ EntityId ] } ]          "about" is left out when the sentence is about the person told
+```
+
 Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
 and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
 already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
