@@ -1,9 +1,17 @@
 # What being turned down does to a person
 
-## DRAFT. Not frozen; nothing here is implemented
+## TD-1: DESIGN FROZEN (operator approved 2026-12-29, item 13)
+
+- **Approval, in the operator's words:** "全部同意" (all agreed), and on the progress page that holds this item: "方向基本都同意，但是要注意generic
+  不要hardcode" (I agree with the direction of basically all of it, but mind that it is generic, do not hardcode).
+- **Frozen:** TD-1 alone, §§4.1 to 4.4, 4.6, its tests in §9 and the stop conditions. TD-2, TD-3, §4.5 and §7 stay drafts; nobody has approved them.
+- **Earlier rulings it changes:** none.
+- **It breaks saves** of worlds with `motivation` (§4.6), so its build lands in the shared window for such changes.
+
+Nothing is implemented.
 
 **Date:** 2026-12-24, r2. **Audit base:** `origin/main @ fb1660030`; `drive` and the evidence on #871 (`763cba136`); `recollection` on
-#912 (`110279953`). Neither is merged.
+#912 (`110279953`). Both are on `main` since.
 **r2** answers the red team's D1 to D8 (§12): the first PR is the feeling alone, the line that held `drive` back is gone, and nothing about `drive` is
 sized before #871's separate threshold has run.
 **The finding:** `evidence/mt-2/town-run.md`, "What a refusal changes" (#871). In a town where everybody is on `drive`, one
@@ -133,6 +141,14 @@ words       from 200 "a little let down", from 500 "let down"
 - With `turned_down_by: 0` no state is stored, nothing is disclosed, and no fact changes, except the configured fact.
 - A lapse is not a refusal: no fact states that an invitation ran out. That stays a gap (G-TD-1).
 - Being accepted does not undo it. I found no source for that.
+
+### 4.2.1 Generic
+
+- The three numbers are the world's, each with a default, a bound and its source. The scale of 1 000 is the pack's own, as for its urges.
+- The words stand in the pack's table of states and in its label packs, one per language, like every felt word. No rule reads a word.
+- The rule names one fact, `invitation-declined`, by its owner's type, as this pack reads the facts of contact. A list of facts in the configuration would have one possible entry today.
+  When a second kind of refusal shall be felt, that list is the change, on the pattern of `contact_from`.
+- T-7 proves it on a world of its own.
 
 ### 4.3 What the person perceives
 
@@ -275,12 +291,14 @@ A paid run with models is **not** asked for here.
 | T-4 | killed and resumed while it fades: the same words at the same seconds | fading counted from the restart |
 | T-5 | off: stored bytes, records and facts as in the base build, but for the configured fact | a default other than 0 |
 | T-6 | on, in a `drive` town: every act and its second are the base's | `drive` reading the feeling |
+| T-7 | a small world made for the test, no bundled one, with other names, 400 by one refusal, a half-life of 20 min and words from 100 and 700: one refusal reads "a little let down" for 40 min, two at once (640) still do, and three at once (784) read "let down" | 300, 6 minutes, 200 or 500 in the code |
+| T-8 | a class that feels 0 beside one that feels 400, in the same world | the parameter read without its scope |
 
 **Stop and return to the operator if** a world with it off changes; if with it on an act of `drive`, `rule` or `motivated` changes; or if a source, read in full, contradicts §3.
 
 ## 10. Questions for the operator
 
-**One question now:**
+**One question, answered yes on 2026-12-29:**
 
 | ID | Question | Recommendation |
 | --- | --- | --- |
@@ -306,6 +324,6 @@ whether somebody can show that they would like company (§7; we lean to yes, onl
 | Red-team review of r1 (`75b46cbb4`): D1 to D8 | [x] folded in r2: D1 §4.4; D2 §4.5; D3 header, §8, §9; D4, D5 §2, §4.2; D6, D7 §3; D8 §4.6 |
 | Red-team review of r2 (`0a620b40e`): PASS with two changes of words | [x] P1: the second word is "let down", no longer "hurt", and Q-TD-1 names both words and how long they last (§4.2). P2: "People feel it, mildly" |
 | Two nearest papers read (D6) | [x] §3: a mild threat goes with approach, a strong one with withdrawal |
-| Operator ruling Q-TD-1 | [ ] |
+| Operator ruling Q-TD-1: yes, off by default (2026-12-29) | [x] |
 | Baseline again after #871's separate threshold | [ ] |
-| Freeze of TD-1 | [ ] |
+| Freeze of TD-1 (2026-12-29) | [x] |
