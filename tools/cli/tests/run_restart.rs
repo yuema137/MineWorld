@@ -182,9 +182,15 @@ fn late_walk_world(directory: &Path) -> std::path::PathBuf {
         pack.join("world.yaml"),
         "world:\n  id: late-walk\n  name: Late Walk\n  version: 0.1.0\n  license: MIT\n\
          mineworld: \"^0.1\"\nsystems:\n  - presence\n  - movement\n  - schedule\nplaces:\n  \
-         - field\n  - shop\n  - street\npopulation:\n  - idler\n  - walker\nseats:\n  - idler\n  - walker\n",
+         - field\n  - shop\n  - street\npopulation:\n  - idler\n  - walker\nseats:\n  - idler\n  - walker\ndecisions: decisions.yaml\n",
     )
     .expect("world.yaml");
+    // No spread (ARC-392): this case needs somebody who sets out at 23:45 sharp.
+    std::fs::write(
+        pack.join("decisions.yaml"),
+        "models:\n  rule:\n    parameters:\n      commute: { departure_spread_minutes: 0 }\n",
+    )
+    .expect("decisions.yaml");
     std::fs::write(pack.join("places/street.yaml"), "tags:\n  - street\n").expect("street");
     std::fs::write(
         pack.join("places/field.yaml"),
