@@ -7,7 +7,8 @@ extends SceneTree
 ## On the Social Café's stools, which are higher than any body's legs reach, people were drawn half standing, up to 13 cm
 ## over the seat. The seat gate passed: it asks for the body's lowest seat vertex, and that was far down the sloping
 ## thigh, in front of the stool. So this check asks for the skin under the hips joint only: on every seat height the
-## depiction files of all worlds give, it must be on the seat within G-13's bound (`seat_contact` of the ranges file).
+## depiction files of all worlds give, and on two that no bundled world has, it must be on the seat within G-13's bound
+## (`seat_contact` of the ranges file).
 ##
 ## A seat out of the legs' reach is taken in the lowest take: in the higher one, half standing, most of the cast hung
 ## 3 to 13 cm over the stool even with their feet raised, though not the town's figure and the one in trousers here. The feet then
@@ -22,6 +23,9 @@ const UNDER_HIPS_M := 0.05
 const STANDING_M := 0.01
 ## The most a hem hangs below the skin under the hips: 7 cm were measured. Half standing the thighs go 15 to 19 cm down.
 const HEM_M := 0.10
+## Seat heights that no depiction file gives, metres: a high bench and a taller stool. A world may bring any height, so the
+## seating must hold by the rule and not for the seats this repository happens to have.
+const INVENTED_M := [0.55, 0.80]
 const CAST_BODIES := ["nils-aaltonen", "hana-sato", "alba-ferreira"]
 
 var _fails := 0
@@ -75,6 +79,10 @@ func _run() -> void:
 	floor_body.add_child(shape)
 	root.add_child(floor_body)
 	var heights := _heights()
+	for height: float in INVENTED_M:
+		if heights.has(height):
+			_fail("%.2f m is no invented height any more: a depiction file gives it" % height)
+		heights[height] = "an invented seat"
 	for b: Array in _bodies():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 1
