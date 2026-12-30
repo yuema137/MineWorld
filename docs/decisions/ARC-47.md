@@ -58,3 +58,16 @@ never sent; an unavailable entry greyed and still choosable. Verdicts are read w
 never where one is chosen. Both clients print their menus in one report format, compared field for field
 (step-15 §22.4 P-2), and the words both show — menu, panel and answer keys — live once, in the shared
 catalog layer (`ARC-70`'s 2026-10-09 note).
+
+**Note 3, 2026-12-29 (#1136, #1144; approved by the operator, item 48a) — lines that say the same and cannot be done now are drawn once.**
+This changes Note 1, point 1, for the lines drawn, and with it D-b-2 (step 13) and D-16d-3 (step 15). Of the entries that cannot be done now
+and read the same, only the first is drawn, in both clients, by one shared function (`MineWorldMenuLines` in
+`clients/shared/hud/menu_lines.gd`). Nine seats too far away are one line.
+
+What stays: the menu still holds one entry per affordance in the server's order, and its reports list them all. Every entry
+that can be done has its own line, also when two read the same, because each does something else. The line drawn stays choosable,
+and choosing it submits its affordance; the answer is the server's.
+
+It is no rule of the world (R1 to R3): the function reads the server's verdict where lines are drawn, and compares what
+entries say. It knows no kind of action, seat or place, so it holds for every pack. What a player loses: seeing how many of
+them there are, and choosing the second to last, which could only be answered with the same refusal while nothing changes.
