@@ -92,7 +92,7 @@ func _many() -> void:
 		var other := 0
 		for i in 400:
 			var p := Vector3(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.7, 0.7))
-			var exact := thing.winding(p, true)
+			var exact := thing.winding(p, INF)
 			worst = maxf(worst, absf(exact - thing.winding(p)))
 			inside += int(exact > SliceDrawnInside.INSIDE)
 			other += int(thing.has(p) != (exact > SliceDrawnInside.INSIDE))
