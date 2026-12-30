@@ -48,7 +48,8 @@ pub enum Ended {
     NoRoute,
     /// The walker asked for another walk.
     Replaced,
-    /// The walker's own `move`: direct control always wins.
+    /// The walker's own `move`: direct control always wins; or they no longer take part in what goes on around them, such
+    /// as somebody who fell asleep (`ARC-414`).
     Stopped,
     /// The next stride entered a place that did not admit the walker — a full place, say — so the walk
     /// ended at its door and nobody moved (`ARC-394`). What to do next is the controller's decision.

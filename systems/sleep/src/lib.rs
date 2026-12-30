@@ -28,7 +28,9 @@
 //!                                (`acted`) — decoded through its published type, no dependency
 //!             overcome-by-sleep  needs': the person falls asleep where they are, whatever the place
 //!                                rules, until the time their tiredness recovers (`mineworld-needs-facts`)
-//! refuses     wake               `Unavailable` while overcome-asleep, until the alarm (PS-1 Q-PS-5)
+//!             walk-started       movement's: a sleeper who sets out wakes (`acted`)
+//! restrains   the sleeper's acts, of every pack (src/restraint.rs, ARC-414): `overcome-by-sleep` for each of somebody
+//!             overcome by sleep; `asleep` for each of a sleeper by choice but `wake` and those of `gets_up_by`
 //! advance     AdvanceStop "sleep": a host's single-player night stops when this sleep ends (ARC-374)
 //! uses        `I can sleep there`, told of one's own places elsewhere where the rule above allows it (`ARC-417`)
 //! closes      the sleeper's senses, from `alarm-set` to `woke` (src/closes.rs, ARC-408): they learn only what happens to
@@ -38,7 +40,7 @@
 //! ```
 //!
 //! A sleep ends in exactly four ways, each this pack's own reaction: the alarm, `wake`, being spoken
-//! to, and acting. `movement` and `conversation` never learn that sleep exists.
+//! to, and acting (walking or speaking). `movement` and `conversation` never learn that sleep exists.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -46,8 +48,10 @@
 mod advance;
 mod closes;
 mod codec;
+mod gets_up_by;
 mod offer;
 mod place;
+mod restraint;
 mod stay;
 mod wording;
 
@@ -64,7 +68,9 @@ pub use action::{InviteToStay, Sleep, SleepUntil, Wake};
 pub use closes::ASLEEP;
 pub use component::{Asleep, SleepTerms, StayInvitation, StayInvitations};
 pub use event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
+pub use gets_up_by::GetsUpBy;
 pub use interactions::{SleepParameters, SleepPartial};
 pub use place::SLEEPING_TAG;
 pub use process::{SleepProcess, SleepState};
+pub use restraint::OVERCOME;
 pub use system::{OUT_OF_BOUND, SleepSystem};

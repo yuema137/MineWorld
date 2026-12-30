@@ -25,11 +25,14 @@ mineworld-needs-facts = { workspace = true }
 # Read only: `home_of`, for `own_home_only` (LT-s). No system dependency: a world that turns the
 # parameter on must enable `home`, which the section says at load (src/interactions.rs `requires`).
 mineworld-home = { workspace = true }
+# Types only: movement's `walk-started`, which gets a sleeper up (ARC-414), heard with no system dependency (ARC-28).
+mineworld-movement = { workspace = true }
+# `gets_up_by` derives its JSON Schema (ARC-90).
+schemars = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-# The tests walk sleepers with movement and restart a saved world mid-sleep.
-mineworld-movement = { workspace = true }
+# The tests restart a saved world mid-sleep.
 mineworld-persistence = { workspace = true }
 mineworld-test-support = { workspace = true }

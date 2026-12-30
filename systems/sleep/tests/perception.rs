@@ -109,7 +109,7 @@ fn asleep_is_seen_by_the_room_the_alarm_only_by_the_sleeper_hostel() {
 }
 
 /// The offer answers as dispatch does: awake at home, `sleep` available; elsewhere refused
-/// `PermissionDenied`, as the request is; asleep, a complete `wake` and `sleep` refused `Busy`.
+/// `PermissionDenied`, as the request is; asleep, a complete `wake` and `sleep` refused `asleep`.
 #[test]
 fn offers_answer_as_dispatch_answers() {
     for kind in [Kind::FlatAndPark, Kind::Hostel] {
@@ -134,17 +134,21 @@ fn offers_answer_as_dispatch_answers() {
 
         let (result, _) = town.sleep("ana", 60);
         assert!(accepted(&result));
+        let asleep_now = Rejection::System {
+            code: mineworld_sleep::ASLEEP,
+            detail: None,
+        };
         let asleep = town.observation("ana");
         assert_eq!(
             affordance(&asleep, "sleep")
                 .expect("offered")
                 .unavailable_reason(),
-            Some(&Rejection::Busy)
+            Some(&asleep_now)
         );
         let wake = affordance(&asleep, "wake").expect("offered");
         assert!(wake.is_available());
         assert_eq!(wake.payload(), Some(&serde_json::json!({})));
         let (result, _) = town.sleep("ana", 60);
-        assert_eq!(result, ActionResult::Rejected(Rejection::Busy));
+        assert_eq!(result, ActionResult::Rejected(asleep_now));
     }
 }

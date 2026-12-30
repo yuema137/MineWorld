@@ -7,9 +7,10 @@ use mineworld_contracts::{
 };
 use mineworld_conversation::Spoke;
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
-    SystemIdentity, SystemVersion, WorldRead, WorldView,
+    Declarations, Emission, KernelError, Process, ProcessStart, Restrains, System,
+    SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
+use mineworld_movement::WalkStarted;
 use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem, Use};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
@@ -61,6 +62,17 @@ impl SystemPack for SleepSystem {
         crate::wording::offer(offer)
     }
 
+    /// Why somebody asleep may not do something, whichever pack provides it (`ARC-414`).
+    fn word_refusal(
+        &self,
+        rejection: &Rejection,
+        _request: mineworld_sdk::wording::RefusedRequest<'_>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::refusal(rejection)
+    }
+
     fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
         crate::wording::samples()
     }
@@ -74,11 +86,17 @@ impl System for SleepSystem {
     // encoding (`ARC-370`'s precedent).
     // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
     // 4 since `own_home_only` and `invite-to-stay` (LT-s): the resolved section changed encoding again.
-    // 5 since `perceives_while_asleep` and `senses_closed` (G-29): the resolved section changed encoding again.
+    // 5 since `perceives_while_asleep` and `senses_closed` (G-29): the resolved section changed encoding again; and since
+    // it restrains a sleeper's acts, with `gets_up_by` (`ARC-414`).
     const VERSION: SystemVersion = SystemVersion::new(5);
 
-    /// Depends on presence, whose positions it reads. Hears presence's `arrived` and conversation's
-    /// `spoke` through their published types, with no dependency on conversation (`ARC-28`).
+    /// The acts of somebody asleep, whichever pack provides them (`src/restraint.rs`, `ARC-414`).
+    fn restraint(&self) -> Option<&dyn Restrains> {
+        Some(self)
+    }
+
+    /// Depends on presence, whose positions it reads. Hears presence's `arrived`, movement's `walk-started`
+    /// and conversation's `spoke` through their published types, with no dependency on the last two (`ARC-28`).
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
             SystemDeclaration::of::<Self>()
@@ -98,6 +116,7 @@ impl System for SleepSystem {
                 .subscribing_to::<Woke>()
                 .subscribing_to::<InvitedToStay>()
                 .subscribing_to::<Arrived>()
+                .subscribing_to::<WalkStarted>()
                 .subscribing_to::<Spoke>()
                 .subscribing_to::<OvercomeBySleep>(),
         )
@@ -125,7 +144,8 @@ impl System for SleepSystem {
     /// far or overflows.
     ///
     /// `wake`: the payload decodes, a living Person with no target, and asleep —
-    /// `NoSupportedInteraction` otherwise; not overcome by sleep — `Unavailable` ([`may_wake`]).
+    /// `NoSupportedInteraction` otherwise ([`may_wake`]). Somebody overcome by sleep is refused before
+    /// (`src/restraint.rs`), as whoever is asleep is refused `sleep` and `sleep-until`.
     ///
     /// `invite-to-stay`: in `src/stay.rs`.
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {
@@ -230,7 +250,8 @@ impl System for SleepSystem {
     /// conversation's `spoke` wakes an asleep speaker (`acted`) and, when the listener's
     /// `woken_by_talk` holds where they are, an asleep listener (`addressed`), speaker first;
     /// presence's `arrived` — after genesis — wakes an asleep walker (`acted`) when the arrival is their
-    /// own, a shove included (F-Na-4); a sleeper moved aside by another person's arrival keeps
+    /// own, a shove included (F-Na-4); so does movement's `walk-started`, before their first stride, or that
+    /// stride would find somebody who takes no part; a sleeper moved aside by another person's arrival keeps
     /// sleeping (`ARC-330` R4).
     fn react(
         &self,
@@ -297,6 +318,11 @@ impl System for SleepSystem {
             if woken_by_talk {
                 wakes.add(&read, listener, WokeReason::Addressed);
             }
+            return Ok(wakes.0);
+        } else if *kind == WalkStarted::EVENT_TYPE {
+            let walk: WalkStarted = codec::event_payload(event.payload())?;
+            let mut wakes = Wakes::default();
+            wakes.add(&world.read(), walk.person(), WokeReason::Acted);
             return Ok(wakes.0);
         } else if *kind == Arrived::EVENT_TYPE && *event.caused_by() != Causation::WorldGenesis {
             let arrived: Arrived = codec::event_payload(event.payload())?;
@@ -466,9 +492,7 @@ pub(crate) fn alarm_within(
     }
 }
 
-/// SD-Na-2's `wake` checks after decoding; the sleep it ends. A sleeper overcome by sleep cannot ask to
-/// get up before the alarm: `Unavailable` (PS-1 Q-PS-5). Dispatch and the offer both ask this one
-/// function (I-PS1-7). Being spoken to and acting still wake them (D-PS1-5).
+/// SD-Na-2's `wake` checks after decoding; the sleep it ends.
 pub(crate) fn may_wake(
     world: &WorldRead<'_>,
     actor: EntityId,
@@ -477,14 +501,10 @@ pub(crate) fn may_wake(
     if !living_person(world, actor) || target.is_some() {
         return Err(Rejection::NoSupportedInteraction);
     }
-    let asleep = world
+    world
         .component::<Asleep>(actor)
         .copied()
-        .ok_or(Rejection::NoSupportedInteraction)?;
-    if asleep.how() == How::Overcome {
-        return Err(Rejection::Unavailable);
-    }
-    Ok(asleep)
+        .ok_or(Rejection::NoSupportedInteraction)
 }
 
 /// needs' `overcome-by-sleep` (D-PS1-5): a living, located person who is awake falls asleep where they

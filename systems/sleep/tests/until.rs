@@ -253,7 +253,7 @@ fn at_must_lie_within_the_bounds_in_seconds() {
 }
 
 /// `sleep-until` is admitted where `sleep` is and refused where it is, with `sleep`'s refusals:
-/// not where sleep is allowed (`PermissionDenied`, offer and dispatch agree), asleep (`Busy`).
+/// not where sleep is allowed (`PermissionDenied`, offer and dispatch agree), asleep (`asleep`).
 #[test]
 fn it_is_refused_where_sleep_is_and_while_asleep() {
     let mut town = Town::new(Kind::FlatAndPark);
@@ -271,14 +271,15 @@ fn it_is_refused_where_sleep_is_and_while_asleep() {
     let ana = town.person("ana");
     let (result, _) = town.submit_now(ana, None, until(MORNING_1));
     assert!(accepted(&result));
-    assert_eq!(
-        offer(&town, "ana").unavailable_reason(),
-        Some(&Rejection::Busy)
-    );
+    let asleep = Rejection::System {
+        code: mineworld_sleep::ASLEEP,
+        detail: None,
+    };
+    assert_eq!(offer(&town, "ana").unavailable_reason(), Some(&asleep));
     let (again, _) = town.submit_now(ana, None, until(MORNING_1));
-    assert_eq!(refusal(&again), Rejection::Busy);
+    assert_eq!(refusal(&again), asleep);
     let (sleep, _) = town.submit_now(ana, None, record(&Sleep::new(60)));
-    assert_eq!(refusal(&sleep), Rejection::Busy, "and sleep is busy too");
+    assert_eq!(refusal(&sleep), asleep, "and so is sleep");
 }
 
 /// F8: the world's `sleep` rules govern `sleep-until`, place and actor forms alike, with no rule

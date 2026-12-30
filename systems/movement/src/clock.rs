@@ -13,6 +13,8 @@
 //!                                       into a place that does not admit the walker → walk-ended
 //!                                       { turned-away } (`ARC-394`), nobody moves
 //!                              End    → walk-ended, Walking removed, this tick ends
+//!                              a walker who does not take part (presence's `takes_part`, `ARC-413`)
+//!                                     → walk-ended { stopped }, nobody moves
 //!                            otherwise the tick is due again at T + 1
 //! a walk ending elsewhere    (arrived, stopped by `move`) one tick ends: the lowest id
 //! ```
@@ -158,6 +160,7 @@ fn idle(
 /// when it ended here.
 ///
 /// ```text
+/// takes no part              → walk-ended { stopped }: nobody walks who is cut off from what goes on (`ARC-414`)
 /// walk::step   End(outcome)  → walk-ended { outcome }
 ///              Stride        → a stride `move` would refuse → walk-ended { no-route }
 ///                              else presence's facts for the arrival (arrivals, the registered resolvers)
@@ -171,6 +174,10 @@ fn stride(
     walking: &Walking,
     now: WorldTime,
 ) -> Result<(Vec<Emission>, Option<Walking>), KernelError> {
+    if mineworld_presence::takes_part(world, person.entity_id()).is_err() {
+        let ended = walk_ended(person, walking.destination(), Ended::Stopped, here.place());
+        return Ok((vec![ended], None));
+    }
     let speed = walking_speed(world, person.entity_id());
     let step = walk::step(world, person, here, walking, speed.stride());
     let (to, mut next) = match step {

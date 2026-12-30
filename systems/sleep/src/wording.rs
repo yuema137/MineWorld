@@ -9,19 +9,23 @@
 //! invited-to-stay   I invited {0} to stay the night here, until {1}.
 //!                   {0} invited me to stay the night at {1}, until {2}.
 //! invite-to-stay    invite {0} to stay the night here
+//! refused asleep    I am asleep: I have to wake up first.
+//!                   overcome: I collapsed from exhaustion and cannot get up yet.   (of any pack's act)
 //! ```
 //!
 //! `woke` with the reason `alarm` also ends the sleep of a person who was overcome and set none, and it does not say
 //! which it was. So no sentence says that an alarm rang.
 
 use mineworld_contracts::{
-    Action, Affordance, EntityId, EntityRole, Event, EventEnvelope, Wording, WordingRef,
+    Action, Affordance, EntityId, EntityRole, Event, EventEnvelope, Rejection, Wording, WordingRef,
 };
 use mineworld_sdk::wording::{WordingSample, words};
 
 use crate::action::InviteToStay;
+use crate::closes::ASLEEP;
 use crate::codec;
 use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
+use crate::restraint::OVERCOME;
 
 const fn named(id: EntityId, role: EntityRole) -> WordingRef {
     WordingRef::Entity { id, role }
@@ -127,6 +131,21 @@ pub(crate) fn offer(offer: &Affordance<serde_json::Value>) -> Option<Wording> {
         "invite {0} to stay the night here",
         vec![named(offer.target()?, EntityRole::Person)],
     )
+}
+
+/// Why a sleeper may not do something now, whatever it is.
+pub(crate) fn refusal(rejection: &Rejection) -> Option<Wording> {
+    let Rejection::System { code, .. } = rejection else {
+        return None;
+    };
+    let text = if *code == OVERCOME {
+        "I collapsed from exhaustion and cannot get up yet."
+    } else if *code == ASLEEP {
+        "I am asleep: I have to wake up first."
+    } else {
+        return None;
+    };
+    words(text, Vec::new())
 }
 
 /// Ada sleeps at home, chosen and overcome, and wakes for each reason, for the installed set's wording gate (I-FR-6).

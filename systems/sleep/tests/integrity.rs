@@ -4,7 +4,7 @@
 //! minutes each picks one of sleep (for drawn within the bounds) / wake / talk to someone present /
 //! walk to another place / nothing. Over the run, per person: `fell-asleep` and `woke` strictly
 //! alternate, starting with `fell-asleep`; every `woke.slept` is the instants' difference; every
-//! `woke acted` is at the instant of an `arrived` or `spoke` of that person; `Asleep` is present
+//! `woke acted` is at the instant of a `walk-started`, `arrived` or `spoke` of that person; `Asleep` is present
 //! exactly between the pair at each sampled instant; running `sleep` processes equal sleepers.
 
 mod support;
@@ -15,6 +15,7 @@ use mineworld_contracts::{
     ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EventEnvelope, WorldTime,
 };
 use mineworld_conversation::Spoke;
+use mineworld_movement::WalkStarted;
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
 use mineworld_presence::Arrived;
 use mineworld_sleep::{Asleep, FellAsleep, Sleep, Woke, WokeReason};
@@ -151,7 +152,7 @@ fn check_log(town: &Town) -> Counts {
                     WokeReason::Acted => {
                         assert!(
                             acts.contains(&(person, fact.at())),
-                            "acted at an arrival or a line of the sleeper's"
+                            "acted as the sleeper set out, arrived or spoke"
                         );
                         counts.acted += 1;
                     }
@@ -165,12 +166,17 @@ fn check_log(town: &Town) -> Counts {
     counts
 }
 
-/// Every (person, instant) at which the person arrived somewhere or spoke.
+/// Every (person, instant) at which the person set out, arrived somewhere or spoke.
 fn acts(log: &[EventEnvelope]) -> Vec<(EntityId, WorldTime)> {
     let mut acts: Vec<(EntityId, WorldTime)> = facts_of::<Arrived>(log)
         .into_iter()
         .map(|(at, arrived)| (arrived.person().entity_id(), at))
         .collect();
+    acts.extend(
+        facts_of::<WalkStarted>(log)
+            .into_iter()
+            .map(|(at, walk)| (walk.person().entity_id(), at)),
+    );
     acts.extend(
         facts_of::<Spoke>(log)
             .into_iter()

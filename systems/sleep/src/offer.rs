@@ -14,7 +14,7 @@ use crate::component::{Asleep, SleepTerms, StayInvitations};
 use crate::interactions::{SleepParameters, terms};
 use crate::place::may_sleep_at;
 use crate::stay;
-use crate::system::{Asked, alarm_within, living_person, located, may_wake};
+use crate::system::{Asked, alarm_within, living_person, located};
 
 /// The `asleep` record as disclosed: whether, and since when; the alarm only to the sleeper. The
 /// sleep's Process is never disclosed.
@@ -99,7 +99,7 @@ const DAY: i64 = 86_400;
 /// What `observer` may attempt, with no target: awake, `sleep` — parametric, `for` is the
 /// requester's — and `sleep-until` — complete, its `at` the next morning ([`morning_after`]) — each
 /// refused as `validate` would refuse it here; asleep, a complete `wake`, and `sleep` and `sleep-until`
-/// refused `Busy`. With a target, a complete `invite-to-stay` when they may be asked to stay here
+/// refused `Busy`; what a sleeper may do of these and of every other pack's is `src/restraint.rs`'s. With a target, a complete `invite-to-stay` when they may be asked to stay here
 /// ([`stay::offer`]). For anything but a living Person, nothing.
 pub(crate) fn offered(
     world: &WorldRead<'_>,
@@ -115,14 +115,8 @@ pub(crate) fn offered(
     let sleep = Offer::new::<Sleep>(SpatialRequirement::NONE);
     let until = Offer::new::<SleepUntil>(SpatialRequirement::NONE);
     if world.has_component::<Asleep>(observer) {
-        // The same verdict dispatch gives (I-PS1-7): refused `Unavailable` while overcome by sleep.
-        let wake = Offer::complete(&Wake {}, SpatialRequirement::NONE).expect("wake encodes");
-        let wake = match may_wake(world, observer, target) {
-            Ok(_) => wake,
-            Err(refusal) => wake.refused(refusal),
-        };
         return vec![
-            wake,
+            Offer::complete(&Wake {}, SpatialRequirement::NONE).expect("wake encodes"),
             sleep.refused(Rejection::Busy),
             until.refused(Rejection::Busy),
         ];

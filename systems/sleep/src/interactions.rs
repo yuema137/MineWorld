@@ -33,6 +33,8 @@
 //!                                 overcome by sleep, who falls asleep where they are (Q-PS-6)
 //!              perceives_while_asleep   whether a sleeper learns what goes on around them, default false
 //!                                 (`ARC-408`, src/closes.rs). Decided once, when they fall asleep
+//!              gets_up_by         the kinds of act that a sleeper by choice may make and that get them up, default
+//!                                 [walk-to, move, talk] (`ARC-414`, src/restraint.rs). A written list replaces it
 //! facts        fell-asleep   audience place → participants, biography configurable (off)
 //!              woke          audience place → participants, biography configurable (off)
 //!              invited-to-stay   audience participants alone, biography configurable (off); its
@@ -54,6 +56,7 @@ use mineworld_sdk::interactions::{
 use crate::action::Sleep;
 use crate::codec;
 use crate::event::{FellAsleep, InvitedToStay, Woke};
+use crate::gets_up_by::{EachOnce, GetsUpBy};
 use crate::system::SleepSystem;
 
 mineworld_sdk::parameters! {
@@ -74,6 +77,10 @@ mineworld_sdk::parameters! {
         /// Whether a sleeper goes on learning what happens around them, as somebody awake there would. Decided when
         /// they fall asleep, for that whole sleep. What happens to them or is addressed to them they always learn.
         perceives_while_asleep: bool = false, false ..= true;
+        /// The kinds of act that somebody asleep by choice may make, and that get them up; every other act waits until
+        /// they wake. A list written here replaces the default. A sleeper wakes when they set out, speak or are somewhere
+        /// else, so an act that says nothing and moves nobody would be done asleep: it belongs on no list.
+        gets_up_by: GetsUpBy = GetsUpBy::default(), EachOnce;
     }
 }
 
@@ -101,7 +108,7 @@ impl InteractionSection for SleepSystem {
     // 2 since `morning_minute` (pr-nightlife N2-I2): the encoding of the resolved section gained a field,
     // so a save configured before it is refused at resume by name (N2-I14, `ARC-370`'s precedent).
     // 3 since `own_home_only` (LT-s), for the same reason.
-    // 4 since `perceives_while_asleep` (G-29), for the same reason.
+    // 4 since `perceives_while_asleep` and `gets_up_by` (G-29), for the same reason.
     const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(4);
     const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(4);
     const ACTIONS: &'static [ActionDecl] = &[ActionDecl {
@@ -216,5 +223,6 @@ mod tests {
             !defaults.perceives_while_asleep,
             "a sleeper learns nothing around them unless the world says so"
         );
+        assert_eq!(defaults.gets_up_by.to_string(), "[walk-to, move, talk]");
     }
 }

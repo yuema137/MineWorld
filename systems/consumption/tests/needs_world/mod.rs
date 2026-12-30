@@ -477,10 +477,24 @@ impl Town {
         actor: EntityId,
         record: ActionRecord,
     ) -> (ActionResult, Vec<EventEnvelope>) {
+        self.submit_at(actor, None, record)
+    }
+
+    /// Submits a request aimed at `target`, or at nothing, at the current instant.
+    pub fn submit_at(
+        &mut self,
+        actor: EntityId,
+        target: Option<EntityId>,
+        record: ActionRecord,
+    ) -> (ActionResult, Vec<EventEnvelope>) {
         let when = self.now();
         let id = ActionId::from_raw(self.next_action);
         self.next_action += 1;
         let intent = ActionIntent::new(id, actor, record, when);
+        let intent = match target {
+            Some(target) => intent.with_target(target),
+            None => intent,
+        };
         let dispatched = self.world.dispatch(&intent, when).expect("answers");
         self.log.extend(dispatched.events().iter().cloned());
         (dispatched.result().clone(), dispatched.events().to_vec())

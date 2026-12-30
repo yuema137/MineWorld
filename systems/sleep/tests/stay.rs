@@ -211,7 +211,8 @@ fn the_offer_is_listed_exactly_when_it_would_be_accepted() {
     assert_eq!(listed, 10);
 }
 
-/// Asleep, nobody asks and nobody is asked (coordinator, 2026-12-24): `Busy`, and no offer.
+/// Asleep, nobody asks and nobody is asked (coordinator, 2026-12-24), and there is no offer: a sleeping
+/// host is refused as for every act (`asleep`), and a sleeping guest is `Busy`.
 #[test]
 fn nobody_asks_or_is_asked_asleep() {
     for sleeper in ["ann", "ben"] {
@@ -221,7 +222,14 @@ fn nobody_asks_or_is_asked_asleep() {
         assert!(!offered(&town, "ann", "ben"), "{sleeper} asleep");
         assert_eq!(
             ask(&mut town, "ann", "ben").0,
-            ActionResult::Rejected(Rejection::Busy)
+            ActionResult::Rejected(if sleeper == "ann" {
+                Rejection::System {
+                    code: mineworld_sleep::ASLEEP,
+                    detail: None,
+                }
+            } else {
+                Rejection::Busy
+            })
         );
         town.wake(sleeper);
         assert!(offered(&town, "ann", "ben"), "{sleeper} up again");

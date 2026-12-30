@@ -1815,6 +1815,7 @@ dependencies = [
  "mineworld-presence",
  "mineworld-sdk",
  "mineworld-test-support",
+ "schemars",
  "serde",
  "serde_json",
 ]

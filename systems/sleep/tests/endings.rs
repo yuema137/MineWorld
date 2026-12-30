@@ -144,9 +144,9 @@ fn a_sleeper_who_speaks_wakes_acted() {
     }
 }
 
-/// A sleeper who walks wakes `acted` at the instant of their first `arrived`, and only once.
+/// A sleeper who sets out wakes `acted` at that instant, before the first stride, and only once.
 #[test]
-fn a_sleeper_who_walks_wakes_acted_at_the_first_arrival() {
+fn a_sleeper_who_walks_wakes_acted_as_they_set_out() {
     for (kind, to) in [(Kind::FlatAndPark, "street"), (Kind::Hostel, "hall")] {
         let mut town = Town::new(kind);
         asleep_for(&mut town, 120);
@@ -154,8 +154,8 @@ fn a_sleeper_who_walks_wakes_acted_at_the_first_arrival() {
         assert!(accepted(&result), "{result:?}");
         let first = facts
             .iter()
-            .find(|fact| fact.event_type().as_str() == "arrived")
-            .expect("a stride")
+            .find(|fact| fact.event_type().as_str() == "walk-started")
+            .expect("set out")
             .at();
         let woke = wokes(&facts);
         assert_eq!(woke.len(), 1, "{kind:?}: one woke for the whole walk");

@@ -188,7 +188,8 @@ impl Town {
         Self::begin(assemble(kind, sleep, section))
     }
 
-    fn begin(assembled: Assembled) -> Self {
+    /// An assembled world, begun (perhaps with a test's own System installed after the packs).
+    pub fn begin(assembled: Assembled) -> Self {
         let Assembled {
             mut world,
             providers,

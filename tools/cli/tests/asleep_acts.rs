@@ -4,14 +4,16 @@
 
 mod headless;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mineworld_contracts::{
     ActionId, ActionIntent, ActionRecord, ActionResult, Affordance, EntityId, EntityType,
-    EventEnvelope, LocalPosition, Location, Millimetres, PersonId, PlaceId, WorldTime,
+    EventEnvelope, LocalPosition, Location, Millimetres, PersonId, PlaceId, Rejection,
+    RejectionCode, WorldTime,
 };
 use mineworld_movement::{Destination, WalkTo, is_walking};
 use mineworld_presence::{PerceptionProvider, Presence, observe};
+use mineworld_sdk::wording::RefusedRequest;
 use mineworld_sleep::{Asleep, How, Sleep};
 use mineworld_worldpack::{RunningWorld, WorldPack};
 use serde_json::Value;
@@ -199,4 +201,107 @@ fn whoever_lies_down_while_walking_stops() {
     assert_eq!(ferry.asleep("per"), Some(How::Chosen), "he sleeps on");
     assert!(!ferry.walks("per"));
     assert_eq!(ferry.stands("per"), there);
+}
+
+fn refused(code: RejectionCode) -> Rejection {
+    Rejection::System { code, detail: None }
+}
+
+/// AC-AA-9, 11, 12, 13: one reason for every act of a sleeper, in the offer and in the answer, in the same words; `wake`
+/// alone is theirs, and only if they chose to sleep.
+#[test]
+fn a_sleeper_is_refused_every_act_for_one_reason() {
+    let at = overcome_at();
+    for (who, how, code, words) in [
+        (
+            "ola",
+            How::Chosen,
+            mineworld_sleep::ASLEEP,
+            "I am asleep: I have to wake up first.",
+        ),
+        (
+            "runa",
+            How::Overcome,
+            mineworld_sleep::OVERCOME,
+            "I collapsed from exhaustion and cannot get up yet.",
+        ),
+    ] {
+        let mut ferry = Ferry::sails();
+        if how == How::Overcome {
+            ferry.run_to(at);
+        } else {
+            ferry.sleep(who);
+        }
+        assert_eq!(ferry.asleep(who), Some(how));
+        let offers = ferry.offers(who);
+        let kinds: BTreeSet<&str> = offers
+            .iter()
+            .map(|offer| offer.action_type().as_str())
+            .collect();
+        for expected in ["wake", "sleep", "eat", "walk-to", "move"] {
+            assert!(kinds.contains(expected), "{expected} is listed: {kinds:?}");
+        }
+        for offer in &offers {
+            let act = offer.action_type().as_str();
+            let up = how == How::Chosen && ["wake", "walk-to", "move", "talk"].contains(&act);
+            if up {
+                assert_eq!(offer.unavailable_reason(), None, "{who}: {act}");
+                continue;
+            }
+            let reason = refused(code.clone());
+            assert_eq!(offer.unavailable_reason(), Some(&reason), "{who}: {act}");
+            let world = &ferry.running.world;
+            let request = RefusedRequest {
+                action_type: offer.action_type(),
+                target: offer.target(),
+                payload: offer.payload(),
+            };
+            let wordings = &ferry.running.wordings;
+            for said in [
+                wordings.offer(world, offer, ferry.ids[who]),
+                wordings.refusal(world, &reason, request, ferry.ids[who]),
+            ] {
+                assert_eq!(said.expect("worded").text(), words, "{who}: {act}");
+            }
+            if offer.payload().is_some() {
+                let result = ferry.take(who, offer);
+                assert_eq!(result, ActionResult::Rejected(reason), "{who}: {act}");
+            }
+        }
+        assert_eq!(ferry.asleep(who), Some(how), "and sleeps on");
+    }
+}
+
+/// AC-AA-13: with every act refused the alarm still ends a collapse, at the second it was set to.
+#[test]
+fn whoever_collapsed_wakes_at_the_alarm() {
+    let mut ferry = Ferry::sails();
+    ferry.run_to(overcome_at());
+    let read = ferry.running.world.read();
+    let alarm = read
+        .component::<Asleep>(ferry.ids["runa"])
+        .expect("asleep")
+        .alarm();
+    ferry.run_to(alarm.seconds() - 1);
+    assert_eq!(ferry.asleep("runa"), Some(How::Overcome));
+    ferry.run_to(alarm.seconds());
+    assert_eq!(ferry.asleep("runa"), None);
+    let offer = ferry.offered("runa", "eat");
+    assert!(matches!(
+        ferry.take("runa", &offer),
+        ActionResult::Accepted { .. }
+    ));
+}
+
+/// AC-AA-14: whoever gets up by walking arrives.
+#[test]
+fn a_sleeper_who_sets_out_is_awake_and_arrives() {
+    let mut ferry = Ferry::sails();
+    ferry.sleep("per");
+    ferry.walk_to_the_stern("per");
+    assert_eq!(ferry.asleep("per"), None);
+    ferry.run_to(ferry.now() + 180);
+    assert!(!ferry.walks("per"));
+    let there = ferry.stands("per").local().expect("a position");
+    assert!(there.x() > Millimetres::new(STERN - 1_000), "{there:?}");
 }

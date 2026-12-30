@@ -87,12 +87,15 @@ fn every_refusal(kind: Kind, home: &str, elsewhere: &str, longest: u16) {
         Rejection::NoSupportedInteraction
     );
 
-    // At the bounds exactly: accepted. Then, asleep, a second sleep is Busy.
+    // At the bounds exactly: accepted. Then, asleep, a second sleep has to wait for waking.
     let (result, _) = town.sleep("ana", 15);
     assert!(accepted(&result), "{result:?}");
     assert_eq!(
         refused(&mut town, ana, record(&Sleep::new(60))),
-        Rejection::Busy
+        Rejection::System {
+            code: mineworld_sleep::ASLEEP,
+            detail: None,
+        }
     );
     let (result, _) = town.wake("ana");
     assert!(accepted(&result), "{result:?}");
