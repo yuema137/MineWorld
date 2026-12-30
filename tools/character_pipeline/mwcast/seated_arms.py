@@ -28,15 +28,15 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
 
 import numpy as np
 
 from mwcast import arm_bake, arm_tables, contact, ground, pose_sheet
-from mwcast.arm_bake import Bools, Floats, Ints
+from mwcast.arm_bake import Floats, Ints
 from mwcast.contact import TriMesh
+from mwcast.seated_dump import SIDES, Moment, Move, Sitter, read
 from mwcast.tolerances import Tolerances
 
 FORMAT = 1
@@ -51,7 +51,6 @@ RATE_DEG_PER_S = 30.0  # `seated_arms.gd` TURN_DEG_PER_S
 _two_bone = arm_bake._two_bone  # pyright: ignore[reportPrivateUsage]
 _between = arm_bake._between  # pyright: ignore[reportPrivateUsage]
 _scene = arm_tables._scene  # pyright: ignore[reportPrivateUsage]
-SIDES = ("Left", "Right")
 FORWARD_M = (0.0, 0.04, 0.08, 0.12, 0.16, 0.20)
 INWARD_M = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12)
 DOWN_M = np.arange(0.12, -0.121, -0.01)
@@ -62,15 +61,17 @@ LEG_UNDER_M = 0.05  # five centimetres lower, most of a hand that lies on a leg 
 WRIST_MAX_DEG = 60.0  # the wrist's bend the pose may ask for; AAOS gives 70 to 80
 # The broadest bodies of the cast reach 314 mm with their arms in: 600 mm less that and 10 mm of air
 ENOUGH_M = 0.275
-BETTER_M = 0.003  # while no place is narrow enough, a later one must reach this much less to be taken
+AS_NARROW_M = 0.002  # where no place is narrow enough, one this near to the narrowest is as good
 ARM_LONGEST = 0.998  # `ArmReach.LONGEST`
 SHARES = tuple(k / 10 for k in range(11))
-QUERIES = 260  # vertices of an arm, and of a hand, looked at in the search
+AGAIN = 6  # how many of the coarse search's best places are looked at again
+ARM_QUERIES, HAND_QUERIES = 260, 120  # vertices looked at in the search
 INPUTS = (
     "clients/3d-spike/assets/characters/sit_chair_lib.glb",
     "clients/3d-spike/assets/characters/sit_stool_lib.glb",
     "tools/character_pipeline/contact_tolerances.json",
     "tools/character_pipeline/mwcast/seated_arms.py",
+    "tools/character_pipeline/mwcast/seated_dump.py",
 )
 ABOUT = (
     "Derived data, never edited by hand: how this body holds its arms beside a taken seat (#1159; "
@@ -79,53 +80,7 @@ ABOUT = (
 
 
 class SeatedArmsError(Exception):
-    """The dump is missing or incomplete, or an arm finds no place at all."""
-
-
-@dataclass(frozen=True)
-class Move:
-    """A rigid movement: the point p goes to `turn @ p + shift`. `turn` may carry a bone's scale."""
-
-    turn: Floats
-    shift: Floats
-
-    def then(self, first: Move) -> Move:
-        """This movement after `first`."""
-        return Move(self.turn @ first.turn, self.turn @ first.shift + self.shift)
-
-    def back(self) -> Move:
-        inverse = np.linalg.inv(self.turn)
-        return Move(inverse, -inverse @ self.shift)
-
-
-@dataclass(frozen=True)
-class Moment:
-    """One dumped moment of one body: the clip, its time, every bone's pose and the skinned surface."""
-
-    phase: str
-    at: float
-    bones: Mapping[str, Move]
-    points: Floats
-
-
-@dataclass(frozen=True)
-class Sitter:
-    """One body's dump. `parts` holds, per side, each vertex's share of the upper arm, lower arm and hand."""
-
-    id: str
-    seat_set: str
-    cut: bool
-    fps: float
-    faces: Ints
-    parts: Mapping[str, tuple[Floats, Floats, Floats]]
-    own: Bools  # the faces of the body without its arms
-    moments: Sequence[Moment]
-
-    def core(self, moment: Moment) -> TriMesh:
-        return TriMesh(moment.points, self.faces[self.own])
-
-    def seated(self) -> Moment:
-        return next(m for m in self.moments if m.phase == "idle")
+    """Godot wrote no dump, or an arm finds no place at all."""
 
 
 def angle_deg(turn: Floats) -> float:
@@ -145,96 +100,6 @@ def _share(turn: Floats, share: float) -> Floats:
         return np.eye(3)
     axis = np.array([turn[2, 1] - turn[1, 2], turn[0, 2] - turn[2, 0], turn[1, 0] - turn[0, 1]])
     return arm_bake.rotation(axis, a * share)
-
-
-# --- the dump -----------------------------------------------------------------------------------------
-
-
-def _part(bone: str, side: str) -> int:
-    """0, 1, 2 for a bone of the upper arm, the lower arm, the hand and its fingers on `side`; else -1."""
-    if not bone.startswith(side):
-        return -1
-    rest = bone.removeprefix(side)
-    if rest in ("UpperArm", "LowerArm"):
-        return ("UpperArm", "LowerArm").index(rest)
-    fingers = ("Hand", "Thumb", "Index", "Middle", "Ring", "Little")
-    return 2 if rest.startswith(fingers) else -1
-
-
-@dataclass
-class _Skin:
-    points: list[Floats] = field(default_factory=list[Floats])
-    slots: list[Ints] = field(default_factory=list[Ints])
-    weights: list[Floats] = field(default_factory=list[Floats])
-    faces: list[Ints] = field(default_factory=list[Ints])
-    bones: list[int] = field(default_factory=list[int])
-    binds: list[Move] = field(default_factory=list[Move])
-
-
-def _read_skin(surfaces: Sequence[Mapping[str, Any]], raw: bytes) -> tuple[_Skin, int]:
-    skin = _Skin()
-    at = first = 0
-
-    def take(kind: str, count: int) -> Any:
-        nonlocal at
-        out = np.frombuffer(raw, kind, count, at)
-        at += count * 4
-        return out
-
-    for s in surfaces:
-        n, per = int(s["vertices"]), int(s["per"])
-        skin.points.append(take("<f4", n * 3).reshape(-1, 3).astype(np.float64))
-        slots = take("<i4", n * per).reshape(n, per).astype(np.int64) + len(skin.bones)
-        weights = take("<f4", n * per).reshape(n, per).astype(np.float64)
-        pad = ((0, 0), (0, 8 - per))
-        skin.slots.append(np.pad(slots, pad))
-        skin.weights.append(np.pad(weights, pad))
-        # Godot winds its front faces clockwise; the contact library wants them the other way
-        skin.faces.append(
-            take("<i4", int(s["indices"])).reshape(-1, 3)[:, [0, 2, 1]].astype(np.int64) + first
-        )
-        first += n
-        for slot in s["slots"]:
-            bind = np.array(slot["bind"], dtype=np.float64)
-            skin.bones.append(int(slot["bone"]))
-            skin.binds.append(Move(bind[:3].T, bind[3]))
-    return skin, at
-
-
-def read(dump: Path, body: str) -> Sitter:
-    """One body of the dump `tools/seated_dump.gd` wrote, skinned at every moment."""
-    doc = cast(dict[str, Any], json.loads((dump / f"{body}.json").read_text()))
-    raw = (dump / f"{body}.bin").read_bytes()
-    skin, at = _read_skin(doc["surfaces"], raw)
-    points, weights = np.concatenate(skin.points), np.concatenate(skin.weights)
-    slots = np.concatenate(skin.slots)
-    faces = np.concatenate(skin.faces)
-    names = cast(list[str], doc["bones"])
-    part = {side: np.array([_part(names[b], side) for b in skin.bones]) for side in SIDES}
-    parts = {
-        side: cast(
-            tuple[Floats, Floats, Floats],
-            tuple((weights * (part[side][slots] == k)).sum(axis=1) for k in range(3)),
-        )
-        for side in SIDES
-    }
-    arm = np.stack([parts[side][k] for side in SIDES for k in range(3)]).sum(axis=0)
-    moments: list[Moment] = []
-    for m in doc["moments"]:
-        poses = np.frombuffer(raw, "<f4", len(names) * 12, at).reshape(-1, 4, 3).astype(np.float64)
-        at += len(names) * 48
-        bones = [Move(p[:3].T, p[3]) for p in poses]
-        drawn = [bones[b].then(bind) for b, bind in zip(skin.bones, skin.binds, strict=True)]
-        turns, shifts = np.array([d.turn for d in drawn]), np.array([d.shift for d in drawn])
-        moved = np.zeros_like(points)
-        for k in range(slots.shape[1]):
-            by = np.einsum("nij,nj->ni", turns[slots[:, k]], points) + shifts[slots[:, k]]
-            moved += weights[:, k : k + 1] * by
-        moments.append(Moment(m["phase"], float(m["at"]), dict(zip(names, bones, strict=True)), moved))
-    if at != len(raw) or not any(m.phase == "idle" for m in moments):
-        raise SeatedArmsError(f"{body}: the dump is incomplete")
-    own = (arm[faces] < 0.05).all(axis=1)
-    return Sitter(body, doc["set"], bool(doc["cut"]), float(doc["fps"]), faces, parts, own, moments)
 
 
 # --- one arm ------------------------------------------------------------------------------------------
@@ -268,8 +133,9 @@ class Arm:
         far = np.linalg.norm(self.points - self.shoulder, axis=1) > 0.4 * np.linalg.norm(
             self.elbow - self.shoulder
         )
-        self.look = _thin(np.flatnonzero((whole > 0.5) & far))
-        self.palm = _thin(np.flatnonzero(self.parts[2] > 0.5))
+        self.skin = np.flatnonzero((whole > 0.5) & far)
+        self.look = _thin(self.skin, ARM_QUERIES)
+        self.palm = _thin(np.flatnonzero(self.parts[2] > 0.5), HAND_QUERIES)
 
     def solve(self, hand: Move, elbow_deg: float, share: float) -> Solved | None:
         """`hand` is where the recorded hand goes at share 1."""
@@ -306,8 +172,8 @@ class Arm:
         return float((self.out * points[:, 0]).max())
 
 
-def _thin(vertices: Ints) -> Ints:
-    return vertices[:: max(1, len(vertices) // QUERIES)]
+def _thin(vertices: Ints, to: int) -> Ints:
+    return vertices[:: max(1, len(vertices) // to)]
 
 
 @dataclass(frozen=True)
@@ -321,47 +187,49 @@ class Place:
     kind: str
     turned_deg: float
 
-    def beats(self, other: Place | None) -> bool:
-        if other is None:
-            return True
-        if self.reach_m <= ENOUGH_M and other.reach_m <= ENOUGH_M:
-            return self.turned_deg < other.turned_deg
-        return self.reach_m < other.reach_m - BETTER_M
 
-
-def floor_m(arm: Arm, core: TriMesh, c: float) -> Floats:
-    """How deep each looked-at vertex may be: `c`, or what the recording already has."""
-    return np.minimum(-c, arm_bake.signed_m(core, arm.points[arm.look]))
+def best_first(places: Sequence[Place]) -> list[Place]:
+    """Those that are narrow enough, `ENOUGH_M`, by how little they turn the arm; then the others by reach.
+    Where none is narrow enough, one within `AS_NARROW_M` of the narrowest counts as enough."""
+    enough = max(ENOUGH_M, min((p.reach_m for p in places), default=0.0) + AS_NARROW_M)
+    return sorted(places, key=lambda p: (0, p.turned_deg) if p.reach_m <= enough else (1, p.reach_m))
 
 
 def turned_deg(s: Solved, elbow_deg: float) -> float:
     return max(angle_deg(s.upper), angle_deg(s.lower), elbow_deg)
 
 
+def floor_m(arm: Arm, core: TriMesh, c: float, look: Ints) -> Floats:
+    """How deep each of these vertices may be: `c`, or what the recording already has."""
+    return np.minimum(-c, arm_bake.signed_m(core, arm.points[look]))
+
+
+def tried(
+    arm: Arm, core: TriMesh, c: float, move: Floats, kind: str, elbows: Sequence[int], look: Ints
+) -> list[Place]:
+    """Every one of these elbow turns with the hand moved so that the arm can take, judged on `look`."""
+    solved = [(deg, arm.solve(Move(np.eye(3), move), deg, 1.0)) for deg in elbows]
+    most = arm_bake.ELBOW_FLEXION_MAX_DEG
+    able = [
+        (deg, s)
+        for deg, s in solved
+        if s is not None and angle_deg(s.lower) < WRIST_MAX_DEG and s.flexion_deg <= most
+    ]
+    if not able:
+        return []
+    floor = floor_m(arm, core, c, look) - 1e-4
+    at = arm_bake.signed_m(core, np.vstack([arm.drawn(s, look) for _, s in able])).reshape(len(able), -1)
+    return [
+        Place(move, float(deg), arm.reach_m(arm.drawn(s, arm.wide)), kind, turned_deg(s, float(deg)))
+        for (deg, s), clear in zip(able, (at >= floor).all(axis=1), strict=True)
+        if clear
+    ]
+
+
 def find_place(arm: Arm, core: TriMesh, c: float) -> Place | None:
-    """The search of the module docstring, at the seated moment."""
-    floor = floor_m(arm, core, c) - 1e-4
-    best: Place | None = None
-
-    def consider(move: Floats, kind: str) -> None:
-        nonlocal best
-        solved = [arm.solve(Move(np.eye(3), move), deg, 1.0) for deg in ELBOW_DEG]
-        whole = [s for s in solved if s is not None]
-        if len(whole) < len(solved):
-            return
-        at = arm_bake.signed_m(core, np.vstack([arm.drawn(s, arm.look) for s in whole]))
-        clear = (at.reshape(len(whole), -1) >= floor).all(axis=1)
-        bends = [
-            angle_deg(s.lower) < WRIST_MAX_DEG and s.flexion_deg <= arm_bake.ELBOW_FLEXION_MAX_DEG
-            for s in whole
-        ]
-        for k in np.flatnonzero(clear & np.array(bends)):
-            turned = turned_deg(whole[k], float(ELBOW_DEG[k]))
-            reach = arm.reach_m(arm.drawn(whole[k], arm.wide))
-            place = Place(move, float(ELBOW_DEG[k]), reach, kind, turned)
-            if place.beats(best):
-                best = place
-
+    """The search of the module docstring, at the seated moment: a coarse one on a sample of the arm, then the
+    best places again in fine elbow steps on the whole arm."""
+    places: list[Place] = []
     for forward in FORWARD_M:
         for inward in INWARD_M:
             aside = np.array([-arm.out * inward, 0.0, forward])
@@ -372,12 +240,21 @@ def find_place(arm: Arm, core: TriMesh, c: float) -> Place | None:
                     move = aside + (0.0, float(DOWN_M[k - 1]), 0.0)
                     under = arm_bake.signed_m(core, arm.points[arm.palm] + move - (0.0, LEG_UNDER_M, 0.0))
                     if float((under < 0.0).mean()) >= 0.5:
-                        consider(move, "leg")
-    if best is None:
-        for deg in SHOULDER_DEG:
-            turn = arm_bake.rotation(np.array([0.0, 0.0, 1.0]), -arm.out * deg)
-            consider(turn @ (arm.wrist - arm.shoulder) + arm.shoulder - arm.wrist, "free")
-    return best
+                        places += tried(arm, core, c, move, "leg", ELBOW_DEG, arm.look)
+    for kind in ("leg", "free"):
+        if kind == "free":
+            places = []
+            for deg in SHOULDER_DEG:
+                turn = arm_bake.rotation(np.array([0.0, 0.0, 1.0]), -arm.out * deg)
+                move = turn @ (arm.wrist - arm.shoulder) + arm.shoulder - arm.wrist
+                places += tried(arm, core, c, move, "free", ELBOW_DEG, arm.look)
+        fine: list[Place] = []
+        for p in best_first(places)[:AGAIN]:
+            near = [int(p.elbow_deg) + d for d in range(-10, 11, 2) if p.elbow_deg + d >= 0]
+            fine += tried(arm, core, c, p.move, kind, near, arm.skin)
+        if fine:
+            return best_first(fine)[0]
+    return None
 
 
 # --- the course over the movement ---------------------------------------------------------------------
@@ -440,8 +317,12 @@ def solve_arm(sitter: Sitter, side: str, c: float) -> tuple[dict[str, object], d
         s = arms[seated].solve(hands[seated], place.elbow_deg, share)
         assert s is not None
         reach.append(round(arms[seated].reach_m(arms[seated].drawn(s, arms[seated].wide)), 4))
+    whole = arms[seated].solve(hands[seated], place.elbow_deg, 1.0)
+    assert whole is not None
+    lies = float(arm_bake.signed_m(cores[seated], arms[seated].drawn(whole, arms[seated].palm)).min())
     return {
         "kind": place.kind,
+        "hand_gap_mm": round(lies * 1000.0, 1),
         "place_m": [round(float(v), 5) for v in held.shift],
         "turn_xyzw": _quaternion(_pure(held.turn)),
         "elbow_deg": place.elbow_deg,
@@ -453,7 +334,7 @@ def solve_arm(sitter: Sitter, side: str, c: float) -> tuple[dict[str, object], d
 
 def _allowed(arm: Arm, core: TriMesh, hand: Move, elbow_deg: float, c: float) -> float:
     """The largest share at which the arm is no deeper in the person's own body than `floor_m` allows."""
-    floor = floor_m(arm, core, c) - 1e-3
+    floor = floor_m(arm, core, c, arm.look) - 1e-3
     for share in (1.0, 0.8, 0.6, 0.4, 0.2):
         s = arm.solve(hand, elbow_deg, share)
         if s is not None and (arm_bake.signed_m(core, arm.drawn(s, arm.look)) >= floor).all():

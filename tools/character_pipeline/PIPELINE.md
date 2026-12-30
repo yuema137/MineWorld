@@ -973,21 +973,23 @@ uv run --locked python tools/character_pipeline/cast.py seated-arms --out <dir> 
 4. It sets every body beside every other, both arms brought in, and lists each pair deeper than 5 mm.
 
 **The table** (`assets/characters/seated_arms/<id>.json`, format 1): `body`, `seat_m`, `set` (the recorded seat set the
-body takes there; on another set the client leaves the arms as recorded), `cut`, `fps`, `inputs` (each input file's content
-SHA-256), and per side `kind`, `place_m` and `turn_xyzw` (the hand's place and turn in the thigh bone's own frame, so that
-the hand follows the leg on every seat height and in every movement), `elbow_deg`, `correction_deg` (the most the
-correction turns the arm), `reach_m` (metres from the pelvis point to the side at shares 0, 0.1 … 1), `down` and `up` (the
-course, `fps` values a second from the clip's start).
+body takes there; on another set the client leaves the arms as recorded), `cut`, `fps`, `inputs` (each input file's
+content SHA-256), and per side `kind`, `hand_gap_mm` (the least distance from the hand's surface to the body's, brought
+in all the way; below zero they press together), `place_m` and `turn_xyzw` (the hand's place and turn in the thigh
+bone's own frame, so that the hand follows the leg on every seat height and in every movement), `elbow_deg`,
+`correction_deg` (the most the correction turns the arm), `reach_m` (metres from the pelvis point to the side at shares
+0, 0.1 … 1), `down` and `up` (the course, `fps` values a second from the clip's start).
 
 **What the client does with it.** With a neighbour on that side, both people bring that arm in by the smallest equal share
 at which their two reaches and 10 mm of air fit between the seats. While one of them sits down or gets up, both bring it in
 all the way, as far as each one's own course allows. No arm changes faster than `TURN_DEG_PER_S`. A person who is placed on
 the seat in one frame has the arms in place in that frame.
 
-**CC-16** (`scripts/cast_seated_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has today's table; no arm
-reaches further to the side brought in than recorded; no course is faster than the rate; the pairs were measured over
-exactly these bodies; and the pairs that still meet are the ones in `KNOWN_PAIRS`, by name and no deeper. A new or deeper
-pair is a fault to repair, not an entry to add. `scripts/checks/seated_arms_check.gd` holds the client to the table.
+**CC-16** (`scripts/cast_seated_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has today's table; a
+hand of `kind` "leg" is within 12 mm of the leg; no arm reaches further to the side brought in than recorded; no course
+is faster than the rate; the pairs were measured over exactly these bodies; and the pairs that still meet are the ones
+in `KNOWN_PAIRS`, by name and no deeper. A new or deeper pair is a fault to repair, not an entry to add.
+`scripts/checks/seated_arms_check.gd` holds the client to the table.
 
 **The solver is shared.** `clients/3d-spike/scripts/arm_reach.gd` moves a wrist to a place, turns the elbow and sets the
 hand; `arm_clearance.gd` (§15.5) and `seated_arms.gd` both call it, and both bakes solve with `arm_bake._two_bone`.

@@ -10,7 +10,8 @@ import pytest
 from contact_shapes import box
 
 from mwcast import arm_bake, seated_arms
-from mwcast.seated_arms import Arm, Moment, Move, Sitter
+from mwcast.seated_arms import Arm
+from mwcast.seated_dump import Moment, Move, Sitter
 
 C = 0.005
 SHOULDER, ELBOW, WRIST = (
@@ -75,10 +76,10 @@ def test_the_hand_comes_to_lie_on_the_thigh_and_the_arm_reaches_less() -> None:
 def test_an_arm_that_is_narrow_enough_is_moved_as_little_as_it_can_be() -> None:
     near = seated_arms.Place(np.zeros(3), 10.0, seated_arms.ENOUGH_M, "leg", 10.0)
     narrower = replace(near, reach_m=0.15, turned_deg=60.0)
-    wide = replace(near, reach_m=0.31, turned_deg=1.0)
-    assert near.beats(narrower) and not narrower.beats(near)
-    assert near.beats(wide) and not wide.beats(near)
-    assert replace(wide, reach_m=0.30).beats(wide)
+    wide = [replace(near, reach_m=0.320 - k * 0.001, turned_deg=1.0 + k) for k in range(20)]
+    assert seated_arms.best_first([*wide, narrower, near])[0] == near
+    assert seated_arms.best_first(wide)[0] == wide[17]  # 303 mm, as good as the narrowest, 301
+    assert seated_arms.best_first([]) == []
 
 
 def test_without_a_leg_to_lie_on_the_hand_gets_a_free_place() -> None:

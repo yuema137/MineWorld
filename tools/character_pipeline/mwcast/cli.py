@@ -648,7 +648,7 @@ def _arm_bake(args: argparse.Namespace) -> int:
 
 
 def _seated_arms(args: argparse.Namespace) -> int:
-    from mwcast import seated_arms
+    from mwcast import seated_arms, seated_dump
 
     chosen = [b for b in ground.bodies(REPO_ROOT) if not args.only or b.id in set(args.only)]
     if args.write and args.only:
@@ -664,7 +664,12 @@ def _seated_arms(args: argparse.Namespace) -> int:
             write=bool(args.write),
             from_dump=args.from_dump,
         )
-    except (seated_arms.SeatedArmsError, ground.GroundError, pose_sheet.PoseSheetError) as exc:
+    except (
+        seated_arms.SeatedArmsError,
+        seated_dump.DumpError,
+        ground.GroundError,
+        pose_sheet.PoseSheetError,
+    ) as exc:
         print(f"seated-arms: {exc}", file=sys.stderr)
         return 1
     for pair in met:

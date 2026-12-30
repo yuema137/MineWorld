@@ -6,6 +6,7 @@ them to what they were derived from and to what was agreed:
 
 - every body the client draws has a table, for its own id, whose recorded input files are today's (a Git LFS pointer's
   `oid` is its content's SHA-256); a stale table fails with the file that changed: bake again;
+- a hand that lies on the leg touches it: at most TOUCHES_MM of air between its surface and the body's;
 - each arm has a place for its hand, reaches no further to the side brought in than recorded, and its course over
   sitting down and getting up changes at most RATE_DEG_PER_S and stays within 0..1;
 - the pairs were measured over exactly the bodies that have a table, and the ones that still meet are the ones in
@@ -29,11 +30,13 @@ FORMAT = 1
 RATE_DEG_PER_S = 30.0  # `clients/3d-spike/scripts/seated_arms.gd` TURN_DEG_PER_S
 SEATS_APART_M = 0.60
 SIDES = ("Left", "Right")
+TOUCHES_MM = 12.0  # `mwcast/seated_arms.py` LIES_WITHIN_M
 INPUTS = (
     "clients/3d-spike/assets/characters/sit_chair_lib.glb",
     "clients/3d-spike/assets/characters/sit_stool_lib.glb",
     "tools/character_pipeline/contact_tolerances.json",
     "tools/character_pipeline/mwcast/seated_arms.py",
+    "tools/character_pipeline/mwcast/seated_dump.py",
 )
 # Two neighbours whose bodies still meet with both arms brought in, by name (the one on the right first, the one on
 # their left hand second), and how deep, millimetres (#1159). Each is known, measured and open; none may be added here
@@ -79,6 +82,8 @@ def table_failures(table: object, character: str, scene: str, root: Path = ROOT)
         reach = cast(list[float], row["reach_m"])
         if row["kind"] not in ("leg", "free"):
             out.append(f"{side}: the hand lies on {row['kind']!r}")
+        if row["kind"] == "leg" and float(row["hand_gap_mm"]) > TOUCHES_MM:
+            out.append(f"{side}: the hand hangs {row['hand_gap_mm']:.0f} mm off the leg")
         if reach[-1] > reach[0]:
             out.append(f"{side}: brought in, the arm reaches {reach[-1]:.3f} m to the side, recorded {reach[0]:.3f}")
         out += _course_failures(side, row, float(t["fps"]))
@@ -129,7 +134,7 @@ def self_test() -> list[str]:
     """A fresh made-up table and pair list pass, and each planted fault fails by name."""
     scene = "res://scripts/posture.gd"
     files = {n: content_sha256(ROOT / n) for n in sorted({*INPUTS, *scene_files(ROOT, scene)})}
-    row: dict[str, Any] = {"kind": "leg", "correction_deg": 30.0, "reach_m": [0.35, 0.28], "down": [0.0, 0.1, 0.2],
+    row: dict[str, Any] = {"kind": "leg", "hand_gap_mm": 4.0, "correction_deg": 30.0, "reach_m": [0.35, 0.28], "down": [0.0, 0.1, 0.2],
                            "up": [0.2, 0.1, 0.0]}
     good: dict[str, Any] = {"format": FORMAT, "body": "b", "fps": 10.0, "inputs": files,
                             "arms": {"Left": row, "Right": row}}
@@ -139,6 +144,7 @@ def self_test() -> list[str]:
         ("another body's", {"body": "c"}, "not 'b'"),
         ("one-armed", {"arms": {"Left": row}}, "no Right arm"),
         ("jerky", {"arms": {"Left": {**row, "down": [0.0, 0.5, 0.6]}, "Right": row}}, "150 degrees a second"),
+        ("hanging", {"arms": {"Left": {**row, "hand_gap_mm": 30.0}, "Right": row}}, "hangs 30 mm off the leg"),
         ("wider", {"arms": {"Left": {**row, "reach_m": [0.3, 0.4]}, "Right": row}}, "brought in, the arm reaches 0.400"),
         ("past the end", {"arms": {"Left": {**row, "up": [1.1, 1.0]}, "Right": row}}, "leaves 0..1"),
     ]

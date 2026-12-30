@@ -113,6 +113,10 @@ func _still(n: NPC, sides: Array, why: String) -> void:
 func _pair(right_id: String, left_id: String) -> void:
 	var a := _person(right_id, Vector3.ZERO)
 	var b := _person(left_id, Vector3(1.6, 0.0, 0.0))
+	if a.body.seated_arms == null or b.body.seated_arms == null:
+		a.free()
+		b.free()
+		return
 	await a.body.sit_on(SEAT)
 	await b.body.sit_on(SEAT)
 	await _wait(1.0)
