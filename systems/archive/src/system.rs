@@ -174,12 +174,10 @@ impl System for ArchiveSystem {
         let mut facts = Vec::new();
         if *kind == PersonEnteredPlace::EVENT_TYPE {
             let entered: PersonEnteredPlace = codec::event_payload(event.payload())?;
-            let (who, now) = (entered.person().entity_id(), Some(entered.place()));
-            facts = lookup::broken_off(world, who, WhyEnded::Left, now)?;
+            facts = lookup::broken_off(world, entered.person().entity_id(), WhyEnded::Left)?;
         } else if *kind == FellAsleep::EVENT_TYPE {
             let fell: FellAsleep = codec::event_payload(event.payload())?;
-            let who = fell.person().entity_id();
-            facts = lookup::broken_off(world, who, WhyEnded::FellAsleep, None)?;
+            facts = lookup::broken_off(world, fell.person().entity_id(), WhyEnded::FellAsleep)?;
         }
         facts.extend(filed(&world.read(), event)?);
         Ok(facts)

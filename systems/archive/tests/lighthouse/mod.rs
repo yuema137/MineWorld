@@ -440,11 +440,16 @@ impl Island {
 
     /// Everything on record under `collection`/`heading`, newest first.
     pub fn held(&self, collection: &str, heading: &str) -> Vec<Entry> {
+        self.newest(collection, heading, usize::MAX)
+    }
+
+    /// The `most` entries filed last under `collection`/`heading`, newest first.
+    pub fn newest(&self, collection: &str, heading: &str, most: usize) -> Vec<Entry> {
         on_record(
             &self.world.read(),
             &CollectionId::new(collection).expect("an id"),
             &HeadingId::new(heading).expect("an id"),
-            usize::MAX,
+            most,
         )
         .expect("the heading is kept")
     }

@@ -241,13 +241,12 @@ fn papers(process: &Process) -> Result<Papers, KernelError> {
     Ok(serde_json::from_slice(state).expect("this pack wrote its look-up"))
 }
 
-/// `person` can read no further: nothing was read. `stays_at` is where they are now, when that is what counts:
-/// whoever is still at the Place reads on.
+/// `person` can read no further: nothing was read. Presence states `person-entered-place` for another Place
+/// only, so whoever walks about where they are reads on.
 pub(crate) fn broken_off(
     world: &mut WorldView<'_, ArchiveSystem>,
     person: EntityId,
     why: WhyEnded,
-    stays_at: Option<PlaceId>,
 ) -> Result<Vec<Emission>, KernelError> {
     let read = world.read();
     let Some(looking) = read.component::<LookingUp>(person).cloned() else {
@@ -257,9 +256,6 @@ pub(crate) fn broken_off(
         return Ok(Vec::new());
     };
     let papers = papers(process)?;
-    if stays_at == Some(papers.place) {
-        return Ok(Vec::new());
-    }
     world.end_process::<LookUpProcess>(looking.process)?;
     world.remove::<LookingUp>(person)?;
     let ended = LookUpEnded {

@@ -248,19 +248,21 @@ fn what_was_filed_last_comes_first_on_any_number_of_pages() {
     let shoals = |range: std::ops::Range<usize>, text: &str| {
         range.map(|n| on_tides(&name(n), text)).collect::<Vec<_>>()
     };
-    island
-        .states(By::Everybody, shoals(0..150, "One."), 60)
-        .expect("stated");
+    for (range, at) in [(0..64, 58), (64..128, 59), (128..150, 60)] {
+        island
+            .states(By::Everybody, shoals(range, "One."), at)
+            .expect("stated");
+    }
     let expected: Vec<String> = (0..150).rev().map(name).collect();
     assert_eq!(island.titles("sea-log", "waters"), expected);
 
     island
         .states(By::Everybody, shoals(3..4, "Two."), 120)
         .expect("stated");
-    assert_eq!(
-        island.titles("sea-log", "waters")[..2],
-        [name(3), name(149)]
-    );
+    // Reading two looks at the newest pages only, and finds it.
+    let newest = island.newest("sea-log", "waters", 2);
+    let titles = newest.iter().map(|entry| entry.current().title.clone());
+    assert_eq!(titles.collect::<Vec<_>>(), [name(3), name(149)]);
 
     // Every entry of the first page changes: the page goes.
     let pages = |island: &Island| island.world.read().processes().count();
