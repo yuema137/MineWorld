@@ -53,12 +53,13 @@ type _Row = tuple[str, str, str, int, int, int, int, str | None, str | None]
 
 
 def stable_facts(store: SeatView, limit: int) -> list[StableFact]:
-    """The `limit` most met counterparts; ties by the earliest first meeting, then by entity id. Bounded,
-    so retrieval never reads the whole table (F-S24-2)."""
+    """The `limit` most met counterparts whose name I know; ties by the earliest first meeting, then by entity id.
+    Bounded, so retrieval never reads the whole table (F-S24-2)."""
     rows: list[_Row] = store.connection.execute(
         "SELECT entity, first_key, last_key, first_at, last_at, times_met, exchanges, level, "
-        "level_key FROM stable WHERE seat = ? ORDER BY times_met DESC, first_key, entity LIMIT ?",
-        (store.seat_id, limit),
+        "level_key FROM stable WHERE seat = ? AND entity IN (SELECT entity FROM names WHERE seat = ?) "
+        "ORDER BY times_met DESC, first_key, entity LIMIT ?",
+        (store.seat_id, store.seat_id, limit),
     ).fetchall()
     return [_fact(row) for row in rows]
 

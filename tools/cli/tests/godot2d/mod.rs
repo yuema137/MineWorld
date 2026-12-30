@@ -453,6 +453,8 @@ pub struct StubScript {
     /// World seconds per wall second, told in the welcome (`time_scale`, `ARC-69`); 0 means 1. A
     /// stride then comes every 1 000 / scale wall milliseconds.
     pub time_scale: u32,
+    /// What to answer the `n`-th request with instead, if anything: a frame without its token.
+    pub answer: Option<fn(usize) -> Option<Value>>,
 }
 
 impl StubScript {
@@ -588,6 +590,13 @@ pub async fn stub(script: StubScript) -> (SocketAddr, Arc<Mutex<StubLog>>) {
                         }
                         Some("submit") => {
                             let request = frame["request"].clone();
+                            let next = shared.lock().expect("log").submitted.len() + 1;
+                            if let Some(mut said) = script.answer.and_then(|answer| answer(next)) {
+                                shared.lock().expect("log").submitted.push((Instant::now(), request));
+                                said["token"] = frame["token"].clone();
+                                let _ = socket.send(Message::Text(said.to_string().into())).await;
+                                continue;
+                            }
                             let (n, result) = {
                                 let mut log = shared.lock().expect("log");
                                 log.submitted.push((Instant::now(), request.clone()));
@@ -646,6 +655,8 @@ pub struct StubWorld {
     pub place: Vec<Value>,
     /// Close the connection without answering this submit (1-based), then seat the reconnect.
     pub hang_up_on: Option<usize>,
+    /// Answer every request of this action type `rejected too_far_away`.
+    pub too_far_for: Option<&'static str>,
     /// Per frame (by its `seq`): component records added to the place's, and the observation's
     /// `events` — a world that moves and unlists things on a schedule (PR 13d).
     pub frames: Option<FrameSchedule>,
@@ -750,8 +761,14 @@ async fn serve(
                             return true;
                         }
                         acted = Some(n);
+                        let too_far = world.too_far_for.is_some_and(|kind| frame["request"]["action_type"] == kind);
+                        let result = if too_far {
+                            json!({ "rejected": "too_far_away" })
+                        } else {
+                            json!({ "accepted": { "events": [n.to_string()] } })
+                        };
                         let answer = json!({ "t": "result", "token": frame["token"], "action_id": n.to_string(),
-                            "result": { "accepted": { "events": [n.to_string()] } } });
+                            "result": result });
                         let _ = socket.send(Message::Text(answer.to_string().into())).await;
                     }
                     _ => {}

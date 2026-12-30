@@ -76,6 +76,25 @@ def session(tmp_path_factory: pytest.TempPathFactory) -> Session:
     return _lived(tmp_path_factory.mktemp("teller"), 1, 2, settings="think_every_minutes = 60\n")
 
 
+def test_a_shop_i_bought_from_is_nobody_i_know(session: Session) -> None:
+    """#995: the seller of a shop is a counterpart of the purchase and has no name. It was "someone: met on day 1"."""
+    for seat, stream in session.streams.items():
+        bought = [
+            fact
+            for line in stream.read_text(encoding="utf-8").splitlines()
+            if (fact := json.loads(line)).get("event_type") == "sold"
+        ]
+        assert bought, f"{seat} saw nothing sold, so this says nothing"
+        known = [
+            line["text"]
+            for decision in session.raw(seat)
+            for line in decision["input"]["memory"]["lines"]
+            if line["level"] == "L3"
+        ]
+        assert known, "somebody has a line"
+        assert [text for text in known if text.startswith("someone")] == []
+
+
 def _run(
     streams: Iterable[Path], logs: Iterable[Path], *more: str
 ) -> subprocess.CompletedProcess[str]:
@@ -177,6 +196,24 @@ def _elsewhere(decision: Raw, words: str, *, named: bool = True) -> bool:
     return any(price in text and (not named or first in text.lower()) for text in texts)
 
 
+def _nowhere_else(decision: Raw, words: str) -> None:
+    """Takes the price that `words` tell off the page, but for the section: every other line, offer and occasion that
+    has it."""
+    price = words.removesuffix(".").split(" costs ")[1]
+    given = decision["input"]
+    memory, situation = given["memory"], given["situation"]
+    memory["lines"] = [
+        line
+        for line in memory["lines"]
+        if line["level"] == "recollection" or price not in line["text"]
+    ]
+    situation["offers"] = [
+        offer for offer in situation["offers"] if price not in (offer.get("wording") or "")
+    ]
+    if price in given["trigger"]["words"]:
+        given["trigger"]["words"] = "I think about my day."
+
+
 def _day(decision: Raw) -> int:
     return decision["input"]["observation"]["at"] // 86_400 + 1
 
@@ -269,12 +306,34 @@ def test_the_log_of_a_real_session_says_what_gave_way(session: Session) -> None:
     assert put_back
 
 
+def test_a_step_aside_for_somebody_is_perceived_and_is_on_no_page(session: Session) -> None:
+    """No pack words `gave-way`, for it is nothing to tell (`wordings-untold.txt`), so its name must not stand in for
+    a sentence either."""
+    for seat, stream in session.streams.items():
+        kinds = Counter(
+            json.loads(line)["event_type"]
+            for line in stream.read_text(encoding="utf-8").splitlines()
+        )
+        assert kinds["gave-way"], f"{seat} saw people make room"
+        for each in session.raw(seat):
+            page = {part: each["input"][part] for part in ("memory", "trigger", "situation")}
+            assert "gave-way" not in json.dumps(page)
+
+
 def test_a_quoted_row_is_counted_by_slot_and_apart_when_the_page_said_it_elsewhere(
     session: Session,
 ) -> None:
-    report = _of(session, "alice", "bob")
+    # Whether the page has a price elsewhere is chance: what others bought that day, what was said, where she stands. So
+    # every second telling of a purchase of hers, and of one she saw, is held against a page without it.
     raw = session.raw("alice")
     told = [(each, words) for each in raw if (words := _telling(each)) is not None]
+    for seen in (True, False):
+        of = [pair for pair in told if bool(pair[0]["record"]["proposal"]["recalls"]) is seen]
+        for each, words in of[::2]:
+            _nowhere_else(each, words)
+    path = session.root / "alice-apart.jsonl"
+    path.write_text("".join(json.dumps(each) + "\n" for each in raw), encoding="utf-8")
+    report = _report(session.streams.values(), [path, *session.logs["bob"]])
     twice = sum(_elsewhere(each, words) for each, words in told)
     assert told and twice and len(told) > twice, "the session holds both kinds"
 

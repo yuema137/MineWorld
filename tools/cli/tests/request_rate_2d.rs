@@ -84,6 +84,10 @@ async fn run(
     (answers, requests, lines)
 }
 
+fn was_accepted(answer: &Value) -> bool {
+    answer["result"].get("accepted").is_some()
+}
+
 /// Prints the per-second answer counts of one run and their p50, p99 and max; returns the p99.
 fn report(what: &str, answers: &[(u64, Value)]) -> u64 {
     let seconds = (answers.last().expect("one").0 / 1000 + 1) as usize;
@@ -93,10 +97,7 @@ fn report(what: &str, answers: &[(u64, Value)]) -> u64 {
     }
     let mut sorted = counts.clone();
     sorted.sort_unstable();
-    let accepted = answers
-        .iter()
-        .filter(|(_, r)| r["result"].get("accepted").is_some())
-        .count();
+    let accepted = answers.iter().filter(|(_, r)| was_accepted(r)).count();
     println!(
         "MEASURED {what}: answers {} (accepted {accepted}) over {seconds} wall s; per-second counts \
          {counts:?}",
@@ -127,7 +128,8 @@ async fn the_2d_walker_submits_a_few_requests_a_second() {
             .all(|request| request["action_type"] == "walk-to"),
         "the click path asks only walk-to: {requests:?}"
     );
-    assert!(answers.len() >= 3, "three legs: {answers:?}");
+    let accepted = answers.iter().filter(|(_, r)| was_accepted(r)).count();
+    assert!(accepted >= 3, "three legs: {answers:?}");
     report("walking", &answers);
 
     if std::env::var("MINEWORLD_WRITE_TRACE").as_deref() == Ok("1") {
@@ -173,38 +175,41 @@ async fn the_2d_walker_with_the_keys_submits_a_few_requests_a_second() {
             keys["time_scale"], scale,
             "the client draws at the host's scale"
         );
-        let limited: Vec<&Value> = answers
+        let refused: Vec<&Value> = answers
             .iter()
             .map(|(_, r)| r)
-            .filter(|r| r["result"].get("rejected") == Some(&json!("rate_limited")))
+            .filter(|r| r.get("refused").is_some())
             .collect();
         assert!(
-            limited.is_empty(),
-            "{scale}x: no rate_limited under 10/80: {limited:?}"
+            refused.is_empty(),
+            "{scale}x: nothing refused under 10/80: {refused:?}"
         );
         // Every key `move` lies within STRIDE_M (1.9 m) of the one before it: the run-ahead clamp, under
-        // the server's MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2).
-        let moves: Vec<(String, i64, i64)> = answers
+        // the server's MAX_STRIDE of 2 m (`PROTOCOL.md` §6.2). One the world refused (at the street's end) is no
+        // place the body was at: the next one starts where the world has it, so that pair is not measured.
+        let moves: Vec<(String, i64, i64, bool)> = answers
             .iter()
-            .filter_map(|(_, r)| requests.get(r["token"].as_str()?))
-            .filter(|request| request["action_type"] == "move")
-            .map(|request| {
+            .filter_map(|(_, r)| Some((requests.get(r["token"].as_str()?)?, was_accepted(r))))
+            .filter(|(request, _)| request["action_type"] == "move")
+            .map(|(request, accepted)| {
                 let to = &request["payload"]["payload"]["to"];
                 (
                     to["place"]["entity"].as_str().expect("a place").to_owned(),
                     to["local"]["x"].as_i64().expect("x"),
                     to["local"]["y"].as_i64().expect("y"),
+                    accepted,
                 )
             })
             .collect();
+        let measured: Vec<_> = moves
+            .windows(2)
+            .filter(|pair| pair[0].0 == pair[1].0 && pair[0].3)
+            .collect();
         assert!(
-            moves.len() >= 2,
-            "{scale}x: the keys reported moves: {moves:?}"
+            measured.len() >= 3,
+            "{scale}x: the keys walked on after accepted moves: {moves:?}"
         );
-        for pair in moves.windows(2) {
-            if pair[0].0 != pair[1].0 {
-                continue;
-            }
+        for pair in measured {
             let apart = ((pair[1].1 - pair[0].1) as f64).hypot((pair[1].2 - pair[0].2) as f64);
             assert!(
                 apart <= 1_901.0,

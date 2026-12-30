@@ -3,7 +3,8 @@
 
 Three checks, each reporting by file and line and exiting non-zero on any finding:
 
-  python3 scripts/check_client_rules.py                  R1-R6 over clients/2d/**/*.gd
+  python3 scripts/check_client_rules.py                  R1-R9, each over the files it names (the test
+                                                         `client_rules` runs it)
   python3 scripts/check_client_rules.py --scope BASE     every path the branch changed since its
                                                          merge base with BASE is in the 2D client's
                                                          allowed set (step-13 I-4, AC-W9, AC-I10)

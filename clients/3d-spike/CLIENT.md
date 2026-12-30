@@ -89,6 +89,8 @@ The board, the menus, the shop panel and the inspect panel are all `SliceHudPane
 other open panel (`SliceMain.arrange` says which makes way for which). `scripts/checks/hud_panels_check.gd` computes both; a new panel uses the same class.
 The message at the bottom centre (`scripts/slice/hud_message.gd`) gives way to all of them and to the typed line: while
 one is in its place it stands at the free place nearest to it.
+A status line wider than the view wraps, and the ones below it make room; `scripts/checks/connection_end_check.gd` checks it with
+the longest line there is, the one that says what the end of the connection left open.
 
 A menu, what you have, the shop panel, the board and the inspect panel scroll when they are taller than the view
 (`SliceHudPanel.scrolls`), and a line wider than 480 pixels wraps. The wheel scrolls all of them; the arrow keys go from
@@ -142,9 +144,16 @@ velocity, orientation and collision state carry straight across a switch.
 
 Both third-person cameras ride a boom from a pivot at the character's
 shoulders, along the view axis, so looking up swings the camera down and
-vice versa. A single ray runs from the pivot to where the camera wants to be and
-the camera is pulled in to the first thing it hits, which keeps it out of walls,
-buildings and terrain. One ray, deliberately: predictable beats clever.
+vice versa. A small sphere is swept from the pivot to where the camera wants to
+be and the camera is pulled in to the first thing it hits, which keeps it out of
+walls, buildings and terrain. The sweep is repeated where the boom will be in the
+next half second if the player goes on moving and turning as now, so the camera
+starts to come in before it meets an edge instead of jumping. Standing still, or
+walking straight through a door, it changes nothing. The boom lengthens only to
+what this has allowed for 0.15 s, so an uneven hand or a low frame rate does not
+make the camera tremble. Beside a doorway the opening counts as closed for the
+camera, so it stays on the player's side of the wall; in front of it the camera
+looks through freely, and through a gate in a low fence it always does.
 
 **Known limitations**, stated plainly:
 
@@ -153,7 +162,7 @@ buildings and terrain. One ray, deliberately: predictable beats clever.
   and was explicitly out of scope for this spike.
 - Backed hard against a wall, the rear camera pulls in to about 0.6 m and you
   get the back of the character's head filling the frame (screenshot 15). That
-  is what one ray and no shoulder offset buys you, and it is honest.
+  is what a boom without a shoulder offset buys you, and it is honest.
 - The character is the NPC mannequin: right proportions, ordinary clothes,
   minimal face. Not a character pipeline. A consequence worth knowing before
   you judge the front view: at full-frame scale the face is too small to read,

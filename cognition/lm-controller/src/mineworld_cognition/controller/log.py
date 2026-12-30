@@ -7,7 +7,8 @@ records are the controller's own types. Rotation keeps one older file, `<path>.1
 
 `replay_log` re-runs every logged consult offline: a `ModelGateway` over a `ReplayBackend` on the cassette, a submit
 that returns the logged answers, and a clock that never expires. It reports every key and every request that differs
-from the log. A cassette miss raises (`CassetteMiss`): it is never an outcome (R-P6-1).
+from the log. A page the budget refused was never sent: it is refused again (#1145). A page that was sent and has no
+recorded answer raises (`CassetteMiss`): a miss is never an outcome (R-P6-1).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from __future__ import annotations
 import json
 import operator
 import os
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
@@ -26,8 +28,9 @@ from mineworld_sdk.wire.frames import RefusalCode
 from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField, WorldInstanceIdField
 from pydantic import Field
 
+from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
-from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
+from mineworld_cognition.budget import BudgetPolicy, BudgetRefusal, Limit, MemoryLedger
 from mineworld_cognition.config import BUNDLED_RETRY, Layer
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
 from mineworld_cognition.controller.choice import json_object
@@ -51,11 +54,11 @@ from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.triggers import NotAnswered
-from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGateway
+from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGateway, Refused
 from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
-from mineworld_cognition.record import Cassette, ReplayBackend
+from mineworld_cognition.record import Cassette, CassetteMiss, ReplayBackend
 
 MIB = 1024 * 1024
 ROTATE_BYTES = 8 * MIB
@@ -72,6 +75,8 @@ class DecisionInput(CognitionModel):
 
     persona: Persona
     situation: Situation
+    """The situation the first prompt showed, each offer under the number the model read. A re-ask can show a later one,
+    which is not kept. Rows from before #1089 (`shuffle_people`) hold another order; read the situation with `shown`."""
     memory: MemorySection
     trigger: Trigger
     observation: Observation
@@ -80,9 +85,13 @@ class DecisionInput(CognitionModel):
     )
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
     shuffle_people: bool = Field(default=False, exclude_if=lambda value: not value)
-    """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
-    shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
-    (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
+    """Only in rows from before #1089, whose consult showed its people and person-targeted offers in a drawn order
+    (`[controller] shuffle_people`, G-13): `situation` holds the order **before** the draw, so the number of an answer
+    names another offer there. A reader of that time draws the order again when it finds this, so a row whose
+    `situation` is already drawn must never carry it: it would be drawn twice, and nothing would tell."""
+    as_shown: bool = Field(default=False, exclude_if=lambda value: not value)
+    """With `[controller] shuffle_people`: `situation` is in the drawn order, as the prompt showed it (#1089). Left out
+    when false, so a log without the switch reads as before."""
     open_choice: bool = Field(default=False, exclude_if=lambda value: not value)
     """Whether the rules left the choice to the person (`[controller] open_choice`). `situation`
     holds the places as the prompt listed them. Left out when false."""
@@ -105,6 +114,12 @@ class DecisionInput(CognitionModel):
     reasons: ToldReasons | None = Field(default=None, exclude_if=lambda value: value is None)
     """With `[controller] keep_reasons`: the person's own reasons that the prompt said, `{}` when there were none. The
     `why` they answered with stands in the attempt's text. Left out without the switch."""
+
+    def shown(self, seat: EntityKey) -> Situation:
+        """The situation as `seat`'s first prompt showed it, for a row of any age: a drawn one is not drawn again."""
+        if not self.shuffle_people:
+            return self.situation
+        return shown_situation(seat, self.trigger, self.situation)
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -355,12 +370,7 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
 
 def _unused(item: DecisionRecord) -> int:
     """`unused_field` of one decision, over every answer that could be read."""
-    inputs = item.input
-    shown = (
-        shown_situation(EntityKey(item.seat), inputs.trigger, inputs.situation)
-        if inputs.shuffle_people
-        else inputs.situation
-    )
+    shown = item.input.shown(EntityKey(item.seat))
     read = (json_object(attempt.text or "") for attempt in item.record.attempts)
     return sum(len(unused_fields(answer, shown.offers)) for answer in read if answer is not None)
 
@@ -444,8 +454,7 @@ async def replay_log(
     try:
         for logged in read_decisions(log_path):
             checked += 1
-            replayed = await _replay_one(gateway, logged)
-            problem = _differs(logged.record, replayed)
+            problem = await _problem(gateway, logged)
             if problem is not None:
                 mismatches.append(f"consult {logged.consult} of {logged.seat}: {problem}")
     finally:
@@ -460,15 +469,66 @@ class _Frozen:
         return int(REPLAY_CLOCK_S)
 
 
-async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultRecord:
+async def _problem(gateway: ModelGateway, logged: DecisionRecord) -> str | None:
+    """How the replayed consult differs from the logged one, or `None`.
+
+    Words that nobody may say are asked for once more only when the budget has room (`ConsultDeps.affordable`), and the
+    log does not say when it had none. So a consult that does not come out as logged with room is replayed without, and
+    fits if that gives the log. If neither does, the difference with room is reported or raised. A day that did not ask
+    because the rule for asking was another one then looks the same."""
+    asked = False
+    given: _Given = {}
+
+    async def replayed(room: bool) -> str | None:
+        def affordable(_request: CompletionRequest) -> bool:
+            nonlocal asked
+            asked = True
+            return room
+
+        return _differs(logged.record, await _replay_one(gateway, logged, affordable, given))
+
+    async def fits_without_room() -> bool:
+        try:
+            return asked and await replayed(False) is None
+        except CassetteMiss:
+            return False
+
+    try:
+        problem = await replayed(True)
+    except CassetteMiss:
+        if await fits_without_room():
+            return None
+        raise
+    return None if problem is None or await fits_without_room() else problem
+
+
+_Given = dict[tuple[str, int], GateOutcome]
+"""What the recording answered to a page of the consult, the first time, the second and so on. It gives each answer once,
+and a consult replayed again needs the same ones."""
+
+
+async def _replay_one(
+    gateway: ModelGateway,
+    logged: DecisionRecord,
+    affordable: Callable[[CompletionRequest], bool],
+    given: _Given,
+) -> ConsultRecord:
     answers = iter(logged.answers)
     seat = EntityKey(logged.seat)
     inputs = logged.input
+    shown = inputs.shown(
+        seat
+    )  # so the consult draws no order of its own (`shuffle_people` stays off below)
 
     words = _LoggedWords(logged.record)
+    budget = _LoggedBudget(logged.record)
 
     async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
-        outcome = await gateway.complete(seat, request, timeout_s=timeout)
+        outcome = budget.refuses(request)
+        page = budget.page(request)
+        if outcome is None:
+            outcome = given.get(page) or await gateway.complete(seat, request, timeout_s=timeout)
+            given[page] = outcome
         words.asked(request, outcome)
         return outcome
 
@@ -504,7 +564,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
 
     deps = ConsultDeps(
         ask=ask,
-        newest=lambda: NewestState(situation=inputs.situation, observation=inputs.observation),
+        newest=lambda: NewestState(situation=shown, observation=inputs.observation),
         refusal=refusal,
         # The pre-submit check read live state the log does not hold; its verdict is the logged outcome: a
         # consult logged `dropped` was superseded at submit time (S10 P7 F-P7-6).
@@ -516,16 +576,16 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
         sleep=_no_sleep,
         policies=_bundled(),
         limits=ConsultLimits(expiry=Expiry.after(REPLAY_CLOCK_S, REPLAY_DEADLINE_S), max_calls=5),
+        affordable=affordable,
     )
     return await decide(
         ConsultInput(
             seat=seat,
             persona=inputs.persona,
-            situation=inputs.situation,
+            situation=shown,
             memory=inputs.memory,
             trigger=inputs.trigger,
             attributes=inputs.attributes,
-            shuffle_people=inputs.shuffle_people,
             open_choice=inputs.open_choice,
             name_check=inputs.name_check,
             locale=inputs.locale,
@@ -570,6 +630,36 @@ class _LoggedWords:
         if part is None or part.end != "dropped" or self._tries < part.tries:
             return False
         return part.request is None or self._sent
+
+
+class _LoggedBudget:
+    """Which pages of a consult the budget kept from the model, by its attempts: no recording holds an answer to them."""
+
+    def __init__(self, record: ConsultRecord) -> None:
+        self._keys = [attempt.key for attempt in record.attempts]
+        # A refusal ends the consult, so it is the last attempt or there is none.
+        last = record.attempts[-1].failure if record.attempts else None
+        self._refused = last if last is not None and last.cls == "budget" else None
+        self._asked: Counter[str] = Counter()
+
+    def refuses(self, request: CompletionRequest) -> Refused | None:
+        """The logged refusal, when this is the page it met. The same page may have been sent before it: a call that
+        failed on the way is made again word for word."""
+        key = str(cassette_key(request))
+        self._asked[key] += 1
+        if (
+            self._refused is None
+            or key != self._keys[-1]
+            or self._asked[key] < self._keys.count(key)
+        ):
+            return None
+        limit = cast(Limit, self._refused.reason)
+        return Refused(BudgetRefusal(limit=limit, spent=0, asked=0, ceiling=0))
+
+    def page(self, request: CompletionRequest) -> tuple[str, int]:
+        """The page asked last, and the how-manieth time it was."""
+        key = str(cassette_key(request))
+        return key, self._asked[key]
 
 
 async def _no_sleep(seconds: float) -> None:
