@@ -1,0 +1,32 @@
+name: mutants
+on:
+  push:
+    branches: ["words-run/**"]
+permissions:
+  contents: read
+jobs:
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install && cargo fetch --locked
+      - run: |
+          cat > muts.json <<'MUTEND'
+          [["greeting's length left out", "cognition/rule-controller/src/words.rs", "gap.seconds() + longest", "gap.seconds() + longest * 0", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"], ["greeting's length left out, unit", "cognition/rule-controller/src/words.rs", "gap.seconds() + longest", "gap.seconds() + longest * 0", "cargo test --locked -p mineworld-rule-controller --lib words"], ["a line takes no time for the host", "tools/cli/src/remembering.rs", "rates.duration_of(units(line))", "{ let _ = (&rates, units(line)); SimDuration::from_seconds(0) }", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"], ["motivated is not told the gap", "cognition/motivated/src/model.rs", "Some(parameters.clone().in_a_world(gap, takes))", "{ let _ = (gap, takes); Some(parameters.clone()) }", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"]]
+          MUTEND
+          cat > muts.py <<'MUTEND'
+          import json,subprocess,pathlib
+          for name,f,old,new,cmd in json.loads(open("muts.json").read()):
+              p=pathlib.Path(f); t=p.read_text()
+              if t.count(old)!=1: print("MUT",name,"NOT-APPLIED",t.count(old),flush=True); continue
+              p.write_text(t.replace(old,new))
+              r=subprocess.run(cmd,shell=True,capture_output=True,text=True); out=r.stdout+r.stderr
+              p.write_text(t)
+              red=[l.split()[1] for l in out.splitlines() if l.startswith("test ") and l.rstrip().endswith("FAILED")]
+              v="SURVIVED" if r.returncode==0 else "CAUGHT" if red else "DOES-NOT-COMPILE"
+              print("MUT",name,v,*red,flush=True)
+              if v=="DOES-NOT-COMPILE": print(*[l for l in out.splitlines() if l.startswith("error")][:4],sep="\n",flush=True)
+          MUTEND
+          python3 muts.py
