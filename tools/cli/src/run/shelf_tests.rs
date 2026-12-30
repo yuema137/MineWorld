@@ -39,10 +39,8 @@ const BEGINS: i64 = 7 * HOUR;
 /// What a test may change of Herring Quay.
 struct Plan {
     seen: bool,
-    /// Where Nia begins.
+    /// Where Nia begins, lives and works.
     nia_at: &'static str,
-    /// Whether she goes home when nothing is more pressing.
-    homely: bool,
     /// Ole keeps the stall, and is a seat.
     ole_keeps: bool,
 }
@@ -50,7 +48,6 @@ struct Plan {
 const QUAY: Plan = Plan {
     seen: true,
     nia_at: "loft",
-    homely: true,
     ole_keeps: false,
 };
 
@@ -96,15 +93,11 @@ fn town(name: &str, plan: &Plan) -> Scratch {
         "configure/sleep.yaml",
         "parameters:\n  - { shortest_minutes: 15, longest_minutes: 840, morning_minute: 420 }\n",
     );
-    let company = if plan.homely {
-        "\n        act_from: { company: 0 }\n        serves:\n          company: [{ walk-to: { home: own } }]\n          "
-    } else {
-        "\n        serves:\n          "
-    };
     write(
         "decisions.yaml",
         &format!(
-            "models:\n  drive:\n    parameters:\n      choice:{company}food: [eat, {{ buy: {{ nourishes: true }} }}, \
+            "models:\n  drive:\n    parameters:\n      choice:\n        act_from: {{ company: 0 }}\n        serves:\n          company: \
+             [{{ walk-to: {{ home: own }} }}]\n          food: [eat, {{ buy: {{ nourishes: true }} }}, \
              {{ walk-to: {{ shop: open, tags: [smokehouse, booth] }} }}]\ndefault: drive\n"
         ),
     );
@@ -151,7 +144,7 @@ fn town(name: &str, plan: &Plan) -> Scratch {
             "job: {{ employer: {employer}, workplace: {workplace}, from: \"{from}\", until: \"{until}\", {rest} }}\n"
         )
     };
-    let nets = job("netters", "loft", "09:00", "10:00", "wage: 50");
+    let nets = job("netters", plan.nia_at, "09:00", "10:00", "wage: 50");
     let smoking = job(
         "smokers",
         "smokery",
@@ -163,9 +156,9 @@ fn town(name: &str, plan: &Plan) -> Scratch {
     write(
         "people/nia.yaml",
         &format!(
-            "name: Nia\nhome: {{ place: loft }}\nlocation: {{ place: {}, {point} }}\neconomy: {{ wallet: 100 }}\n\
+            "name: Nia\nhome: {{ place: {home} }}\nlocation: {{ place: {home}, {point} }}\neconomy: {{ wallet: 100 }}\n\
              needs: {{ food_energy: {{ initial_kcal: 500 }}, tiredness: 0 }}\n{nets}",
-            plan.nia_at
+            home = plan.nia_at
         ),
     );
     let (oles, smoking) = if plan.ole_keeps {
@@ -211,13 +204,11 @@ impl Nia {
                 .filter(|(_, it)| it[whose] == me || it[whose]["entity"] == me)
                 .collect()
         };
-        let came = mine("arrived", "person");
+        let came = mine("person-entered-place", "person");
         let into = |place: &str| {
             let place = id(place);
             came.iter()
-                .filter(|(at, it)| {
-                    it["location"]["place"]["entity"] == place && *at * MINUTE > BEGINS
-                })
+                .filter(|(_, it)| it["place"]["entity"] == place)
                 .map(|(at, _)| *at)
                 .collect()
         };
@@ -433,15 +424,14 @@ impl SeatModel for Keeper {
     }
 }
 
-/// T-6: she stands at the stall with 100 and nothing better to do. At noon a rye-pie falls from 300 to 80 there, and she
-/// buys it; at 110 she still cannot.
+/// T-6: she lives and works at the stall and has 150 once she is paid. At noon a rye-pie falls from 300 to 80 there, and
+/// she buys it; at 160 she still cannot.
 #[test]
 fn something_cheaper_put_out_while_she_stands_there_is_bought() {
     const NOON: i64 = 12 * HOUR;
     let bought = |name: &str, price: u64| {
         let plan = Plan {
             nia_at: "stall",
-            homely: false,
             ole_keeps: true,
             ..QUAY
         };
@@ -481,5 +471,5 @@ fn something_cheaper_put_out_while_she_stands_there_is_bought() {
         soon_after(&[bought_at_80[0].0], NOON / MINUTE),
         "{bought_at_80:?}"
     );
-    assert_eq!(bought("quay-dear", 110), []);
+    assert_eq!(bought("quay-dear", 160), []);
 }
