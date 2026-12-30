@@ -1,7 +1,7 @@
 # "Walk to" in the 3D client
 
 ```text
-Status:     DRAFT. Not frozen. No code before the operator has answered §7.
+Status:     DESIGN FROZEN (operator approved 2026-12-29, item 41)
 Issue:      #1082, the last act with a target that the 3D menu shows grey ("Subscribe" stays grey too, #1045; it
             has a topic and no target)
 Touches:    clients/3d-spike, clients/2d, clients/protocol (the shared rule that ends a walk), clients/shared
@@ -9,6 +9,12 @@ Touches:    clients/3d-spike, clients/2d, clients/protocol (the shared rule that
             the server does today (§4).
 Read from:  origin/main d5befd088, #1099 at 3419147dd, #1096 at 2d622a0a3
 ```
+
+**Approved by / evidence.** The operator, 2026-12-29: "全部同意", then of the page that holds both questions of §7, as
+recommended: "方向基本都同意，但是要注意generic 不要hardcode" ("I agree with nearly all of the direction, but mind that it is generic,
+do not hardcode"). §10 answers the condition.
+
+**Earlier ruling changed:** D-16d-3 (a person's menu is what the world offers for that person, nothing added); see §8.
 
 ## 1. Problem
 
@@ -151,7 +157,7 @@ the body; here the world does.
 [3] "Movement controls", <https://wiki.guildwars.com/wiki/Movement_Contols>. The page refuses automated reading;
 the row rests on the excerpt a search engine shows.
 
-## 7. Questions for the operator
+## 7. The operator's answers (2026-12-29): both yes, as recommended
 
 1. **3D 里的“走到……”，第一版先只做走向眼前的人，“走到咖啡馆”这样的地方作为下一步和 2D 一起做，可以吗？**
    建议：可以。2D 的菜单现在也只能走向人。代价：第一版里去远处仍然要自己走。
@@ -198,3 +204,30 @@ Checks, in the real 3D client against a real server:
 
 Planted faults: the key does not end the walk (3 must fail); the body is put at each position at once (2 must
 fail); the key sends a `move` from the drawn body instead (3 must fail at x12).
+
+## 10. Generic, nothing hardcoded
+
+- **Names.** Grace, the café and the counter are examples of this page. The code knows an entity of type `person`, the place the
+  player stands in, the `walking` record and the facts `walk-ended`. The entry appears for any person in any world that
+  offers `walk-to`, and in no other; a world without `movement` has no entry. Nobody is told apart by name, tag or place.
+- **Words.** Every sentence is an entry of the shared catalogue with `{target}` as its slot, in each language the
+  clients ship. A world's own pack may replace it as it replaces any other.
+- **Numbers from the world.** The walker's speed is the record's `speed_mm_s`, the world's speed is its time scale, and how
+  near one stops is the server's. The client keeps no copy of the stride of 1.34 m or of the 2 m that `move` allows.
+- **Numbers of the drawing** are named, typed parameters with a unit and these defaults, held in one place (the shared
+  class of §4 for both clients; the 3D ones beside it in `slice/player_walk.gd`) and set by whoever makes a client. They
+  are not rules of the world: no value of them changes what is saved.
+
+| Parameter | Default | Where it comes from |
+| --- | --- | --- |
+| `unseen_after_ms` | 5000 | 2D's present value: how long without news before the walk is no longer followed |
+| `jump_beyond_mm` | 3000 | 2D's present value: a position further away is taken at once |
+| `jump_beyond_ms` | 500 | half a second of drawn walking, so that a faster walker or world does not jump at every stride |
+| `catch_up_ratio` | 1.5 | §4: how much faster than the walk a body goes that is behind |
+| `catch_up_within_mm` | 4500 | §4: the strides of 2.0 s of getting up, with the delay of the messages (4.0 m), and some room |
+| `view_turn_deg_s` | 125 | the limit this client has for a turning view |
+
+- **The getting-up clip** is as long as the file that is played; its length is read from it and written nowhere.
+- **Proof.** Checks 1 to 4 also run in a world that is not one of the bundled ones, with people and places of other names, a
+  `speed_mm_s` of 900 instead of 1340 and `jump_beyond_mm` 2000. Planted fault: 1340 written into the client (check 2 must
+  fail there).
