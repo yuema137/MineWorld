@@ -1,12 +1,17 @@
 # A walker knows who stands in the way (#1043)
 
-## DRAFT. Not frozen; nothing here is implemented
+## DESIGN FROZEN (operator approved 2026-12-29, item 33)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: somebody who cannot get past knows who is in the way until that person moves (33a, saves are refused once); language models and players read it in plain words, merged after all paid comparisons (33b); "may I get past?" comes later, as a design of its own (33c).
+**Earlier rulings this changes:** none is reversed. `ARC-75` and `ARC-398` are added to: a walk that fails now leaves something its walker perceives (premise P5).
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
 
 **Audit base:** `origin/main @ 2e4d29800`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY.
 **Owner:** `movement`. **Closes when built:** #1043. **Not closed by it:** #943 (why people get shut in), #972 (cartons).
-**Revision:** r4, 2026-12-29, after the third review.
+**Revision:** r5, 2026-12-29: frozen; four numbers are parameters of `movement` (§2.1), §9 added.
 **Binding:** `ENGINEERING_RULES.md` §23; `ARC-75` (walks), `ARC-398` (premise P5), `ARC-396` (the owner words its facts), `ARC-405`.
-**Decision record:** one new record, numbered when the design is frozen; `ARC-398` gets a dated note.
+**Decision record:** one new record, numbered when it is built; `ARC-398` gets a dated note.
 
 ---
 
@@ -23,11 +28,11 @@ No model has a memory of failed walks to fall back on. `rule` also sets out agai
 When a walk ends `stalled`, `no-route` on the way, or `turned-away`, movement keeps one entry for the walker in a new component, `barred`:
 
 ```text
-barred   on a Person, disclosed to that Person only; at most 32 entries, the oldest goes first
+barred   on a Person, disclosed to that Person only; at most `entries` of them, the oldest goes first
   { destination, stood, by }
     destination   a place, or a person I was walking up to
     stood         where I stood when a walk of mine last failed, and my own part of what I moved since
-    by            at most 8 of: a person, where they stood, and their own part of what they moved since · a thing and where it lay · the place that was full
+    by            at most `causes` of: a person, where they stood, and their own part of what they moved since · a thing and where it lay · the place that was full
                   empty when nobody and nothing can be named: a wall
 ```
 
@@ -35,10 +40,27 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 - It is a record of what has just happened to the walker's body. It is not a belief and not a long memory.
 - **Which stop is kept.** A walk can be stopped many times before it gives up, and the last stop may be a wall or a passer-by. So the walk keeps everybody and everything that stopped it since its last stride that went as asked. When it fails, those that are still within a stride of the walker are named. If all of them have gone on, there is no entry: the way is open again.
 - That list is a field of its own in `walking`. The field `stopped_by` steers the next route and stays as it is.
-- 32 is what `ways` lists. A dropped entry costs one more try.
+- A dropped entry costs one more try.
 - A walk that the walker gave up for another walk or a `move` leaves no entry: nothing stopped it.
 
-**In plain words**, worded by movement, all barred ways of one person in one sentence that says what was felt and claims no more: "I could not get to The Flats, the park or the store: I came up against Wes, who still stands there." Two causes make two halves of one sentence. More than three places read "The Flats, the park, the store and 4 more places". A name is used only if the walker knows it, otherwise "somebody". A full place: "I could not get into the café: it was full."
+**In plain words**, worded by movement, all barred ways of one person in one sentence that says what was felt and claims no more: "I could not get to The Flats, the park or the store: I came up against Wes, who still stands there." Two causes make two halves of one sentence. More places than `named_places` read "The Flats, the park, the store and 4 more places". A name is used only if the walker knows it, otherwise "somebody". A full place: "I could not get into the café: it was full."
+
+### 2.1 The parameters
+
+`configure/movement.yaml` gains one optional part. Without it, or without the file, these defaults hold:
+
+```yaml
+barred: { entries: 32, causes: 8, named_places: 3, shift_mm: 50 }
+```
+
+| Parameter | Unit, range | Default and its source |
+| --- | --- | --- |
+| `entries` | ways kept for one person, 1 to 128 | 32, as many as `ways` lists |
+| `causes` | people and things kept for one way, 1 to 32 | 8, authored: about as many bodies as fit round one person |
+| `named_places` | places named in the sentence, 1 to 16 | 3, authored: a sentence one can read |
+| `shift_mm` | millimetres of one's own, 1 to 2 000 | 50, the same as `STALL_PROGRESS`: less than that is "got nowhere" |
+
+A stride is no parameter here: it is the walker's own (`gait:` and `walking_speed_mm_s`). Where this text says 50 mm, it means `shift_mm`.
 
 ## 3. When it ends
 
@@ -75,7 +97,7 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 
 **An entry that names nobody is different.** Nobody else can end it, so there `stood` is not taken again, and my carried distance counts during a failed walk too: after one stride it ends. Otherwise somebody whom a failed walk carried five metres would keep "I could not get there" from the old spot, and with every way barred like this they might stand there for good.
 
-**Why these two distances.** 50 mm is `STALL_PROGRESS`: movement already calls less than that "got nowhere". Many small steps of one's own in one direction add up. A push or a failed walk moves people without opening anything: a push is at most 260 mm. If it counted as an act, two people who want past each other would free each other's entries in turn, and three could do so in a ring. One stride is the walker's own (`gait`), about 1.3 m: whoever is that far away has gone. No number is new.
+**Why these two distances.** 50 mm is `STALL_PROGRESS`: movement already calls less than that "got nowhere". Many small steps of one's own in one direction add up. A push or a failed walk moves people without opening anything: a push is at most 260 mm. If it counted as an act, two people who want past each other would free each other's entries in turn, and three could do so in a ring. One stride is the walker's own (`gait`), about 1.3 m: whoever is that far away has gone.
 
 **Things.** Movement does not know where things lie: `bodies` does, and it builds on movement. So movement asks, as it asks for a route: the `Wayfinder` catalog gets one more pure question, "where does this thing lie?", answered by the pack that owns it, or "nowhere". An entry that names a thing holds while the answer is the old spot. It is asked when the walker looks, so nothing has to be reported. That covers "picked up" by anybody, the walker included.
 
@@ -141,7 +163,7 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 - **Saves.** Every older save of a world with `movement` is refused once. A save holds the whole declaration of each system, so naming the new component is already enough. The version goes from 5 to 6 as well, so that the message names the cause. `turned-away` and walks to people are in from the start, so that this happens once.
 - **Committed saves.** `visitor-in-flats` (both worlds) holds `movement` and is recorded again by the steps in its `SOURCE.md`. `before-own-will` holds only `presence` and `governance`: it is not touched and its test stays as it is.
 - **Together with others.** This lands in the one save window, with #1066 and the other changes that refuse older saves, so that there is one break. Never between the arms of a study.
-- **Paid runs.** The sentence changes text that a language model reads. It lands after the last paid run that is planned now.
+- **Paid runs.** The sentence changes text that a language model reads. It lands after the paid comparisons (33b). Those in progress use a pinned copy of the program.
 - **Size.** About 200 lines in `movement`, ten in `drive`, one answer in `bodies`, one sentence with its translation, and one line of text in each client.
 
 ## 6. What it does not do
@@ -168,12 +190,23 @@ barred   on a Person, disclosed to that Person only; at most 32 entries, the old
 | T-9 | The two days of §1, seeds 1, 7 and 42: seeds 7 and 42 as before, seed 1 without the loop | |
 | T-10 | Walking up to a person who is shut in: one try. They move: a new one | walks to people left out |
 | T-11 | A full place: one try at its door. Somebody comes out: a new one | `turned-away` left out |
-| T-12 | The 33rd barred way drops the oldest; a walk stopped by nine people names eight | no bound |
+| T-12 | One way more than `entries` drops the oldest; a walk stopped by one person more than `causes` names `causes` | no bound |
+| T-GEN | §9, point 5 | a number or a name written into the code |
 
-## 8. For the operator
+## 8. The operator's answers, 2026-12-29 (item 33)
 
-Three questions, each open:
+1. **Q-WB-1 (33a):** yes. The walker knows who is in the way until that person moves. Older saves are refused once, in the one save window.
+2. **Q-WB-2 (33b):** yes. Language models and players read it in plain words, merged after all paid comparisons.
+3. **Q-WB-3 (33c):** yes. Doing something else or staying is enough for now; "may I get past?" becomes a design of its own.
 
-1. **Q-WB-1.** When somebody cannot get past another person, should they know who is in the way until that person moves? *Effect:* in the one case we have, 614 useless tries become one. The person still stands there until the other one moves. *Cost:* older saves are refused once.
-2. **Q-WB-2.** Should language-model people and players read this in plain words too? *Effect:* everybody learns why they are stuck. *Cost:* it changes what the models read, so it waits until the last paid run is done.
-3. **Q-WB-3.** Is it enough for now that somebody shut in does something else or stays, while "may I get past?" becomes a design of its own? *Effect:* this one stays small. *Cost:* until then somebody can stand shut in for a long time, as Felix does.
+## 9. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | none. Whoever is in the way is named from what the walker knows; people and places in this text are examples from one run |
+| 2. Numbers | the four of §2.1. The stride is the walker's gait |
+| 3. Kinds | a cause is a person, a thing or a full place. Where a thing lies is asked of the pack that owns it, so a new pack with things answers without an edit in `movement` |
+| 4. Data | no world file changes |
+| 5. Proof | T-GEN: a made-up world with other names, one room with two doors, a person who walks 700 mm a second and `barred: { entries: 2, causes: 1, named_places: 1, shift_mm: 120 }`. A shift of 100 mm opens nothing and one of 130 mm does; the third way drops the first; the sentence names one place and counts the rest |
+| 6. No abstraction | no general record of failed acts: only a walk has this fault today |
+| 7. Changed by the condition | 32, 8, 3 and 50 mm were fixed in the draft and are parameters now. `movement-configured` therefore carries them, in the same save break |
