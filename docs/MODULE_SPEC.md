@@ -1296,8 +1296,9 @@ price-survey price-survey people
 job       employment people   { employer: <organization key>, workplace: <place key>, from: "HH:MM",
                               until: "HH:MM", wage: <minor units per hour>, produces: { <item key>:
                               <count per full shift ≥ 1> } }; from < until (a shift lies within one
-                              day); produces is optional. Work is attendance at the workplace during
-                              the shift. Disclosed to the employee only (`ARC-38`). Optional
+                              day); produces is optional. Work is being at the workplace during the
+                              shift and taking part there: time asleep does not count (`ARC-413`).
+                              Disclosed to the employee only (`ARC-38`). Optional
                               `manages: true` makes the employee the employer's manager, at most one
                               per employer (a second is refused at genesis, `second-manager`): told
                               of the staff's `late-for-shift` and, with deduction on, offered

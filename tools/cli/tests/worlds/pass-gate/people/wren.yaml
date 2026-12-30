@@ -1,0 +1,8 @@
+# On duty when sleep overcomes her.
+location:
+  place: gatehouse
+  position: { x: 1000, y: 3000 }
+
+needs: { tiredness: 40 }
+
+job: { employer: pass-board, workplace: gatehouse, from: "00:30", until: "08:15", wage: 1310 }

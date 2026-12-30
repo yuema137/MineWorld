@@ -1,0 +1,51 @@
+# Pass Gate — a test-only World Pack (`pr-asleep-acts.md` AC-AA-1 to 4, 8 and 18): not a reference world.
+#
+# A gatehouse on a mountain pass. Three wardens, no seats, are at their post from 07:00 on day 0 and never leave it, so
+# nobody ever comes late by walking. `needs` overcomes them by sleep in the second night, all in the same minute, and their
+# shifts lie so that one falls asleep at work, one is asleep when the shift begins and one all through it. Sleepers here
+# perceive what goes on, which must not put them to work. Ida, the one seat, lives in the cabin; `run` needs a seat.
+#
+# Nothing in any crate names this world; `tools/cli/tests/asleep_at_work.rs` reads it by path.
+
+world:
+  id: pass-gate
+  name: Pass Gate
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - item
+  - inventory
+  - employment
+  - sleep
+  - needs
+
+configure:
+  - employment
+  - needs
+  - sleep
+
+organizations:
+  - pass-board
+
+places:
+  - cabin
+  - gatehouse
+
+population:
+  - ida
+  - moss
+  - tarn
+  - wren
+
+seats:
+  - ida
+
+begins: "07:00"

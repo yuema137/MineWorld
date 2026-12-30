@@ -1,0 +1,8 @@
+# Asleep when his second shift begins, awake before it ends.
+location:
+  place: gatehouse
+  position: { x: 5000, y: 3000 }
+
+needs: { tiredness: 40 }
+
+job: { employer: pass-board, workplace: gatehouse, from: "06:20", until: "20:00", wage: 1430 }

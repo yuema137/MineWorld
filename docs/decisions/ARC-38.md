@@ -197,3 +197,6 @@ paper and is measured at the milestone (`pr-s29b-newsstand.md` F-S29b-4).
 inventory still alone writes holdings. For a kind bigger than a meal in a food-energy world, an `eat` states
 inventory's `portion-used` instead of `items-consumed`; inventory keeps the partly used unit as `opened-units`, and
 only intact units move or are used whole (`inventory-unit-opened`).
+
+**Note (2026-12-29) — at work is also taking part (`ARC-413`).** Item 2's `present` and `worked` take being at the workplace
+**and** taking part in what goes on there. Falling asleep there closes the worked span as leaving does, and waking opens it.

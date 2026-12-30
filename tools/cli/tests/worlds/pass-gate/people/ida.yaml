@@ -1,0 +1,10 @@
+# The world's one seat stays at home (a routine has at least two parts; both are the cabin).
+routine:
+  - { from: "00:00", place: cabin, label: night }
+  - { from: "07:00", place: cabin, label: day }
+
+location:
+  place: cabin
+  position: { x: 2000, y: 2000 }
+
+needs: { tiredness: 40 }

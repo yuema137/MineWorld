@@ -1,0 +1,3 @@
+# Whoever sleeps here goes on perceiving; that is no work.
+parameters:
+  - { perceives_while_asleep: true }

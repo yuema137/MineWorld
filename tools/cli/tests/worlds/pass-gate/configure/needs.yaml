@@ -1,0 +1,5 @@
+# Overcome by sleep from another level than the other test worlds. Nothing is eaten, so hunger is not restored.
+parameters:
+  - tiredness_model: three-process
+    overcome_from_kss_tenths: 92
+    restore: { hunger: [], tiredness: [sleeping] }

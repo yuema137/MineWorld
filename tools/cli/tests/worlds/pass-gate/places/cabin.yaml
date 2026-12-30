@@ -1,0 +1,7 @@
+tags: [residential]
+note: Ida's cabin, one doorway from the gatehouse.
+
+passages:
+  - to: gatehouse
+    here: { x: 1000, y: 0 }
+    there: { x: 0, y: 1000 }

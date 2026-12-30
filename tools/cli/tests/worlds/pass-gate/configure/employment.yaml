@@ -1,0 +1,3 @@
+# Another patience than the default 0.
+parameters:
+  - { grace_minutes: 25 }
