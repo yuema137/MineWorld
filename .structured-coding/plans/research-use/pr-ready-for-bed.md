@@ -1,6 +1,15 @@
 # PR RB: `rule` and `motivated` people go to bed by the tiredness the world has
 
-**Lifecycle:** `DRAFT r2` (2026-12-24). Not frozen, nothing is implemented. The operator's questions are in §9. r2, after a review of r1: the
+**Lifecycle:** `DESIGN FROZEN (operator approved 2026-12-29, item 16)`, relayed by the coordinator. The operator's words, in this order:
+"全部同意" ("agree to all"), and, about the page that asks these questions with their recommendations, "方向基本都同意，但是要注意generic 不要hardcode"
+("I agree with practically all the directions, but take care that it is generic, do not hardcode"). Every question below is therefore answered as
+recommended, under one condition: no name of a person, place or world in the code, and every number that a world could want different is a named
+setting with a default, a unit and a source. Scope, invariants and acceptance are frozen; progress and evidence stay writable.
+**Earlier rulings changed:** Q-S35-OP1 (a), "outside the night only the fully exhausted go to bed", no longer holds for `rule` in a world whose body
+discloses `settled_kss_tenths` (Q3). It stays in force in every `linear` world.
+**r3 (2026-12-29), for the condition:** the level and the points of D2, which r2 wrote as fixed numbers, are settings with those numbers as defaults; the
+reader asks for the disclosed number and not for the name of a model; AC-RB-10 proves both on a world of its own.
+**r2** (2026-12-24), after a review of r1: the
 body no longer tells a predicted length of sleep (D1); `rule` has one level at every hour (§3, D3), which changes an earlier ruling (Q3); the
 limits of the source are stated; #937 is quoted from its r3; new runs with a prototype of this rule (§5). A second review passed the
 design with changes of the text: what is set and what is found (§5), who was counted, `sleep_until: rested` (D3).
@@ -74,7 +83,8 @@ The published three-process model has a sleep generator with two levels of alert
 person falls asleep below **8.38** and wakes above **11.38** (Ingre et al. 2014, *PLOS ONE* 9:e108679, as read for #937). On
 the KSS scale that the world discloses, `10.6 − 0.6 · (S + C + U)`, they are **5.57** and **3.77**. This design uses the first:
 
-> **Ready for bed: a KSS without inertia of 5.6 or more, at any hour.** It is the published 8.38, rounded to the disclosed tenth.
+> **Ready for bed: a KSS without inertia of 5.6 or more, at any hour.** It is the published 8.38, rounded to the disclosed tenth, and the default of
+> the setting `ready_for_bed.from_kss_tenths` (D2).
 
 It was not fitted to our runs. It agrees with a frozen text: `person-states.md` §2.3 calls the felt `drowsy`, from 5.5 at about 22:45, the
 start of the evening. #937 (r3) refuses sleep at an S + C + U of 11.38 or more, and within two hours of waking at 10.0 or more. At a KSS of 5.6
@@ -117,13 +127,28 @@ as do the clients. No controller computes a daily wave of its own in `three-proc
 
 ```rust
 /// Tiredness points past "ready for bed" (60 points are an hour of an ordinary evening); 0 or more is ready.
-pub fn past_ready(felt: &Felt, linear_level: i64) -> i64
+pub fn past_ready(felt: &Felt, ready: &ReadyForBed, linear_level: i64) -> i64
 ```
+
+The level and its approach are one block of settings, the same for both controllers. The whole block and each key may be left out:
+
+```yaml
+ready_for_bed:
+  from_kss_tenths: 56            # tenths of a KSS without inertia, 10 to 90. Ingre et al. 2014: S + C + U = 8.38 (§3)
+  before:                        # points under "ready", for so many tenths under the level; straight lines between
+    - { tenths: 11, points: 100 }   # an hour and 40 minutes before bed on an ordinary evening
+    - { tenths: 22, points: 300 }   # five hours before. Nothing falls below the last entry
+  past_points_per_tenth: 9       # points for each tenth above the level
+```
+
+`before` is stated from the level, so a world that moves the level moves the evening with it. Entries must rise in both numbers; a block that does not is
+refused with the key and the bound, as every other setting is.
 
 - In `linear` it is `tiredness − linear_level`, exactly what each controller computes today: 600 for `rule`, the value of
   `sleep_from` at this minute for `motivated`.
-- In `three-process` it is read from `settled_kss_tenths`, and `linear_level` is not used: 5.6 gives 0, 4.5 gives −100, 3.4 gives −300, on
-  straight lines between them; below 3.4 it is −300, and above 5.6 each tenth is 9 points. These points keep the *hours* of the
+- Where the record has `settled_kss_tenths` it is read from that and `ready_for_bed`, and `linear_level` is not used. The reader looks at the number and not
+  at the name of the model, so another body model that discloses it is served without an edit. With the defaults 5.6 gives 0, 4.5 gives −100, 3.4 gives
+  −300; below 3.4 it is −300, and above 5.6 each tenth is 9 points. These points keep the *hours* of the
   frozen `pressure` curve: 100 points are an hour and 40 minutes before bed, 300 are five hours. On an ordinary evening the
   body has a KSS of 4.48 and 3.19 at those times.
 
@@ -142,8 +167,9 @@ pub fn past_ready(felt: &Felt, linear_level: i64) -> i64
   controller and no knowledge of the body. The number is the middle of the 7 to 9 hours recommended for adults (Hirshkowitz et al. 2015, *Sleep
   Health*; seen as quoted by a search, the full text could not be opened). When a world has #937, the body wakes its sleeper; whichever of the two is built second then sets this
   setting to the longest sleep allowed in those worlds, so that the body or the alarm ends every sleep.
+- **What "in the night" means** is the existing setting `night` of `rule` (22:00 to 06:00 by default).
 - **A setting that does nothing says so.** `tired_from`, `exhausted_from`, `bedtime_spread_minutes`, `sleep_from` and `wake_at` are not read in `three-process`, nor
-  `usual_sleep_minutes` in `linear`. If a decisions file *writes* one that its world does not read, the program prints one line at start that
+  `usual_sleep_minutes` and `ready_for_bed` in `linear`. If a decisions file *writes* one that its world does not read, the program prints one line at start that
   names the model and the settings: at the place that knows both the world and the decision list (`seat_models` in `tools/cli`). It is no error, because one decisions file may serve several worlds. Each controller names
   its own settings; the program does not know them.
 - `drive` stays: it reads the band of the sleep urge from `motivation`, which is already derived from the KSS.
@@ -240,12 +266,13 @@ Against `ENGINEERING_RULES` §23: no occasion to think is added, nobody is advis
 | Stored free runs of `rule` and `motivated` in `three-process` | must be made again before anybody compares with them, among them the comparison with `drive` of #871 |
 | Paid sessions so far | true as recorded; a person whose model did not answer was driven by a `rule` that hardly went to bed |
 
-**It must not land between two arms of a paid comparison.** Either before the first arm or after the last. A report that uses `rule` or
+**It must not land between two arms of a paid comparison.** Either before the first arm or after the last. The paid comparisons now run on a pinned copy
+of the program, so this change cannot reach a run in progress, and neither waits for the other. A report that uses `rule` or
 `motivated` as its free side names the build.
 
-**Order with other work.** #871 (`drive`) goes first, then #729 (hungry people go out for food), then this. #729 also changes
+**Order with other work.** #871 (`drive`) is on main. #729 (hungry people go out for food) may come before or after; the second one measures again. #729 also changes
 `cognition/motivated`: `options.rs` and `considerations.rs`, in other functions, and `needs.rs` of `rule`. It leaves the sleep rules
-alone, but can move sleep a little, because people walk to food. This change takes main in after it and measures again. #937
+alone, but can move sleep a little, because people walk to food. #937
 changes the body, not the controllers; either may come first, and the second one sets `usual_sleep_minutes` (D3) and measures again.
 
 ## 8. Commits and acceptance
@@ -266,11 +293,14 @@ changes the body, not the controllers; either may come first, and the second one
 | AC-RB-6 | A decisions file that writes `tired_from` for a `three-process` world gives one line that names it; the same file in a `linear` world, and a file without it, give none | the line for defaults that nobody wrote |
 | AC-RB-7 | The `needs` record of a person has no field about a future minute, and a model's prompt is byte for byte the same with and without `settled_kss_tenths` | r1's predicted length |
 | AC-RB-8 | `rule` in `three-process` keeps the shifts of AC-LE2-1: 180 of 180 | |
+| AC-RB-10 | A small `three-process` world of the test's own, no bundled one, with its own people and places: with `from_kss_tenths: 50` they go to bed earlier than with the default by the time their own `settled_kss_tenths` took from 5.0 to 5.6, and with `usual_sleep_minutes: 420` they sleep 420 minutes. `rule` and `motivated` alike. A `ready_for_bed` whose entries do not rise is refused | 56, 480 or a point of the curve written into the code; one controller reading its own copy |
 | AC-RB-9 | Share asleep by hour beside ATUS *Sleeping* (Table A-3, 2025), the check that PS-2 asks for: reported with the mean distance, without a bar | |
 
 If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 
-## 9. Questions for the operator
+## 9. Questions for the operator, answered
+
+**Answered 2026-12-29 as recommended (item 16a, 16b and 16c of the page): Q1 yes, Q2 before the first or after the last run, Q3 yes, in the research worlds.**
 
 - **Q1. In the research worlds, residents driven by rules or needs hardly sleep, because they wait for a level of tiredness made for the simpler
   tiredness model. Should they go to bed at the level at which the published body model falls asleep?**
@@ -303,4 +333,5 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 | --- | --- | --- | --- |
 | Cause (§2) | N/A: text | [x] 12 runs of 14 days, 2026-12-24: PASS, 0 of 33 against 33 of 33 (§2) | [x] red team, 2026-12-24: the cause holds |
 | Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 24 runs of 14 days, seeds 1 to 6, 2026-12-24: PASS for the marks of AC-RB-2 and AC-RB-3; the night worker as AC-RB-5 asks. The other criteria: NOT RUN | [x] red team, 2026-12-24: PASS with changes of the text, made here |
+| Answers and the condition "generic, not hardcoded" (r3) | [x] D2's numbers are settings; AC-RB-10 added | N/A: text | [ ] red team |
 | C1 to C3 | [ ] | [ ] | [ ] |
