@@ -8,6 +8,8 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+# `person-shoved`, the one fact of this pack another pack decodes without linking it (its own crate says why).
+mineworld-bodies-facts = { workspace = true }
 # The seam a pack owns a section of an authored file through: a place file's `body:` (ARC-31).
 mineworld-authoring = { workspace = true }
 mineworld-contracts = { workspace = true }

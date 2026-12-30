@@ -1,10 +1,10 @@
-//! AC-Na-3: the four ways a sleep ends, on both test worlds. After each, `Asleep` is gone and no
+//! AC-Na-3: the ways a sleep ends, on both test worlds. After each, `Asleep` is gone and no
 //! `sleep` process runs; each sleep ends in exactly one `woke`.
 
 mod support;
 
 use mineworld_contracts::{EventEnvelope, WorldTime};
-use mineworld_sleep::{AlarmSet, FellAsleep, Woke, WokeReason};
+use mineworld_sleep::{AlarmSet, Asleep, FellAsleep, Sleep, Woke, WokeReason};
 use support::{Kind, Town, accepted, facts_of};
 
 const BOTH: [Kind; 2] = [Kind::FlatAndPark, Kind::Hostel];
@@ -164,6 +164,97 @@ fn a_sleeper_who_walks_wakes_acted_at_the_first_arrival() {
         awake_and_no_process(&town);
         assert_eq!(town.place_of("ana"), Some(town.place(to)));
     }
+}
+
+/// A sleeper who is shoved wakes `shoved`, once, at that instant (#957), and not `acted`: with room behind
+/// them they are moved; with the wall at their back (one body's radius, 250 mm) they are not, and wake all the same.
+#[test]
+fn a_sleeper_who_is_shoved_wakes_shoved_whether_or_not_they_move() {
+    for (west, moves) in [(0, true), (740, false)] {
+        let mut town = Town::with_bodies(west);
+        asleep_for(&mut town, 120);
+        let before = town.spot_of("ana");
+        town.pass(299);
+        let (result, facts) = town.shove("ben", "ana");
+        assert!(accepted(&result), "{result:?}");
+        assert_eq!(
+            wokes(&facts),
+            [(town.now(), WokeReason::Shoved, 300)],
+            "the wall at {west}"
+        );
+        assert_eq!(town.spot_of("ana") != before, moves, "the wall at {west}");
+        awake_and_no_process(&town);
+        assert!(wokes(&town.pass(7_200)).is_empty(), "the alarm is gone");
+    }
+}
+
+/// AC-SA-4: a world stopped right after the shove and opened again goes on as the one that was not: the same facts, nobody
+/// asleep, no alarm left to ring.
+#[test]
+fn a_restart_after_a_shove_changes_nothing() {
+    use mineworld_bodies::{BodiesSystem, Shove};
+    use mineworld_contracts::{ActionId, ActionIntent};
+    use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
+    use support::{Assembled, GENESIS, assemble_with_bodies, compose, record};
+
+    let shoved = |scratch: &mineworld_test_support::Scratch| {
+        let Assembled {
+            world,
+            people,
+            facts,
+            ..
+        } = assemble_with_bodies(0);
+        let backend = SqliteBackend::create(scratch, Durability::ProcessCrash).expect("creates");
+        let (mut saved, _) = PersistentWorld::create(
+            Box::new(backend),
+            world,
+            Creation {
+                instance: 0x5eed_0000_0000_0000_0000_0000_0957_0004,
+                pack: "shoved-awake-test".to_owned(),
+                at: GENESIS,
+                facts,
+            },
+        )
+        .expect("a save is created");
+        let (ana, ben) = (people["ana"], people["ben"]);
+        let mut act = |id, who, whom, action, seconds| {
+            let at = WorldTime::from_seconds(GENESIS.seconds() + seconds);
+            let _ = saved.advance_to(at).expect("advances");
+            let intent = ActionIntent::new(ActionId::from_raw(id), who, action, at);
+            let intent = match whom {
+                Some(whom) => intent.with_target(whom),
+                None => intent,
+            };
+            let done = saved.dispatch(&intent, at).expect("dispatches");
+            assert!(accepted(done.result()), "{:?}", done.result());
+            done.events().to_vec()
+        };
+        let _ = act(1, ana, None, record(&Sleep::new(120)), 1);
+        let woke = wokes(&act(2, ben, Some(ana), record(&Shove {}), 300));
+        assert_eq!(woke.len(), 1);
+        assert_eq!(woke[0].1, WokeReason::Shoved);
+        (saved, ana)
+    };
+    let after = |saved: &mut PersistentWorld, ana| {
+        let read = saved.world().read();
+        assert!(read.component::<Asleep>(ana).is_none(), "nobody is asleep");
+        assert_eq!(read.processes().count(), 0, "no sleep and no alarm is left");
+        let later = WorldTime::from_seconds(GENESIS.seconds() + 3 * 3_600);
+        saved.advance_to(later).expect("advances").into_events()
+    };
+
+    let straight = mineworld_test_support::scratch!(empty "shoved-straight");
+    let (mut uninterrupted, ana) = shoved(&straight);
+    let expected = after(&mut uninterrupted, ana);
+    assert!(wokes(&expected).is_empty(), "she woke once");
+
+    let stopped = mineworld_test_support::scratch!(empty "shoved-stopped");
+    drop(shoved(&stopped));
+    let mut world = compose(true).0;
+    world.install(BodiesSystem).expect("bodies");
+    let backend = SqliteBackend::open(&stopped, Durability::ProcessCrash).expect("opens");
+    let (mut resumed, _) = PersistentWorld::resume(Box::new(backend), world).expect("resumes");
+    assert_eq!(after(&mut resumed, ana), expected);
 }
 
 /// Two sleepers talk: the speaker wakes `acted`, the listener `addressed`, speaker first.

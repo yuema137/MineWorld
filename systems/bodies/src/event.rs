@@ -1,6 +1,7 @@
 //! The facts this pack records (step-11 §4.7, SD-O6): a place has this shape; an object has this
 //! shape and lies here; an object moved; somebody shoved somebody.
 
+pub use mineworld_bodies_facts::PersonShoved;
 use mineworld_contracts::{
     Event, EventSchemaVersion, EventTypeId, ItemId, LocalPosition, Location, PersonId, PlaceId,
     SystemId, Visibility,
@@ -259,37 +260,10 @@ pub(crate) fn object_moved(movement: Movement) -> Emission {
     .at_place(place)
 }
 
-/// `by` shoved `person` (step-11 SD-O6). Reduced into nothing: where the shoved person ended is
-/// presence's `arrived`, and where they were asked to go is `stopped-short`'s `wanted`. It exists for
-/// biographies, controllers and clients, as `stopped-short` does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PersonShoved {
-    by: PersonId,
-    person: PersonId,
-}
-
-impl Event for PersonShoved {
-    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("person-shoved");
-    const OWNER: SystemId = BodiesSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
-}
-
-impl PersonShoved {
-    /// Who shoved.
-    pub const fn by(&self) -> PersonId {
-        self.by
-    }
-
-    /// Who was shoved.
-    pub const fn person(&self) -> PersonId {
-        self.person
-    }
-}
-
 /// [`PersonShoved`] as a fact: heard in the place, about both people.
 pub(crate) fn person_shoved(by: PersonId, person: PersonId, place: PlaceId) -> Emission {
     Emission::new::<PersonShoved>(
-        codec::encode(&PersonShoved { by, person }),
+        codec::encode(&PersonShoved::new(by, person)),
         Visibility::Place(place),
     )
     .about(vec![by.entity_id(), person.entity_id()])

@@ -1,6 +1,7 @@
 //! The installable system: what it declares, how it decides a sleep, the facts it reduces, and the
 //! alarm.
 
+use mineworld_bodies_facts::PersonShoved;
 use mineworld_contracts::{
     Action, ActionIntent, Causation, ComponentRecord, EntityId, EntityType, Event, EventEnvelope,
     LifecycleState, PersonId, PlaceId, Rejection, RejectionCode, SystemId, Visibility, WorldTime,
@@ -76,10 +77,11 @@ impl System for SleepSystem {
     // encoding (`ARC-370`'s precedent).
     // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
     // 4 since `own_home_only` and `invite-to-stay` (LT-s): the resolved section changed encoding again.
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    // 5 since `woke` has the reason `shoved` (#957, ARC-283 note 2026-12-29): the same log means other facts.
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
-    /// Depends on presence, whose positions it reads. Hears presence's `arrived` and conversation's
-    /// `spoke` through their published types, with no dependency on conversation (`ARC-28`).
+    /// Depends on presence, whose positions it reads. Hears presence's `arrived`, conversation's `spoke` and
+    /// bodies' `person-shoved` through their published types, with no dependency on the last two (`ARC-28`).
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
             SystemDeclaration::of::<Self>()
@@ -100,6 +102,7 @@ impl System for SleepSystem {
                 .subscribing_to::<InvitedToStay>()
                 .subscribing_to::<Arrived>()
                 .subscribing_to::<Spoke>()
+                .subscribing_to::<PersonShoved>()
                 .subscribing_to::<OvercomeBySleep>(),
         )
     }
@@ -218,14 +221,16 @@ impl System for SleepSystem {
     }
 
     /// The only writes of [`Asleep`]: `alarm-set` starts the sleep's Process and inserts it; `woke`
-    /// removes it and ends the Process when it is still running (an early wake). `invited-to-stay` is the
+    /// removes it and ends the Process when it is still running (an early wake), and so does a shove. `invited-to-stay` is the
     /// only write of [`StayInvitations`]. The world's section is reduced first.
     ///
-    /// Two other packs' facts end a sleep, each by stating `woke` — never by touching `Asleep`:
-    /// conversation's `spoke` wakes an asleep speaker (`acted`) and, when the listener's
+    /// Three other packs' facts end a sleep, each by stating `woke`. Bodies' `person-shoved` wakes the person
+    /// shoved (`shoved`), moved or not, and removes `Asleep` at once: the shoved person's own `arrived` follows
+    /// in the same generation (`BD-7`) and must find nobody asleep, or it would state a second `woke`, `acted`.
+    /// Conversation's `spoke` wakes an asleep speaker (`acted`) and, when the listener's
     /// `woken_by_talk` holds where they are, an asleep listener (`addressed`), speaker first;
     /// presence's `arrived` — after genesis — wakes an asleep walker (`acted`) when the arrival is their
-    /// own, a shove included (F-Na-4); a sleeper moved aside by another person's arrival keeps
+    /// own; a sleeper moved aside by another person's arrival keeps
     /// sleeping (`ARC-330` R4).
     fn react(
         &self,
@@ -255,11 +260,7 @@ impl System for SleepSystem {
         } else if *kind == Woke::EVENT_TYPE {
             let woke: Woke = codec::event_payload(event.payload())?;
             let person = woke.person().entity_id();
-            if let Some(asleep) = world.remove::<Asleep>(person)?
-                && world.read().process(asleep.process()).is_some()
-            {
-                world.end_process::<SleepProcess>(asleep.process())?;
-            }
+            end_sleep(world, person)?;
         } else if *kind == InvitedToStay::EVENT_TYPE {
             let invited: InvitedToStay = codec::event_payload(event.payload())?;
             let guest = invited.guest().entity_id();
@@ -275,6 +276,12 @@ impl System for SleepSystem {
                 .into_iter()
                 .flatten()
                 .collect());
+        } else if *kind == PersonShoved::EVENT_TYPE {
+            let shoved: PersonShoved = codec::event_payload(event.payload())?;
+            let mut wakes = Wakes::default();
+            wakes.add(&world.read(), shoved.person(), WokeReason::Shoved);
+            end_sleep(world, shoved.person().entity_id())?;
+            return Ok(wakes.0);
         } else if *kind == Spoke::EVENT_TYPE {
             let spoke: Spoke = codec::event_payload(event.payload())?;
             let read = world.read();
@@ -327,6 +334,17 @@ impl System for SleepSystem {
             _ => Ok(Vec::new()),
         }
     }
+}
+
+/// `person` is no longer asleep: `Asleep` goes, and the sleep's Process when it still runs. Nothing for
+/// somebody awake.
+fn end_sleep(world: &mut WorldView<'_, SleepSystem>, person: EntityId) -> Result<(), KernelError> {
+    if let Some(asleep) = world.remove::<Asleep>(person)?
+        && world.read().process(asleep.process()).is_some()
+    {
+        world.end_process::<SleepProcess>(asleep.process())?;
+    }
+    Ok(())
 }
 
 impl PerceptionProvider for SleepSystem {

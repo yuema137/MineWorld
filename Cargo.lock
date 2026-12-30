@@ -978,6 +978,7 @@ name = "mineworld-bodies"
 version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
+ "mineworld-bodies-facts",
  "mineworld-contracts",
  "mineworld-home",
  "mineworld-item",
@@ -991,6 +992,14 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
+]
+
+[[package]]
+name = "mineworld-bodies-facts"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]
@@ -1804,6 +1813,8 @@ dependencies = [
 name = "mineworld-sleep"
 version = "0.1.0"
 dependencies = [
+ "mineworld-bodies",
+ "mineworld-bodies-facts",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-home",

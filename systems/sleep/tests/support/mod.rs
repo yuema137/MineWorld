@@ -20,6 +20,7 @@ pub mod homes;
 
 use std::collections::BTreeMap;
 
+use mineworld_bodies::{BodiesSystem, PlaceShape, Shove, place_shaped};
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityKey, EntityType,
     Event, EventEnvelope, LocalPosition, Location, Millimetres, Observation, PersonId, PlaceId,
@@ -28,7 +29,9 @@ use mineworld_contracts::{
 use mineworld_conversation::{ConversationSystem, Talk, Utterance};
 use mineworld_kernel::{Emission, World};
 use mineworld_movement::{Destination, MovementSystem, WalkEnded, WalkTo, passage};
-use mineworld_presence::{PerceptionProvider, Presence, PresenceSystem, arrival};
+use mineworld_presence::{
+    ArrivalResolver, PerceptionProvider, Presence, PresenceSystem, arrival, register_resolvers,
+};
 use mineworld_sdk::interactions::{self, InteractionSection, Section, SectionConfigured};
 use mineworld_sleep::{Asleep, Sleep, SleepProcess, SleepSystem, Wake};
 use serde::de::DeserializeOwned;
@@ -187,6 +190,12 @@ impl Town {
         Self::begin(assembled)
     }
 
+    /// flat-and-park with bodies in it, the flat's floor from `west` to 5 300 mm (a doorway keeps its distance
+    /// from the edge): people there can be shoved, and the wall at `west` stops them.
+    pub fn with_bodies(west: i32) -> Self {
+        Self::begin(assemble_with_bodies(west))
+    }
+
     fn build(kind: Kind, sleep: bool, section: Option<Emission>) -> Self {
         Self::begin(assemble(kind, sleep, section))
     }
@@ -210,6 +219,24 @@ impl Town {
             next_action: 1,
         }
     }
+}
+
+/// The packs and facts of [`Town::with_bodies`], before genesis.
+pub fn assemble_with_bodies(west: i32) -> Assembled {
+    register_resolvers(vec![Box::new(BodiesSystem) as Box<dyn ArrivalResolver>]);
+    mineworld_movement::register_wayfinders(vec![
+        Box::new(BodiesSystem) as Box<dyn mineworld_movement::Wayfinder>
+    ]);
+    let mut assembled = assemble(Kind::FlatAndPark, true, None);
+    assembled.world.install(BodiesSystem).expect("bodies");
+    let shape: PlaceShape = serde_json::from_value(serde_json::json!({
+        "floor": { "min": { "x": west, "y": 0 }, "max": { "x": 5_300, "y": 4_000 } }, "solids": [],
+    }))
+    .expect("a valid shape");
+    assembled
+        .facts
+        .push(place_shaped(assembled.places["flat"], shape));
+    assembled
 }
 
 /// The packs of a test world, installed in the order a World Pack lists them.
@@ -405,6 +432,12 @@ impl Town {
         self.submit(from, Some(to), record(&Talk::new(said)))
     }
 
+    /// `who` shoves `whom`.
+    pub fn shove(&mut self, who: &str, whom: &str) -> (ActionResult, Vec<EventEnvelope>) {
+        let (who, whom) = (self.person(who), self.person(whom));
+        self.submit(who, Some(whom), record(&Shove {}))
+    }
+
     /// Asks `who` to walk into `place` and lets world seconds pass until the walk ends; every fact on
     /// the way.
     pub fn walk(&mut self, who: &str, place: &str) -> (ActionResult, Vec<EventEnvelope>) {
@@ -452,6 +485,14 @@ impl Town {
             .read()
             .component::<Presence>(self.person(who))
             .map(|presence| presence.location().place())
+    }
+
+    /// Where on the ground `who` is.
+    pub fn spot_of(&self, who: &str) -> Option<LocalPosition> {
+        self.world
+            .read()
+            .component::<Presence>(self.person(who))
+            .and_then(|presence| presence.location().local())
     }
 
     pub fn observation(&self, who: &str) -> Observation<serde_json::Value> {

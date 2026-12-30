@@ -1,0 +1,12 @@
+[package]
+name = "mineworld-bodies-facts"
+description = "The one fact the `bodies` System Pack states that a pack outside its reach reacts to: `person-shoved`. A vocabulary crate of `bodies`, so `sleep`, which the rule controller links, decodes it without linking a market pack (ARC-35 check 2)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-contracts = { workspace = true }
+serde = { workspace = true }

@@ -138,7 +138,9 @@ sleep invited-to-stay other	{0} invited me to stay the night at {1}, until {2}.
 sleep woke actor	I got up after {0} of sleep.
 sleep woke actor	I woke after {0} of sleep.
 sleep woke actor	I woke after {0} of sleep.
+sleep woke actor	Somebody shoved me and I woke after {0} of sleep.
 sleep woke actor	Somebody spoke to me and I woke after {0} of sleep.
+sleep woke other	{0} woke up.
 sleep woke other	{0} woke up.
 sleep woke other	{0} woke up.
 sleep woke other	{0} woke up.
