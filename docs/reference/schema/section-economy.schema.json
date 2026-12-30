@@ -9,6 +9,18 @@
           "$ref": "#/$defs/EntityKey",
           "description": "The place the shop is in: a place key."
         },
+        "goods_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoodsTimes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the shop's sign says new goods arrive, every day: up to 24 times \"HH:MM\", or `[]` for \"No new goods are expected\". Read only in a world with `goods_seen: on`, where a shop that never closes must write it. `mineworld validate` compares it with the ends of the shifts that make goods for this organization."
+        },
         "hours": {
           "anyOf": [
             {
@@ -40,6 +52,11 @@
             }
           },
           "type": "object"
+        },
+        "sign_may_be_wrong": {
+          "default": false,
+          "description": "The sign may differ from the shifts: a world that wants a wrong sign says so here.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -54,6 +71,21 @@
       "minLength": 1,
       "pattern": "^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$",
       "type": "string"
+    },
+    "GoodsTimes": {
+      "description": "The times of day at which new goods arrive, \"HH:MM\", each once. [] says that no new goods are expected.",
+      "examples": [
+        [
+          "14:00"
+        ],
+        []
+      ],
+      "items": {
+        "$ref": "#/$defs/TimeOfDay"
+      },
+      "maxItems": 24,
+      "type": "array",
+      "uniqueItems": true
     },
     "Hours": {
       "description": "The shop's daily sales hours: intervals [from, until), \"HH:MM\". An interval whose until is earlier than its from runs past midnight. from = until is refused, and no two intervals may overlap once wrapped. [] is closed all day; leaving `hours` out is always open.",
