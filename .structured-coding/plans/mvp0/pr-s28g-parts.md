@@ -1,6 +1,13 @@
 # PR S28-g2: the 100-person memory gate runs in parts
 
-`DRAFT r3` (2026-12-24). Not frozen: no code is written before the design is approved.
+## DESIGN FROZEN (operator approved 2026-12-29, item 5)
+
+The operator's words: "全部同意" and "方向基本都同意，但是要注意generic 不要hardcode". Q-P-1 and Q-P-2 are both answered "yes"
+(§11). The second sentence binds: generic, nothing hardcoded; §2.4 says how. Revision 4 (2026-12-29) adds this header,
+§2.4, AC-P-9 and the answers. Nothing else changed since r3.
+
+**Rulings it changes:** QS28g-2 stays (one file for 100 people on Linux), but is reached by three processes in a chain
+instead of one. The time to a final release rises from at most 6 hours to 7 to 13.
 
 **Base:** `origin/main` at `dc0273b48`.
 **Issues:** #846 (the weekly is red), #779 (closed: runner speed, not code), #790 (S-4, a separate small change; §8).
@@ -113,6 +120,34 @@ measured stages of 12-12 raised by 19%.
   file holds more people than the process absorbed.
 - **Each part prints its process's memory after every person** (§3.1).
 - **Rebuilds (S-5):** the ten sampled people stay the same ten. Each part rebuilds those of its own people.
+
+### 2.4 The numbers are parameters of the check
+
+They stand in one table, the **plan of the gate**, beside `ScaleSpec`, each with its unit and its reason. The harness, the
+layer, the report and the self-test read them there. No other place in the code states them.
+
+| Parameter | Unit | Value | Reason, written beside the value |
+| --- | --- | --- | --- |
+| `world` | path of a World Pack | the 100-person world, as today | QS28g-2 |
+| people | persons | **not stated:** counted from the World Pack | a second number could disagree with the world |
+| `days` | world days | 300 | as ruled for the gate |
+| `parts`, Linux | people in each part | 34, 34, 32 | the longest part takes about 211 minutes on a slow runner; Q-P-2 allows at most 34 |
+| `parts`, Windows | blocks in each part | 4, 5 | a runner absorbs four blocks at a time (§2.2) |
+| `parts`, macOS | blocks in each part | 9 | everything fits into one job |
+| `limit_minutes` | minutes of one job | 360 | GitHub's limit for a hosted job |
+| `keep_days` | days a hand-over is kept | 7 | one week's run can be continued until the next |
+| `overdue_after` | days without a finished run | 8 | as today: a week and a day |
+| `running_at_most` | days | 2 | a run lasts up to about 13 hours and has begun up to 15 hours late (§7) |
+
+- **The plan is refused, by name, if its parts do not add up to the people or blocks of its world.** So another world, or
+  one that grew, needs another line in the table and cannot leave people out unnoticed.
+- **A workflow file cannot read the table.** `weekly.yml` has to write the shards, the time limits and the days a hand-over
+  is kept. The self-test compares each with the plan, and a difference fails.
+- **No name in code.** The harness takes the people from the World Pack, in key order, and the blocks from the endings of
+  their keys, as today.
+- **Proof on another world (AC-P-9).** The equality test of §3 also runs on a small town made by `tools/worldgen/town.py`,
+  with other names, another number of people and uneven parts. It fails if 100, 34 or the name of a bundled world is
+  written into the code.
 
 ## 3. The chain's file equals the file of one pass
 
@@ -281,14 +316,18 @@ and the change are in #790.
 | AC-P-6 | The release check refuses a commit whose run lacks a part |
 | AC-P-7 | The alarm says "cut off or cancelled" for such a run, once only, and says nothing for a run that is still going |
 | AC-P-8 | A run on hosted runners is green, or red only for a reason that it names; each job's time is recorded here |
+| AC-P-9 | A made town, with other names, another number of people and uneven parts, passes the equality test; a plan whose parts do not add up to its world is refused; a shard, limit or number of days in `weekly.yml` that differs from the plan fails the self-test |
 
 | Commit | Implemented | Validated | Reviewed |
 | --- | --- | --- | --- |
 | Design r1 | [x] | the trial of §3 | [x] red team, 2026-12-24: do not freeze; D1 to D7 |
 | Design r2 | [x] D1 to D7 taken in | the transfer of §2.1 | [x] red team, 2026-12-24: PASS for the freeze with E1 to E6 |
 | Design r3 | [x] E1 to E6 taken in | N/A: text only | N/A: no further look asked for |
+| Design r4 | [x] approval, §2.4, AC-P-9 | N/A: text only | [ ] |
 
 ## 11. Questions for the operator
+
+**Both answered "yes" on 2026-12-29 (item 5).** The questions are kept as they were asked.
 
 **Q-P-1. The gate before a final release takes longer: 7 to 13 hours instead of at most 6, about 15 if the world grows
 by another fifth, plus the wait for runners. Is that acceptable?** It is the time from starting the gate to being
