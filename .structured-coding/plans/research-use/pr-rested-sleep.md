@@ -219,7 +219,7 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| RS-1 | [x] `needs`: the section, its refusal in `linear` and when `just_woken_below` is above `wakes_from`, the watch while asleep, `slept-enough`; `sleep`: `rested`; clients' and models' words for the reason; `MODULE_SPEC.md`; `ARC-428` | [x] AC-1 to AC-4, AC-8, AC-9, AC-14 (RS-1's columns); §7.1 | [ ] |
+| RS-1 | [x] `needs`: the section, its refusal in `linear` and when `just_woken_below` is above `wakes_from`, the watch while asleep, `slept-enough`; `sleep`: `rested`; clients' and models' words for the reason; `MODULE_SPEC.md`; `ARC-428` | [x] AC-1, AC-3, AC-4, AC-9, AC-14 (RS-1's columns); [ ] **AC-2 open until RS-2**; [ ] AC-8 for a bundled world; §7.1 | [ ] |
 | RS-3 | [x] the word, in both languages | [x] AC-6; §7.1 | [ ] |
 | RS-2, after the code of #909 AA-2 | [ ] the restraint, its words, both clients' display | [ ] AC-5, AC-7, AC-10 to AC-13, AC-14 | [ ] |
 
@@ -231,13 +231,16 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 
 ### 7.1 The build of RS-1 and RS-3 (2026-12-30)
 
-- `systems/consumption/tests/needs_rested.rs`, 13 tests in the Ferry House, all PASS at the first run of the finished code: every waking minute of AC-1, AC-3 and AC-14
-  is within two minutes of the one worked out before the code.
+- `systems/consumption/tests/needs_rested.rs`, 14 tests in the Ferry House, all PASS. Of the eight waking times of AC-1 and AC-14's night,
+  seven are the minute worked out before the code and one is a minute earlier. The tests allow one minute, for the rounding on either side; the two of AC-1 and AC-14, and the
+  five of AC-3, were chosen beforehand without a reason and are not needed.
 - **AC-2 is not finished.** The world does not refuse yet (RS-2), so the test's own controller does not try to sleep while the refusal would hold. With it the hours are
   8.8 and 8.9, each within 0.2. To be repeated with the world's refusal.
 - AC-8 is shown in the Ferry House: without the block no watch, no new fact, the alarm alone wakes, and the configured section has the same bytes. A bundled world against its base:
   still to be run.
-- **Planted faults, 10 of 10 caught**, after a control run: the time of day left out; the first hour left out; the level and the first hour taken from the defaults; the watch parked asleep; no
+- **A waking level is held against this world's own model** (red team, #1275 F1). §5.4 bounds `wakes_from_milli` by 14 300, "rested". That is `high_asymptote_milli` of the
+  published model, and a world may state another. Above its own one the setting is refused at load, `needs-rested-out-of-reach`; before, it would have done nothing without saying so.
+- **Planted faults, 10 of 10 caught** (on one machine, one after the other; a hosted run of all on the final head follows), after a control run: the time of day left out; the first hour left out; the level and the first hour taken from the defaults; the watch parked asleep; no
   watch without an overcome limit; a pause after a slept-out collapse; the word whenever inertia lifts it; the word in every world; the word's next change ignored. "Inertia counted"
   does not apply: the model has no inertia while asleep. The defaults of `just_woken_below_milli` and `just_woken_minutes` are read by nothing before RS-2.
 - `just_woken_below_milli` and `just_woken_minutes` are declared, checked at load and written down now, so that RS-2 does not change the section's schema again.

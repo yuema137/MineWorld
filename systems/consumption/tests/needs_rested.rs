@@ -79,8 +79,9 @@ fn night(town: &mut Town, who: &str, bed: WorldTime, minutes: u16) -> (WorldTime
     *wakings(town, who).last().expect("they woke")
 }
 
-fn near(found: WorldTime, expected: WorldTime, minutes: i64) -> bool {
-    (found.seconds() - expected.seconds()).abs() <= minutes * MINUTE
+/// Within a minute: both sides are whole minutes, each rounded its own way. The design allows two.
+fn near(found: WorldTime, expected: WorldTime) -> bool {
+    (found.seconds() - expected.seconds()).abs() <= MINUTE
 }
 
 /// AC-1: up since 07:00 and rested, no early alarm: the later the bed, the later the morning, and the shorter the night.
@@ -94,7 +95,7 @@ fn an_ordinary_night_ends_by_itself_in_the_morning() {
         let mut town = house(&json!({}));
         let (woke, reason, _) = night(&mut town, "tove", bed, 840);
         assert_eq!(reason, WokeReason::Rested);
-        assert!(near(woke, wakes, 2), "bed {bed:?}: {woke:?}, not {wakes:?}");
+        assert!(near(woke, wakes), "bed {bed:?}: {woke:?}, not {wakes:?}");
         assert_eq!(wakings(&town, "tove").len(), 1, "one waking");
         assert!(!town.world.read().has_component::<Asleep>(town.id("tove")));
     }
@@ -158,7 +159,7 @@ fn a_day_sleep_after_a_night_awake_is_short() {
     let mut town = house(&json!({}));
     let (_, reason, slept) = night(&mut town, "mara", clock(1, 7, 0), 840);
     assert_eq!(reason, WokeReason::Rested);
-    assert!((slept - 300).abs() <= 5, "{slept} min");
+    assert!((slept - 300).abs() <= 1, "{slept} min");
 }
 
 /// AC-4: an alarm before the body has slept enough wakes as before; and an alarm at the very second gives one waking.
@@ -203,7 +204,7 @@ fn each_value_of_a_world_moves_its_own_minute() {
         let mut town = house(&rested);
         let (woke, reason, _) = night(&mut town, "mara", clock(0, 23, 0), 840);
         assert_eq!(reason, WokeReason::Rested, "{rested}");
-        assert!(near(woke, night_ends, 2), "{rested}: the night, {woke:?}");
+        assert!(near(woke, night_ends), "{rested}: the night, {woke:?}");
 
         let mut town = house(&rested);
         let (woke, reason, _) = night(&mut town, "mara", clock(1, 2, 30), 270);
@@ -215,7 +216,7 @@ fn each_value_of_a_world_moves_its_own_minute() {
         let (_, reason, slept) = night(&mut town, "mara", clock(1, 14, 0), 240);
         assert_eq!(reason, WokeReason::Rested, "{rested}");
         assert!(
-            (slept - nap_minutes).abs() <= 2,
+            (slept - nap_minutes).abs() <= 1,
             "{rested}: the nap, {slept} min"
         );
     }
@@ -488,11 +489,7 @@ fn the_block_is_refused_by_name() {
     for (block, says) in [
         (
             "{ wakes_from_milli: 4999 }",
-            "wakes_from_milli in 5000 … 14300",
-        ),
-        (
-            "{ wakes_from_milli: 14301 }",
-            "wakes_from_milli in 5000 … 14300",
+            "wakes_from_milli in 5000 … 100000",
         ),
         (
             "{ just_woken_below_milli: 11381 }",
@@ -519,4 +516,41 @@ fn the_block_is_refused_by_name() {
         refused.contains("needs-tiredness-parameter-conflict") && refused.contains("rested"),
         "{refused}"
     );
+}
+
+/// The waking level is held against the level this world's bodies recover towards, not against the published one.
+#[test]
+fn a_level_nobody_here_would_reach_is_refused_at_load() {
+    let lower = "three_process: { break_level_milli: 7000, high_asymptote_milli: 8000 }, ";
+    let higher = "three_process: { high_asymptote_milli: 16000 }, ";
+    for (model, block, most) in [
+        ("", "{ wakes_from_milli: 14300 }", None),
+        ("", "{ wakes_from_milli: 14301 }", Some("14300")),
+        (lower, "{}", Some("8000")),
+        (
+            lower,
+            "{ wakes_from_milli: 8000, just_woken_below_milli: 7000 }",
+            None,
+        ),
+        (higher, "{ wakes_from_milli: 15000 }", None),
+        (higher, "{ wakes_from_milli: 16001 }", Some("16000")),
+    ] {
+        let yaml = format!(
+            "parameters:\n  - {{ tiredness_model: three-process, {model}rested: {block} }}\n"
+        );
+        let section: Section<NeedsSystem> = serde_saphyr::from_str(&yaml).expect("decodes");
+        let found = interactions::resolve(&section, &serde_json::from_str("[]").expect("classes"));
+        let Some(most) = most else {
+            assert!(found.is_ok(), "{yaml}: {:?}", found.err());
+            continue;
+        };
+        let refused = format!("{:?}", found.expect_err(&yaml));
+        for says in [
+            "needs-rested-out-of-reach",
+            &format!("at most {most}"),
+            "high_asymptote_milli",
+        ] {
+            assert!(refused.contains(says), "{yaml}: {refused}");
+        }
+    }
 }

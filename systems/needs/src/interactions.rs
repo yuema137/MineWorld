@@ -54,7 +54,7 @@ use crate::feeling::{
     EitherEnergyFeeling, EitherHungerFeeling, EnergyFeeling, HungerFeeling, ebb_limit,
 };
 use crate::level::{Curve, MAX, Rates};
-use crate::rested::{RestedBound, RestedRule};
+use crate::rested::{RestedBound, RestedRule, reachable};
 use crate::section::EATING;
 use crate::system::NeedsSystem;
 use crate::three_process::ThreeProcess;
@@ -517,14 +517,16 @@ impl InteractionSection for NeedsSystem {
 
     /// Each model's parameters are exclusive of the other's (`ARC-370`), for hunger and for tiredness
     /// alike, wherever written, even shadowed; see [`hunger_fields`] and [`tiredness_fields`]. Then the ebb's
-    /// limit, which moves with the thresholds; see [`ebb_limit`].
+    /// limit, which moves with the thresholds, and the waking level's, which moves with the model; see [`ebb_limit`] and
+    /// [`reachable`].
     fn validate_authored(
         section: &Section<Self>,
         resolved: &Resolved<Self>,
     ) -> Result<(), ConfigurationRefusal> {
         hunger_fields(section, resolved.base.parameters.hunger_model)?;
         tiredness_fields(section, resolved.base.parameters.tiredness_model)?;
-        ebb_limit(section, &resolved.base.parameters)
+        ebb_limit(section, &resolved.base.parameters)?;
+        reachable(section, &resolved.base.parameters)
     }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {

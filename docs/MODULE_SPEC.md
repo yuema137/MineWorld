@@ -2955,7 +2955,7 @@ refused.
 
   | Key of `rested` | Bound | Default | Meaning and source |
   | --- | --- | --- | --- |
-  | `wakes_from_milli` | 5 000 … 14 300 | 11 380 | thousandths of `S + C + U` at which a sleep ends by itself: the wake-up level of the model's sleep generator (Ingre et al. 2014, *PLOS ONE* 9:e108679) |
+  | `wakes_from_milli` | 5 000 … `high_asymptote_milli` of this world's `three_process` (14 300 by default), above it `needs-rested-out-of-reach` | 11 380 | thousandths of `S + C + U` at which a sleep ends by itself: the wake-up level of the model's sleep generator (Ingre et al. 2014, *PLOS ONE* 9:e108679) |
   | `just_woken_below_milli` | 0 … `wakes_from_milli` | 10 000 | below it, somebody who has just woken can fall asleep again. MineWorld's own: with it the laboratory's long nights come out (Klerman et al. 2021). **Declared, read by nothing yet** |
   | `just_woken_minutes` | 0 … 1 440 | 120 | how long "just woken" lasts; 0 is off (Ingre et al. 2014). **Declared, read by nothing yet** |
   | `first_sleep_minutes` | 0 … 1 440 | 60 | the body ends no sleep before this; 0 is off (Ingre et al. 2014) |
