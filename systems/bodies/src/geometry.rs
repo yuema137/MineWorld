@@ -44,6 +44,10 @@ pub const NUDGED_MAX: usize = 4;
 /// Verify, then degrade: how often the blocked advance is halved before the walker stays.
 pub const HALVINGS: u32 = 8;
 
+/// How often a stride that would come too near a way already gone in the same second is halved before the walker
+/// stands: a half, a quarter, an eighth (`ARC-427`).
+pub const YIELD_HALVINGS: u32 = 3;
+
 /// The head-on bias (step-11 QB-16, SD-B10): a person first met within this distance of the walker's
 /// line counts as head-on. A third of the shoulder breadth 2R, ⌊2 · `PERSON_RADIUS` / 3⌋ — the ratio
 /// 12b chose, kept as the body's size changes (step-11 §21.6, SD-N11, TD-D8): 166 mm at today's radius
