@@ -2735,7 +2735,9 @@ is byte-identical to one written before they existed.
   | `own_home_only` | `true` or `false` | `false` | a `residential` place is slept in only by the people whose home it is (`ARC-416`) |
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
-  alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
+  alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. `reason` is `alarm`, `asked`
+  (`wake`), `addressed`, `shoved` (somebody's `person-shoved`, whether or not it moved the sleeper; *added 2026-12-29*,
+  `ARC-283`) or `acted` (the sleeper's own `arrived` or `spoke`). A third fact,
   `alarm-set { person, alarm }`, goes to the holder only, so that replay can rebuild `Asleep` and the sleep
   Process; it is not in the Interaction List (no `consequences` entry may name it) and is never biographical.
   Of the first two, neither is
@@ -2745,8 +2747,9 @@ is byte-identical to one written before they existed.
   no place rule is consulted — with `fell-asleep { person, place, how: overcome }` and `alarm-set { person, alarm,
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
   overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
-  `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
-  sleeper's own acts still wake them. `SleepSystem` is version 4 (3 before `own_home_only` and `invite-to-stay`).
+  `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to, a shove and the
+  sleeper's own acts still wake them. `SleepSystem` is version 5 (4 before the reason `shoved`; 3 before `own_home_only` and
+  `invite-to-stay`).
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk

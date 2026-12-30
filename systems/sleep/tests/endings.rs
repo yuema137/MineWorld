@@ -1,4 +1,4 @@
-//! AC-Na-3: the four ways a sleep ends, on both test worlds. After each, `Asleep` is gone and no
+//! AC-Na-3: the ways a sleep ends, on both test worlds. After each, `Asleep` is gone and no
 //! `sleep` process runs; each sleep ends in exactly one `woke`.
 
 mod support;
@@ -163,6 +163,28 @@ fn a_sleeper_who_walks_wakes_acted_at_the_first_arrival() {
         assert_eq!(woke[0].1, WokeReason::Acted);
         awake_and_no_process(&town);
         assert_eq!(town.place_of("ana"), Some(town.place(to)));
+    }
+}
+
+/// A sleeper who is shoved wakes `shoved`, once, at that instant (#957), and not `acted`: with room behind
+/// them they are moved; with the wall at their back (one body's radius, 250 mm) they are not, and wake all the same.
+#[test]
+fn a_sleeper_who_is_shoved_wakes_shoved_whether_or_not_they_move() {
+    for (west, moves) in [(0, true), (750, false)] {
+        let mut town = Town::with_bodies(west);
+        asleep_for(&mut town, 120);
+        let before = town.spot_of("ana");
+        town.pass(299);
+        let (result, facts) = town.shove("ben", "ana");
+        assert!(accepted(&result), "{result:?}");
+        assert_eq!(
+            wokes(&facts),
+            [(town.now(), WokeReason::Shoved, 300)],
+            "the wall at {west}"
+        );
+        assert_eq!(town.spot_of("ana") != before, moves, "the wall at {west}");
+        awake_and_no_process(&town);
+        assert!(wokes(&town.pass(7_200)).is_empty(), "the alarm is gone");
     }
 }
 

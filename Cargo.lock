@@ -1804,6 +1804,7 @@ dependencies = [
 name = "mineworld-sleep"
 version = "0.1.0"
 dependencies = [
+ "mineworld-bodies",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-home",

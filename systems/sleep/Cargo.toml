@@ -1,6 +1,6 @@
 [package]
 name = "mineworld-sleep"
-description = "MineWorld's SleepSystem: a person sleeps for a number of minutes where the world allows it and gets up again. Owns Asleep and one sleep Process per sleeper; a sleep ends at the alarm, on wake, when somebody talks to the sleeper, or when the sleeper walks or speaks."
+description = "MineWorld's SleepSystem: a person sleeps for a number of minutes where the world allows it and gets up again. Owns Asleep and one sleep Process per sleeper; a sleep ends at the alarm, on wake, when somebody talks to the sleeper or shoves them, or when the sleeper walks or speaks."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,6 +19,8 @@ mineworld-sdk = { workspace = true }
 # Types only: conversation's `spoke`, heard with no system dependency (ARC-28). Being spoken to wakes
 # a sleeper; speaking wakes the speaker.
 mineworld-conversation = { workspace = true }
+# Types only: bodies' `person-shoved`, heard with no system dependency (ARC-28): a shove wakes a sleeper (#957).
+mineworld-bodies = { path = "../bodies" }
 # Types only: needs' `overcome-by-sleep`, which puts a person to sleep where they are (PS-1 D-PS1-5).
 # Never `mineworld-needs` itself, which depends on this crate (I-PS1-4).
 mineworld-needs-facts = { workspace = true }
