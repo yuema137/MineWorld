@@ -95,6 +95,9 @@ PROBE_PATHS = (
     "cognition/lm-controller/tests/scale_relations.py",
     "cognition/lm-controller/tests/scale_losses.py",
     "cognition/lm-controller/tests/test_memory_scale_probe.py",
+    "cognition/lm-controller/tests/scale_gate.py",
+    "cognition/lm-controller/tests/test_scale_parts.py",
+    "scripts/memory_gate.py",
     "worlds/social-cafe/",
 )
 BINARY_AREAS = tuple(

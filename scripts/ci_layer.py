@@ -58,6 +58,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import ci_archive  # noqa: E402
 import ci_python_shard  # noqa: E402  (the shards of `python`, #611)
 import ci_results  # noqa: E402
+import memory_gate  # noqa: E402  (the parts of `memory-scale-100`, ARC-430)
 import ci_shard  # noqa: E402  (beside this script; the shards of `core`, ARC-110)
 
 # The declared checks of `.structured-coding/standards.md`, split by layer (ARC-48). Order matters
@@ -141,6 +142,7 @@ LAYERS: dict[str, list[list[str]]] = {
         # The nightly's classifiers (ARC-83), each under a second: a verdict rule that fails open would
         # otherwise be found only by a red night that never comes.
         ["python3", "scripts/ci_nightly.py", "--self-test"],
+        ["python3", "scripts/memory_gate.py", "--self-test"],
         ["python3", "scripts/ci_godot.py", "--self-test"],
         # The seat gate's own verdicts (#765 review): its judge, the fps verdict, the variant rule, the limits.
         ["python3", "scripts/ci_seat3d.py", "--self-test"],
@@ -238,7 +240,19 @@ STABILITY_SLOW = [["uv", "run", "--locked", "pytest", "cognition/lm-controller",
 SCRATCH_LEFT = ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"]
 MEMORY_SCALE = "cognition/lm-controller/tests/test_memory_scale.py"
 MEMORY_SCALE_PROBE = "cognition/lm-controller/tests/test_memory_scale_probe.py"
+MEMORY_SCALE_PARTS = "cognition/lm-controller/tests/test_scale_parts.py"
 PROBE_AREA = "memory-scale-probe"
+# This system's parts of the 100-person gate; the first system's where the plan has none, so that the file imports.
+GATE_PARTS = next((one for one in memory_gate.PLAN.systems if one.platform == sys.platform), memory_gate.PLAN.systems[0])
+
+
+def gate_test(shard: str) -> list[str]:
+    """The test of one job of the 100-person gate. `-s`: a job that is cut off has said how far it came."""
+    part = memory_gate.shard_part(GATE_PARTS, shard)
+    test = f"test_a_part_of_the_hundred[{part}-of-{len(GATE_PARTS.parts)}]" if part else "test_the_world_of_the_hundred"
+    return ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::{test}", "-m", "scale", "-s"]
+
+
 LAYERS.update({
     # AC-8 at the long horizon on a native runner (macOS, Windows); the Linux legs record from the
     # runtime image instead (ARC-49's legs, the long profile).
@@ -271,8 +285,8 @@ LAYERS.update({
     ],
     "memory-scale-100": [
         ["cargo", "build", "--release", "--locked", "-p", "mineworld-cli"],
-        ["uv", "run", "--locked", "pytest", f"{MEMORY_SCALE}::test_a_hundred_people_for_three_hundred_days", "-m",
-         "scale"],
+        # The world, then each part in turn; as a shard, one of them (memory_gate.py says which parts there are).
+        *(gate_test(shard) for shard in memory_gate.shards(GATE_PARTS)),
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # Optional packs (S30-h1 §5.10, Q-S30h-8, Q-S30h-9): each pack's slow or networked checks (an upstream
@@ -559,6 +573,8 @@ PYTHON_AREA_COMMANDS: list[tuple[str, list[str]]] = [
     # binary, about 4 min. A pseudo-area, not a path: scripts/ci_impact.py PROBE_PATHS selects it. `-m scale_probe`
     # replaces the member's `addopts` expression, which deselects the marker everywhere else.
     (PROBE_AREA, ["uv", "run", "--locked", "pytest", MEMORY_SCALE_PROBE, "-m", "scale_probe"]),
+    # The 100-person gate's parts on two small worlds (`ARC-430`): a chain gives the memory of one pass.
+    (PROBE_AREA, ["uv", "run", "--locked", "pytest", MEMORY_SCALE_PARTS, "-m", "scale_probe"]),
 ]
 # The areas none of whose commands needs the `mineworld` binary.
 PYTHON_NO_BINARY = {PIPELINE, ASSET_GENERATION}
@@ -772,7 +788,8 @@ def result(layer: str, line: str) -> None:
 # `removability-3d` and `removability-lm` pass the shard to ci_removability.py, which runs `core`'s partition of
 # the workspace's tests in its copy (#610). `python` shards its area commands and lm-controller's test files by
 # ci_python_shard.py's weights (#611: one Windows job outran 75 minutes).
-SHARDABLE = {"core", "core-repeat", "clients", "clients-impact", "removability-3d", "removability-lm", "python"}
+SHARDABLE = {"core", "core-repeat", "clients", "clients-impact", "removability-3d", "removability-lm", "python",
+             memory_gate.LAYER}
 GODOT_TESTS_COMMAND = ["python3", "scripts/ci_godot.py", "tests"]
 
 
@@ -810,6 +827,9 @@ def commands_of(layer: str, shard: str | None, archive: Path | None = None, sele
                 for command in LAYERS[layer]]
     if layer in ("removability-3d", "removability-lm"):
         return [[*command, "--shard", shard] for command in LAYERS[layer]]
+    if layer == memory_gate.LAYER:
+        others = [gate_test(other) for other in memory_gate.shards(GATE_PARTS) if other != shard]
+        return [command for command in LAYERS[layer] if command not in others]
     runner = "cargo" if layer == "core-repeat" else "nextest"
     source = archive if layer == "core" else None
     units = ci_archive.verify(source)["units"] if source is not None else None
@@ -1054,8 +1074,11 @@ def main(arguments: list[str]) -> int:
             print(f"ci_layer.py: only {', '.join(sorted(SHARDABLE))} runs as shards", file=sys.stderr)
             return 2
         try:
-            ci_shard.parse_shard(shard)
-        except ValueError as error:
+            if memory_gate.LAYER in arguments:
+                memory_gate.shard_part(GATE_PARTS, shard)
+            else:
+                ci_shard.parse_shard(shard)
+        except (ValueError, memory_gate.Refused) as error:
             print(f"ci_layer.py: {error}", file=sys.stderr)
             return 2
     if len(arguments) == 2 and arguments[0] == "--list" and arguments[1] in LAYERS:

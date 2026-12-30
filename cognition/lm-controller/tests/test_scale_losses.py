@@ -170,7 +170,20 @@ def _gate(losses: Losses) -> ScaleRun:
         fact_days=(0, 1),
         day_passes=(1,),
     )
-    home = HomeResult("home", (seat,), 800, 900, 1000, 1000, 1, 256, 3, shared_physical=300)
+    home = HomeResult(
+        "home",
+        (seat,),
+        800,
+        900,
+        1000,
+        1000,
+        1,
+        256,
+        3,
+        shared_physical=300,
+        in_file=1,
+        digests={"alice": "ab"},
+    )
     spec = ScaleSpec(
         *(Path("cafe"), 2, 7, 4096, "one", 1),
         sample=1,

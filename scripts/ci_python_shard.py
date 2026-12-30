@@ -92,6 +92,7 @@ that holds one of them runs it again, about 500 s on Windows, so they are placed
 
 COMMAND_SECONDS: dict[str, float] = {
     "test_memory_scale_probe": 1239.0,
+    "test_scale_parts": 600.0,  # an estimate from a busy machine; no hosted Windows time yet
     "clients/agent": 615.0,
     "tools/worldgen": 618.0,
     "tools/onboarding": 181.5,

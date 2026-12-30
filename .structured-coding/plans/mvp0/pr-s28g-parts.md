@@ -123,7 +123,8 @@ measured stages of 12-12 raised by 19%.
 
 ### 2.4 The numbers are parameters of the check
 
-They stand in one table, the **plan of the gate**, beside `ScaleSpec`, each with its unit and its reason. The harness, the
+They stand in one table, the **plan of the gate**, in `scripts/memory_gate.py`, each with its unit and its reason. (Until
+2026-12-29 this said "beside `ScaleSpec`"; the report's job checks out `scripts/` alone, and the harness can read it there.) The harness, the
 layer, the report and the self-test read them there. No other place in the code states them.
 
 | Parameter | Unit | Value | Reason, written beside the value |
@@ -325,7 +326,9 @@ and the change are in #790.
 | Design r1 | [x] | the trial of §3 | [x] red team, 2026-12-24: do not freeze; D1 to D7 |
 | Design r2 | [x] D1 to D7 taken in | the transfer of §2.1 | [x] red team, 2026-12-24: PASS for the freeze with E1 to E6 |
 | Design r3 | [x] E1 to E6 taken in | N/A: text only | N/A: no further look asked for |
-| Design r4 | [x] approval, §2.4, AC-P-9 | N/A: text only | [ ] |
+| Design r4 | [x] approval, §2.4, AC-P-9 | N/A: text only | [x] red team, 2026-12-29: PASS; its two lines are in |
+| Build 1: harness, plan, records, refusals, equality test | [x] | [ ] short worlds pass on macOS; AC-P-1's 300 days and AC-P-8 not run | [ ] |
+| Build 2: workflow, layer, report, alarm, records | [x] | [ ] | [ ] |
 
 ## 11. Questions for the operator
 

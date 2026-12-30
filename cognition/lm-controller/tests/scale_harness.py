@@ -8,6 +8,10 @@ its peak RSS is its own and never the test process's (F-S28g-8).
 
 `check(...)` holds every S-n of §5.5 in one place and returns each violation as text; the gates assert it is
 empty, and the per-PR smoke test shows each message fires on a planted violation. No model is called anywhere.
+
+A run has two stages (`ARC-430`): `run_world` writes the save and `absorb_part` absorbs one part of the people from it.
+`run_scale` calls both in one process, for everybody. The 100-person gate runs them as separate jobs, whose plan and
+hand-overs are `scripts/memory_gate.py`'s.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -22,7 +27,7 @@ from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import chain
 from multiprocessing import get_context
 from pathlib import Path
@@ -104,6 +109,8 @@ class ScaleSpec:
     which row goes is `test_scope_tables.py`'s."""
     window_checks: bool = False
     """The probe's R-W0 and R-W1 (S-7w, step-28 §15.1.6): `consolidate` only."""
+    keys: frozenset[str] | None = None
+    """The people this process absorbs, by key; None for everybody. Who they are is `memory_gate.divided`'s."""
 
 
 @dataclass(frozen=True)
@@ -158,6 +165,30 @@ class HomeResult:
     """The `fact`, `access` and `fact_who` lines' bytes (AS28-12' (a))."""
     distinct_held: int = 0
     held_copies: int = 0
+    in_file: int = 0
+    """How many people the file holds: more than `seats` where an earlier part began it (S-2)."""
+    digests: dict[str, str] = field(default_factory=dict[str, str])
+    """Everybody in the file, with the sha256 of their canonical text, taken right after that person."""
+    changed: tuple[str, ...] = ()
+    """Those whose text at the end is another: somebody absorbed later changed it (S-10)."""
+    peaks: tuple[tuple[str, int], ...] = ()
+    """This process's peak memory after each person it absorbed."""
+
+
+@dataclass(frozen=True)
+class Begun:
+    """A file that an earlier part left, and who is in it."""
+
+    path: Path
+    digests: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class RanWorld:
+    """What the first stage leaves."""
+
+    save: Path
+    instance: WorldInstanceId
 
 
 @dataclass(frozen=True)
@@ -176,7 +207,9 @@ class ScaleRun:
     page_cache_kib: int
     wall: dict[str, float]
     people: int
-    """How many people the world has: S-0 asks that each was absorbed."""
+    """How many people this process was to absorb: S-0 asks that each was."""
+    sample: int | None = None
+    """How many of them were to be rebuilt alone (S-5); None where they are everybody, so that the spec says it."""
 
 
 # ── The binary ──────────────────────────────────────────────────────────────────────────────────
@@ -243,7 +276,8 @@ def seat_count(world: Path) -> int:
     return len(cast(list[object], seats))
 
 
-def run_world(spec: ScaleSpec, scratch: Path) -> tuple[Path, WorldInstanceId]:
+def run_world(spec: ScaleSpec, scratch: Path) -> Path:
+    """The first stage: the world for its days. Nothing has opened the save it returns."""
     save = scratch / "save"
     assert seat_count(spec.world) < PACE_S, "a run takes at most pace - 1 seats"
     _mineworld(
@@ -259,9 +293,13 @@ def run_world(spec: ScaleSpec, scratch: Path) -> tuple[Path, WorldInstanceId]:
         "--save",
         save,
     )
+    return save
+
+
+def instance_of(save: Path) -> WorldInstanceId:
     found = re.search(r"instance ([0-9a-f]{32})", _mineworld("inspect", save))
     assert found is not None, "mineworld inspect printed no world instance"
-    return save, WorldInstanceId(found.group(1))
+    return WorldInstanceId(found.group(1))
 
 
 def people(world: Path) -> list[Person]:
@@ -424,6 +462,7 @@ class GroupJob:
     home_path: Path
     sampled: frozenset[str]
     choice: MemoryPolicyChoice
+    begun: Begun | None = None
 
 
 def _anchor_rows(home: MemoryHome, view: SeatView) -> int:
@@ -496,6 +535,11 @@ def absorb_group(job: GroupJob) -> HomeResult:
     results: list[SeatResult] = []
     wall: dict[str, float] = {}
     job.home_path.parent.mkdir(parents=True, exist_ok=True)
+    digests: dict[str, str] = {}
+    peaks: list[tuple[str, int]] = []
+    if job.begun is not None:
+        shutil.copyfile(job.begun.path, job.home_path)
+        digests.update(job.begun.digests)
     anchor_rows = 0
     anchors_max = 0
     places_met = 0
@@ -599,7 +643,9 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         else []
                     )
                     explained = explained_as(view, drawn, frozenset(drawn))
-                dump = hashlib.sha256(view.dump()).hexdigest() if sampled else None
+                # Before the next person begins, so that S-10 also sees a change within this process.
+                digest = hashlib.sha256(view.dump()).hexdigest()
+                digests[str(person.key)] = digest
                 found = (
                     windows(
                         view,
@@ -617,7 +663,7 @@ def absorb_group(job: GroupJob) -> HomeResult:
                         largest_size=largest,
                         largest_after_pass=after,
                         size=view.size(),
-                        dump_sha256=dump,
+                        dump_sha256=digest if sampled else None,
                         l2_empty_days=tuple(empty_days),
                         most_met_in_l3=most_met_in_l3,
                         l2_days_asked=l2_days_asked,
@@ -636,11 +682,23 @@ def absorb_group(job: GroupJob) -> HomeResult:
                 )
                 anchor_rows = max(anchor_rows, _anchor_rows(home, view))
                 places_met = max(places_met, len(places))
+                peaks.append((str(person.key), peak_rss_bytes()))
+                print(
+                    f"[scale] {len(peaks)} of {len(job.group)}: {person.key}, {facts} facts, "
+                    f"peak memory {peaks[-1][1]} B, {time.monotonic() - started:.0f} s",
+                    flush=True,
+                )
             home.reclaim()
             began = time.monotonic()
             physical = sum(len(text.encode("utf-8")) + 1 for text in home.dump_lines())
             wall["dump"] = time.monotonic() - began
-            logical = sum(home.view_of(EntityKey(one.seat)).size() for one in results)
+            logical = sum(home.view_of(key).size() for key in home.seats())
+            in_file = len(home.seats())
+            changed = tuple(
+                key
+                for key, digest in sorted(digests.items())
+                if hashlib.sha256(home.view_of(EntityKey(key)).dump()).hexdigest() != digest
+            )
             share = home_share(home)
     finally:
         loop.close()
@@ -659,6 +717,10 @@ def absorb_group(job: GroupJob) -> HomeResult:
         shared_physical=share.shared_physical,
         distinct_held=share.distinct_held,
         held_copies=share.held_copies,
+        in_file=in_file,
+        digests=digests,
+        changed=changed,
+        peaks=tuple(peaks),
     )
 
 
@@ -724,19 +786,49 @@ def sampled_seats(everyone: Sequence[Person], count: int) -> list[str]:
     return chosen
 
 
+def blocks(everyone: Sequence[Person]) -> dict[str, list[str]]:
+    """The world's own division, for `memory_gate.divided`: each block's name and its people's keys."""
+    out: dict[str, list[str]] = {}
+    for person in everyone:
+        out.setdefault(_block(person.key), []).append(str(person.key))
+    return out
+
+
 def run_scale(spec: ScaleSpec, scratch: Path) -> ScaleRun:
-    wall: dict[str, float] = {}
+    """Both stages in one process."""
     began = time.monotonic()
-    save, instance = run_world(spec, scratch)
-    wall["run"] = time.monotonic() - began
-    everyone = people(spec.world)
+    save = run_world(spec, scratch)
+    ran = time.monotonic() - began
+    run = absorb_part(spec, RanWorld(save, instance_of(save)), scratch)
+    return replace(run, wall={"run": ran, **run.wall})
+
+
+def absorb_part(
+    spec: ScaleSpec, world: RanWorld, scratch: Path, begun: Begun | None = None
+) -> ScaleRun:
+    """The second stage: `spec.keys` absorbed from the save, into the file `begun` where a part before this one left
+    it, and the sampled among them rebuilt alone. The sample is drawn over the whole world, so it is the same people
+    however the world is divided."""
+    assert begun is None or spec.homes == "one", "only one file for everybody is passed on"
+    wall: dict[str, float] = {}
+    save, instance = world.save, world.instance
+    whole = people(spec.world)
+    everyone = [one for one in whole if spec.keys is None or str(one.key) in spec.keys]
     choice = memory_choice(spec.world, spec.anchors_max)
     bounds = resolve(choice, PolicyRegistry.installed()).bounds
-    sampled = sampled_seats(everyone, spec.sample)
+    mine = {str(one.key) for one in everyone}
+    sampled = [key for key in sampled_seats(whole, spec.sample) if key in mine]
     store = scratch / "store" / str(instance)
     jobs = [
         GroupJob(
-            spec, save, instance, members, store / f"{name}.sqlite", frozenset(sampled), choice
+            spec,
+            save,
+            instance,
+            members,
+            store / f"{name}.sqlite",
+            frozenset(sampled),
+            choice,
+            begun,
         )
         for name, members in groups(spec, everyone).items()
     ]
@@ -777,4 +869,5 @@ def run_scale(spec: ScaleSpec, scratch: Path) -> ScaleRun:
         MemoryConfig().page_cache_kib,
         wall,
         len(everyone),
+        None if spec.keys is None else len(sampled),
     )

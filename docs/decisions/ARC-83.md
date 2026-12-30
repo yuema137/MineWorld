@@ -400,3 +400,11 @@ The 12-person gate on Windows has outgrown the 120 minutes of the note of 2026-1
 - **A changed file of either list** does not make a pull request's run full. A full run does not have these tests either, so it would cost every job and prove nothing about them. The plan names the file instead (`ci_impact.py`, `late`).
 - **The committed saves of `client_3d_undrawn`** are also opened by an ordinary test, without Godot, so a change that refuses them fails in its own pull request.
 - **Three tests are deleted.** Each compared today's run with a binary or a save from before changes that were made on purpose, so none could pass again: `needs_controllers` AC-Nc-1, `needs_town` AC-S35-2 (b), `market_settlement` AC-a-9. That a world without needs keeps every other pack's facts stays tested by `systems/consumption/tests/needs_removable.rs`.
+
+## ARC-83 note: the weekly 100-person gate runs in parts (2026-12-29, `ARC-430`)
+
+**Status** accepted with its pull request · **Changes** the note of 2026-11-30 (one job per system, 360 minutes each)
+
+- `weekly.yml` holds one job per system that runs the world, and one for each part of the people: three on Linux, two on Windows, one on macOS. Each has 360 minutes. Which there are follows from `scripts/memory_gate.py`.
+- The report has a row for each job and one for the parts together. A part that did not run, or whose record is missing, makes the week red.
+- When no weekly run has finished in eight days, the nightly's alarm now names a run that was cut off, says nothing for up to two days while one is still going, and otherwise asks, as before, why the schedule did not start.

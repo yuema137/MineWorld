@@ -21,6 +21,8 @@ reportMissingModuleSource = "error"
 # `include` is unchanged: the pipeline is checked by path (scripts/ci_layer.py).
 executionEnvironments = [
     { root = "tools/character_pipeline", extraPaths = ["tools/character_pipeline"] },
+    # The memory gate's plan (scripts/memory_gate.py) is read by the scripts and by these tests (`ARC-430`).
+    { root = "cognition/lm-controller/tests", extraPaths = ["scripts"] },
 ]
 
 # Test-only: tools/asset_generation's offline provenance test (CI `python` layer) imports `yaml` through
