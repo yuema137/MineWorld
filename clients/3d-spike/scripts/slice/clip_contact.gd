@@ -415,7 +415,8 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			if sink > sink_m and not (bone_of[i] in FOOT_BONES):
 				var bn := bone_of[i]
 				worst_sink[bn] = maxf(float(worst_sink.get(bn, 0.0)), sink)
-			if not box.has_point(p):
+			# under the floor its own bound judges (above); a thing taken whole may hold the ground too
+			if p.y < floor_y or not box.has_point(p):
 				continue
 			var thing := _inside(solid, p)
 			if thing == "":
