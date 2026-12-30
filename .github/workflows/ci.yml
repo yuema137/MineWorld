@@ -480,7 +480,7 @@ jobs:
           persist-credentials: false
       # The shard with client_sit_checks measures one real cast body (#720; test_ci_execution.py holds the shard to it):
       # from this run's `seat3d-lfs` when it ran, else from the cache, pulled (9 MB) only when no cache holds it.
-      - if: matrix.shard == '3/3'
+      - if: matrix.shard == '1/3'
         uses: ./.github/actions/cast-lfs
         with:
           role: ${{ needs.seat3d-lfs.result == 'success' && 'consumer' || 'body' }}

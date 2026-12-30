@@ -36,6 +36,7 @@ RUNNING = re.compile(r"^\s+Running \S.* \((?:.*[\\/])?(?P<binary>[^\\/]+?)-[0-9a
 FAILED = re.compile(r"^test (?P<test>\S+) \.\.\. FAILED\s*$")
 STARTED = re.compile(r"^running \d+ tests?\s*$")
 LISTED = re.compile(r"^    (?P<test>[A-Za-z_][\w:]*)\s*$")
+FINISHED = re.compile(r"^test result: .*; finished in (?P<seconds>[\d.]+)s\s*$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # `cargo test --no-fail-fast` lists failed targets at the end; a harness = false program reports here only.
 TARGET = re.compile(r"^\s+`(?P<target>-p \S+ --(?:test|lib|bin|bench|doc)(?: \S+)?)`\s*$")
@@ -52,6 +53,7 @@ class Sample:
     targets: set[str] = field(default_factory=set)
     seconds: float = 0.0
     scratch: str = "clean"
+    took: dict[str, float] = field(default_factory=dict)  # test binary -> the seconds libtest gave it
 
     def inconclusive(self) -> bool:
         return self.status != 0 and not self.ran
@@ -69,6 +71,7 @@ class Transcript:
         self.ran = False
         self.failed: set[str] = set()
         self.targets: set[str] = set()
+        self.took: dict[str, float] = {}
         self.listing: list[str] | None = None
 
     def read(self, line: str) -> None:
@@ -88,6 +91,8 @@ class Transcript:
             self.ran = True
         elif failed := FAILED.match(line):
             self.failed.add(f"{self.binary}::{failed['test']}")
+        elif finished := FINISHED.match(line):
+            self.took[self.binary] = float(finished["seconds"])
         elif target := TARGET.match(line) or TARGET_ONE.match(line):
             self.targets.add(target["target"])
 
@@ -115,7 +120,7 @@ def repeat(times: int, command: list[str]) -> list[Sample]:
             status = 127
         sys.stdout.flush()
         sample = Sample(f"nightly-{repetition}", status, transcript.ran, transcript.failed, transcript.targets,
-                        round(time.monotonic() - began, 1))
+                        round(time.monotonic() - began, 1), took=transcript.took)
         left = subprocess.run([sys.executable, "scripts/check_scratch.py", "left", "--target-dir", "target"],
                               cwd=ROOT, capture_output=True, text=True)
         if left.returncode != 0:
@@ -237,7 +242,7 @@ def sample_of(name: str, transcript: str, status: int) -> Sample:
     reader = Transcript()
     for line in transcript.splitlines(keepends=True):
         reader.read(line)
-    return Sample(name, status, reader.ran, reader.failed, reader.targets)
+    return Sample(name, status, reader.ran, reader.failed, reader.targets, took=reader.took)
 
 
 def self_test() -> int:
@@ -251,6 +256,11 @@ def self_test() -> int:
     cases = [
         ("a passing transcript ran and failed nothing", passing.ran and not passing.failed and not passing.inconclusive()),
         ("a failing test is named with its binary", failing.failed == {"market_town::b_town_resumes"}),
+        ("a target's own seconds are read, passed or failed",
+         sample_of("t", "     Running tests/a.rs (target/debug/deps/a-0123abcd)\nrunning 1 test\ntest x ... ok\n\n"
+                   "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 966.45s\n"
+                   "     Running tests/b.rs (target/debug/deps/b-0123abcd)\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; "
+                   "0 measured; 0 filtered out; finished in 7.00s\n", 101).took == {"a": 966.45, "b": 7.0}),
         ("a split FAILED line is named from libtest's failures list",
          sample_of("s", SPLIT, 101).failed == {"client_settings::two_d_display_settings_take_effect"}),
         ("a coloured Running line still names the binary (run 38094541454)",

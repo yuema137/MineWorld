@@ -675,7 +675,7 @@ jobs:
 
   clients-linux-2:
     name: clients-linux-2
-    needs: [gate, cast-lfs]
+    needs: gate
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -683,10 +683,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # This shard holds the 3D sit tests, which measure the cast's bodies (as clients-linux; test_ci_execution.py).
-      - uses: ./.github/actions/cast-lfs
-        with:
-          role: consumer
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:
@@ -706,7 +702,7 @@ jobs:
 
   clients-linux-3:
     name: clients-linux-3
-    needs: gate
+    needs: [gate, cast-lfs]
     if: needs.gate.outputs.run == 'true' && contains(needs.gate.outputs.groups, ',clients,')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -714,6 +710,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # This shard holds client_3d_sit_player, which measures the cast's bodies (as clients-linux; test_ci_execution.py).
+      - uses: ./.github/actions/cast-lfs
+        with:
+          role: consumer
       - uses: ./.github/actions/godot
       - uses: ./.github/actions/native
         with:

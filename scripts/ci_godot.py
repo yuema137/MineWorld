@@ -154,20 +154,37 @@ IMPACT_OWN_JOB: dict[str, str] = {"client_far_field": "farfield"}
 # in all that night), with its two 3D sector checks skipped by name as before.
 OWN_JOB_SYSTEMS = frozenset({"Linux", "Windows"})
 # Seconds per Godot test target, for `tests --shard K/N` (ARC-110's rule, ci_shard.partition): cargo's own times on
-# ubuntu-24.04 in run 51718816424 (2026-12-25). client_3d_sit_player took 228 s there, before #927's test, which adds
-# about 330 s. client_far_field, which the Linux and Windows jobs leave out, has its macOS time. Windows differs per
-# target (client_settings 1 898 s, the rest near Linux's), evenly enough for one table. A target missing here weighs
-# ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard. Linux runs three shards: as two, the first and the
-# probes outran the job's 75 minutes in that run. Windows runs two since 2026-12-24.
+# ubuntu-24.04 (#1268), the longer of the nightly run 52581631870 and the pull request run 52629966492 (both 2026-12-29).
+# client_sit_checks grew from 544 s to 966 s between those two: it has 1668 s from run 52672340458 (#1248's head: main's tests
+# and its own), and 138 s for #1256 and 40 s for #1263 (runs 52698614234 and 52695808864's `room` checks). client_far_field, which
+# the Linux and Windows jobs leave out, has its macOS time. Windows differs per target, evenly enough for one table. A target
+# missing here weighs ci_shard.DEFAULT_WEIGHT and still lands in exactly one shard; one that takes over WEIGHT_DRIFT times
+# its weight fails the run (`drifted`). Linux runs three shards, Windows two.
 GODOT_WEIGHTS: dict[str, int] = {
-    "client_settings": 1388, "client_far_field": 616, "client_3d_sit_player": 558, "client_2d_many": 553,
-    "client_2d_station": 537, "demo_a": 430, "shown_parity": 343, "client_2d": 331, "client_sit_checks": 264,
-    "ac13_clients": 221, "client_3d_market": 204, "ac15_clients": 155, "client_trade": 131, "client_3d_sit_observer": 116,
-    "client_2d_interact": 109, "client_2d_bodies": 73, "client_3d_undrawn": 69, "client_advance": 67, "client_2d_sit": 66,
-    "layout_coverage": 62, "client_2d_interact_stub": 48, "client_2d_occupancy": 39, "drawn_speed_3d": 24,
-    "client_2d_attributes": 19, "client_sit_rule": 18, "client_station": 5, "client_depiction": 4, "label_declutter": 4,
-    "label_declutter_2d": 4, "item_names": 3, "needs_rows_parity": 2,
+    "client_sit_checks": 1846, "client_settings": 1550, "client_3d_sit_player": 664, "client_far_field": 616,
+    "client_2d_many": 565, "client_2d_station": 539, "demo_a": 434, "client_trade": 426, "client_3d_market": 373,
+    "shown_parity": 355, "client_2d": 334, "ac13_clients": 255, "ac15_clients": 204, "client_2d_occupancy": 142,
+    "client_3d_sit_observer": 118, "client_2d_interact": 113, "drawn_speed_3d": 109, "client_advance": 87,
+    "client_3d_occupancy": 82, "client_2d_bodies": 75, "client_3d_undrawn": 72, "client_2d_sit": 67,
+    "layout_coverage": 62, "client_2d_interact_stub": 51, "client_sit_rule": 26, "client_2d_attributes": 20,
+    "client_depiction": 7, "client_station": 6, "label_declutter": 5, "client_3d_close": 4, "item_names": 4,
+    "label_declutter_2d": 4, "needs_rows_parity": 2,
 }
+# A target past this many times its weight, and at least WEIGHT_SLACK s past it, has outgrown the table (#1268: 966 s against
+# 264 went unseen until its shard took 52 of 60 minutes). Judged on Linux, whose times the table holds.
+WEIGHT_DRIFT = 2
+WEIGHT_SLACK = 60
+
+
+def drifted(took: dict[str, float], weights: dict[str, int]) -> list[str]:
+    """What to say of each target that took over WEIGHT_DRIFT times its weight; one without a weight weighs 1."""
+    return [f"{target} took {seconds:.0f} s, its weight is {weights.get(target, ci_shard.DEFAULT_WEIGHT)}: put the "
+            "measured time and its run into GODOT_WEIGHTS (scripts/ci_godot.py)"
+            for target, seconds in sorted(took.items())
+            if seconds > max(WEIGHT_DRIFT * weights.get(target, ci_shard.DEFAULT_WEIGHT),
+                             weights.get(target, ci_shard.DEFAULT_WEIGHT) + WEIGHT_SLACK)]
+
+
 # SET-b's connected 3D settings tests. They hung on llvmpipe and on WARP (nightly 38919486641: fewer than 12
 # frames in 240 s; ARC-149) and were skipped there. Since ARC-291 every harness launch of the slice passes
 # `--aniso=off --render-cost=low` (half render scale, GI none, no shadows, SSAO or glow), so they run on all
@@ -860,9 +877,12 @@ def run_tests(system: str, shard: str | None = None, impact: bool = False) -> in
         with open(OUT / "notes.txt", "a", encoding="utf-8", newline="\n") as out:
             out.writelines(f"skipped on {system} {name} {reason}\n" for name, reason in sorted(skips.items()))
     failed = [sample for sample in samples if sample.status != 0 or sample.scratch != "clean"]
+    stale = [line for sample in samples for line in drifted(sample.took, GODOT_WEIGHTS)] if system == "Linux" else []
+    for line in stale:
+        print(f"[godot] FAIL {line}", flush=True)
     print(f"[godot] {len(skips)} test(s) skipped on {system} by name (QC-5, QC-5b); "
-          f"{'FAILED' if failed else 'passed'}", flush=True)
-    return 1 if failed else 0
+          f"{'FAILED' if failed or stale else 'passed'}", flush=True)
+    return 1 if failed or stale else 0
 
 
 def listed_tests() -> list[str]:
@@ -1085,8 +1105,12 @@ def self_test() -> int:
          set(IMPACT_OWN_JOB) <= set(GODOT_TESTS)
          and all(f"\n  {job}:\n" in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
                  for job in IMPACT_OWN_JOB.values())),
-        ("the heaviest target, client_settings, opens shard 1 and client_far_field shard 2",
-         "client_settings" in shard_targets("1/2")[0] and "client_far_field" in shard_targets("2/2")[0]),
+        ("the two heaviest targets are in two shards",
+         len({k for k in (1, 2) for t in sorted(GODOT_WEIGHTS, key=lambda t: -GODOT_WEIGHTS[t])[:2]
+              if t in shard_targets(f"{k}/2")[0]}) == 2),
+        ("a target that took over twice its weight is named, one within it and a short one are not (#1268)",
+         [line.split()[0] for line in drifted({"a": 966.0, "b": 520.0, "c": 50.0}, {"a": 264, "b": 264, "c": 4})] == ["a"]),
+        ("a long target without a weight is named", len(drifted({"new": 90.0}, {})) == 1),
         # #746: the nightly clients jobs on Linux and Windows leave client_far_field out, sharded or not; macOS
         # keeps it; and each of those OSes runs it in a nightly job of its own.
         *[(f"the nightly clients job on {system} leaves client_far_field out ({how})",
