@@ -19,7 +19,7 @@ The stale-trigger rule (#821) drops what was held (`stale`), when, since the lin
 
 - the conversation has ended: my memory holds the pair's `conversation-ended` after the line, or the observation
   shows my `talk` to them refused `conversation-closed` (the world parted us, G4); or
-- the seat has decided a non-conversation act: an accepted `walk-to` (a `go`), `sleep` or `sleep-until`
+- the seat has done an act that takes it out of the conversation: one of `[controller] acts_after_words` was accepted
   (`MovedOn`), such as LDL's `go` home (#825).
 
 Both are read from the store and the observation, so a resumed lockstep seat decides the same way (`ARC-383`).
@@ -27,11 +27,13 @@ Both are read from the store and the observation, so a resumed lockstep seat dec
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Literal
 
 from mineworld_sdk.wire.contract import ActionRequest, Observation
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EventId
 
+from mineworld_cognition.config import default_acts_after_words
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.situation import speaking_until
 from mineworld_cognition.controller.triggers import Unasked, Waiting, parted
@@ -40,10 +42,6 @@ from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.records import event_key
 
 ENDED = "conversation-ended"
-MOVED_ON_ACTS = frozenset(
-    {ActionTypeId("walk-to"), ActionTypeId("sleep"), ActionTypeId("sleep-until")}
-)
-"""The acts after which a held reply is stale (#825): setting out, falling asleep."""
 
 type Staleness = Literal["ended", "moved-on"]
 
@@ -105,15 +103,27 @@ def i_am_speaking(observation: Observation) -> bool:
 
 
 class MovedOn:
-    """The store's cursor when the seat's last non-conversation act (`MOVED_ON_ACTS`) was accepted: anything held
-    for a line at or before that cursor is stale. `None` until the seat first moves on."""
+    """The store's cursor when the seat's last act of the kinds `acts` (`[controller] acts_after_words`) was accepted:
+    anything held for a line at or before that cursor is stale. `None` until the seat first moves on."""
 
-    def __init__(self, after: EventId | None = None) -> None:
+    def __init__(self, acts: Collection[ActionTypeId], after: EventId | None = None) -> None:
+        self.acts = frozenset(acts)
         self.after = after
+        self._unseen = self.acts - frozenset(default_acts_after_words())
 
     def acted(self, request: ActionRequest, accepted: bool, cursor: EventId | None) -> None:
-        if accepted and request.action_type in MOVED_ON_ACTS and cursor is not None:
+        if accepted and request.action_type in self.acts and cursor is not None:
             self.after = cursor
+
+    def observed(self, observation: Observation) -> None:
+        if self._unseen:
+            self._unseen -= {offer.action_type for offer in observation.affordances}
+
+    @property
+    def never_offered(self) -> tuple[ActionTypeId, ...]:
+        """The kinds the configuration names itself that this process was never offered: a slip of the pen, or a pack
+        this world does not have. A kind of the default is not one: a world without it is sound."""
+        return tuple(sorted(self._unseen))
 
     def since(self, line: EventId) -> bool:
         """Whether the seat moved on after `line` was absorbed."""

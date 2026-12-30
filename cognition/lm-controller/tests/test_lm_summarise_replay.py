@@ -37,7 +37,7 @@ CASSETTE = Path(__file__).resolve().parent / "cassettes" / "lm-summarise.jsonl"
 SEED = 11
 DAYS = 12
 DAY = 86_400
-DIGEST = "adc1bfca8a96e0650ef8c7b08f28a2b05617a62a982c0c7d91fde59753b29689"
+DIGEST = "be803fd3c1ad3e7cce36bb8086d0c37a758fe76115d6ac594e871f35bba67e63"
 """AFGc-4 (b): the sha256 of the committed cassette's replayed dump (ledger §14.4), set at C4. Reset by
 FG-b2 (pr-fg-b2-size-trigger.md §12.4 F-FGb2-4): schema v3 adds `trigger` and `cause` to every pass-log row
 and `meta.schema` reads 3. Reset by S28-a (pr-s28a-memory-home.md AC-a-13; was `c3624e03…a106a4`): the dump
@@ -133,7 +133,7 @@ def test_no_committed_answer_names_a_known_name_of_its_stream() -> None:
         entry = json.loads(line)
         if "completion" in entry:
             summaries.append(str(json.loads(entry["completion"]["text"])["summary"]))
-    assert len(summaries) == 153  # the file's 154 lines less its header
+    assert len(summaries) == 162  # the file's 163 lines less its header
     assert [s for s in summaries if known.found(s)] == []
 
 
