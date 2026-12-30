@@ -1,7 +1,12 @@
 # PR BC: a biography says with whom a tie from before the world was
 
-**Status: DRAFT, not frozen.** One question for the operator (§6), because this adds a method to a public interface.
-**Depends on** #979 (`acquaintance-authored`, `ARC-400`), where it is open item OI-RI-2. **Audit base:** that branch at `4f07fdbbf`.
+## DESIGN FROZEN (operator approved 2026-12-29, item 26)
+
+- **Approval, in the operator's words:** "全部同意" (all agreed), and on the progress page that holds this item: "方向基本都同意，但是要注意generic
+  不要hardcode" (I agree with the direction of basically all of it, but mind that it is generic, do not hardcode).
+- **Earlier rulings it changes:** none. `ARC-29` gets a note: a biography still names no pack's facts, and may ask the owner whom a fact concerns.
+
+**Lifecycle:** `DESIGN FROZEN`. Nothing is implemented. #979 (`acquaintance-authored`, `ARC-400`), where this was open item OI-RI-2, is on `main`.
 **Owners:** `sdk/rust` (the method), `systems/relationships` (the only answer), `tools/cli` (the only reader).
 
 ## 1. The problem
@@ -52,6 +57,11 @@ itself, the command would know one pack's types, and the next such pack would ne
 
 ## 5. Scope, compatibility and checks
 
+**Generic.** The command knows no fact type and no field. The method is told in kinds: a fact, and the entities it concerns. The next pack with such a fact answers for
+itself, without an edit here. There is no number and no text of ours. One test uses a small world of its own, with other people and another level of acquaintance, and a
+stub pack whose fact names two others: both are printed, in the pack's order.
+
+
 **Unchanged:** facts, audiences, saves, prompts, the kernel, and what any person or client perceives. Existing saves gain the name when printed again.
 
 **Later readers, named and not built for:** a report that draws who knew whom from a save; `hired`, whose employer (an organization) is likewise only in
@@ -62,10 +72,10 @@ biography holds only his own side; every other entry of both biographies is unch
 **Mutants to catch:** the pack answers nobody; it answers the holder instead; selection also uses the answer; a decoding error becomes an empty list.
 **Documents:** `MODULE_SPEC.md` (the pack's items, the `biography` command) and a note on `ARC-29`. Expected size: under 60 lines of production code.
 
-## 6. Question for the operator
+## 6. The question, answered
 
 **Q-BC-1.** May `SystemPack` get this one optional method, so that a biography can say "already knew Bob" instead of only "already knew somebody"?
 
-- **Yes (recommended).** One small public addition; existing packs need no change.
+- **Yes: approved.** One small public addition; existing packs need no change.
 - **Use the wording's references instead.** No new interface, with the fragility described in §4.
 - **Leave it.** The biography keeps `with -`; the name can be found only in the fact's payload or in the holder's own records.
