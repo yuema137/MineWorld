@@ -79,7 +79,7 @@ class Person(CognitionModel):
     when none are disclosed, and then left out of the log so an older log reads the same."""
 
     def marked(self, name: str) -> str:
-        """`name`, which is mine, as a list of people shows it: with a sleeper marked."""
+        """`name`, which is mine, as the list of the people here shows it: with a sleeper marked."""
         return f"{name} (asleep)" if self.asleep else name
 
     @property
@@ -240,13 +240,9 @@ class Situation(CognitionModel):
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
 
-    def listed(self, label: str) -> str:
-        """`label` as a list of people shows it."""
-        return next((person.listed for person in self.present if person.label == label), label)
-
     def person_called(self, answer: str | None) -> str | None:
-        """The label of the person an answer names, by it or as the lists show it; any other answer as it came. The
-        label first: it may look like somebody else's with the mark."""
+        """The label of the person an answer names, by it or as the list of the people here shows it; any other answer
+        as it came. The label first: it may look like somebody else's with the mark."""
         if any(person.label == answer for person in self.present):
             return answer
         return next((person.label for person in self.present if person.listed == answer), answer)

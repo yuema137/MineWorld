@@ -81,14 +81,14 @@ Base: PR 1.
 | --- | --- |
 | `systems/sleep/src/interactions.rs` | `talk_wakes_here(read, place)`: `woken_by_talk` read with `Roles::new()`, so for nobody in particular. `system.rs` keeps reading it for the sleeper when somebody is woken: what happens does not change |
 | `systems/sleep/src/{wording,system}.rs` | `own_state`: "Talking to somebody asleep wakes them." for a person who is awake and stands at a place where the rule is on and somebody else sleeps, `about` these sleepers. Vouched by `Asleep` |
-| `…/controller/situation.py`, `prompt.py` | "(asleep)" after a name on "I can talk to" is written by the page. `talk_to` keeps the plain names, so the answer's schema and the check stay the same |
+| `…/controller/situation.py`, `prompt.py` | "(asleep)" after a name on "I can talk to" is written by the page (to be taken out: proposed on 2026-12-30, design §4a). `talk_to` keeps the plain names, so the answer's schema and the check stay the same |
 | `…/controller/validate.py`, `parts.py` | "Vera Lindgren (asleep)" is accepted as "Vera Lindgren", unless somebody really has that whole name |
 
 | Test | Must catch |
 | --- | --- |
 | `systems/sleep/tests/perception.rs`: told at a place where the rule is on; not where it is off (the hostel of `tests/support`); not to a sleeper | the rule of the world told in place of that of the place |
 | the same: **a setting for one person changes no page of anybody else** | the rule read for the sleeper |
-| `test_own_state.py`: another sentence of `sleep`, about nobody, is shown as any line; once with three sleepers; none when the sleeper is out of reach; the mark on both lists; both forms of the name wake her | the sentence shown with no sleeper; the name with the mark refused |
+| `test_own_state.py`: another sentence of `sleep`, about nobody, is shown as any line; once with three sleepers; none when the sleeper is out of reach; the mark on "People here" only (as approved, on both lists; design §4a); both forms of the name wake her | the sentence shown with no sleeper; the name with the mark refused |
 | without `sleep` the page is today's, byte for byte; the old saves open | |
 | a small world of its own, where a place of another name turns `woken_by_talk` off | the rule told by a place's name; the default told in place of the world's value |
 

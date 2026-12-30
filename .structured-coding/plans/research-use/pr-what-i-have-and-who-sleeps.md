@@ -10,7 +10,7 @@
 | 35b | Q-2: talk wakes a sleeper (C) | Yes |
 | 35c | Q-3: "good night" and sleep in one answer (D) | Yes. It changes D-DA-1, T-6 and T-13 of `pr-da-words-and-act.md`, amended there by a dated note. Of D-DA-1 it changes three rows: sleep beside words, the acts that wait for the words, and what comes back: **any** act refused `busy` while my line lasts is held and not asked again |
 | 35d | Q-4: the measurement of §4 | Yes, at most US$1.70, after A to C are built |
-| 35e | Q-5: how filling a food is | Not now. Discussed after the result of §4 |
+| 35e | Q-5: how filling a food is | Not now. Discussed after the result of §4. Which page it and every later paid run use: §4a, waits for the operator |
 
 Frozen are the scope, the rules of §§1a and 2, the acceptance of §3 and the marks and stops of §4. The counted comparison that the merge had to wait for is over, so each PR may merge when it is ready.
 
@@ -72,10 +72,11 @@ Day 2 07:00: Somebody spoke to me and I woke after 8 hours of sleep.
 
 ```text
 People here: Erin Walsh, Vera Lindgren (asleep)
-I can talk to: Erin Walsh, Vera Lindgren (asleep)
+I can talk to: Erin Walsh, Vera Lindgren
 Talking to somebody asleep wakes them.
 ```
 
+- **Proposed on 2026-12-30, waits for the operator:** the second mark, on "I can talk to", is taken out again (§4a). As frozen, and as #1240 built it, that line read "Erin Walsh, Vera Lindgren (asleep)".
 - Everybody stays on both lists, so **nobody becomes harder to wake in an emergency**. The name is accepted with or without the mark.
 - **It is a rule made plain, not something seen.** It stands once, however many sleep here, and names nobody. It is shown when somebody asleep is on "I can talk to" and the world has this rule.
 - **The rule is the general one:** `woken_by_talk` as it holds at the place where I am, read without any person. **A setting for one person, such as a heavy sleeper, is never told.** A missing sentence would show a stranger what nobody can see. So for such a person the sentence can be wrong, and that is accepted. No bundled world has such a setting.
@@ -94,7 +95,7 @@ This is new: a held walk goes as soon as the words are accepted and does not wai
 | --- | --- | --- | --- |
 | A | `inventory`; `economy` for the money. Each gives a sentence about its own state and the Controller prints it, as with `ARC-417`. **No record is declared or stored**: declaring one broke saves in that change's first build (#1067) | about 25 | no such line |
 | B | `consumption` for meals, `sleep` for sleep | about 0: lines replace lines | no such fact |
-| C | `sleep`, one sentence for the place. The Controller joins it with the offer of `talk` and sets today's mark in a second place | about 3: 20 on the 12 % of pages with a sleeper | today's page |
+| C | `sleep`, one sentence for the place. The Controller joins it with the offer of `talk` (as approved it also sets today's mark in a second place; see §4a) | about 3 | today's page |
 | D | the Controller; only for its own two-part answer | saves a call each time | sleep is not offered |
 
 A and B belong to phase FR-2 of [`pr-fr-worded-facts.md`](pr-fr-worded-facts.md) §11, which is approved. New are the words, and doing them first.
@@ -145,6 +146,30 @@ At about US$0.00043 a call (`claude-haiku-5-5`): **about US$1.59, stop at US$1.7
   - *Its limit:* 30 pages find a large loss, not a small one.
 - With 11 residents only a clear effect can show. **No effect is also a result:** the lines are there so that people know what they have, not to make them eat, and they would stay.
 - **It cannot show** what follows over a day, or which of A and B did it. D needs no model.
+
+## 4a. The result, and what it proposes to change (2026-12-30)
+
+**The measurement of §4** (3,402 calls, US$1.05; the scripts, prompts and answers are kept with the records of the experiment):
+
+- **Row 2, the one mark: FAIL, no effect shown.** Hungry people with food in hand eat in +1.2 points more of the answers, interval -1.2 to 3.7, over 268 pages and 11 residents. As said in §4, A and B stay.
+- **Row 4: not decided**, for only 14 pages were kept. But where the sleeper had asked to be woken (9 pages), waking fell from 74.1 to 18.5 %. Seven of the 14 pages also said that the sleeper was "still speaking", a fault of the situations.
+
+**The follow-up** (2,040 calls, US$0.54): 60 situations with a reason to wake somebody and 60 twins that differ only in the words somebody had said. Nobody is still speaking. Every page says "People here: NAME (asleep)". Share of the answers that wake, in %:
+
+| Page | asked | its twins | late for work | danger or need | all twins |
+| --- | --- | --- | --- | --- | --- |
+| A and B, nothing of C | 27.5 | 3.3 | 0.0 | 1.7 | 1.7 |
+| and the mark on "I can talk to" | 6.7 | 5.0 | 1.7 | 3.3 | 1.7 |
+| **and the sentence** | **20.0** | **0.8** | 1.7 | 3.3 | 3.1 |
+| and both, as #1240 built it | 8.3 | 0.0 | 5.0 | 0.0 | 0.0 |
+| without A and B, nothing of C | 34.2 | not asked | | | |
+
+- **The rule fixed before the first call gives "not decided"**: *asked* had to reach 30 % on the first page. On 2,000 redrawn sets it gives "not decided" in 62 %, the sentence alone in 28 %, no form in 9 % and both in 1 %, so the result is also "unsure".
+- **Proposed by the coordinator, waits for the operator: the sentence alone.** Change C as approved was both, the sentence and the mark, so taking the mark back changes an approved design. Reasons: it stays within both limits against the first page (*asked* -7.5 of 15, *all twins* +1.4 of 5), "People here" already tells who sleeps, and the sentence makes a rule of the world plain.
+- **The test does not show that the sentence is free of cost.** The first page woke few, so the real loss may be larger than 7.5 points.
+- **Late for work, danger or need:** near 0 on every page. No form of these lines changes it (#1283).
+
+**Once the operator agrees, 35e and every later paid run use this page:** the mark on "People here" only, and the sentence. Runs on the page of #1240 are not comparable with them.
 
 ## 5. Questions for the operator (answered 2026-12-29, see the header)
 
