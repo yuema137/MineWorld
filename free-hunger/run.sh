@@ -8,3 +8,5 @@ one() { k=$1; s=$2; D=$O/$k-s$s; mkdir "$D"
   printf '%s\tmt1-mt\t%s\t14\t%s\n' "$k-s$s" "$s" "$head" > "$D/manifest.tsv"; echo $st > "$D/status.txt"; echo "$(date +%H:%M) $k-s$s status $st"; return $st; }
 export -f one
 for k in e0-l140 e300-l140 e300-l70 e300-l280 e200-l140 e400-l140 e200-l70 e200-l280 e400-l70 e400-l280; do for s in 101 102 103 104 105; do echo "$k $s"; done; done | xargs -P "$(nproc)" -L 1 bash -c 'one "$0" "$1"'
+# Not part of the reading: the adopted setting on five other seeds, only to write down when people usually eat, for the towns of the next experiment.
+mkdir "$O/habits"; for s in 106 107 108 109 110; do echo "e300-l140 $s"; done | O="$O/habits" xargs -P "$(nproc)" -L 1 bash -c 'one "$0" "$1"'
