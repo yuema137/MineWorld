@@ -314,7 +314,7 @@ answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person 
 [ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
 ```
 
-A third method speaks of the person's own state (`ARC-419`), and is empty by default too:
+A third method speaks of the person's own state (`ARC-421`), and is empty by default too:
 
 ```text
 own_state(person)         what this pack lets the person know about their own state, as whole sentences in the first

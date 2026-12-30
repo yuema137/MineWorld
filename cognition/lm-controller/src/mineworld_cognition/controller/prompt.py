@@ -532,7 +532,7 @@ def _present(person: Person) -> str:
 
 
 def _needs(situation: Situation) -> list[str]:
-    """The `How I feel` lines, what the packs say of my own state, and the sleep lines (S35 N-e, ARC-419). The packs' own
+    """The `How I feel` lines, what the packs say of my own state, and the sleep lines (S35 N-e, ARC-421). The packs' own
     words, untranslated; the times as `HH:MM`.
     Nothing when neither is disclosed, so a world without the packs renders as it always did."""
     lines: list[str] = []

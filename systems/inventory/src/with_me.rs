@@ -1,4 +1,4 @@
-//! What a person has with them, as they are told it themself (`DECISIONS.md` `ARC-419`).
+//! What a person has with them, as they are told it themself (`DECISIONS.md` `ARC-421`).
 //!
 //! ```text
 //! With me: 2 × {0}, {1} (1 of 3 portions left), {2}.

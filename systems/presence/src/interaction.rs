@@ -154,7 +154,7 @@ pub trait PerceptionProvider {
         Vec::new()
     }
 
-    /// What this pack tells `person` about their own state, in the pack's own words (`DECISIONS.md` `ARC-419`):
+    /// What this pack tells `person` about their own state, in the pack's own words (`DECISIONS.md` `ARC-421`):
     /// what they carry, what money they have, what they are doing by this pack.
     ///
     /// A sentence states what is so. It reminds of nothing, advises nothing, and tells nothing the person could not

@@ -1,4 +1,4 @@
-//! `With me: …` (`DECISIONS.md` `ARC-419`): what a person is told of what they carry, in worlds of the test's own.
+//! `With me: …` (`DECISIONS.md` `ARC-421`): what a person is told of what they carry, in worlds of the test's own.
 
 mod support;
 

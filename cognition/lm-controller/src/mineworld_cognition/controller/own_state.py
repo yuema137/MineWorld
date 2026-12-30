@@ -1,4 +1,4 @@
-"""What I know about my own state, as the packs of this world say it (`ARC-419`): the lines of the page's `WHERE I AM`.
+"""What I know about my own state, as the packs of this world say it (`ARC-421`): the lines of the page's `WHERE I AM`.
 
 The packs wrote the sentences; the names in them are filled in from what this seat knows. This module understands none of
 them. A sentence about other people is shown while I can talk to one of them: only then can I do anything about it.
