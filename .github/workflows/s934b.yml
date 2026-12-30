@@ -1,0 +1,26 @@
+name: scratch-934b
+on:
+  push:
+    branches: [scratch/934b]
+permissions:
+  contents: read
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [new, base]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - env: { JOB: "${{ matrix.job }}" }
+        run: |
+          if [ $JOB = base ]; then git checkout -q $(git merge-base HEAD origin/main) -- cognition worlds; fi
+          python3 st.py
+          for t in lakeside market-town social-cafe; do for s in 1 2 3 7 8 11 42 99; do echo "ST $t seed $s"
+          TOWN=$t SEED=$s cargo test --release -p mineworld-cli --test station_visit people_meet -- --include-ignored --nocapture || true; done; done
+          if [ $JOB = new ]; then cargo test --release -p mineworld-cli --test run_restart || F=1; fi
+          cargo test --release -p mineworld-cli --test rhythm -- --include-ignored --nocapture || F=1
+          [ -z "$F" ]
