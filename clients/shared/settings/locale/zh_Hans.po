@@ -976,6 +976,10 @@ msgstr "对话已结束"
 msgid "reason.place-full"
 msgstr "里面已经满了"
 
+# posture (ARC-147): the seat is free and in reach, and something is in the straight way to it.
+msgid "reason.way-blocked"
+msgstr "有东西挡在中间，过不去"
+
 msgid "reason.malformed_frame"
 msgstr "消息格式有误"
 

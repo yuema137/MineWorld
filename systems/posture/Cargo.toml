@@ -39,6 +39,8 @@ mineworld-persistence = { workspace = true }
 # pack roots, since Lakeside requires the default Presentation Pack (S34-c SD-c-4).
 mineworld-packages = { workspace = true }
 mineworld-test-support = { workspace = true }
+# A person who only rests, decided by the rule controller's own rest rule (tests/resting.rs, #1069).
+mineworld-rule-controller = { workspace = true }
 mineworld-worldpack = { workspace = true }
 # The tests decode a section from YAML text exactly as the World Pack loader does (DEP-10).
 serde-saphyr = { workspace = true }

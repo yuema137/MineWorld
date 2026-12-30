@@ -1009,6 +1009,10 @@ msgstr "conversation closed"
 msgid "reason.place-full"
 msgstr "it is full in there"
 
+# posture (ARC-147): the seat is free and in reach, and something is in the straight way to it.
+msgid "reason.way-blocked"
+msgstr "something is in the way"
+
 # Refusal codes (server/PROTOCOL.md §5.5): the frame was not accepted at all. In English each reads as
 # the 3D client showed it before S20 (the code made readable), so its English is unchanged (INV-SET-7).
 msgid "reason.malformed_frame"

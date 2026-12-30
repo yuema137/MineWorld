@@ -27,6 +27,11 @@ pub const BIOGRAPHICAL: &[EventTypeId] = &[];
 /// This pack's own reason for refusing a request it cannot read, the same code as the other packs'.
 const MALFORMED_PAYLOAD: RejectionCode = RejectionCode::from_static("malformed-payload");
 
+/// The sit point is free and within reach, but something stands or lies on the straight way to it: a table,
+/// a loose object (`ARC-147`'s note of 2026-12-29). Walking round may help, as it does for `TooFarAway`;
+/// `TargetUnavailable` would say that somebody has the seat.
+const WAY_BLOCKED: RejectionCode = RejectionCode::from_static("way-blocked");
+
 /// Where people may sit, and who is seated.
 ///
 /// A unit struct: its state is the components it owns, held in the world (`INV-7`).
@@ -52,8 +57,10 @@ impl System for PostureSystem {
     /// Version 1: the first release of the pack (`ARC-25`). Version 2: a seated person is anchored
     /// (S34-b): walkers stop short of them instead of nudging them off their point, `shove` of them is
     /// refused, and a sit point where a person does not fit is refused at load. That changes the facts
-    /// of every world with posture, so a version-1 save is refused by name (SD-b-7).
-    const VERSION: SystemVersion = SystemVersion::new(2);
+    /// of every world with posture, so a version-1 save is refused by name (SD-b-7). Version 3: a free sit
+    /// point with something in the way is refused `way-blocked`, no longer `TargetUnavailable`, so residents
+    /// walk to seats they passed over; a version-2 save is refused by name.
+    const VERSION: SystemVersion = SystemVersion::new(3);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
@@ -240,7 +247,7 @@ impl System for PostureSystem {
 /// 4  no position, or farther than reach from at   TooFarAway
 /// 5  somebody seated on it                        TargetUnavailable
 /// 6  a standing person within the spacing of at   TargetUnavailable
-/// 7  presence would refuse the arrival            TargetUnavailable   (BC-3)
+/// 7  presence would refuse the arrival            way-blocked         (BC-3; ARC-147, 2026-12-29)
 /// ```
 pub(crate) fn sit_verdict(
     world: &WorldRead<'_>,
@@ -281,8 +288,10 @@ pub(crate) fn sit_verdict(
         return Err(Rejection::TargetUnavailable);
     }
     if !already_there(here, &point) {
-        arrival(world, actor, seat_location(place, &point))
-            .map_err(|_| Rejection::TargetUnavailable)?;
+        arrival(world, actor, seat_location(place, &point)).map_err(|_| Rejection::System {
+            code: WAY_BLOCKED,
+            detail: None,
+        })?;
     }
     Ok(point)
 }
