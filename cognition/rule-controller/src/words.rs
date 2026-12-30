@@ -256,6 +256,10 @@ impl Conversation {
             .iter()
             .filter_map(|tell| tell.filled(agenda.as_ref()))
             .nth(nth)
+            .or_else(|| {
+                eprintln!("SILENT {} {speaker} {}", observation.observer(), observation.at().seconds());
+                None
+            })
     }
 }
 
