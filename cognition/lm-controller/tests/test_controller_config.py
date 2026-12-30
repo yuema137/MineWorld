@@ -16,6 +16,7 @@ from mineworld_cognition.config import (
     CognitionConfig,
     ConfigError,
     controller_for,
+    default_acts_after_words,
     layer_policy,
     load,
 )
@@ -37,6 +38,18 @@ def write(directory: Path, text: str) -> Path:
         ("[controller]\nconsult_deadline_s = 121\n", "controller.consult_deadline_s"),
         ("[controller]\nmax_calls = 0\n", "controller.max_calls"),
         ("[controller]\nrecall_episodes = 9\n", "controller.recall_episodes"),
+        ("[controller]\nheld_act_minutes = 0\n", "controller.held_act_minutes"),
+        ("[controller]\nheld_act_minutes = 121\n", "controller.held_act_minutes"),
+        (
+            '[controller]\nacts_after_words = ["moor", "Not A Kind"]\n',
+            "controller.acts_after_words.1",
+        ),
+        ('[controller]\nacts_after_words = ["moor", ""]\n', "controller.acts_after_words.1"),
+        ('[controller]\nacts_after_words = ["moor", "moor"]\n', "named more than once: moor"),
+        (
+            '[seat_overrides.alice.controller]\nacts_after_words = ["moor", "moor"]\n',
+            "seat_overrides.alice.controller.acts_after_words",
+        ),
         ('invite_env = "abc-123"\n', "invite_env"),
         ('nickname = ""\n', "nickname"),
         ('[retry.transport]\npolicy = "Bad Id"\n', "retry.transport.policy"),
@@ -220,3 +233,17 @@ def test_a_seat_reads_attributes_in_its_own_locale_typed_either_way() -> None:
 def test_a_malformed_locale_is_refused_by_key() -> None:
     with pytest.raises(ValidationError, match="locale"):
         _config({"controller": {"locale": "Chinese"}})
+
+
+def test_the_kinds_of_act_come_from_the_file_and_a_given_list_replaces_them(tmp_path: Path) -> None:
+    """`controller/defaults.toml` is in the package. What an operator names stands in place of all of it."""
+    plain = load(write(tmp_path, BASE))
+    default = controller_for(plain, "alice")
+    assert tuple(default.acts_after_words) == default_acts_after_words() != ()
+    assert default.held_act_minutes == 10
+    text = '[controller]\nacts_after_words = ["moor"]\nheld_act_minutes = 45\n'
+    text += "[seat_overrides.bob.controller]\nacts_after_words = []\n"
+    given = load(write(tmp_path, text + BASE))
+    alice, bob = controller_for(given, "alice"), controller_for(given, "bob")
+    assert (alice.acts_after_words, alice.held_act_minutes) == (["moor"], 45)
+    assert (bob.acts_after_words, bob.held_act_minutes) == ([], 45)

@@ -41,7 +41,7 @@ COPIED = (
     "scripts/arm_clearance.gd",  # human.gd builds it (S26-ac); `--arm-clearance off` leaves it out
     "scripts/arm_reach.gd",  # the arm solver of both arm modifiers (class ArmReach)
     "scripts/seated_arms.gd",  # human.gd builds it (class SeatedArms, #1159); without a table it does nothing
-    "assets/characters/arm_clearance.json",  # its tunables (references only)
+    "assets/characters/arm_clearance.json",  # its tunables
     "assets/characters/arm_clearance",  # the baked per-body tables (`cast.py arm-bake --write`)
     "scripts/joint_angles.gd",  # human.gd's seat cut (class JointAngles) since S34-f §5.4 (iii)
     "scripts/human_seat.gd",  # human.gd's seat logic (class HumanSeat) since the #608 review split

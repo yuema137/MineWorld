@@ -50,7 +50,12 @@ def test_the_synthetic_world_is_a_function_of_its_seed_and_shares_its_envelopes(
         assert holders == [seat for seat in SEATS if seat in audience]
     histogram = Counter(len(audience) for _, audience in heard)
     assert sorted(histogram) == list(range(1, 13))
-    single = histogram[1] / len(heard)
+    drawn = [
+        audience
+        for one, audience in heard
+        if len(audience) > 1 or one.event_type != "person-entered-place"
+    ]  # without each person's own coming, which only they perceive here
+    single = sum(len(audience) == 1 for audience in drawn) / len(drawn)
     assert 0.08 <= single <= 0.18, single
 
 

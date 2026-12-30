@@ -41,7 +41,7 @@ INPUTS = (
 # Two neighbours whose bodies still meet with both arms brought in, by name (the one on the right first, the one on
 # their left hand second), and how deep, millimetres (#1159). Each is known, measured and open; none may be added here
 # to make a table pass.
-# Measured 2026-12-30: (sits on the right, sits on their left), mm deep. All are light touches of the forearms (#1159).
+# Measured 2026-12-30: (sits on the right, sits on their left), mm deep. In all of them the forearms meet (#1159).
 KNOWN_PAIRS: dict[tuple[str, str], float] = {
     ("hugo-marchetti", "nils-aaltonen"): 20.6,
     ("finn-halvorsen", "nils-aaltonen"): 18.2,
