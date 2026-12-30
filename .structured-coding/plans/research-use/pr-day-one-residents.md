@@ -1,7 +1,13 @@
 # PR D1: what a resident has and knows on day 1
 
-**Lifecycle:** `DRAFT` (r3, 2026-12-24, with the red team's eight changes to r1 and five to r2, §14). Not frozen. Nothing is implemented. Four PRs (D1-a to D1-d), each with its own ledger here, and one finding (§8).
-**Audit base:** `origin/main @ 70be0c839`. Open work read at: #871 `impl/mt2-drive-occasions`, #912 `feat/recollection`, #896 (KB-1 design), #921 (DA-1), RI-a (`impl/ri-a-initial-acquaintance`, in progress).
+## DESIGN FROZEN (operator approved 2026-12-29, item 7)
+
+**Lifecycle:** the header above, relayed by the coordinator. The operator's words, in this order: "全部同意", and "我看了 … 方向基本都同意，但是要注意generic 不要hardcode". The page's recommendations for 7a to 7e are Q-1, Q-2, Q-3, Q-5 and Q-6 of §12, all "yes".
+**The condition "generic, nothing hardcoded"** is met by §2.1 (r4). **Earlier rulings this changes:** that of 2026-12-22, people know the *kind* of a place, "not its name" (widened by 7c for a town's own residents and its public places), with it `ARC-363` item 3 and the note on
+`ARC-281`; and what `FE-b` wrote about Market Town's food (7e).
+r4, 2026-12-29. Four PRs (D1-a to D1-d), each with its own ledger here, and one finding (§8). Nothing is implemented.
+**Audit base:** `origin/main @ 70be0c839`; what other work it waited for was read again on 2026-12-29 at `6e4af7c40`: #871, RI-a (#979), #912 and #909's design are on main, `drive` picks up food (#936), and the LM seat shows a place's kind beside its name
+(`controller/situation.py`). So no slice waits for another lane. Where the text below says "after #871" or "once RI-a is merged", that is done.
 **Relates to:** `pr-large-towns.md` (I-LT-1, 3, 4; F-LT-5; G-LT-9), `pr-relationships-initial.md` (RI, frozen), `person-memory.md`, `pr-kb1-archive.md`; `ARC-37`, `75`, `281`, `282`, `360`, `363`, `388`.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-3, E-5, E-7, E-8, E-9); `CORE_CONCEPTS.md` INV-4, 13; `ENGINEERING_STANDARDS.md`.
 
@@ -40,6 +46,26 @@ name may be necessary there; it was not enough.
 `home:` is not enough: Market Town's visitor lodges in the Flats and is no resident. Today only Carol, Dev, Erin and Otto carry the tag there; Alice, Bob, Felix, Grace, Hana and Ivan live in the Flats without it and are given
 it by D1-a C3 (Q-6). No rule or decision list of that town reads the tag today. The generator already tags everybody.
 
+### 2.1 Settings, not constants (r4)
+
+No code names a person, place, town, item or shop. What a town could want otherwise is a setting, and the generator's own text has none of these numbers in it.
+
+| Setting | Default | Unit | Where | Basis |
+| --- | --- | --- | --- | --- |
+| `first_food.at_home` | 0.66 | share of a day's energy | `tools/worldgen/data/groceries.yaml` | USDA ERS, EIB-196 (§4.1) |
+| `first_food.days_least`, `days_most` | 1.0, 2.5 | days | the same; a town's spec may state others | R-1; 7 ÷ 2.8 food trips a week |
+| `first_food.items_most` | 4 | items a person | the same | modelling choice: two of the six a person can hold stay free |
+| energy a day | none here | kcal | the world's `needs` configuration | the world's own |
+| kinds, energy, prices, proportions | none here | | the town's shops and item kinds | the World Pack |
+| the residents' tag | none here | | argument of the check, `actor:` of the rule | the world's own word |
+| `known_names_at_most` | 64 | places | `naming`'s configuration | a bound on one record; twice today's 32 `ways` |
+| `walk_to_people` | `off` | | the LM seat's configuration | Q-5 |
+
+R-1's 1 320 kcal and R-3's 2 000 kcal below are what these come to in today's towns; the check works them out from the world and is told `at_home` by its option `--at-home`, default the table's 0.66.
+
+**Proof (one per slice).** A made-up town that is not shipped, *Saltmarsh*: residents tagged `villager`, its one shop a `chandlery` tagged `provisions` that sells hardtack (900 kcal), dried fish and cider, a day of 1 800 kcal, `days` 0.5 to 1.5, `items_most` 3,
+`known_names_at_most` 2. Each slice's tests run there too and fail if a default or a word of the shipped towns stands in the code.
+
 ## 3. Audit
 
 | Question | Finding | Source |
@@ -76,14 +102,18 @@ A real store of food at home is gap **G-D1-1**.
 
 ```text
 energy eaten at home, per adult and day  = 2 000 kcal × 0.66 = 1 320 kcal
-days until the next shopping, per household = drawn evenly from 1.0 … 2.5 with the town's seed
+days until the next shopping, per household = drawn evenly from days_least … days_most with the town's seed
 the household's groceries                = adults × 1 320 × days, and never more than its money buys at the town's prices
-loaves        = target ÷ 1 508 kcal, to the nearest whole loaf; at least one and at most two an adult
-small things  = other foods of the grocery, drawn in its proportions, each only while it brings the household's total nearer to the target
-dealt in turn, at most four items a person   (two hands stay free for what they buy)
+main food     = of the foods on sale whose energy covers `days_least` at home, the one with the least energy;
+                if none does, the one with the most
+how many      = target ÷ its energy, to the nearest whole item; for each adult at least as many as cover `days_least`
+small things  = the other foods on sale, drawn in the shop's proportions, each only while it brings the household's total nearer to the target
+dealt in turn, at most `items_most` a person   (the hands stay free for what they buy)
 ```
 
-**Whole items are lumpy, so the rounding is part of the rule.** A loaf is the only item on sale at the grocery that covers a day at home; an apple, a juice and a milk are 77, 120 and 150 kcal. Dealing whole items until the
+A town whose food cannot cover `days_least` within `items_most` is refused by name; the setting is never quietly passed over. In today's towns the main food is the loaf (1 508 kcal). With 1.0 to 2.5 days it comes to one or two an adult; that is a result, not a rule.
+
+**Whole items are lumpy, so the rounding is part of the rule.** In today's towns the loaf is the only item on sale that covers a day at home; an apple, a juice and a milk are 77, 120 and 150 kcal. Dealing whole items until the
 target is reached (r1) gave somebody living alone 2.05 days on average and up to 3.5, for a draw that averages 1.75 and ends at 2.5. The rule above, tried on 20 000 drawn households of each size in a throwaway script:
 
 | Adults | Days dealt: least / middle / mean / most | Distance from the days drawn: middle / 95 % / most |
@@ -106,7 +136,7 @@ Somebody living alone has about 1.1 to 1.5 days (one loaf) or about 2.3 to 2.5 (
 - **Not modelled:** dry goods, cooking, children, taste. The grocery sells bread, apples, milk and juice, so that is what people have.
 - **No refill.** After genesis food appears only through a shift's production, as today. People buy again themselves, or do not.
 
-**D-a3. The hand-made town obeys the same check.** A Market Town resident whose hands hold less than 1 320 kcal gets a loaf in their person file; their other belongings stay. This moves Market Town's
+**D-a3. The hand-made town obeys the same check.** A Market Town resident whose hands hold less than 1 320 kcal gets one main food (there, a loaf) in their person file; their other belongings stay. This moves Market Town's
 fingerprint and goldens. I-LT-1 protects them within the large-towns step only, so this is a change of its own. It lands after the paid comparison of #891, or that comparison keeps its own copy of the world.
 It changes what `FE-b` (Market Town's food content) wrote, which is why it is asked (Q-6).
 
@@ -134,11 +164,11 @@ A row whose pack is not in the world reads `not in this world`, never PASS. The 
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| C1 | [ ] `tools/worldgen/data/groceries.yaml` (two cited cells); the check with R-1 and R-3, a module of its own in `tools/cli/src/` | [ ] `tools/cli/tests/residents.rs`: a fed and an unfed resident, one with a home and no tag, one without money, a tag nobody carries, a world without `needs`. On today's towns R-1 names 30 of 30, and all 4 whom Market Town tags today | [ ] |
-| C2 | [ ] `tools/worldgen/town_food.py`; `town.py` calls it; README line | [ ] `tests/test_town_food.py`: households of 1, 2 and 4; the cap; the money ceiling; a grocery that sells no food is refused by name; same seed, same bytes. **The distribution:** over 1 000 drawn households of each size, the days dealt average within 0.1 of the days drawn, and no household is further from its draw than 0.6 day (1 adult), 0.3 (2) or 0.15 (4). R-1 and R-3 pass for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
+| C1 | [ ] `tools/worldgen/data/groceries.yaml` (the settings of §2.1, each with its source); the check with R-1 and R-3, a module of its own in `tools/cli/src/` | [ ] `tools/cli/tests/residents.rs`: a fed and an unfed resident, one with a home and no tag, one without money, a tag nobody carries, a world without `needs`; Saltmarsh, with its own tag, energy and `--at-home`. On today's towns R-1 names 30 of 30, and all 4 whom Market Town tags today | [ ] |
+| C2 | [ ] `tools/worldgen/town_food.py`; `town.py` calls it; README line | [ ] `tests/test_town_food.py`: Saltmarsh (its main food is hardtack, by energy; other days and another cap); a town whose food cannot cover the least days is refused by name; households of 1, 2 and 4; the cap; the money ceiling; a grocery that sells no food is refused by name; same seed, same bytes. **The distribution:** over 1 000 drawn households of each size, the days dealt average within 0.1 of the days drawn, and no household is further from its draw than 0.6 day (1 adult), 0.3 (2) or 0.15 (4). R-1 and R-3 pass for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
 | C3 (Q-6) | [ ] Market Town's person files: food, and the tag `resident` for the six who live there without it. **The same six person files of Social Café get the tag too**, because `ARC-35` check 3 demands equal values in both; nobody there gets food (`holdings` is a market section). Fingerprints, `scripts/baselines.txt` and recordings of both towns by their documented writers | [ ] R-1 and R-3 for its 10 residents, the visitor listed as `not a resident`; `tests/acceptance/tests/ac1_composability.rs`; both towns' existing suites | [ ] |
 
-**Mutants to catch:** the whole household's food to one adult; days drawn from 0; coffee counted as food; another person's hands counted; a refill after genesis; whole items dealt until the target is passed; a resident without the tag left out silently.
+**Mutants to catch:** a kind named in the code; a default used where the town states another value; the whole household's food to one adult; days drawn from 0; coffee counted as food; another person's hands counted; a refill after genesis; whole items dealt until the target is passed; a resident without the tag left out silently.
 
 ## 5. D1-b: the names of one's own town
 
@@ -168,9 +198,9 @@ rules:
 `resident` and `public` are the world's own tags; no code names them. The tag is the definition of §2, so the rule and the check speak of the same people. Somebody without it, a visitor or a player in a visitor's seat, knows what they see. A player who takes over a resident reads what that resident knows. A home is not `public`, so nobody learns by this route where others live.
 
 **D-b2.** To each person about themself, `naming` discloses `known-names { places: [{ place, name, forms }] }`: the permitted places that have a name, in `PlaceId` order, computed and never stored, like
-`door-names`. It says nothing of who is there, of stock or of opening hours. A world that permits somebody more than 64 places is refused at load, so the list is never cut silently.
+`door-names`. It says nothing of who is there, of stock or of opening hours. A world that permits somebody more places than `known_names_at_most` (default 64) is refused at load, naming the person's file and the setting, so the list is never cut silently.
 
-This **widens the operator's ruling of 2026-12-22** (the kind of a place, "not its name") and amends `ARC-363` item 3 and the note on `ARC-281`. It needs the operator (Q-3).
+This **widens the operator's ruling of 2026-12-22** (the kind of a place, "not its name") and amends `ARC-363` item 3 and the note on `ARC-281`. The operator approved it on 2026-12-29 (item 7c).
 
 **A name must not be how the archive becomes known.** By the operator's ruling on KB-1, people find the archive by going there, by hearing of it or by reading a notice. A public place *named* as an archive would tell everybody on day 1.
 A town with such a place therefore adds a line that forbids `know-name` for it, and C3 checks that no archive's name is in anybody's `known-names`.
@@ -201,11 +231,11 @@ What a shop has *today*, and its prices, stays unknown until one has been there 
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| C1 | [ ] `systems/naming`: action, provider, refusal at load; `MODULE_SPEC.md`; notes on `ARC-363` and `ARC-281`; a new ARC record | [ ] resident and visitor; a private place absent; localised form; world without the line byte-identical; 65 places refused | [ ] |
+| C1 | [ ] `systems/naming`: action, provider, refusal at load; `MODULE_SPEC.md`; notes on `ARC-363` and `ARC-281`; a new ARC record | [ ] resident and visitor; a private place absent; localised form; world without the line byte-identical; one place more than `known_names_at_most` refused, at the default and at Saltmarsh's 2; Saltmarsh's own tags in the rule | [ ] |
 | C2 | [ ] LM reader and labels; agent adapter; clients | [ ] a far, never visited shop shows its name with its kind; two places of one name keep ` (n)`; in a world without the line, prompts are byte-identical to those of the base | [ ] |
-| C3 | [ ] the line and the tags of D-b3 in the generator; R-2. With Q-6: the tag on the `store` of both towns, and `configure/naming.yaml` **in Market Town only**. `ARC-35` check 3 refuses that file today in either town, since `naming` is neither a market pack nor in `GENERIC_PACKS`. A note on `ARC-35` and the check admit it for Market Town alone; `naming` does not become a generic pack, and in Social Café the file stays refused | [ ] the check: `configure/naming.yaml` accepted in Market Town, refused in Social Café, another pack's file refused in both. R-2 for all residents: Market Town, and 30 residents, seeds 1 to 5; the visitor gets no `known-names`; no archive's name in anybody's. At 100 residents the result is recorded; a FAIL is G-D1-4 and blocks 100-person runs, not this PR | [ ] |
+| C3 | [ ] the line and the tags of D-b3 in the generator; R-2. With Q-6: the tag on the `store` of both towns, and `configure/naming.yaml` **in Market Town only**. `ARC-35` check 3 refuses that file today in either town, since `naming` is neither a market pack nor in `GENERIC_PACKS`. A note on `ARC-35` and the check admit it for Market Town alone; `naming` does not become a generic pack, and in Social Café the file stays refused | [ ] the check: `configure/naming.yaml` accepted in Market Town, refused in Social Café, another pack's file refused in both. Saltmarsh passes R-2. R-2 for all residents: Market Town, and 30 residents, seeds 1 to 5; the visitor gets no `known-names`; no archive's name in anybody's. At 100 residents the result is recorded; a FAIL is G-D1-4 and blocks 100-person runs, not this PR | [ ] |
 
-**Mutants:** the default permits; homes disclosed; the list given to somebody else; a visitor permitted; the archive's name given.
+**Mutants:** the tags `resident` or `public`, or the number 64, written in the code; the default permits; homes disclosed; the list given to somebody else; a visitor permitted; the archive's name given.
 
 ## 6. D1-c: the people they live with
 
@@ -222,7 +252,7 @@ nothing. Its author may write `knows:` by hand.
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| C1 | [ ] `town_people.py` writes `knows:`; R-4 | [ ] both directions; a single writes none; nobody outside the household; level by pair; same seed, same bytes. R-4 for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
+| C1 | [ ] `town_people.py` writes `knows:`; R-4 | [ ] both directions; a single writes none; nobody outside the household; level by pair; same seed, same bytes; Saltmarsh. R-4 for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
 
 **Mutants:** one direction missing; a neighbour added; roommates written as `close`.
 
@@ -252,7 +282,7 @@ Others here I can walk up to: Rebecca Patel
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
 | C1 | [ ] `controller/choice.py`, `validate.py`, `intent.py`, `prompt.py`, `situation.py`, `daily.py`; note on `ARC-282`; configuration reference | [ ] off: prompt and schema byte-identical. On: the line, both unusable answers, a sleeper, somebody who leaves before the answer or walks away, a blocked way | [ ] |
-| C2 | [ ] scenario with the real binary and canned answers: two housemates 7.6 m apart | [ ] the walk ends ≤ 2 100 mm away; then talk is offered; the first line is heard; the same after a restart in mid-walk | [ ] |
+| C2 | [ ] scenario with the real binary and canned answers: two housemates 7.6 m apart, in Saltmarsh | [ ] the walk ends ≤ 2 100 mm away; then talk is offered; the first line is heard; the same after a restart in mid-walk | [ ] |
 
 **Mutants:** people in other rooms listed; the setting ignored; an arrival reported when the walk stalled.
 
@@ -309,12 +339,12 @@ as a whole works better and not which slice did it.
 ## 11. Invariants
 
 - **I-D1-1** No kernel change, and nothing new that a person can ask the server to do. `know-name` is an entry of the Interaction List and not an act, as `acquaint` is in `relationships`.
-- **I-D1-2** Every generated number has a cited cell or is named here as a modelling choice: the one-day floor, the even draw, the cap of four. The levels of §6 are the operator's ruling.
+- **I-D1-2** Every generated number has a cited cell or is named here as a modelling choice: the least days, the even draw, the cap on items. Each is a setting (§2.1), none a constant. The levels of §6 are the operator's ruling.
 - **I-D1-3** Nothing is written into a persona, and no prompt line recommends an act.
 - **I-D1-4** No refill after genesis.
 - **I-D1-5** Defaults leave every other world byte-identical, prompts included. The repair of the hidden kind does change prompts; it is not part of this design, and lands outside #891's paid comparison.
 
-## 12. Questions for the operator
+## 12. Questions for the operator (all answered "yes" on 2026-12-29, items 7a to 7e)
 
 *In two three-day trials of the generated 30-person town, 13 of 60 residents neither ate nor spoke. (Each trial counts its 30 residents once.) They began with no food, did not know where food was sold, and could not walk over to a housemate across the room.*
 
@@ -334,12 +364,12 @@ as a whole works better and not which slice did it.
 
 | Ruling | Here |
 | --- | --- |
-| 2026-12-22, the kind of a place and not its name; `ARC-363` item 3, the note on `ARC-281` | **widened** by Q-3 |
+| 2026-12-22, the kind of a place and not its name; `ARC-363` item 3, the note on `ARC-281` | **widened** by Q-3, approved 2026-12-29 (item 7c) |
 | Q-RI-1 to Q-RI-6 (2026-12-22), among them no line in the persona | kept |
 | Q-DA-3: getting an item makes a person think again | kept |
 | KB-1: the archive is found by going, hearing or reading a notice | kept, by the forbidding line of §5.2 |
 | Realism: nothing put into the persona; I-LT-4 | kept |
-| Market Town's food content (`FE-b`); I-LT-1 | **changed** by Q-6 |
+| Market Town's food content (`FE-b`); I-LT-1 | **changed** by Q-6, approved 2026-12-29 (item 7e) |
 
 **What moves with Q-6:** Market Town's person and place files and its new `configure/naming.yaml`; Social Café's **person files (the tag on six people) and its `store`**; the fingerprints, `scripts/baselines.txt` entries and recordings of both; `ARC-35`, by a note, and its check 3. Old saves keep their old start.
 
@@ -368,3 +398,5 @@ as a whole works better and not which slice did it.
 | 8 | `know-name` is no act | I-D1-1 |
 
 **r2 (2026-12-24, NOT YET, two changes and three wordings):** what `ARC-35` check 3 refuses (D1-a C3, D1-b C3, §12.1); seven free days, with the bar on days 4 to 7 (§10); how the dealt days fall (D-a2); which shops get a tag (D-b3); the words of Q-6.
+
+**r4 (2026-12-29, after the operator's approval and its condition):** the amount told by kinds and energy instead of loaves; the numbers of §2.1 as settings; a town that is not shipped in every slice's tests; the two rulings that 7c and 7e change, by name; what is on main by now.
