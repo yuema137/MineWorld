@@ -27,6 +27,9 @@ signal walk_ended(completed: bool)
 ## The walk keys were pressed (the first frame they are held): before the body moves, so a seated player can be
 ## stood up first (S34-e §5.5).
 signal keys_pressed
+## The walk keys were pressed while the world takes no step from the player: the body stays, and `reason` says why. Once a
+## press.
+signal kept_here(reason: Variant)
 ## The world put the body somewhere the client did not ask for, and the body followed (rule 4).
 signal reconciled(place: String, plan: Vector2)
 
@@ -63,6 +66,8 @@ const UNSEEN_PATIENCE_MS := 5000
 ## of drawn walking, when that is longer — is jumped to, not walked to: the world put the body there some
 ## other way.
 const JUMP_M := 3.0
+
+const Intents := preload("res://scripts/intents.gd")
 
 var town
 var intents: Node
@@ -353,6 +358,10 @@ func _process(delta: float) -> void:
 	var dt := minf(delta, 1.0 / 30.0)
 	var keys := _keys()
 	if keys != Vector2.ZERO:
+		var why: Variant = Intents.why_not_move(_latest)
+		if why != null:
+			_keep_here(why)
+			return
 		if not _keys_held:
 			keys_pressed.emit()
 		# A move of my own ends the walk on the server; the keys stop following it here.
@@ -386,6 +395,16 @@ func _process(delta: float) -> void:
 	if next != body_plan:
 		facing = (next - body_plan).normalized()
 	body_plan = next
+
+
+## A walk key is held and the world takes no step: the body goes back to where the world has it, and nothing is asked.
+func _keep_here(why: Variant) -> void:
+	if not _keys_held:
+		kept_here.emit(why)
+	_keys_held = true
+	body_plan = accepted_plan
+	_goal = accepted_plan
+	_reconcile_next = _token != ""
 
 
 ## The world walks the walk (`ARC-391`); it is over when my own `walking` record is gone from an

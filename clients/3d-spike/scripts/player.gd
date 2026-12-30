@@ -238,6 +238,10 @@ var jumps := 0
 ## once per press ([signal move_wished]); what it does is the seat's (it asks to stand), never a step here.
 var held := false
 signal move_wished
+## The world takes no step from this person now (its `move` offer is refused, `ARC-414`): nothing moves here either, and a
+## movement key's first frame is reported.
+var kept_here := false
+signal step_refused
 ## Whether a movement key asked for a stride in the last physics step (the link's doorway hold reads it).
 var wishes_to_move := false
 var _held_wish := false
@@ -259,7 +263,9 @@ func _physics_process(delta: float) -> void:
 	if held:
 		_held_step(delta)
 		return
-	var driving := look_enabled or scripted_look
+	var driving := (look_enabled or scripted_look) and not kept_here
+	if kept_here:
+		_report_wish(step_refused)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -339,18 +345,22 @@ func _held_step(delta: float) -> void:
 	velocity = Vector3.ZERO
 	if gliding():
 		end_glide()
-	var driving := look_enabled or scripted_look
-	var wish := driving and (Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
-		or Input.is_action_pressed("jump"))
-	if wish and not _held_wish:
-		move_wished.emit()
-	_held_wish = wish
+	_report_wish(move_wished)
 	_speed_smooth = 0.0
 	rig.bob = Vector2.ZERO
 	_follow_drawn_head()
 	rig.eye_height = _held_eye()
 	_hold_view(delta)
 	rig.update(delta)
+
+
+## Emits `told` in the first frame that a movement key is held.
+func _report_wish(told: Signal) -> void:
+	var wish := (look_enabled or scripted_look) and (Input.get_vector("move_left", "move_right", "move_forward",
+		"move_back") != Vector2.ZERO or Input.is_action_pressed("jump"))
+	if wish and not _held_wish:
+		told.emit()
+	_held_wish = wish
 
 
 ## The cameras between the sit point and the seat, one tick on. A seat taken in one frame has its hips there at once: the

@@ -162,7 +162,8 @@ func _render(obs: MineWorldObservation) -> void:
 	_show_asleep(obs)
 
 
-## While I sleep: the view dims, and the way to wake up is a line of its own. Wake-up is a menu offer once the
+## While I sleep: the view dims, and the way to wake up is a line of its own, or, where the world takes no step from
+## me, why it does not. Wake-up is a menu offer once the
 ## B self menu (PR #250) is in; until then the line says that moving wakes me (F-Ne-7; the server's `acted`).
 func _show_asleep(obs: MineWorldObservation) -> void:
 	var asleep := not MineWorldNeeds.asleep_of(obs, obs.observer()).is_empty()
@@ -176,8 +177,11 @@ func _show_asleep(obs: MineWorldObservation) -> void:
 		_wake_hint.visible = asleep
 		if asleep:
 			var advancing := _advance != null and _advance.is_running()
-			_wake_hint.text = MineWorldText.text("ui.night.hint") if advancing else "%s   ·   %s" % [
-				MineWorldText.text("hud.asleep.move-to-wake"), MineWorldText.text("ui.night.skip_hint")]
+			var kept: Variant = obs.unavailable_reason(SliceLink.MOVE_ACTION)
+			var said := MineWorldText.text("hud.asleep.move-to-wake") if kept == null \
+				else MineWorldText.text("ui.walk-kept", {"reason": SliceLink._shown_reason(kept)})
+			_wake_hint.text = MineWorldText.text("ui.night.hint") if advancing \
+				else "%s   ·   %s" % [said, MineWorldText.text("ui.night.skip_hint")]
 
 
 ## A bar beside a need's row: the disclosed level on the pack's own scale (`MineWorldNeeds.LEVEL_MAX`), or a

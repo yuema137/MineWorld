@@ -1380,6 +1380,18 @@ msgstr ""
 msgid "reason.sleep-for-out-of-bound"
 msgstr ""
 
+#. you are asleep: wake up first
+msgid "reason.asleep"
+msgstr ""
+
+#. you collapsed from exhaustion and cannot get up yet
+msgid "reason.overcome-by-sleep"
+msgstr ""
+
+#. You cannot walk now — {reason}
+msgid "ui.walk-kept"
+msgstr ""
+
 #. that is not for sale
 msgid "reason.not-for-sale"
 msgstr ""

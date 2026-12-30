@@ -84,6 +84,12 @@ func move(place: String, local: Dictionary, yaw_mdeg: Variant) -> String:
 	return link.client.submit("move", null, {"to": to})
 
 
+## Why the world takes no step from the player now, whichever way they would go: the reason on the `move` it offers
+## them, or null (`ARC-414`). Read before the body is drawn moving, never worked out here.
+static func why_not_move(observation: MineWorldObservation) -> Variant:
+	return observation.unavailable_reason("move") if observation != null else null
+
+
 ## Asks to walk to `destination` — `{place: <Location>}` or `{person: <PersonId>}` — the server
 ## planning the route and walking it (`ADOPTION.md` §4.2, `ARC-75`, `ARC-391`). Returns the token, or "".
 func walk_to(destination: Dictionary) -> String:

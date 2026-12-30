@@ -470,7 +470,8 @@ fn skips() -> Vec<Value> {
     ]
 }
 
-/// AC-AA-17: whoever collapsed never asked to sleep, and may still skip to when they wake.
+/// AC-AA-17: whoever collapsed never asked to sleep. A walking key moves nothing and says why, and they may skip to when
+/// they wake.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
 async fn a_player_who_collapsed_skips_to_when_they_wake() {
@@ -478,11 +479,23 @@ async fn a_player_who_collapsed_skips_to_when_they_wake() {
         let save = SaveDir::new(&format!("client-advance-collapse-{three_d}"));
         let world = worn_out_town(&save, true).await;
         let name = "client-advance-collapse-steps";
+        let mut steps = skips();
+        steps.insert(1, json!({ "walk_key": 1.0 }));
         let lines = if three_d {
-            run_3d(&world, name, skips())
+            run_3d(&world, name, steps)
         } else {
-            run(&world, name, skips()).await
+            run(&world, name, steps).await
         };
+        let walked = tagged(&lines, "WALKED ").pop().expect("a key was pressed");
+        assert_eq!(walked["moved_mm"], json!(0), "3D {three_d}: {walked}");
+        let told = walked["told"].as_array().expect("a list");
+        assert_eq!(told.len(), 1, "said once a press: {walked}");
+        assert!(
+            told[0].as_str().is_some_and(
+                |said| said.contains("you collapsed from exhaustion and cannot get up yet")
+            ),
+            "{walked}"
+        );
         let ended = tagged(&lines, "ADVANCE ").pop().expect("an end");
         assert_eq!(ended["outcome"], json!("woke"), "3D {three_d}: {ended}");
         assert_eq!(

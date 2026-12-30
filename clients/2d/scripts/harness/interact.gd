@@ -67,6 +67,7 @@ extends Node
 ## Each wait is bounded (STEP_LIMIT_S); a step that cannot complete fails the drive by name.
 
 ## How long one step may wait for the world (RK-b6).
+const Words := preload("res://scripts/hud/words.gd")
 const STEP_LIMIT_S := 90.0
 ## After a choice is answered: how long to wait for the panels to follow (AC-I2).
 const FOLLOW_S := 2.0
@@ -228,6 +229,8 @@ func _step(i: int, step: Dictionary) -> String:
 		app.get_viewport().push_input(press)
 		await drive._seconds(0.2)
 		return ""
+	if step.has("walk_key"):
+		return await _walk_key(float(step["walk_key"]))
 	if step.has("panels"):
 		app.panels.toggle(String(step["panels"]))
 		return ""
@@ -442,6 +445,18 @@ func _key(code: Key, unicode: int, held_s := 0.0) -> void:
 		await get_tree().process_frame
 		if down and held_s > 0.0:
 			await drive._seconds(held_s)
+
+
+## A walk key held for `seconds`, as a keyboard sends it: prints `WALKED {moved_mm, told}`, the reasons shown meanwhile.
+func _walk_key(seconds: float) -> String:
+	var told := []
+	var hear := func(record: Dictionary) -> void: told.append(MineWorldText.code("reason", Words.code(record.get("reason"))))
+	var at: Vector2 = app.walker.body_plan
+	app.toasts.toasted.connect(hear)
+	await _key(KEY_D, 0, seconds)
+	app.toasts.toasted.disconnect(hear)
+	print("WALKED ", JSON.stringify({"moved_mm": roundi(at.distance_to(app.walker.body_plan) * 1000.0), "told": told}))
+	return ""
 
 
 ## Opens the first drawn person the newest observation offers `want.offered` against — not the observer,

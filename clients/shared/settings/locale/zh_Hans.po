@@ -1042,6 +1042,15 @@ msgstr "请求过于频繁"
 msgid "reason.sleep-for-out-of-bound"
 msgstr "这个时长在此处超出范围"
 
+msgid "reason.asleep"
+msgstr "你在睡觉：先醒来"
+
+msgid "reason.overcome-by-sleep"
+msgstr "你累倒了，还起不来"
+
+msgid "ui.walk-kept"
+msgstr "你现在走不了 — {reason}"
+
 msgid "reason.not-for-sale"
 msgstr "这个不出售"
 

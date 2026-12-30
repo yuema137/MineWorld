@@ -180,6 +180,9 @@ func _ready() -> void:
 	add_child(walker)
 	walker.walk_ended.connect(_on_walk_ended)
 	walker.keys_pressed.connect(_leave_seat)
+	walker.kept_here.connect(func(reason: Variant) -> void:
+		toasts.toast({"kind": "rejected", "action_type": "", "target": null, "reason": reason},
+			Words.text("ui.walk-kept", {"reason": Words.reason(reason)})))
 	camera = Camera2D.new()
 	camera.zoom = Vector2.ONE * float(presentation.setting(["camera", "zoom"], 1.0))
 	camera.position_smoothing_enabled = true

@@ -302,6 +302,8 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 		return await _await_component(step["await"], link)
 	if step.has("advance"):
 		return await _advance_step(String(step["advance"]))
+	if step.has("walk_key"):
+		return await _walk_key(float(step["walk_key"]), link)
 	if step.has("gate"):
 		return await _gate(link, menu)
 	if step.has("say"):
@@ -501,6 +503,21 @@ func _press(keycode: Key) -> void:
 		key.pressed = pressed
 		Input.parse_input_event(key)
 		await get_tree().process_frame
+
+
+## A walk key held for `seconds`, as a keyboard sends it: prints `WALKED {moved_mm, told}`, what was said meanwhile.
+func _walk_key(seconds: float, link: SliceLink) -> String:
+	var told := []
+	var hear := func(key: String, args: Dictionary, _notice: bool) -> void: told.append(MineWorldText.text(key, args))
+	var at := player.global_position
+	link.said.connect(hear)
+	_type_key(KEY_D, "", true)
+	await _hold(seconds)
+	_type_key(KEY_D, "", false)
+	await _frames(2)
+	link.said.disconnect(hear)
+	print("WALKED ", JSON.stringify({"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0), "told": told}))
+	return ""
 
 
 func _open(who: String, link: SliceLink, menu: SliceOfferMenu) -> String:

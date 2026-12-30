@@ -409,6 +409,15 @@ func _scaled(scale: int) -> void:
 		player.time_scale = time_scale
 
 
+## Why the world takes no step from the player, as the newest observation says; null when it does.
+var _kept_here: Variant = null
+
+
+## A movement key was pressed while the world takes no step from the player: they are told why, and nothing is asked.
+func _on_step_refused() -> void:
+	_say("no step: %s" % _readable(_kept_here), "ui.walk-kept", {"reason": _shown_reason(_kept_here)}, true)
+
+
 func _on_observed(obs: MineWorldObservation) -> void:
 	place_names.learn(obs)
 	observed.emit(obs)
@@ -417,6 +426,10 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		if gait.has("speed_mm_s"):
 			player.world_speed = float(gait["speed_mm_s"]) / 1000.0
 		player.time_scale = time_scale
+		_kept_here = obs.unavailable_reason(MOVE_ACTION)
+		player.kept_here = _kept_here != null
+		if not player.step_refused.is_connected(_on_step_refused):
+			player.step_refused.connect(_on_step_refused)
 	var place := obs.place()
 	if place == "":
 		return
@@ -696,14 +709,14 @@ func _physics_process(delta: float) -> void:
 	var volume := SliceShells.keep(world_root, SliceWorld.place_at(world_root, player.global_position),
 		layout.volumes.get(here, ""), player.global_position)
 	var at := layout.place_of_volume(volume)
-	if (volume == "" or at != "") and doorway.waits(player, here, at):
+	if (volume == "" or at != "") and not player.kept_here and doorway.waits(player, here, at):
 		# Across the threshold: report the body on the far side, now, and keep it on this side until the
 		# answer. Whether the door may be crossed is the movement system's answer, not this client's.
 		if may_report and _since >= REPORT_GAP and doorway.asks(at):
 			doorway.asked(report_position(at), at, player)
 		doorway.hold(player)
 		return
-	if not may_report:
+	if not may_report or player.kept_here:
 		return
 	if at == "":
 		if volume != "" and not _unknown_said:
