@@ -9,6 +9,8 @@
 //! longest_minutes: 900                               refused at its line and column, naming 60 … 840
 //! a rule naming wake                                 refused: wake is not a section action
 //! a class the world does not define                  refused, naming the class
+//! own_home_only: true                                commute-town, which has no `home`: refused, naming
+//!                                                    it; social-cafe, which has it: loads
 //! social-cafe and lakeside with sleep appended       load; every person asks to sleep an hour where
 //!                                                    they stand, and is accepted or refused
 //!                                                    PermissionDenied; a day later nobody is asleep
@@ -41,11 +43,13 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-/// A scratch copy of `world`, with `sleep` appended to `systems:` when `enabled`, and with
+/// A scratch copy of `world` (a folder under `worlds/`, or a path from there), with `sleep` appended to `systems:` when `enabled`, and with
 /// `configure/sleep.yaml` (and `configure/classes.yaml`) when given.
 fn copy(name: &str, world: &str, enabled: bool, section: Option<&str>, classes: &str) -> Scratch {
-    let scratch = fresh(name).within(world);
-    copy_dir(&Path::new(WORLDS).join(world), &scratch);
+    let source = Path::new(WORLDS).join(world);
+    let folder = source.file_name().and_then(|folder| folder.to_str());
+    let scratch = fresh(name).within(folder.expect("a folder name"));
+    copy_dir(&source, &scratch);
     let manifest = scratch.join("world.yaml");
     // A Windows checkout may carry CRLF; the edits below are made on LF.
     let mut text = std::fs::read_to_string(&manifest)
@@ -159,6 +163,27 @@ fn what_a_sleep_section_cannot_say_is_refused_by_name_and_position() {
         Some("rules:\n  - { action: sleep, place: bench, effect: permit }\n"),
         CLASSES,
     );
+    assert_eq!(refusal(&sound), None);
+}
+
+/// LT-s §3.1 rule 4: with the rule on and no `home`, nobody would have a bed; the world is refused before
+/// it begins, and says which system is missing.
+#[test]
+fn own_home_only_needs_the_home_pack() {
+    let on = Some("parameters:\n  - { own_home_only: true }\n");
+    let commute = copy(
+        "sleep-own-home-commute",
+        "../tools/cli/tests/worlds/commute-town",
+        false,
+        on,
+        "[]\n",
+    );
+    let refused = refusal(&commute).expect("commute-town has no homes");
+    assert!(
+        refused.contains("the 'sleep' system's configuration needs 'home'"),
+        "{refused}"
+    );
+    let sound = copy("sleep-own-home-cafe", "social-cafe", true, on, "[]\n");
     assert_eq!(refusal(&sound), None);
 }
 

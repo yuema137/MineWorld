@@ -388,11 +388,13 @@ generic value, so I-9 holds.
 | --- | --- | --- |
 | `conversation` `spoke` | addressed to me / by me / overheard | 700 / 600 / 200 |
 | `conversation` `conversation-started` | I am a participant / not | 400 / 150 |
-| `presence` `arrived`, `person-entered-place` | mine / ambient | 100 / 50 |
+| `presence` `person-entered-place` | mine / ambient | 100 / 50 |
+| `presence` `arrived` (2026-12-29: a position, stated at every stride, not a coming) | mine at genesis / any other, `ambient` also when mine | 100 / 50 |
 | `relationships` `became-acquainted`, `relationship-changed` | concerning me / not | 800 / 300 |
-| `naming` `named` | — | 500 |
+| `naming` `named` | in play / at genesis, `ambient` | 500 / 50 |
 | `movement` (QFGb-6) `walk-started`, `walk-ended` | mine / ambient | 80 / 30 |
 | `generic` (every other type) | notable, I am a participant / notable, not / ambient | 500 / 300 / 50 |
+| any fact that neither its pack nor a renderer has words for, unless somebody's action stated it (2026-12-29, `ARC-396`: nobody's day) | `ambient` | 50 |
 
 These are literals fixed in this design, never fitted to an outcome (`ARC-23`).
 

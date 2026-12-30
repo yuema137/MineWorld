@@ -5,16 +5,19 @@ extends SceneTree
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/player_placed_check.gd
 ##
 ## In each world of WORLDS, begun on its street, the real link puts the real player (`SliceLink._put_body`) at every seat's
-## sit point, and in Lakeside all over the places people live in: the cottages' yard rises 0.6 m to the north. The player's node is then at
+## sit point, at every doorway, all over the street (its carriageway lies 0.14 m below its floor) and, in Lakeside, all over
+## the places people live in: the cottages' yard rises 0.6 m to the north. The player's node is then at
 ## most LIFT_M above the ground straight below it, and never under it by more than SUNK_M.
 ##
 ## Prints `[FAIL] …` lines and `player_placed_check: PASS|FAIL`; exits non-zero on a failure.
 
-## World -> the tag of the places whose whole floor is tried, besides every seat ("" for none).
+## World -> the tag of the places whose whole floor is tried, as the street's is, besides every seat ("" for none).
 const WORLDS := {"social-cafe": "", "lakeside": "residential"}
 const LIFT_M := 0.05
 const SUNK_M := 0.01
 const GRID_M := 1.0
+## Half a body's width.
+const BODY_MM := 250.0
 
 var fails := 0
 
@@ -54,8 +57,9 @@ func _world(world: String, everywhere: String) -> void:
 	for o in w.seen:
 		var place := o.place()
 		var points: Array = w.furnishings.sit_points.get(place, []).map(func(p: Dictionary) -> Dictionary: return p["at"])
-		if everywhere != "" and o.entity(place)["tags"].has(everywhere):
-			points.append_array(_floor_of(o.component_value(place, "place-shape")["floor"]))
+		points.append_array(layout.passages[place].map(func(p: Dictionary) -> Dictionary: return p["here"]))
+		if place == layout.street or everywhere != "" and o.entity(place)["tags"].has(everywhere):
+			points.append_array(_floor_of(o.component_value(place, "place-shape")))
 		for at: Dictionary in points:
 			link._put_body(place, at)
 			_measure("%s, place %s, %s" % [world, place, at], player)
@@ -68,14 +72,20 @@ func _world(world: String, everywhere: String) -> void:
 	await process_frame
 
 
-func _floor_of(floor_mm: Dictionary) -> Array:
+## Points GRID_M apart on the floor of a place's `shape`, none in or beside a solid.
+func _floor_of(shape: Dictionary) -> Array:
+	var floor_mm: Dictionary = shape["floor"]
+	var solids: Array = shape.get("solids", []).map(func(s: Dictionary) -> Rect2:
+		var least := Vector2(s["min"]["x"], s["min"]["y"])
+		return Rect2(least, Vector2(s["max"]["x"], s["max"]["y"]) - least).grow(BODY_MM))
 	var out := []
 	var step := GRID_M * 1000.0
 	var x := float(floor_mm["min"]["x"]) + step
 	while x < float(floor_mm["max"]["x"]):
 		var y := float(floor_mm["min"]["y"]) + step
 		while y < float(floor_mm["max"]["y"]):
-			out.append({"x": x, "y": y})
+			if not solids.any(func(s: Rect2) -> bool: return s.has_point(Vector2(x, y))):
+				out.append({"x": x, "y": y})
 			y += step
 		x += step
 	return out

@@ -52,6 +52,9 @@ employment terms notice fine-after-grace	My employer's rule: while "Fines for la
 employment terms notice free	My employer's rule: while "Fines for lateness" is in force, nothing is deducted for lateness.
 employment terms notice manager	My employer's rule: while "Fines for lateness" is in force, for a shift started late or missed, my manager may deduct up to {0} for each started minute, at most {1} a shift.
 employment terms notice manager-after-grace	My employer's rule: while "Fines for lateness" is in force, for a shift started more than {2} late, my manager may deduct up to {0} for each started minute after that, or for every minute of a missed shift, at most {1} a shift.
+employment terms notice output half	My employer's rule: while "Short shifts" is in force, each shift that ends makes 50% of its usual goods, rounded down for each kind.
+employment terms notice output none	My employer's rule: while "Short shifts" is in force, each shift that ends makes no goods.
+employment terms notice output usual	My employer's rule: while "Short shifts" is in force, each shift that ends makes its usual goods.
 employment wage-deduction-due actor	My employer deducted {0} from my pay for being {1} late for my shift on {2}. [rule lateness-fines]
 employment wage-deduction-due other	{0}'s pay was docked {1} for being {2} late for a shift on {3}. [rule lateness-fines]
 employment wage-due actor	My employer owes me {0} for my shift.
@@ -63,17 +66,45 @@ governance ballot-opened other	Ballot 1 is open until {0}: enact the provision l
 governance ballot-passed-over actor	A scheduled ballot to enact the provision lateness-fines did not open: a ballot on it was already open.
 governance ballot-passed-over other	A scheduled ballot to enact the provision lateness-fines did not open: a ballot on it was already open.
 governance provision-enacted actor	The provision lateness-fines is in force from {0}, enacted by ballot 1. [rule lateness-fines]
+governance provision-enacted actor	The provision lateness-fines is in force from {0}. [rule lateness-fines]
 governance provision-enacted other	The provision lateness-fines is in force from {0}, enacted by ballot 1. [rule lateness-fines]
+governance provision-enacted other	The provision lateness-fines is in force from {0}. [rule lateness-fines]
 governance provision-repealed actor	The provision lateness-fines is no longer in force from {0}, repealed by ballot 1. [rule lateness-fines]
+governance provision-repealed actor	The provision lateness-fines is no longer in force from {0}. [rule lateness-fines]
 governance provision-repealed other	The provision lateness-fines is no longer in force from {0}, repealed by ballot 1. [rule lateness-fines]
+governance provision-repealed other	The provision lateness-fines is no longer in force from {0}. [rule lateness-fines]
+governance scheduled-change-passed-over actor	The provision lateness-fines was to come into force at {0}, but it already was in force.
+governance scheduled-change-passed-over actor	The provision lateness-fines was to end at {0}, but it was not in force.
+governance scheduled-change-passed-over other	The provision lateness-fines was to come into force at {0}, but it already was in force.
+governance scheduled-change-passed-over other	The provision lateness-fines was to end at {0}, but it was not in force.
 governance voted actor	I voted yes on ballot 1.
 governance voted other	{0} voted on ballot 1.
+happenings happening-announced actor	Saturday market was announced at {0}, from {1} until {2}.
+happenings happening-announced other	Saturday market was announced at {0}, from {1} until {2}.
+happenings happening-began actor	Market day began at {0}.
+happenings happening-began other	Market day began at {0}.
+happenings happening-ended actor	Market day ended at {0}.
+happenings happening-ended other	Market day ended at {0}.
+inventory items-consumed actor	I had {0}.
+inventory items-consumed other	{0} had {1}.
 inventory items-transferred actor	I handed {0} to {1}.
 inventory items-transferred actor	I picked {0} up at {1}.
 inventory items-transferred actor	I put {0} down at {1}.
 inventory items-transferred other	{0} handed me {1}.
 inventory items-transferred other	{0} picked {1} up at {2}.
 inventory items-transferred other	{0} put {1} down at {2}.
+inventory portion-used actor	I had a portion of {0}; 2 of 3 are left.
+inventory portion-used other	{0} had a portion of {1}; 2 of 3 are left.
+messages message-not-sent actor	My letter was not sent: I could not pay the postage.
+messages message-not-sent other	{0}'s letter was not sent: they could not pay the postage.
+messages message-undeliverable actor	My letter to {0} could not be delivered: their mailbox was full.
+messages message-undeliverable actor	My letter to {0} could not be delivered: they had died.
+messages message-undeliverable actor	My letter to {0} could not be delivered: they had left.
+messages message-undeliverable actor	My letter to {0} could not be delivered: they have no home here.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: their mailbox was full.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: they had died.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: they had left.
+messages message-undeliverable other	{0}'s letter to {1} could not be delivered: they have no home here.
 notices notice-published actor	I posted on staff.rules until {0}: «The market opens late tomorrow.»
 notices notice-published other	{0} posted on staff.rules until {1}: «The market opens late tomorrow.»
 notices notice-withdrawn actor	A notice on staff.rules was taken down: My employer's rule: a shift started late or missed costs {0} for each started minute.
@@ -88,3 +119,29 @@ relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
+sleep alarm-set actor	I set an alarm for {0}.
+sleep alarm-set other	{0} set an alarm for {1}.
+sleep fell-asleep actor	I could not stay awake and fell asleep at {0}.
+sleep fell-asleep actor	I fell asleep at {0}.
+sleep fell-asleep other	{0} could not stay awake and fell asleep at {1}.
+sleep fell-asleep other	{0} fell asleep at {1}.
+sleep invited-to-stay actor	I invited {0} to stay the night here, until {1}.
+sleep invited-to-stay other	{0} invited me to stay the night at {1}, until {2}.
+sleep woke actor	I got up after {0} of sleep.
+sleep woke actor	I woke after {0} of sleep.
+sleep woke actor	I woke after {0} of sleep.
+sleep woke actor	Somebody spoke to me and I woke after {0} of sleep.
+sleep woke other	{0} woke up.
+sleep woke other	{0} woke up.
+sleep woke other	{0} woke up.
+sleep woke other	{0} woke up.
+weather weather-changed actor	It was drizzling.
+weather weather-changed actor	It was foggy.
+weather weather-changed actor	It was raining hard.
+weather weather-changed actor	It was raining.
+weather weather-changed actor	There was a thunderstorm.
+weather weather-changed other	It was drizzling.
+weather weather-changed other	It was foggy.
+weather weather-changed other	It was raining hard.
+weather weather-changed other	It was raining.
+weather weather-changed other	There was a thunderstorm.
