@@ -3,7 +3,7 @@
 ## DESIGN FROZEN (operator approved 2026-12-29, item 11)
 
 **Lifecycle:** the header above, relayed by the coordinator. The operator's words, in this order: "全部同意", and "我看了 … 方向基本都同意，但是要注意generic 不要hardcode". The page's recommendations 11a to 11d are Q1 to Q4 of §10, all "yes".
-**The condition "generic, nothing hardcoded":** the four numbers of §5.4 stand in the world's `configure/needs.yaml` with their sources, no code holds them or names a person, a place or an hour; AC-14 (r4) proves it in a world that is not shipped.
+**The condition "generic, nothing hardcoded":** the four numbers of §5.4 are settings of `needs` with a default, a unit, a range and a source; a world states others in its `configure/needs.yaml`, and no rule holds one or names a person, a place or an hour; AC-14 (r4) proves it in a world that is not shipped.
 **Earlier rulings this changes:** none. The published model of 2026-12-13 keeps every value. The alarm stays.
 **RS-2 goes the preferred way, `Restrains`** (r4): the operator approved it the same evening (item 10e, #909). The fallback of §5.2 is not built. RS-1 and RS-3 do not wait for its code; RS-2 does.
 r4, 2026-12-29. Nothing is implemented. r3 (2026-12-24): the body wakes nobody in the first hour of a sleep (§5.1). r2: a review of r1 changed RS-2 from one level to way H (§5.2), the claims about our sources, the order against paid runs, and the tests.
@@ -130,6 +130,15 @@ W's size is *not* changed: PS-1 froze the published value. That [I14] calls it e
 rested: { wakes_from_milli: 11380, just_woken_below_milli: 10000, just_woken_minutes: 120, first_sleep_minutes: 60 }
 ```
 
+The section switches the rule on; `rested: {}` is enough. A key that is left out has its default. Refused at load, naming the file and the key: a value outside its range, `just_woken_below_milli` above `wakes_from_milli`, an unknown key, and the section in a `linear` world.
+
+| Key | Default | Unit | Range | Source of the default |
+| --- | --- | --- | --- | --- |
+| `wakes_from_milli` | 11 380 | thousandths of S + C + U | 5 000 … 14 300 (rested) | [I14] |
+| `just_woken_below_milli` | 10 000 | the same | 0 … `wakes_from_milli` | ours (below) |
+| `just_woken_minutes` | 120 | minutes awake | 0 … 1 440; 0 is off | [I14] |
+| `first_sleep_minutes` | 60 | minutes asleep | 0 … 1 440; 0 is off | [I14] |
+
 **11.38, the two hours and the first hour are published [I14] and were not fitted by us. 10.0 is ours**, chosen so that the laboratory's long nights come out, and not from anything our people did. The published level for falling asleep is 8.38: where sleep comes by itself.
 
 Fourteen simulated days, the last seven (`onset_rule.py`); hours asleep a day:
@@ -238,8 +247,19 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 | AC-13 | The refusal begins by day: after 5.5 h of sleep the offer is open at 14:00 and closed at 14:30. Chosen while open and dispatched after it closed: refused with the words of §5.2, and the person is not asked again at once | the offer and the dispatch judged by different rules; a loop of refusals |
 | AC-10 | Free runs, Market Town with three-process, 3 seeds, 7 days, `drive`: 6.5 to 7.5 h a day for everybody with a home, no sleep begun between 08:00 and 20:00. `rule` and `motivated` are reported without a bar: they need new thresholds first | |
 
-**AC-14 (r4), a world that is not shipped.** A made-up *Ferry House*, two people under other names and one sleeping place, states other values: `wakes_from_milli: 10900`, `just_woken_below_milli: 9600`, `just_woken_minutes: 60`, `first_sleep_minutes: 30`. The expected minutes of
-waking, of the first possible sleep and of a nap's end are worked out from the published formulas in a script beside [`evidence/rested-sleep/`](evidence/rested-sleep/), before the code runs, and differ from those at the defaults. Mutants: any of the four written into the code as a constant.
+**AC-14 (r4), a world that is not shipped.** A made-up *Ferry House*, two people under other names and one sleeping place, states other values: `wakes_from_milli: 10900`, `just_woken_below_milli: 9600`, `just_woken_minutes: 60`, `first_sleep_minutes: 30`. The expected minutes, each ± 2, are worked out from
+the published formulas before any code exists ([`ferry_house.py`](evidence/rested-sleep/ferry_house.py), [output](evidence/rested-sleep/ferry_house.txt)). A day before that is normal: S 14.0 at 07:00. RS-1 tests the first column and the last, RS-2 all.
+
+| | Bed at 23:00: wakes at | Woken at 03:59: can sleep again from | Up at 07:00 after 5 h: can sleep from | Up at 07:00 after 4.5 h: a nap at 14:00 lasts |
+| --- | --- | --- | --- | --- |
+| defaults | 06:31 | 03:59 | 09:00 | 60 min |
+| only `wakes_from_milli` changed | **05:47** | 03:59 | 09:00 | 60 min |
+| only `just_woken_below_milli` | 06:31 | **04:29** | 09:00 | 60 min |
+| only `just_woken_minutes` | 06:31 | 03:59 | **08:00** | 60 min |
+| only `first_sleep_minutes` | 06:31 | 03:59 | 09:00 | **36 min** |
+| Ferry House, all four | 05:47 | 04:29 | 08:00 | 30 min |
+
+Each value alone moves one column and no other, so none of the four mutants (the default written into the code) can hide behind another.
 
 **LM people:** no bar. In the first paid sessions that have it, report the spread of hours, how sleeps ended, and how often sleep was refused. Expected by construction: nobody over about 10 hours a day on average. Short sleep will show more, as in the replay, so **G-RS-1 has to come next**.
 
@@ -267,7 +287,7 @@ waking, of the first possible sleep and of a nap's end are worked out from the p
 - **I-RS-1** No hour of the day, no most or least number of hours asleep and no behaviour is named. The two hours after waking and the first hour of a sleep are the published guards.
 - **I-RS-2** `sleep` does not learn what tiredness is; `needs` never writes `Asleep`.
 - **I-RS-3** The body can only end a sleep earlier than the alarm.
-- **I-RS-4** 11.38, the two hours and the first hour stay what [I14] gives. 10.0 is ours and rests on the laboratory's long nights (§5.4). None of them is fitted to our runs.
+- **I-RS-4** The defaults 11.38, two hours and one hour stay what [I14] gives; a world may state others. 10.0 is ours and rests on the laboratory's long nights (§5.4). None of them is fitted to our runs.
 - **I-RS-5** Integer arithmetic, the same second on every platform.
 
 ## 12. Gaps
