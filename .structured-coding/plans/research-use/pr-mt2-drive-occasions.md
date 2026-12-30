@@ -489,6 +489,10 @@ where they differ.
 **Known limit (operator informed):** a shift starting does not end the wait, nor anything else `drive` does, before MT-4's
 commitment motive (G-MT2-1).
 
+**Amendment, 2026-12-29 (operator, item 45a; F-MT2-49, `ARC-419`).** One act may be taken below `act_from`: `accept-invitation`. Somebody
+whom nothing else has takes it while their wish for company is at least `takes_company_from`, by default just above the middle.
+"可以婉拒" (F-MT2-43) stays: whoever has had enough company, or has something else to do, declines. Design: `pr-accepts-company.md`.
+
 ### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
 
 `StockedShop { place, stocked }` gains `open: bool` (`shop.open_at(now) && !kept_by(observer)` is split: `open` is

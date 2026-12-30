@@ -3408,6 +3408,7 @@ models:
         precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
         keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
         unwanted_invitations: decline                                      # or ignore: leave them unanswered
+        takes_company_from: 1                                              # points of the wish for company, 1 … 1000; or as-sought
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
@@ -3426,6 +3427,13 @@ models:
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
+- **Company that is offered** (`ARC-419`). When nothing was chosen, no motive is at or past its `act_from`, and the Person takes part
+  in no activity and is on no walk for food, sleep or quiet, an invitation they hold is accepted if their wish for company
+  (`motives`, `company`) is at least `takes_company_from`. The default of 1 is just above the middle of the social balance: they would
+  rather have more company than less. `as-sought`, or a value at or above the band `act_from` names, takes company only where they
+  would look for it too. It needs `accept-invitation` in the world's `company` list. Points together with
+  `unwanted_invitations: ignore` are refused at load: an invitation left open could be taken later, when nothing the Person is told of
+  has changed. The view keeps a yes or no, and only for somebody awake who holds an invitation. Who asks does not change.
 - **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
 - **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
   before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
