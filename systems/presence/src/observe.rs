@@ -9,7 +9,8 @@
 //! entities     the place you are in, and everybody this pack knows to be in it
 //! self         where you are, so a controller can decide to move before deciding to act
 //! components   what each pack says this observer may know about each of them — asked, never assumed;
-//!              and what the observer can do at the places of their own ([`crate::uses`])
+//!              and what the observer can do at the places of their own ([`crate::uses`]) and is told about
+//!              their own state ([`crate::own_state`])
 //! relations    the present-in edges this pack wrote, for the entities you perceive
 //! affordances  what you may attempt, each with the server's verdict (ENGINEERING_RULES §8)
 //! events       nothing — see below
@@ -50,6 +51,7 @@ use serde_json::Value;
 
 use crate::component::Presence;
 use crate::interaction::{Offer, PerceptionProvider};
+use crate::own_state::own_state;
 use crate::system::present_in;
 use crate::uses::place_uses;
 
@@ -140,6 +142,7 @@ fn perceived(
         let mut components = disclosed(world, read, observer, entity, providers);
         if entity == observer {
             components.extend(place_uses(world, read, observer, providers));
+            components.extend(own_state(world, read, observer, present, providers));
         }
         let perceived = PerceivedEntity::new(record.id(), record.entity_type())
             .with_tags(record.tags().clone())

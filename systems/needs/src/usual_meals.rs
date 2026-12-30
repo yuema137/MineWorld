@@ -1,5 +1,6 @@
 //! The times of day a person usually eats, learned from their own meals (`ARC-401`;
-//! `pr-fn-felt-needs.md` D-FN-2). Only in `hunger_feeling: meal-swells`; nobody starts with one.
+//! `pr-fn-felt-needs.md` D-FN-2). Learned and read only in `hunger_feeling: meal-swells`; nobody starts with one unless
+//! the run gives it.
 //!
 //! ```text
 //! usual time     (second of the day, strength 0 … 1 000); at most 8 a person
@@ -21,6 +22,9 @@
 //! true at `settled`, the last meal that counted, and the misses since then are counted when the times are
 //! read ([`standing`](UsualMeals::standing)) and written at the next meal. So a world that was stopped and
 //! resumed reads the same times as one that never stopped. Told to nobody, not even the person.
+//!
+//! A run may begin with people who have some already ([`crate::given_meals`]); from then on they are learned
+//! from the person's own meals like any others.
 
 use mineworld_contracts::WorldTime;
 use serde::{Deserialize, Serialize};
@@ -34,11 +38,14 @@ pub const MOST_TIMES: usize = 8;
 /// The strength below which a usual time is gone.
 pub const FADED_BELOW: u16 = 50;
 
+/// The greatest strength a usual time has.
+pub const FULL_STRENGTH: u16 = 1_000;
+
 /// How long after a meal's first act another act still belongs to it.
 pub const ONE_MEAL_SECONDS: i64 = 3_600;
 
 /// Full strength, and one whole in every per-mille share here.
-const WHOLE: i64 = 1_000;
+const WHOLE: i64 = FULL_STRENGTH as i64;
 
 const DAY: i64 = DAY_SECONDS as i64;
 
@@ -82,6 +89,16 @@ fn match_seconds(parameters: &NeedsParameters) -> i64 {
 }
 
 impl UsualTime {
+    /// The time `second_of_day` with `strength`, or `None` when no habit is like that: a second outside the day,
+    /// or a strength that is gone or above full.
+    pub fn new(second_of_day: u32, strength: u16) -> Option<Self> {
+        let in_day = i64::from(second_of_day) < DAY;
+        (in_day && (FADED_BELOW..=FULL_STRENGTH).contains(&strength)).then_some(Self {
+            second_of_day,
+            strength,
+        })
+    }
+
     /// The time of day, in seconds after midnight.
     pub const fn second_of_day(&self) -> u32 {
         self.second_of_day
@@ -146,6 +163,23 @@ fn second_of_day(seconds: i64) -> u32 {
 }
 
 impl UsualMeals {
+    /// `given` at `at`, as if the last meal had just counted: nothing was missed before. `None` for more than
+    /// [`MOST_TIMES`].
+    pub fn given(given: &[UsualTime], at: WorldTime) -> Option<Self> {
+        let mut times = [None; MOST_TIMES];
+        if given.len() > MOST_TIMES {
+            return None;
+        }
+        for (slot, time) in times.iter_mut().zip(given) {
+            *slot = Some(*time);
+        }
+        Some(Self {
+            times,
+            settled: at,
+            open: None,
+        })
+    }
+
     /// Nobody's habits: how every person begins.
     pub const NONE: Self = Self {
         times: [None; MOST_TIMES],

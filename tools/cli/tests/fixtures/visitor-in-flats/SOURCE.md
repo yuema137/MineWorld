@@ -12,7 +12,7 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `9104ffc8757ef6fbd78f58e8e5dd62049ed23b94e6198d03702b5b6a873a84d5` | 1 515 520 |
+| `market-town/world.sqlite` | `0b10a06a470984a54bab58c5fa233075529abff5e270cdc64135c09638bc691c` | 1 515 520 |
 | `social-cafe/world.sqlite` | `087b268520b498cab426506ccb2c4dc22d9dcd4bb79cd14c2c77b15924e4768c` | 745 472 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
@@ -112,3 +112,10 @@ x86-64 (Ubuntu 24.04), not on macOS. Same command as FR-1's, `--time-scale 12` i
 checkpoint printed `0|0|0` and left a single file, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. In both
 the visitor's last `person-entered-place` is `apartments` at 07:06:11, read from the save's own facts (entity 20). The 07:08:27 that
 earlier entries give is Erin's. Hashes above (previous `d633c25a…`, `95b33535…`). Hand edits: none.
+
+**Market Town re-recorded 2026-12-29 by the usual meal times a run may give (`ARC-401` item 8) on its merge with main `1e2a0cd5b`.** Its save is refused:
+`needs` is v6. Social Café installs no `needs`, so its save stands. Build: the `mineworld` debug binary of `feat/fn6-usual-meals` at `c8b2d622f`, macOS
+arm64. Same command as FR-1's, `--time-scale 12` included, SIGINT after 80 s, exit 0; the checkpoint printed `0|0|0` and left `world.sqlite-wal` at
+0 bytes, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. The visitor's last `person-entered-place` is `apartments` at 07:06:11,
+read from the save's own facts (entity 20). It also begins with the café counter of #1187, which is on main since the save before it: 6 facts differ by that.
+Hash above (previous `9104ffc8…`). Hand edits: none.
