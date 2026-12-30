@@ -386,7 +386,7 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | Freeze | [x] 2026-12-23; corrections R1 and R2 the same day, before any run |
 | FN-1 | [x] implementation, but for the open items of §12.1 · [ ] validation: part, see §12.2 · [ ] logic review |
 | FN-4 (free runs) | [x] "food in reach" reviewed 2026-12-23 (R1, R2) · [ ] run · [ ] read |
-| 54c | [x] implementation, `--usual-meals`, §12.4 · [ ] validation · [ ] logic review |
+| 54c | [x] implementation, `--usual-meals`, §12.4 · [x] validation, 2026-12-29: Market Town, Social Café and two research worlds equal fact by fact to main `1e2a0cd5b` without the option; `needs_usual_meals_given` 7, `usual_meals` 3, `needs` 38, `posture_life`, `punctuality`, `food_energy`, `sleep_until`, `client_3d_undrawn` pass · [ ] logic review (red team) |
 | FN-5 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-6 (paid arms) | [ ] registered · [ ] run · [ ] read |
