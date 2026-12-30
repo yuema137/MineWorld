@@ -139,6 +139,13 @@ Of the new plans 1,785 (1,869 with the carton) follow a stride turned or cut sho
 **Tests:** two at one door with a wait of one second and of three; two whose ways meet at every angle and at different speeds; three in a chain and in a ring; two doorways side by side;
 the same at a door in the world made for this item, with other names and a wait of two seconds.
 
+## Found in review (2026-12-30)
+
+- **A wait ends with its walk.** The saved wait names the walk that asked for room, by when it began. Without that, a world with a wait of three seconds or more held the next walk
+  until the old wait was over, and from two seconds on others kept out of the old walk's stride. The measured towns wait one second and are not touched by it.
+- **Left as it is:** a stride turned to the right makes progress, so it starts the count of waits again, and the new plan after it is not one of the walk's eight. Somebody who
+  paces to and fro in front of a walker can hold them up without a limit; before this item eight plans were the limit.
+
 ## Settings
 
 | Setting | Where | Default, unit, bounds | Source of the default |
