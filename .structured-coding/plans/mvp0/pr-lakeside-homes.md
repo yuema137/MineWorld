@@ -180,3 +180,14 @@ Each item is three things: made, checked by a program, read through.
 `camera_doorway_check` was corrected. It says that the camera sees as freely through the yard's gate as over its fence. Just inside the
 gate one now stands across from an open house door, which is closed to the camera by itself, as every house door is. Each gate is
 therefore judged with its own door only.
+
+The first pictures of the rooms, 2026-12-30, showed three faults that no check knew. All three are repaired in the drawing's data:
+
+- The meadow's flowers grew through the floors of two cottages. They did before, behind closed doors. The meadow now ends at the houses,
+  and `homes_round_a_yard_check` counts what grows in a home (planted: the old meadow, 9 and 1 plants, caught).
+- The box in which indirect light is worked out ended 1 m inside the rooms and showed as a lighter strip. It now covers the houses.
+- The client writes a place's name 2.75 m up, inside the wall, and its letters stood out above the cottages' walls. Their storey is now
+  3.0 m, the upper end of the reviewed 2.8 to 3.0 m. That no such name can be read on a drawn house is older than this change
+  (the boathouse has it too) and needs client code.
+
+Also planted, and caught by the 3D check: the ground 0.4 m up under one room; a house tied to no place; a house 2.5 m off its place.

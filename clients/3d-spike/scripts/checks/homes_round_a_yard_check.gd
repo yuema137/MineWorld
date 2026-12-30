@@ -10,7 +10,8 @@ extends SceneTree
 ##   is drawn as a room of the depiction, not from its disclosed shape alone;
 ##   lets a body in: a person's cylinder moved from before the door to behind it touches nothing on the way in or out;
 ##   keeps a body out beside the door: the same way ASIDE_M along the wall is stopped;
-##   has its floor at the height of the yard before the door, to LEVEL_M.
+##   has its floor at the height of the yard before the door, to LEVEL_M;
+##   has nothing of the depiction's `scatter` (flowers, grass, stones) growing in it.
 ## The yard is not a home. Nothing here knows a home's name, its size or how many there are.
 ##
 ## Prints `[FAIL] …` lines and `homes_round_a_yard_check: PASS|FAIL`; exits non-zero on a failure.
@@ -65,6 +66,7 @@ func _world(world: String, file: String) -> void:
 				str(layout.drawn_as.get(home, "not at all")))
 			if layout.is_drawn(home) and layout.is_drawn(yard):
 				_door(what, layout.to_scene(home, way["here"]), layout.to_scene(yard, way["there"]))
+			_check(_grows_in(w, home) == 0, "%s: nothing grows in it" % what, "%d things do" % _grows_in(w, home))
 	_check(homes >= 2, "%s: %d homes open onto a yard" % [world, homes], "at least two are wanted")
 	w.stage.free()
 	await process_frame
@@ -86,6 +88,22 @@ func _door(what: String, inside: Vector3, outside: Vector3) -> void:
 	var out_at := _ground(before)
 	_check(absf(in_at - out_at) <= LEVEL_M, "%s: its floor is level with the yard" % what,
 		"%.0f mm in, %.0f mm out" % [in_at * 1000.0, out_at * 1000.0])
+
+
+## How many things of the depiction's scatter stand inside the drawn walls of `home`: each is placed by its seed, as
+## the builder places it (a headless run keeps no drawn copies to ask).
+func _grows_in(w: RecordedWorld, home: String) -> int:
+	var data := w.depiction as SliceDataDepiction
+	var found := 0
+	for p: Dictionary in data.places():
+		if not Array(p["tags"]).all(func(tag: String) -> bool: return w.layout.tags[home].has(tag)):
+			continue
+		for entry: Dictionary in data._section("scatter"):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = int(entry["seed"])
+			for at: Vector2 in DepictionScatter._points(entry, rng):
+				found += int((p["footprint"] as Rect2).has_point(at))
+	return found
 
 
 ## How much of `way` a person's cylinder goes from `from` before it touches something: 1 for all of it.
