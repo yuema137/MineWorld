@@ -176,20 +176,7 @@ impl Town {
     /// flat-and-park with bodies in it, the flat's floor from `west` to 5 300 mm (a doorway keeps its distance
     /// from the edge): people there can be shoved, and the wall at `west` stops them.
     pub fn with_bodies(west: i32) -> Self {
-        register_resolvers(vec![Box::new(BodiesSystem) as Box<dyn ArrivalResolver>]);
-        mineworld_movement::register_wayfinders(vec![
-            Box::new(BodiesSystem) as Box<dyn mineworld_movement::Wayfinder>
-        ]);
-        let mut assembled = assemble(Kind::FlatAndPark, true, None);
-        assembled.world.install(BodiesSystem).expect("bodies");
-        let shape: PlaceShape = serde_json::from_value(serde_json::json!({
-            "floor": { "min": { "x": west, "y": 0 }, "max": { "x": 5_300, "y": 4_000 } }, "solids": [],
-        }))
-        .expect("a valid shape");
-        assembled
-            .facts
-            .push(place_shaped(assembled.places["flat"], shape));
-        Self::begin(assembled)
+        Self::begin(assemble_with_bodies(west))
     }
 
     fn build(kind: Kind, sleep: bool, section: Option<Emission>) -> Self {
@@ -215,6 +202,24 @@ impl Town {
             next_action: 1,
         }
     }
+}
+
+/// The packs and facts of [`Town::with_bodies`], before genesis.
+pub fn assemble_with_bodies(west: i32) -> Assembled {
+    register_resolvers(vec![Box::new(BodiesSystem) as Box<dyn ArrivalResolver>]);
+    mineworld_movement::register_wayfinders(vec![
+        Box::new(BodiesSystem) as Box<dyn mineworld_movement::Wayfinder>
+    ]);
+    let mut assembled = assemble(Kind::FlatAndPark, true, None);
+    assembled.world.install(BodiesSystem).expect("bodies");
+    let shape: PlaceShape = serde_json::from_value(serde_json::json!({
+        "floor": { "min": { "x": west, "y": 0 }, "max": { "x": 5_300, "y": 4_000 } }, "solids": [],
+    }))
+    .expect("a valid shape");
+    assembled
+        .facts
+        .push(place_shaped(assembled.places["flat"], shape));
+    assembled
 }
 
 /// The packs of a test world, installed in the order a World Pack lists them.
