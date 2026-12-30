@@ -70,6 +70,7 @@ def world(seed: int, days: int, per_day: int = PER_DAY) -> list[Heard]:
         event += 1
         out.append((named(event, person, name), everyone))
     index = 0
+    here: EntityId | None = None
     for day in range(days):
         if day > 0 and draw(seed, day, 1) % 9 == 0:
             continue  # a quiet day: the next day's pass follows a jump
@@ -78,6 +79,12 @@ def world(seed: int, days: int, per_day: int = PER_DAY) -> list[Heard]:
             event += 1 + draw(seed, index, 2) % 5
             at = day * DAY + 7 * 3600 + slot * (14 * 3600 // per_day)
             place = PLACES[draw(seed, day * 1000 + slot // 12, 3) % len(PLACES)]
+            if place != here:  # everybody goes there, and each perceives their own coming (#1090)
+                for seat in SEATS:
+                    coming = entered(event, at, CAST[seat], here or PLACES[0], place)
+                    out.append((coming, frozenset({seat})))
+                    event += 1
+                here = place
             audience = _audience(seed, index)
             out.append((_one(seed, index, event, at, place, audience), frozenset(audience)))
     return out
@@ -165,6 +172,11 @@ def heavy_world(
             event += 1 + draw(seed, index, 2) % 3
             at = day * DAY + 6 * 3600 + slot * (16 * 3600 // per_day)
             place = PLACES[(slot // 40 + day) % len(PLACES)]
+            if slot % 40 == 0:  # everybody goes there (#1090)
+                for seat in chosen:
+                    coming = entered(event, at, CAST[seat], PLACES[0], place)
+                    heard.append((coming, frozenset({seat})))
+                    event += 1
             audience = (
                 frozenset({chosen[draw(seed, index, 7) % seats]})
                 if index % SOLO_EVERY == 0

@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import operator
 import os
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Literal, cast
@@ -25,13 +25,20 @@ from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import Accepted, ActionRequest, ActionResult, Observation, Rejected
 from mineworld_sdk.wire.frames import RefusalCode
-from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField, WorldInstanceIdField
+from mineworld_sdk.wire.ids import (
+    ActionId,
+    ActionTypeIdField,
+    EntityKey,
+    EventId,
+    EventIdField,
+    WorldInstanceIdField,
+)
 from pydantic import Field
 
 from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
 from mineworld_cognition.budget import BudgetPolicy, BudgetRefusal, Limit, MemoryLedger
-from mineworld_cognition.config import BUNDLED_RETRY, Layer
+from mineworld_cognition.config import BUNDLED_RETRY, Layer, default_acts_after_words
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
 from mineworld_cognition.controller.choice import json_object
 from mineworld_cognition.controller.consult import (
@@ -45,6 +52,7 @@ from mineworld_cognition.controller.consult import (
 )
 from mineworld_cognition.controller.deadline import Expiry
 from mineworld_cognition.controller.failures import FailureRecord
+from mineworld_cognition.controller.held_act import HeldActRecord
 from mineworld_cognition.controller.parts import decide
 from mineworld_cognition.controller.parts_choice import asks_words, unused_fields
 from mineworld_cognition.controller.persona import Persona
@@ -105,6 +113,11 @@ class DecisionInput(CognitionModel):
     """The fillers' section the prompt showed (`prompt.to_fill_text`); nothing else in the log holds it."""
     words_with_act: bool = Field(default=False, exclude_if=lambda value: not value)
     """Whether the answer might hold words and an act (`parts`). Left out when false."""
+    acts_after_words: tuple[ActionTypeIdField, ...] = Field(
+        default_factory=default_acts_after_words,
+        exclude_if=lambda value: value == default_acts_after_words(),
+    )
+    """The kinds of act that waited for the words (`[controller] acts_after_words`). Left out at the default."""
     answer_tokens: int = Field(
         default=MAX_OUTPUT_TOKENS, exclude_if=lambda value: value == MAX_OUTPUT_TOKENS
     )
@@ -217,6 +230,8 @@ class Counters(CognitionModel):
     """Calls that reached a backend; a budget refusal and a `queue_timeout` (no slot in time) are not counted."""
     scope_defects: int = Field(ge=0, default=0)
     """Memory scopes withheld from a consult (pr-s28c §5.8): counted by the runner, as `handbacks` is."""
+    never_offered: tuple[ActionTypeIdField, ...] = Field(default=(), exclude_if=operator.not_)
+    """Kinds that this configuration's `acts_after_words` names and the world did not offer while the seat ran."""
     told: dict[str, dict[str, int]] = Field(
         default_factory=dict[str, dict[str, int]], exclude_if=operator.not_
     )
@@ -312,6 +327,7 @@ LogLine = Annotated[
     | ScopeChangeRecord
     | PassLine
     | ScheduledRecord
+    | HeldActRecord
     | UnaskedRecord,
     Field(discriminator="kind"),
 ]
@@ -319,7 +335,9 @@ LogLine = Annotated[
 
 def counters_from(records: Iterable[DecisionRecord]) -> Counters:
     """Counts recomputed from the consult records alone (AP6-13 checks the status line against this)."""
-    counts = {name: 0 for name in Counters.model_fields if name not in ("kind", "told")}
+    counts = {
+        name: 0 for name in Counters.model_fields if name not in ("kind", "told", "never_offered")
+    }
     for item in records:
         result = item.record
         counts["consults"] += 1
@@ -399,6 +417,9 @@ class DecisionLog:
 
     def scheduled(self, record: ScheduledRecord) -> None:
         """One scheduled act submitted, with the world's answer (`pr-scheduled-acts.md` §4.3)."""
+        self._write(record.model_dump_json())
+
+    def held_act(self, record: HeldActRecord) -> None:
         self._write(record.model_dump_json())
 
     def passes(self, seat: str, reports: Iterable[PassReport]) -> None:
@@ -513,7 +534,10 @@ async def _replay_one(
     affordable: Callable[[CompletionRequest], bool],
     given: _Given,
 ) -> ConsultRecord:
-    answers = iter(logged.answers)
+    answers = deque(logged.answers)
+    held = any(part.end == "held" for part in logged.record.parts)
+    """The act was the consult's last request: refused while my line went on, or not even sent, since the offers of that
+    moment, which the log does not hold, said so already."""
     seat = EntityKey(logged.seat)
     inputs = logged.input
     shown = inputs.shown(
@@ -535,7 +559,7 @@ async def _replay_one(
     async def submit(request: ActionRequest) -> Answered | RefusedRequest:
         """Answers with the logged kind of answer. The consult branches on the kind alone, so the replayed
         rejection code is a placeholder: the log records kinds, and the requests and outcomes are what is compared."""
-        answer = next(answers, "accepted")
+        answer = answers.popleft() if answers else ("rejected" if held else "accepted")
         words.sent(request)
         if answer == "accepted":
             result: ActionResult = Accepted.model_validate({"accepted": {"events": []}})
@@ -562,8 +586,12 @@ async def _replay_one(
             return logged_note
         return "unavailable" if answer.result == "unavailable" else "rejected"
 
+    async def line_ends(_events: tuple[EventId, ...]) -> int | None:
+        return inputs.observation.at + 1 if held and not answers else None
+
     deps = ConsultDeps(
         ask=ask,
+        line_ends=line_ends,
         newest=lambda: NewestState(situation=shown, observation=inputs.observation),
         refusal=refusal,
         # The pre-submit check read live state the log does not hold; its verdict is the logged outcome: a
@@ -590,6 +618,7 @@ async def _replay_one(
             name_check=inputs.name_check,
             locale=inputs.locale,
             words_with_act=inputs.words_with_act,
+            acts_after_words=frozenset(inputs.acts_after_words),
             answer_tokens=inputs.answer_tokens,
             unmet=inputs.unmet,
             reasons=inputs.reasons,
