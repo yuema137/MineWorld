@@ -37,6 +37,7 @@ from mineworld_cognition.config import CognitionConfig, build_router
 from mineworld_cognition.controller import lockstep_host
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.log import read_decisions
+from mineworld_cognition.controller.scheduled import ScheduledAct
 from mineworld_cognition.gateway import Budget, Lockstep, ModelGateway, ModelUnavailable
 from mineworld_cognition.record import Cassette, RecordingBackend, ReplayBackend
 from mineworld_cognition.summary_boundary import SummaryBoundaryGateway
@@ -181,6 +182,7 @@ def serve(
     leads_to: tuple[str, ...] = (),
     controller: dict[str, object] | None = None,
     retry: dict[str, object] | None = None,
+    scheduled: tuple[ScheduledAct, ...] = (),
 ) -> tuple[int, FakeRun]:
     chosen = config(tmp_path, budgets=budgets, controller=controller, retry=retry)
     router = build_router(chosen, scripted=backend, lockstep=Lockstep(attempts=2, sleep=_no_wait))
@@ -190,7 +192,7 @@ def serve(
         try:
             return await lockstep_host.serve(
                 chosen,
-                [LmSeat(key=EntityKey("alice"), memory=None)],
+                [LmSeat(key=EntityKey("alice"), memory=None, scheduled=scheduled)],
                 router=router,
                 store_dir=tmp_path / "store",
                 channel=fake,

@@ -15,7 +15,8 @@ with token sets from one function, `value_words`:
 Normalization is deliberately small and symmetric (§2): `normal_words`, then the clitic fragments are dropped and one
 trailing plural `s` is removed from a token of four or more letters without a digit. Spelling variants, inflection
 beyond that `s`, hyphen and space variants, and numbers written as words are not normalized: they fail closed, so a
-value must be said as it is remembered.
+value must be said as it is remembered. A person's name is the one exception, and it is made before these functions:
+`memory.short_names` writes "Grace Liu" in the fact as "Grace" where the text does and only one Grace is known (#785).
 
 The functions are pure and know nothing of prompts, seats or models; `controller/validate.py` applies them to an
 answer. They are also the shared piece for MA-4's quote-anchored beliefs (`research-use/memory-architecture.md`):
@@ -24,7 +25,7 @@ C1 and C2 are "the value is in the cited line".
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from mineworld_cognition.memory.retrieve import normal_words
@@ -83,11 +84,15 @@ def has_digit(token: str) -> bool:
     return any(character.isdigit() for character in token)
 
 
+def by_locale(words: Mapping[str, frozenset[str]], locale: str) -> frozenset[str]:
+    """The list of `locale`'s language part; English when the language has none yet."""
+    return words.get(locale.replace("-", "_").split("_", 1)[0].casefold(), words[DEFAULT_LOCALE])
+
+
 def stop_words(locale: str) -> frozenset[str]:
     """The stop list of a seat's `locale` (its language part), normalized the way every token is, so that a listed
     word and the token it becomes ("does" → "doe") are both stopped. English when the locale has none yet."""
-    language = locale.replace("-", "_").split("_", 1)[0].casefold()
-    words = STOP_WORDS.get(language, STOP_WORDS[DEFAULT_LOCALE])
+    words = by_locale(STOP_WORDS, locale)
     return words | frozenset(token for word in words for token in value_words(word))
 
 

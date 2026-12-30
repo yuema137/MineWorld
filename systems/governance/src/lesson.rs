@@ -4,7 +4,8 @@
 //! governance.my-vote             (ballot, on its provision) = yes | no      from voted, to the voter alone;
 //!                                lasting
 //! governance.ballot-result       (ballot, on its provision) = outcome, change, yes, no      from ballot-closed
-//! governance.provision-in-force  (provision) = true | false     from provision-enacted, provision-repealed
+//! governance.provision-in-force  (provision) = true | false     from provision-enacted, provision-repealed;
+//!                                lasting
 //! ```
 //!
 //! The last two come from `Public` facts and say so, because what a town decided reaches everybody in it. A
@@ -60,7 +61,9 @@ impl LessonProvider for GovernanceSystem {
         vec![
             SlotDeclaration::ordinary(MY_VOTE).lasting(),
             SlotDeclaration::ordinary(BALLOT_RESULT).from_public_facts(),
-            SlotDeclaration::ordinary(PROVISION_IN_FORCE).from_public_facts(),
+            SlotDeclaration::ordinary(PROVISION_IN_FORCE)
+                .from_public_facts()
+                .lasting(),
         ]
     }
 
