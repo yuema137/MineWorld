@@ -16,7 +16,7 @@ use mineworld_group_activity::{
 };
 use mineworld_movement::{Destination, WalkTo};
 use mineworld_relationships::Acquaintances;
-use mineworld_rule_controller::commute::{self, Commute, Mode};
+use mineworld_rule_controller::commute::{self, Departures, Mode};
 use mineworld_rule_controller::fetch;
 use mineworld_rule_controller::needs::{self, Felt};
 use mineworld_rule_controller::rest::{self, Rest, Seat};
@@ -102,22 +102,22 @@ pub struct Pending {
 }
 
 impl Pending {
-    /// The pending commute of `observation` by `commute`, at a host consulting every `pace`; nothing with
+    /// The pending commute of `observation` by `departures`, at a host consulting every `pace`; nothing with
     /// no punctual next part ahead of me. In `at-boundary` mode the urgency
     /// stays 0: the person sets out when the part begins, by the agenda.
     pub fn of(
         observation: &Observation<Value>,
-        commute: &Commute,
+        departures: &Departures,
         pace: SimDuration,
     ) -> Option<Self> {
         let next = commute::pending(observation)?;
-        if commute.mode == Mode::AtBoundary {
+        if departures.commute.mode == Mode::AtBoundary {
             return Some(Self {
                 place: next.place,
                 urgency: 0,
             });
         }
-        let leave_by = commute.leave_by(observation, &next);
+        let leave_by = departures.leave_by(observation, &next);
         let now = observation.at().seconds();
         let window = 2 * pace.seconds().max(1);
         let urgency = if now + window <= leave_by {
@@ -251,13 +251,13 @@ impl<'a> Context<'a> {
 
     /// The host's commute context: the pending commute, and the sleep length bounded by its leave-by
     /// instant (SD-Nc-4), for a host consulting every `pace`.
-    pub fn hosted(&mut self, commute: &Commute, pace: SimDuration) {
-        self.commute = Pending::of(self.observation, commute, pace);
+    pub fn hosted(&mut self, departures: &Departures, pace: SimDuration) {
+        self.commute = Pending::of(self.observation, departures, pace);
         self.sleep_for = sleep_for(
             self.observation,
             self.settings,
             self.felt.as_ref(),
-            Some(*commute),
+            Some(*departures),
         );
     }
 
@@ -275,7 +275,7 @@ fn sleep_for(
     observation: &Observation<Value>,
     settings: &Settings,
     felt: Option<&Felt>,
-    commute: Option<Commute>,
+    departures: Option<Departures>,
 ) -> Option<u16> {
     let felt = felt?;
     if !read::available::<Sleep>(observation, None) {
@@ -289,7 +289,7 @@ fn sleep_for(
         &settings.curves.wake_at,
         two_process::DAY_MINUTES,
     );
-    needs::sleep_minutes_until(observation, felt, true, commute, Some(until))
+    needs::sleep_minutes_until(observation, felt, true, departures, Some(until))
 }
 
 /// Hours since the newest contact: the newest `last_contact` over my acquaintances, else the newest line

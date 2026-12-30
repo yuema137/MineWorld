@@ -49,7 +49,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::act::{request, walk_to};
-use crate::commute::{Commute, next_part};
+use crate::commute::{Departures, next_part};
 use crate::fetch::{FreeHand, MAX_FREE_HAND, default_free_hand};
 use crate::read::{available, disclosed, distance, doorways};
 
@@ -532,9 +532,9 @@ pub fn sleep_minutes(
     observation: &Observation<Value>,
     felt: &Felt,
     wake_for_commute: bool,
-    commute: Option<Commute>,
+    departures: Option<Departures>,
 ) -> Option<u16> {
-    sleep_minutes_until(observation, felt, wake_for_commute, commute, None)
+    sleep_minutes_until(observation, felt, wake_for_commute, departures, None)
 }
 
 /// [`sleep_minutes`], with `until` — minutes to the night's end — in place of "minutes to rested" when
@@ -544,7 +544,7 @@ pub fn sleep_minutes_until(
     observation: &Observation<Value>,
     felt: &Felt,
     wake_for_commute: bool,
-    commute: Option<Commute>,
+    departures: Option<Departures>,
     until: Option<i64>,
 ) -> Option<u16> {
     let bounds = terms(observation)?;
@@ -552,11 +552,11 @@ pub fn sleep_minutes_until(
     let mut minutes = i64::from(bounds.longest_minutes).min(until.unwrap_or(rested));
     let now = observation.at().seconds();
     if wake_for_commute
-        && let Some(commute) = commute
+        && let Some(departures) = departures
         && let Some(next) = next_part(observation).filter(|next| next.punctual)
         && now < next.from.seconds()
     {
-        let leave_by = commute.leave_by(observation, &next);
+        let leave_by = departures.leave_by(observation, &next);
         minutes = minutes.min((leave_by - now).div_euclid(60));
     }
     let minutes = minutes.max(i64::from(bounds.shortest_minutes));
@@ -623,7 +623,7 @@ impl NeedsPolicy {
     pub fn asleep(
         &self,
         observation: &Observation<Value>,
-        commute: Option<Commute>,
+        departures: Option<Departures>,
         pace: SimDuration,
     ) -> Option<Option<ActionRequest>> {
         if !i_sleep(observation) {
@@ -631,7 +631,7 @@ impl NeedsPolicy {
         }
         let ahead = SimDuration::from_seconds(pace.seconds().saturating_mul(2));
         let woken = self.wake_for_commute
-            && commute.is_some_and(|commute| commute.due(observation, ahead).is_some())
+            && departures.is_some_and(|departures| departures.due(observation, ahead).is_some())
             && available::<Wake>(observation, None);
         Some(woken.then(|| request(observation.observer(), &Wake {})))
     }
@@ -651,7 +651,7 @@ impl NeedsPolicy {
         &self,
         observation: &Observation<Value>,
         seed: u64,
-        commute: Option<Commute>,
+        departures: Option<Departures>,
     ) -> Option<ActionRequest> {
         let felt = own(observation)?;
         if !self.bedtime(observation, &felt, seed) {
@@ -665,7 +665,7 @@ impl NeedsPolicy {
             self.minutes_to_night_end(now) + self.wake_offset(seed, observation.observer())
         });
         let minutes =
-            sleep_minutes_until(observation, &felt, self.wake_for_commute, commute, until)?;
+            sleep_minutes_until(observation, &felt, self.wake_for_commute, departures, until)?;
         Some(request(observation.observer(), &Sleep::new(minutes)))
     }
 

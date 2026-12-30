@@ -17,7 +17,8 @@
 //! The oracle for "on schedule" reads each person's file with a literal reader of its own, never
 //! schedule's code (rules §25). The 90 % is a literal from the requirement — a routine followed less
 //! than nine times in ten is not a routine — fixed before anything was measured (QC-7), and shown
-//! load-bearing by setting the controller's agenda band to 0 (§9 E-C8).
+//! load-bearing by keeping the controller from ever setting out for its agenda (§9 E-C8; since 2026-12-29 it
+//! sets out for certain once the person's own delay has passed, `ARC-392`).
 
 mod headless;
 mod social;

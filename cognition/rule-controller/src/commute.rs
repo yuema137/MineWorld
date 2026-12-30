@@ -13,19 +13,27 @@
 //! estimate(way)  = strides(way) × 1 s                           speed = my disclosed `gait`, mm per s
 //! lead(way)      = min(cap, estimate × (1 000 + slack) ÷ 1 000 + margin)
 //! lead(absent)   = cap                                          the place is not in `ways`
+//! offset(part)   = mix(mix(seed, me), day ^ part) mod (spread + 1) minutes     mine, for this part of this day
 //! due at t       ⇔ mode = plan ∧ next.punctual ∧ I am not in next.place
-//!                  ∧ t + pace > next.from − lead                waiting one more pace could make me late
+//!                  ∧ t + pace > next.from − lead − offset       waiting one more pace could make me late
 //!                  ∧ t < next.from                              once it begins, it is the agenda
 //! ```
 //!
+//! The offset is why people who share a start do not all stand at the door at once (`ARC-282`, `ARC-392`): it only
+//! ever makes a punctual departure earlier. For any other part the person sets out `offset` after it begins
+//! ([`Departures::sets_out_at`]).
+//!
 //! The guarantee: a person who sets out at the first due consult arrives by `from` whenever the walk
 //! takes no longer than `estimate × (1 000 + slack) ÷ 1 000 + margin`. Integer arithmetic only; a pure
-//! function of `(observation, pace, policy)` — no clock, no state, no draw (`ARC-27`). Each
+//! function of `(observation, pace, policy, seed)` — no clock, no state, no draw (`ARC-27`). Each
 //! model decides with it in its own way: `rule` as a precedence rung, `motivated` as a scored option.
 
 use core::fmt;
 
-use mineworld_contracts::{Component, Observation, PlaceId, SimDuration, WorldTime};
+use mineworld_contracts::{
+    Component, EntityId, Location, Observation, PlaceId, SimDuration, WorldTime,
+};
+use mineworld_decision::mix;
 use mineworld_movement::{Destination, Gait, WALKING_SPEED, WalkingSpeed, Way, Ways};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use schemars::JsonSchema;
@@ -75,6 +83,11 @@ pub struct Commute {
     pub cap_minutes: i64,
     /// `first` (a due departure before answering) or `after-replies`.
     pub precedence: Precedence,
+    /// Minutes, 0 … 120: how far apart people set out for a part of the day that begins at the same time.
+    /// Each person has one offset for each part of each day, from the seed, between 0 and this: that much
+    /// earlier for a punctual part, and for `rule` that much later for any other. 0 is everybody at once.
+    #[schemars(range(min = 0, max = 120))]
+    pub departure_spread_minutes: i64,
 }
 
 impl Default for Commute {
@@ -85,6 +98,9 @@ impl Default for Commute {
             margin_minutes: 5,
             cap_minutes: 120,
             precedence: Precedence::First,
+            // One reporting bin of the US census's departure times for work, of which the busiest held only 14.1 %
+            // of all departures (McKenzie and Rapino, Commuting in the United States: 2009, ACS-15, 2011; SD-3).
+            departure_spread_minutes: 30,
         }
     }
 }
@@ -96,6 +112,7 @@ const KEYS: &[&str] = &[
     "margin_minutes",
     "cap_minutes",
     "precedence",
+    "departure_spread_minutes",
 ];
 
 /// A value inside `low ..= high`, or a refusal naming the bound, raised while the decoder stands on
@@ -143,6 +160,10 @@ impl<'de> Visitor<'de> for CommuteFields {
                 "cap_minutes" => {
                     commute.cap_minutes = within::<A::Error>(&key, map.next_value()?, 15, 480)?;
                 }
+                "departure_spread_minutes" => {
+                    commute.departure_spread_minutes =
+                        within::<A::Error>(&key, map.next_value()?, 0, 120)?;
+                }
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
             seen.push(key);
@@ -184,17 +205,73 @@ impl Commute {
         cap.min(padded.saturating_add(self.margin_minutes * 60))
     }
 
-    /// The instant by which to set out for `next`, given what the observation discloses.
+    /// This policy for the people of a controller with `seed`.
+    pub const fn seeded(self, seed: u64) -> Departures {
+        Departures {
+            commute: self,
+            seed,
+        }
+    }
+}
+
+/// Seconds in a day.
+const DAY: i64 = 86_400;
+
+/// The tag mixed into the departure offset: "dep" in ASCII.
+const DEPARTURE_TAG: u64 = 0x0064_6570;
+
+/// When the people of one controller set out: its [`Commute`] policy, and the seed each person's offset comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Departures {
+    /// The policy.
+    pub commute: Commute,
+    seed: u64,
+}
+
+impl Departures {
+    /// How far off the common instant `person` sets out for the part of the day that begins at `part`, in world
+    /// seconds: whole minutes from 0 to the spread, the same at every consult and every pace, another for every
+    /// part and day.
+    pub fn offset(&self, person: EntityId, part: WorldTime) -> i64 {
+        let part = part.seconds();
+        let day = part.div_euclid(DAY);
+        let spread = self.commute.departure_spread_minutes.unsigned_abs();
+        let roll = mix(
+            mix(self.seed ^ DEPARTURE_TAG, person.raw()),
+            (day ^ part).cast_unsigned(),
+        ) % (spread + 1);
+        60 * i64::try_from(roll).unwrap_or(0)
+    }
+
+    /// The instant from which to set out for `agenda`, the part of my day in force: my offset after it began. At
+    /// once in `at-boundary` mode, when the part is my running shift (whoever missed its start is late already),
+    /// and when a walk of mine goes there (a commute that did not arrive in time is not turned round).
+    pub fn sets_out_at(&self, observation: &Observation<Value>, agenda: &Agenda) -> i64 {
+        let at_once = self.commute.mode == Mode::AtBoundary
+            || goes_to(observation, agenda.place())
+            || on_shift_at(observation, agenda.place());
+        let offset = if at_once {
+            0
+        } else {
+            self.offset(observation.observer(), agenda.since())
+        };
+        agenda.since().seconds() + offset
+    }
+
+    /// The instant by which to set out for `next`, a punctual part, given what the observation discloses: its lead
+    /// and my offset before it begins.
     pub fn leave_by(&self, observation: &Observation<Value>, next: &NextPart) -> i64 {
         let way = way_to(observation, next.place);
-        next.from.seconds() - self.lead(way.as_ref(), speed(observation))
+        next.from.seconds()
+            - self.commute.lead(way.as_ref(), speed(observation))
+            - self.offset(observation.observer(), next.from)
     }
 
     /// The place to set out for now, if a commute is due at this consult (the rule above); nothing in
     /// `at-boundary` mode, with no punctual next part, or already there.
     pub fn due(&self, observation: &Observation<Value>, pace: SimDuration) -> Option<PlaceId> {
         let next = pending(observation)?;
-        if self.mode == Mode::AtBoundary {
+        if self.commute.mode == Mode::AtBoundary {
             return None;
         }
         let now = observation.at().seconds();
@@ -202,13 +279,15 @@ impl Commute {
         // Set out already: a walk of mine that goes to the part's place keeps the commute due, so a shorter
         // estimate from where the walk has got to cannot hand the consult to an errand that turns me
         // round (S35 N-h, D-Nh-8: a hungry walker went to and fro between the shop and the station).
-        let set_out = heading(observation)
-            == Some(Destination::Place(mineworld_contracts::Location::in_place(
-                next.place,
-            )));
+        let set_out = goes_to(observation, next.place);
         ((set_out || now + pace.seconds() > leave_by) && now < next.from.seconds())
             .then_some(next.place)
     }
+}
+
+/// Whether my own walk goes to `place`.
+fn goes_to(observation: &Observation<Value>, place: PlaceId) -> bool {
+    heading(observation) == Some(Destination::Place(Location::in_place(place)))
 }
 
 /// The next part of my day, when it is punctual, still ahead, and somewhere I am not: the only part a
@@ -227,25 +306,25 @@ pub fn pending(observation: &Observation<Value>) -> Option<NextPart> {
 /// ```text
 /// holds at t  ⇔  mode = plan ∧ next.punctual ∧ I am in next.place ∧ t < next.from
 ///                ∧ t + pace > next.from − window
-/// window       = min(cap, estimate(way back) + lead(way back))   way back: the disclosed way to the
-///                                                                 place of the part in force
-/// window       = cap                                             no such way disclosed, or that part
+/// window       = min(cap, estimate(way back) + lead(way back)) + offset(next)   way back: the disclosed way to
+///                                                                 the place of the part in force
+/// window       = cap + offset(next)                              no such way disclosed, or that part
 ///                                                                 is here
 /// ```
 ///
-/// A commute's own arrival is always inside the window (it set out `lead` before `from` and walked about
+/// A commute's own arrival is always inside the window (it set out `lead` and `offset` before `from` and walked about
 /// `estimate`), so a person who commuted waits as before. A person who came early for another reason —
 /// an errand at a shop that is also their workplace, whose food sold out before they reached the counter
 /// (F-Nh-5) — is no longer held for the whole cap: while walking back and setting out again still fits,
 /// the part in force has its day. Nothing names a place, a person or a world.
-pub fn holds(observation: &Observation<Value>, commute: &Commute, pace: SimDuration) -> bool {
+pub fn holds(observation: &Observation<Value>, departures: &Departures, pace: SimDuration) -> bool {
     let now = observation.at().seconds();
-    commute.mode == Mode::Plan
+    departures.commute.mode == Mode::Plan
         && next_part(observation).is_some_and(|next| {
             let from = next.from.seconds();
             next.punctual
                 && now < from
-                && now + pace.seconds() > from - hold_window(observation, commute, &next)
+                && now + pace.seconds() > from - hold_window(observation, departures, &next)
                 && observation.self_location().map(|here| here.place()) == Some(next.place)
         })
 }
@@ -267,21 +346,23 @@ pub fn holds(observation: &Observation<Value>, commute: &Commute, pace: SimDurat
 /// far end of the street for breakfast and back (Market Town seeds 7 and 42).
 pub fn errand_fits(
     observation: &Observation<Value>,
-    commute: &Commute,
+    departures: &Departures,
     pace: SimDuration,
     to: PlaceId,
 ) -> bool {
+    let commute = &departures.commute;
     let cap = commute.cap_minutes * 60;
     let speed = speed(observation);
     let window = way_to(observation, to).map_or(cap, |way| {
         cap.min(estimate(&way, speed).saturating_add(commute.lead(Some(&way), speed)))
     });
     let ahead = SimDuration::from_seconds(pace.seconds().saturating_add(window));
-    commute.due(observation, ahead).is_none()
+    departures.due(observation, ahead).is_none()
 }
 
-/// [`holds`]' window, in world seconds: the round trip to the part in force, at most the cap.
-fn hold_window(observation: &Observation<Value>, commute: &Commute, next: &NextPart) -> i64 {
+/// [`holds`]' window, in world seconds: the round trip to the part in force, at most the cap, and my offset.
+fn hold_window(observation: &Observation<Value>, departures: &Departures, next: &NextPart) -> i64 {
+    let commute = &departures.commute;
     let cap = commute.cap_minutes * 60;
     let speed = speed(observation);
     disclosed_agenda(observation)
@@ -291,6 +372,7 @@ fn hold_window(observation: &Observation<Value>, commute: &Commute, next: &NextP
         .map_or(cap, |way| {
             cap.min(estimate(&way, speed).saturating_add(commute.lead(Some(&way), speed)))
         })
+        .saturating_add(departures.offset(observation.observer(), next.from))
 }
 
 /// The next appointment of the observer's day: the next part schedule discloses with the agenda, or the
@@ -343,10 +425,7 @@ fn disclosed_agenda(observation: &Observation<Value>) -> Option<DisclosedAgenda>
 /// links a market pack, which this controller may not depend on (`ARC-35` check 2).
 const EMPLOYMENT: &str = "employment";
 
-/// Seconds in a day.
-const DAY: i64 = 86_400;
-
-/// The part of employment's disclosed record this controller reads: where and from when the job is.
+/// The part of employment's disclosed record this controller reads: where and when the job is.
 #[derive(Deserialize)]
 struct DisclosedEmployment {
     job: DisclosedJob,
@@ -356,26 +435,47 @@ struct DisclosedEmployment {
 struct DisclosedJob {
     workplace: PlaceId,
     from: String,
+    until: String,
 }
 
-/// The next start of my disclosed shift, strictly after now, as a punctual part at the workplace;
-/// nothing without a disclosed job (a world without employment decides exactly as before).
-pub fn next_shift(observation: &Observation<Value>) -> Option<NextPart> {
+/// The seconds of the day of a disclosed `HH:MM`.
+fn of_day(time: &str) -> Option<i64> {
+    let (hours, minutes) = time.split_once(':')?;
+    Some(hours.parse::<i64>().ok()? * 3_600 + minutes.parse::<i64>().ok()? * 60)
+}
+
+/// The job employment discloses to me, if I have one.
+fn my_job(observation: &Observation<Value>) -> Option<DisclosedJob> {
     let me = observation.entity(observation.observer())?;
     let record = me
         .components()
         .iter()
         .find(|record| record.component_type().as_str() == EMPLOYMENT)?;
     let employment: DisclosedEmployment = serde_json::from_value(record.payload().clone()).ok()?;
-    let (hours, minutes) = employment.job.from.split_once(':')?;
-    let of_day = hours.parse::<i64>().ok()? * 3_600 + minutes.parse::<i64>().ok()? * 60;
+    Some(employment.job)
+}
+
+/// Whether `place` is my workplace and my shift is running.
+fn on_shift_at(observation: &Observation<Value>, place: PlaceId) -> bool {
+    let now = observation.at().seconds().rem_euclid(DAY);
+    my_job(observation).is_some_and(|job| {
+        job.workplace == place
+            && of_day(&job.from).is_some_and(|from| from <= now)
+            && of_day(&job.until).is_some_and(|until| now < until)
+    })
+}
+
+/// The next start of my disclosed shift, strictly after now, as a punctual part at the workplace;
+/// nothing without a disclosed job (a world without employment decides exactly as before).
+pub fn next_shift(observation: &Observation<Value>) -> Option<NextPart> {
+    let job = my_job(observation)?;
     let now = observation.at().seconds();
-    let mut from = now - now.rem_euclid(DAY) + of_day;
+    let mut from = now - now.rem_euclid(DAY) + of_day(&job.from)?;
     if from <= now {
         from += DAY;
     }
     Some(NextPart {
-        place: employment.job.workplace,
+        place: job.workplace,
         label: AgendaLabel::new(SHIFT_LABEL).ok()?,
         from: WorldTime::from_seconds(from),
         punctual: true,

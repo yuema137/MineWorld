@@ -657,7 +657,6 @@ fn the_busiest_draw_covers_every_band() {
             "passing through",
             GREETS.plus(PASSES_THROUGH).plus(PASSING_WANDERS),
         ),
-        ("agenda", crate::agenda::FOLLOWS_AGENDA),
         ("social", INVITES.plus(JOINS)),
         ("leave activity", LEAVES_ACTIVITY),
         ("offered", crate::offered::ATTEMPTS_OFFERED),

@@ -80,15 +80,15 @@ pub fn decide(
 ) -> Option<ActionRequest> {
     // Asleep is a state, not a choice: `wake` when a punctual part's commute is due, else nothing — a
     // sleeper scores no option (SD-Nc-7). Not asleep, nothing here changes and no draw is taken.
-    if let Some(decided) = NeedsPolicy::default().asleep(observation, Some(settings.commute), pace)
-    {
+    let departures = settings.commute.seeded(seed);
+    if let Some(decided) = NeedsPolicy::default().asleep(observation, Some(departures), pace) {
         return decided;
     }
     let mut context = Context::new(observation, settings)?;
-    context.hosted(&settings.commute, pace);
+    context.hosted(&departures, pace);
     // Arrived early at a punctual next part's place, I wait there: the part in force no longer calls me
     // away, as if I were where my day says.
-    if commute::holds(observation, &settings.commute, pace) {
+    if commute::holds(observation, &departures, pace) {
         context.at_agenda = true;
     }
     // The vote my stance casts, if a ballot is open: `rule`'s pure function, no draw (`ARC-380`).

@@ -95,6 +95,13 @@ fn walks_to_cafe(request: &mineworld_contracts::ActionRequest) -> bool {
         .is_some_and(|walk| walk.to() == Destination::Place(Location::in_place(place(CAFE))))
 }
 
+/// The default settings with everybody setting out at once: these tests are about the urgency.
+fn together() -> Settings {
+    let mut settings = Settings::defaults();
+    settings.commute.departure_spread_minutes = 0;
+    settings
+}
+
 fn commuters(settings: &Settings, at: i64) -> usize {
     (0..SEEDS)
         .filter_map(|seed| decide(settings, seed, PACE, PACE, &view(at, Some(true))))
@@ -104,7 +111,7 @@ fn commuters(settings: &Settings, at: i64) -> usize {
 
 #[test]
 fn once_it_is_time_to_leave_every_seed_sets_out_and_none_stops_to_chat() {
-    let settings = Settings::defaults();
+    let settings = together();
     assert_eq!(
         commuters(&settings, LEAVE_BY),
         SEEDS as usize,
@@ -120,13 +127,13 @@ fn once_it_is_time_to_leave_every_seed_sets_out_and_none_stops_to_chat() {
 
 #[test]
 fn well_before_the_lead_nobody_sets_out_and_at_the_boundary_mode_nobody_plans() {
-    let settings = Settings::defaults();
+    let settings = together();
     assert_eq!(
         commuters(&settings, LEAVE_BY - 2 * 900),
         0,
         "urgency 0: the commute scores nothing"
     );
-    let mut at_boundary = Settings::defaults();
+    let mut at_boundary = together();
     at_boundary.commute.mode = Mode::AtBoundary;
     assert_eq!(commuters(&at_boundary, LEAVE_BY), 0);
 }
@@ -134,7 +141,7 @@ fn well_before_the_lead_nobody_sets_out_and_at_the_boundary_mode_nobody_plans() 
 #[test]
 fn with_no_punctual_part_every_decision_is_what_it_was() {
     // I-LE-4: a part that is not punctual decides exactly as no next part at all.
-    let settings = Settings::defaults();
+    let settings = together();
     for at in (FROM - 4 * 3_600..FROM + 3_600).step_by(300) {
         for seed in 0..SEEDS {
             assert_eq!(

@@ -58,7 +58,7 @@ pub const POSTURE_STATE: &str = "posture-state";
 
 /// Where this band could act: how often the person sits, or sets off for a free seat, an *initiative*
 /// (`ARC-392`): an even chance per 900 s consult, read as a rate. A literal, set once and never derived from
-/// what it produces (`ARC-23` rule 2), like `FOLLOWS_AGENDA`.
+/// what it produces (`ARC-23` rule 2).
 pub(crate) const SITS: PerHour = PerHour::per_consult(50, 900);
 
 /// Out of 100, seated and staying: how often the consult is held seated. Not converted (`ARC-392`): it is a

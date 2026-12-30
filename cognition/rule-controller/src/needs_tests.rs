@@ -14,7 +14,7 @@ use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use mineworld_sleep::{Asleep, Sleep, SleepTerms, Wake};
 use serde_json::{Value, json};
 
-use crate::commute::Commute;
+use crate::commute::{Commute, Departures};
 use crate::needs::{ClockTime, NeedsPolicy, Night, SleepUntil, sleep_minutes};
 use crate::{PacedRuleController, RuleParameters};
 
@@ -232,13 +232,21 @@ impl View {
     }
 }
 
-fn commute() -> Option<Commute> {
-    Some(Commute::default())
+/// The default policy, everybody setting out at once: these tests are about sleep's own numbers.
+fn together() -> Commute {
+    Commute {
+        departure_spread_minutes: 0,
+        ..Commute::default()
+    }
+}
+
+fn commute() -> Option<Departures> {
+    Some(together().seeded(7))
 }
 
 fn controller(seed: u64) -> PacedRuleController {
     PacedRuleController::new(seed, seconds(PACE))
-        .commuting(Commute::default())
+        .commuting(together())
         .needing(NeedsPolicy::default())
 }
 
@@ -398,6 +406,25 @@ fn the_bed_band_fires_in_the_night_from_tired_from_and_at_any_hour_from_exhauste
         // minutes) — no longer at rested (378).
         assert_eq!(slept_for(&decided), 354, "seed {seed}");
     }
+    // With a spread I sleep that much less, for I set out that much earlier (`ARC-392`).
+    let spread = Commute {
+        departure_spread_minutes: 10,
+        ..Commute::default()
+    };
+    let slept: std::collections::BTreeSet<u16> = (0..SEEDS)
+        .map(|seed| {
+            let decided = controller(seed)
+                .commuting(spread)
+                .decide(&View::at(LATE_EVENING).feeling(0, 700).build())
+                .expect("goes to bed");
+            slept_for(&decided)
+        })
+        .collect();
+    assert!(slept.len() > 5, "not everybody alike: {slept:?}");
+    assert!(
+        slept.iter().all(|minutes| (344..=354).contains(minutes)),
+        "{slept:?}"
+    );
 }
 
 #[test]

@@ -13,6 +13,7 @@ use mineworld_schedule::{Agenda, AgendaLabel};
 use serde_json::{Value, json};
 
 use crate::PacedRuleController;
+use crate::commute::Commute;
 
 const CAFE: u64 = 1;
 const STREET: u64 = 2;
@@ -190,10 +191,10 @@ fn decisions(day: &Day, windows: i64) -> Vec<Option<ActionRequest>> {
         .collect()
 }
 
-/// Away from the agenda's place, most seeds ask to walk there — to the park itself, which the café
+/// Away from the agenda's place, every seed asks to walk there — to the park itself, which the café
 /// does not open onto: movement plans the way through the street (N-D15).
 #[test]
-fn away_from_the_agenda_most_seeds_ask_to_walk_to_the_agenda_s_place() {
+fn away_from_the_agenda_every_seed_asks_to_walk_to_the_agenda_s_place() {
     let away = Day {
         agenda: Some(place(PARK)),
         ..Day::in_cafe()
@@ -205,12 +206,52 @@ fn away_from_the_agenda_most_seeds_ask_to_walk_to_the_agenda_s_place() {
         .filter_map(walks_into)
         .filter(|to| *to == place(PARK))
         .count();
-    println!("{heading} of {SEEDS} seeds ask to walk to the park");
-    assert!(
-        heading * 100 >= all.len() * 75,
-        "the agenda band (90 of 100) shows: {heading} of {}",
-        all.len()
+    assert_eq!(
+        heading,
+        all.len(),
+        "setting out is certain (ARC-392, 2026-12-29)"
     );
+}
+
+/// With a spread, each person sets out at the first consult after their own delay, certainly, and heads for no door
+/// before it; not everybody at the same consult, and nobody later than the spread and one pace.
+#[test]
+fn each_seed_sets_out_once_its_own_delay_has_passed() {
+    // Not the default 30: a number written into the code would show here.
+    let commute = Commute {
+        departure_spread_minutes: 10,
+        ..Commute::default()
+    };
+    let (since, pace) = (NOW - 600, 60);
+    let mut left = std::collections::BTreeSet::new();
+    for seed in 0..SEEDS {
+        let delay = commute
+            .seeded(seed)
+            .offset(id(ME), WorldTime::from_seconds(since));
+        for at in (since..=since + 12 * pace).step_by(60) {
+            let away = Day {
+                at,
+                agenda: Some(place(PARK)),
+                ..Day::on_street()
+            };
+            let decided = PacedRuleController::new(seed, SimDuration::from_seconds(pace))
+                .commuting(commute)
+                .decide(&away.build());
+            let leaves = decided
+                .as_ref()
+                .and_then(walks_into)
+                .filter(|to| *to != place(STREET));
+            assert_eq!(
+                leaves,
+                (at >= since + delay).then_some(place(PARK)),
+                "seed {seed}, {} s into the part, delay {delay} s",
+                at - since
+            );
+        }
+        left.insert(delay);
+    }
+    assert!(left.len() > 5, "they leave at different times: {left:?}");
+    assert!(left.iter().all(|delay| *delay <= 600), "{left:?}");
 }
 
 #[test]

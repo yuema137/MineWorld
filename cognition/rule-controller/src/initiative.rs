@@ -2,8 +2,9 @@
 //! (`DECISIONS.md` `ARC-392`, operator ruling (A) of 2026-12-13; red-team conditions A-1 … A-3).
 //!
 //! ```text
-//! bands       in today's order: the agenda, the social roll (leave, or invite and join), the rest band,
-//!             the offered band, the walking roll (greet, approach or pass through, a doorway, wander)
+//! bands       in today's order: the social roll (leave, or invite and join), the rest band, the offered
+//!             band, the walking roll (greet, approach or pass through, a doorway, wander). The agenda was the
+//!             first until 2026-12-29: setting out is now certain, before the roll (`ARC-392`)
 //! would act   each band's request, built with its own seeded sub-draws before the roll (A-1): a band that
 //!             would do nothing if hit (nobody to invite, nothing offered) has no range
 //! ranges      band j's range is λⱼ·Δt · Mⱼ wide, where λⱼ is its 900 s chance read as a rate and Mⱼ the share

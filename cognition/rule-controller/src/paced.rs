@@ -96,12 +96,13 @@ use mineworld_group_activity::{
 // The seeded draws, moved verbatim to the trait crate every model shares (DL-a SD-DLa-2).
 use mineworld_decision::{Draw, PerHour, mix};
 use mineworld_movement::{Destination, Passage, WalkTo};
+use mineworld_schedule::Agenda;
 use mineworld_sleep::{InviteToStay, SleepUntil};
 use serde_json::Value;
 
 use crate::act::{GREETINGS, Walked, head_for, record, reply_to, walk_to};
 use crate::boss::Boss;
-use crate::commute::{Commute, Precedence};
+use crate::commute::{Commute, Departures, Precedence};
 use crate::governance::{self, GovernancePolicy};
 use crate::initiative::{self, Band};
 use crate::needs::{NeedsPolicy, is_asleep, sleeping};
@@ -277,7 +278,12 @@ impl PacedRuleController {
 
     /// The place a due commute heads for at this consult, if any (`commute.rs`).
     fn due(&self, observation: &Observation<Value>) -> Option<PlaceId> {
-        self.commute?.due(observation, self.pace)
+        self.departures()?.due(observation, self.pace)
+    }
+
+    /// The commute policy with this controller's seed: each person's own departures (`commute.rs`).
+    fn departures(&self) -> Option<Departures> {
+        self.commute.map(|commute| commute.seeded(self.seed))
     }
 
     /// The precedence of a due commute among the hard rungs.
@@ -321,7 +327,7 @@ impl PacedRuleController {
         // Asleep: `wake` when a punctual part's commute is due, else nothing at all (`needs.rs`). Not
         // asleep — and nobody is in a world without `sleep` — nothing here changes.
         if let Some(needs) = self.needs.as_ref()
-            && let Some(decided) = needs.asleep(observation, self.commute, self.pace)
+            && let Some(decided) = needs.asleep(observation, self.departures(), self.pace)
         {
             return decided;
         }
@@ -380,35 +386,49 @@ impl PacedRuleController {
         if let Some(bed) = self
             .needs
             .as_ref()
-            .and_then(|needs| needs.bed(observation, self.seed, self.commute))
+            .and_then(|needs| needs.bed(observation, self.seed, self.departures()))
         {
             return Some(bed);
         }
-        // Then the day: away from where my agenda says, usually head there; at it, stay — no doorway
-        // (`agenda.rs`). No agenda disclosed, nothing here changes and no draw is taken.
+        // Then the day: away from where my agenda says, head there once my own delay for this part has passed;
+        // at it, stay — no doorway (`agenda.rs`). No agenda disclosed, nothing here changes.
         let mine = agenda::own(observation);
         // Arrived early at a punctual next part's place, I wait there: it counts as being where my day
         // says (`commute.rs`).
         let waiting = self
-            .commute
-            .is_some_and(|commute| crate::commute::holds(observation, &commute, self.pace));
+            .departures()
+            .is_some_and(|departures| crate::commute::holds(observation, &departures, self.pace));
         // Hungry with nothing nourishing held: buy food here, or walk toward a disclosed shop, no draw
         // (`needs.rs`, Q-S35-OP1 (b)) — while waiting at a punctual part's place for it to begin, only a
         // purchase here, never a walk away (D-Nc2-5, F-Nd-8), so that an errand does not make me late.
         // No `needs` disclosed, nothing here changes.
         if let Some(decided) = self.needs.as_ref().and_then(|needs| {
             needs.fetch_within(observation, waiting, |to| {
-                self.commute.is_none_or(|commute| {
-                    crate::commute::errand_fits(observation, &commute, self.pace, to)
+                self.departures().is_none_or(|departures| {
+                    crate::commute::errand_fits(observation, &departures, self.pace, to)
                 })
             })
         }) {
             return decided;
         }
+        // Until my delay has passed I decide as if I were already where my day says, so nothing heads for a door.
+        let not_yet = |agenda: &Agenda| {
+            self.departures().is_some_and(|departures| {
+                observation.at().seconds() < departures.sets_out_at(observation, agenda)
+            })
+        };
         let at_agenda = waiting
             || mine
                 .as_ref()
-                .is_some_and(|agenda| agenda::is_there(observation, agenda));
+                .is_some_and(|agenda| agenda::is_there(observation, agenda) || not_yet(agenda));
+        // From then on it is certain (`ARC-392`, 2026-12-29): no draw, and a walk already under way goes on.
+        if let Some(walk) = mine
+            .as_ref()
+            .filter(|_| !at_agenda)
+            .and_then(|agenda| head_for(observation, agenda.place()))
+        {
+            return walk.request();
+        }
         // Part of an activity: sometimes leave it, and never head for a door — walking into another
         // place would leave it anyway. Part of nothing: sometimes invite somebody, or join somebody.
         let member = in_activity(observation);
@@ -430,13 +450,13 @@ impl PacedRuleController {
                     || NeedsPolicy::nourishes_by_chance(observation, affordance)
             })
         };
-        // Heading for a door: never while part of an activity, never away from the agenda's place, and
-        // — with an agenda elsewhere — only ever toward it, so a person on their way takes no detour
-        // through somebody else's door. With no agenda, the seeded door, as before.
-        let leave = |observation| match &mine {
-            _ if member || at_agenda => None,
-            Some(agenda) => head_for(observation, agenda.place()),
-            None => self.leave(observation),
+        // Heading for a door: never while part of an activity, and never with an agenda — at its place I stay, and
+        // away from it only its own way is taken (above), no detour through somebody else's door. With no agenda,
+        // the seeded door, as before.
+        let leave = |observation| {
+            (!member && mine.is_none())
+                .then(|| self.leave(observation))
+                .flatten()
         };
         let passing_through = observation
             .self_location()
@@ -445,11 +465,6 @@ impl PacedRuleController {
         let walked = |walk: Option<Walked>| walk.map(Walked::request);
         // Every initiative on one draw, in this order (`initiative.rs`, ARC-392 ruling (A)): what each band would
         // do if hit is built first, with its own sub-draws.
-        let agenda = mine
-            .as_ref()
-            .filter(|_| !at_agenda)
-            .and_then(|agenda| head_for(observation, agenda.place()))
-            .map(Walked::request);
         let social = if member {
             vec![Band::request(
                 social::LEAVES_ACTIVITY,
@@ -485,7 +500,6 @@ impl PacedRuleController {
         };
         initiative::roll(
             vec![
-                vec![Band::new(agenda::FOLLOWS_AGENDA, agenda)],
                 social,
                 vec![Band::new(rest::SITS, rest::sits(observation, staying))],
                 vec![Band::request(offered::ATTEMPTS_OFFERED, offered)],

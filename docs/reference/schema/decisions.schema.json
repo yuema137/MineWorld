@@ -325,6 +325,13 @@
           "minimum": 15,
           "type": "integer"
         },
+        "departure_spread_minutes": {
+          "description": "Minutes, 0 … 120: how far apart people set out for a part of the day that begins at the same time. Each person has one offset for each part of each day, from the seed, between 0 and this: that much earlier for a punctual part, and for `rule` that much later for any other. 0 is everybody at once.",
+          "format": "int64",
+          "maximum": 120,
+          "minimum": 0,
+          "type": "integer"
+        },
         "margin_minutes": {
           "description": "Minutes kept in hand, 0 … 60.",
           "format": "int64",

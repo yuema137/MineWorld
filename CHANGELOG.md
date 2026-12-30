@@ -33,6 +33,10 @@ First pre-alpha. Packaged clients for macOS, Windows and Linux are not yet publi
 
 ### Changed
 
+- Rule-driven people no longer set out all at once: the commute policy has `departure_spread_minutes` (0 to 120,
+  default 30), each person's own offset for each part of each day, which makes a punctual departure earlier and a
+  departure for any other part later. Setting out for a part of the day is certain once that offset has passed,
+  where it was a draw at every consult (`ARC-392`, #934).
 - Market Town eats real food: hunger is a 2000 kcal/day reserve, each food carries its kcal per whole
   serving, and prices are dated US observations (a $8.00 grilled cheese of 520 kcal, a $2.67 loaf of
   1 508 kcal; black coffee and plain tea are 0 kcal). Residents buy food only when hungry and nothing by

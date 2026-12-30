@@ -11,7 +11,7 @@ use mineworld_movement::{Passage, Passages, WalkTo, move_offer_requirement};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
-use crate::commute::{Commute, errand_fits, next_part, pending};
+use crate::commute::{Commute, Departures, Mode, errand_fits, next_part, pending};
 use crate::fetch::FreeHand;
 use crate::needs::NeedsPolicy;
 
@@ -445,6 +445,64 @@ fn day(at: i64, next: Option<(u64, i64, bool)>, job: Option<(u64, &str)>) -> Obs
         .perceiving(vec![me])
 }
 
+/// The default policy, everybody setting out at once.
+fn together() -> Departures {
+    Commute {
+        departure_spread_minutes: 0,
+        ..Commute::default()
+    }
+    .seeded(7)
+}
+
+/// The delay for a part of the day is not for a shift that runs, for a walk under way, or in `at-boundary` mode.
+#[test]
+fn a_running_shift_has_no_delay() {
+    let (since, seven) = (86_400 + 7 * 3_600 - 1_800, 86_400 + 7 * 3_600);
+    let agenda = |to| {
+        Agenda::new(
+            place(to),
+            AgendaLabel::new("work").expect("a label"),
+            WorldTime::from_seconds(since),
+            WorldTime::from_seconds(since + 6 * 3_600),
+            ProcessId::from_raw(1),
+        )
+    };
+    let commute = Commute {
+        departure_spread_minutes: 10,
+        ..Commute::default()
+    };
+    let late = |departures: Departures, at, to| {
+        departures.sets_out_at(&day(at, None, Some((STORE, "07:00"))), &agenda(to)) - since
+    };
+    let seed = (0..100)
+        .find(|seed| {
+            let offset = commute
+                .seeded(*seed)
+                .offset(id(ME), WorldTime::from_seconds(since));
+            offset > 0
+        })
+        .expect("a seed with a delay");
+    let departures = commute.seeded(seed);
+    let own = departures.offset(id(ME), WorldTime::from_seconds(since));
+    assert_eq!(late(departures, seven, STORE), 0, "at the shift's start");
+    assert_eq!(late(departures, seven - 1, STORE), own, "before it");
+    assert_eq!(
+        late(departures, 86_400 + 12 * 3_600, STORE),
+        own,
+        "after it"
+    );
+    assert_eq!(late(departures, seven, CAFE), own, "another place");
+    let at_boundary = Commute {
+        mode: Mode::AtBoundary,
+        ..commute
+    };
+    assert_eq!(
+        late(at_boundary.seeded(seed), seven, CAFE),
+        0,
+        "at-boundary"
+    );
+}
+
 #[test]
 fn a_disclosed_shift_is_an_appointment_beside_the_punctual_flag() {
     let seven = 86_400 + 7 * 3_600;
@@ -456,7 +514,7 @@ fn a_disclosed_shift_is_an_appointment_beside_the_punctual_flag() {
         (place(STORE), seven, true)
     );
     assert!(pending(&unflagged).is_some(), "a commute is planned for it");
-    let due = Commute::default().due(
+    let due = together().due(
         &unflagged,
         mineworld_contracts::SimDuration::from_seconds(900),
     );
@@ -500,7 +558,7 @@ fn an_errand_fits_only_while_the_commute_stays_ahead_of_it() {
     let pace = SimDuration::from_seconds(900);
     let fits = |at: i64, job: Option<(u64, &str)>| {
         let observation = day(at, Some((STORE, seven, false)), job);
-        errand_fits(&observation, &Commute::default(), pace, place(CAFE))
+        errand_fits(&observation, &together(), pace, place(CAFE))
     };
     let edge = seven - 7_200 - 900 - 7_200;
     assert!(

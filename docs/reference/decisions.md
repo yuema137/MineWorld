@@ -305,6 +305,7 @@ A commute policy: how early a person sets out for a punctual part of the day (§
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `cap_minutes` | whole number | no | — | 15 to 480 | Minutes, 15 … 480: the most a lead may be, and the lead when the place is not in `ways`. |
+| `departure_spread_minutes` | whole number | no | — | 0 to 120 | Minutes, 0 … 120: how far apart people set out for a part of the day that begins at the same time. Each person has one offset for each part of each day, from the seed, between 0 and this: that much earlier for a punctual part, and for `rule` that much later for any other. 0 is everybody at once. |
 | `margin_minutes` | whole number | no | — | 0 to 60 | Minutes kept in hand, 0 … 60. |
 | `mode` | [Mode](#decisions-mode) | no | — | — | `plan` (set out from the estimate) or `at-boundary` (set out when the part begins). |
 | `precedence` | [Precedence](#decisions-precedence) | no | — | — | `first` (a due departure before answering) or `after-replies`. |

@@ -12,18 +12,14 @@
 //! my own walk      disclosed to me by movement: if it already goes there, nothing is asked again
 //! ```
 //!
+//! When it sets out is `commute.rs`'s: one seeded delay for each part of the day, then certainly (`ARC-392`).
+//!
 //! An observation with no Agenda decides exactly what it decided before agendas existed: no draw is
 //! taken and nothing is suppressed.
 
 use mineworld_contracts::{Component, Observation};
-use mineworld_decision::PerHour;
 use mineworld_schedule::Agenda;
 use serde_json::Value;
-
-/// Away from the agenda's place: how often the person sets off there, an *initiative* (`ARC-392`). Its 90 in
-/// 100 per 900 s consult, read as a rate; below certainty so that someone on their way still sometimes greets,
-/// invites or wanders — a literal, never derived from what it produces (`ARC-23` rule 2).
-pub(crate) const FOLLOWS_AGENDA: PerHour = PerHour::per_consult(90, 900);
 
 /// The observer's own Agenda, decoded with schedule's type, if the observation discloses one.
 pub(crate) fn own(observation: &Observation<Value>) -> Option<Agenda> {

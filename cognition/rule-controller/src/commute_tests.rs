@@ -18,7 +18,7 @@ use crate::commute::{Commute, Mode, Precedence, estimate, holds, strides};
 
 #[test]
 fn arrived_early_i_wait_but_hours_before_the_part_in_force_has_its_day() {
-    let commute = Commute::default();
+    let commute = together();
     let there = |at| View {
         here: CAFE,
         ..View::at_home(at)
@@ -54,7 +54,7 @@ fn arrived_early_i_wait_but_hours_before_the_part_in_force_has_its_day() {
 /// a round trip to the part in force would not fit before the commute calls me back, not for the whole cap.
 #[test]
 fn arrived_early_by_chance_i_wait_only_when_going_back_would_not_fit() {
-    let commute = Commute::default();
+    let commute = together();
     let there = |at| View {
         here: CAFE,
         way_home: true,
@@ -90,7 +90,7 @@ fn arrived_early_by_chance_i_wait_only_when_going_back_would_not_fit() {
 }
 
 fn held(view: &View, commute: &Commute) -> bool {
-    holds(&view.build(), commute, seconds(PACE))
+    holds(&view.build(), &commute.seeded(0), seconds(PACE))
 }
 
 const CAFE: u64 = 1;
@@ -219,12 +219,20 @@ impl View {
     }
 }
 
+/// The default policy with everybody setting out at once: these tests are about the lead; the offset has its own.
+fn together() -> Commute {
+    Commute {
+        departure_spread_minutes: 0,
+        ..Commute::default()
+    }
+}
+
 fn controller(seed: u64, commute: Commute) -> PacedRuleController {
     PacedRuleController::new(seed, seconds(PACE)).commuting(commute)
 }
 
 fn due(view: &View, commute: Commute) -> Option<PlaceId> {
-    commute.due(&view.build(), seconds(PACE))
+    commute.seeded(0).due(&view.build(), seconds(PACE))
 }
 
 fn walks_into(request: &ActionRequest) -> Option<PlaceId> {
@@ -251,7 +259,7 @@ const TABLE: &str = include_str!("../tests/estimate-table.json");
 
 #[test]
 fn strides_estimate_and_lead_follow_the_literal_table() {
-    let commute = Commute::default();
+    let commute = together();
     let table: Value = serde_json::from_str(TABLE).expect("the shared table is JSON");
     let rows = table["rows"].as_array().expect("rows");
     assert!(rows.len() >= 6, "the table is not empty");
@@ -286,7 +294,7 @@ fn strides_estimate_and_lead_follow_the_literal_table() {
 
 #[test]
 fn due_from_the_first_consult_at_which_waiting_a_pace_could_make_me_late() {
-    let commute = Commute::default();
+    let commute = together();
     let boundary = FROM - LEAD - PACE;
     assert_eq!(
         due(&View::at_home(boundary), commute),
@@ -308,7 +316,7 @@ fn due_from_the_first_consult_at_which_waiting_a_pace_could_make_me_late() {
 
 #[test]
 fn not_due_when_there_not_punctual_unknown_or_at_the_boundary_mode() {
-    let commute = Commute::default();
+    let commute = together();
     let t = FROM - 600;
     let there = View {
         here: CAFE,
@@ -347,7 +355,7 @@ fn a_due_commute_asks_every_seed_to_walk_there_before_answering_a_line() {
         ..View::at_home(t)
     };
     for seed in 0..SEEDS {
-        let decided = controller(seed, Commute::default())
+        let decided = controller(seed, together())
             .decide(&addressed.build())
             .expect("a request");
         assert_eq!(
@@ -359,7 +367,7 @@ fn a_due_commute_asks_every_seed_to_walk_there_before_answering_a_line() {
     // After replies: some seed answers the line first.
     let after = Commute {
         precedence: Precedence::AfterReplies,
-        ..Commute::default()
+        ..together()
     };
     let replied = (0..SEEDS)
         .filter_map(|seed| controller(seed, after).decide(&addressed.build()))
@@ -378,7 +386,7 @@ fn on_the_way_nothing_redirects_the_walk() {
         ..View::at_home(FROM - 600)
     };
     for seed in 0..SEEDS {
-        let decided = controller(seed, Commute::default()).decide(&on_the_way.build());
+        let decided = controller(seed, together()).decide(&on_the_way.build());
         assert!(
             decided
                 .as_ref()
@@ -400,12 +408,92 @@ fn with_no_punctual_part_every_decision_is_what_it_was() {
         let observation = view.build();
         for seed in 0..SEEDS {
             assert_eq!(
-                controller(seed, Commute::default()).decide(&observation),
+                controller(seed, together()).decide(&observation),
                 PacedRuleController::new(seed, seconds(PACE)).decide(&observation),
                 "seed {seed} at {at}"
             );
         }
     }
+}
+
+/// Another spread than the default, so that a number written into the code shows.
+const SPREAD: i64 = 10;
+
+fn spread_out() -> Commute {
+    Commute {
+        departure_spread_minutes: SPREAD,
+        ..Commute::default()
+    }
+}
+
+/// The offset is a person's own for one part of one day: whole minutes from 0 to the spread, every one of them reached.
+#[test]
+fn the_offset_is_each_person_s_own_for_each_part_of_each_day() {
+    let minutes = |spread, seed, person, part| {
+        let commute = Commute {
+            departure_spread_minutes: spread,
+            ..Commute::default()
+        };
+        let offset = commute
+            .seeded(seed)
+            .offset(id(person), WorldTime::from_seconds(part));
+        assert_eq!(offset % 60, 0, "whole minutes");
+        offset / 60
+    };
+    for spread in [1, SPREAD, 30, 120] {
+        let seen: std::collections::BTreeSet<i64> = (0..4_000)
+            .map(|person| minutes(spread, 7, person, FROM))
+            .collect();
+        assert_eq!(
+            seen,
+            (0..=spread).collect(),
+            "every minute of 0 to {spread}"
+        );
+    }
+    assert!((0..100).all(|person| minutes(0, 7, person, FROM) == 0));
+    let differs = |other: &dyn Fn(u64) -> i64| {
+        (0..100)
+            .filter(|person| other(*person) != minutes(120, 7, *person, FROM))
+            .count()
+    };
+    assert!(
+        differs(&|person| minutes(120, 8, person, FROM)) > 80,
+        "another seed"
+    );
+    assert!(
+        differs(&|person| minutes(120, 7, person, FROM + 86_400)) > 80,
+        "another day"
+    );
+    assert!(
+        differs(&|person| minutes(120, 7, person, FROM + 3_600)) > 80,
+        "another part"
+    );
+}
+
+/// A punctual departure is moved earlier by the offset, and never later; the person then waits there.
+#[test]
+fn the_offset_makes_a_punctual_departure_earlier_and_never_later() {
+    let mut early = 0;
+    for seed in 0..SEEDS {
+        let departures = spread_out().seeded(seed);
+        let offset = departures.offset(id(ME), WorldTime::from_seconds(FROM));
+        let boundary = FROM - LEAD - offset - PACE;
+        let due = |at| departures.due(&View::at_home(at).build(), seconds(PACE));
+        assert_eq!(due(boundary), None, "seed {seed}: not yet");
+        assert_eq!(due(boundary + 1), Some(place(CAFE)), "seed {seed}: now");
+        early += i64::from(offset > 0);
+        // Whoever set out that early and arrived is not called home again.
+        let arrived = View {
+            here: CAFE,
+            way_home: true,
+            ..View::at_home(boundary + 1 + 12)
+        };
+        assert!(
+            holds(&arrived.build(), &departures, seconds(PACE)),
+            "seed {seed} waits"
+        );
+    }
+    assert!(early > 0, "located: somebody leaves earlier");
 }
 
 #[test]
@@ -429,6 +517,10 @@ fn the_policy_decodes_with_defaults_and_refuses_out_of_bounds_by_name() {
         (
             json!({ "margin_minutes": 61 }),
             "'margin_minutes' is 0 … 60",
+        ),
+        (
+            json!({ "departure_spread_minutes": 121 }),
+            "'departure_spread_minutes' is 0 … 120, not 121",
         ),
         (json!({ "mode": "early" }), "unknown variant `early`"),
         (json!({ "lead": 3 }), "unknown field `lead`"),
