@@ -37,6 +37,9 @@ extends SceneTree
 ## doorway and through the room, close over the floor too, against the drawn triangles. What a cut leaves of a face keeps
 ## its picture and its light: `SliceCutMesh` alone, on one triangle.
 ##
+## The same is asked of a house of no bundled world (`_check_made_up_house`): its place, the room's size and the way its
+## front looks are its own.
+##
 ## A part that stops with a script error fails the check: each says when it is through.
 ##
 ## Prints `[FAIL] …` lines and `shell_door_walls_check: PASS|FAIL`; exits non-zero on a failure.
@@ -76,7 +79,8 @@ func _run() -> void:
 		part.call()
 	for world in WORLDS:
 		await _check_world(world)
-	var parts := 6 + WORLDS.size()
+	await _check_made_up_house()
+	var parts := 7 + WORLDS.size()
 	_check(_through == parts, "all %d parts of the check came to their end" % parts, "%d did" % _through)
 	print("shell_door_walls_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -165,6 +169,49 @@ func _check_rooms(label: String, closed: Array, layout: SliceLayout, shells: Sli
 				standing.append("place %s: %s" % [place, body.name])
 	_check(standing.is_empty(), "%s: no art collider in %d passages and rooms" % [label, closed.size()],
 		"%d stand there: %s" % [standing.size(), "; ".join(PackedStringArray(standing.slice(0, 3)))])
+
+
+## A house of no bundled world: a solid mass whose front looks east and a party wall in it, one closed door, and behind the
+## door a room of 5.4 by 4.2 m. The brick is in the room before the door opens and gone after.
+func _check_made_up_house() -> void:
+	var place := "weavers-loft"
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var depiction := SliceDepiction.new()
+	var art := {}
+	for box: AABB in [AABB(Vector3(5.0, 0.0, -14.0), Vector3(14.0, 9.0, 11.0)), AABB(Vector3(16.3, 0.0, -13.0), Vector3(0.3, 7.0, 9.0))]:
+		var piece := MeshInstance3D.new()
+		var solid := BoxMesh.new()
+		solid.size = box.size
+		piece.mesh = solid
+		stage.add_child(piece)
+		piece.global_position = box.get_center()
+		depiction.art.append(piece)
+		art[piece] = [piece.mesh, true]
+	SliceDoors.rows = [[Vector3(20.0, 0.0, -7.0), PI * 0.5, "a made-up door", "", 1.0, 0.0]]
+	var layout := SliceLayout.new()
+	layout.depiction = depiction
+	layout.drawn_as[place] = SliceLayout.SHELL
+	layout.doors[place] = 0
+	layout.origins[place] = Vector3(13.6, 0.0, -5.3)
+	layout.passages[place] = [{"here": {"x": 5000, "y": 1700}, "to": "the street"}]
+	var shells := SliceShells.new()
+	shells._draw(stage, layout, place, {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 5400, "y": 4200}}})
+	var room := shells.interior(place).grow(-SKIN_M)
+	var standing := func() -> int:
+		return art.keys().filter(func(n: MeshInstance3D) -> bool:
+			return _triangles(n).any(func(face: Array) -> bool: return _area(_within(face, room)) > 1e-6)).size()
+	_check(standing.call() == 1, "a made-up house: its party wall stands in the room at first", "%d pieces do" % standing.call())
+	var opener := SliceShellDoors.new()
+	opener.observe(layout, shells, stage)
+	await _settle()
+	_check_brick("a made-up house", [place], layout, shells, art)
+	opener.forget()
+	_check(standing.call() == 1, "a made-up house: its party wall is back once the world is left", "%d pieces" % standing.call())
+	SliceDoors.rows.clear()
+	stage.queue_free()
+	await _settle()
+	_through += 1
 
 
 ## The mesh of every drawn piece of the depiction's art.
