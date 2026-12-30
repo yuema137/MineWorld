@@ -29,6 +29,9 @@ const TRIES := 8
 const LATER_S := 0.05
 const MOVE_S := 1.0
 const STILL_S := 1.6
+## Somebody the clips were not made for, and a limit that stands in no file.
+const SMALL_M := 1.30
+const SMALL_DEG_PER_S := 900.0
 const FINGERS := ["Thumb", "Index", "Middle", "Ring", "Little"]
 
 var _fails := 0
@@ -69,6 +72,7 @@ func _run() -> void:
 			await _other_case(jog, step, null, "")
 			if look != "":
 				await _other_case(jog, step, cast, look)
+	await _small_case()
 	print("joint_speed_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -134,6 +138,33 @@ func _other_case(jog: bool, step: bool, cast: SliceCast, look: String) -> void:
 		stage.queue_free()
 		await process_frame
 	_end("a cast body" if look != "" else "the town figure", jog, step)
+
+
+## A person of other proportions, under another limit than the file's: the rule knows neither the body nor the number.
+func _small_case() -> void:
+	var was: Dictionary = FootGrounding.tunables().duplicate()
+	FootGrounding._tunables["max_joint_deg_per_s"] = SMALL_DEG_PER_S
+	_begin()
+	for k in TRIES:
+		var stage := _stage(2.0 + LATER_S * k, -INF)
+		var h := Human.build(SMALL_M, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE,
+			Human.Body.REFERENCE)
+		stage.add_child(h)
+		await _wait(0.6)
+		_watch(h)
+		var pace := Player.WALK_SPEED * h.scale.y
+		h.set_gait(pace)
+		while h.global_position.z < 3.0:
+			var z := h.global_position.z + pace * root.get_process_delta_time()
+			h.global_position = Vector3(0.0, STEP_M if z > 2.0 + LATER_S * k else 0.0, z)
+			await process_frame
+		_unwatch()
+		stage.queue_free()
+		await process_frame
+	if float(_worst["over"]) < -ROUNDING_DEG:
+		_fail("a person of %.2f m: nothing came near the limit of %.0f deg/s, so it was not tried" % [SMALL_M, SMALL_DEG_PER_S])
+	_end("a person of %.2f m, at most %.0f deg/s," % [SMALL_M, SMALL_DEG_PER_S], false, true)
+	FootGrounding._tunables = was
 
 
 func _see(figures: SliceFigures, look: String, z: float, speed: float) -> void:

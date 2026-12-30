@@ -40,7 +40,8 @@ extends Node
 
 const DATA := "res://assets/characters/foot_grounding.json"
 const KEYS := ["ray_up_m", "ray_down_m", "max_step_m", "max_foot_tilt_deg", "planted_drift_share",
-	"influence_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
+	"influence_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m",
+	"step_deep_m", "leap_m"]
 const SIDES := ["left", "right"]
 ## Below this body speed a person is standing, and both feet are planted.
 const STANDING_MPS := 0.05
@@ -54,13 +55,8 @@ const BIAS_MAX_M := 0.05
 ## Where the body goes, along the floor. Kept while it stands, because its legs still come after it for a moment.
 var _heading := Vector3.ZERO
 var _root_was := Vector3.INF
-## A body that goes this much further in a frame than its own speed carries it (twice over) was put there, metres.
-const LEAP_M := 0.05
 ## Rounding: ground this little higher is the same ground.
 const AHEAD_MIN_M := 0.001
-## A swinging foot this deep in the ground is in a step, metres, beyond what a slope between the two feet puts it there
-## ([method _in_step]): both feet would leave a slope if the swinging one were raised (#1020).
-const STEP_DEEP_M := 0.06
 
 static var _tunables: Dictionary = {}
 
@@ -368,14 +364,14 @@ func _need_ahead(side: String) -> float:
 	return need
 
 
-## Whether the foot was drawn in a step: deeper than STEP_DEEP_M under its ground, once the rise is taken off that the
+## Whether the foot was drawn in a step: deeper than `step_deep_m` under its ground, once the rise is taken off that the
 ## slope it is over has between the two feet. A step's top is level, so there is nothing to take off there.
 func _in_step(side: String) -> bool:
 	var f: Dictionary = feet[side]
 	var n: Vector3 = f["n"]
 	var apart := _middle(side) - _middle("right" if side == "left" else "left")
 	var rise := -(n.x * apart.x + n.z * apart.z) / maxf(n.y, 0.1)
-	return f["need"] - maxf(rise, 0.0) > STEP_DEEP_M
+	return f["need"] - maxf(rise, 0.0) > float(tunables()["step_deep_m"])
 
 
 func _middle(side: String) -> Vector3:
@@ -400,7 +396,7 @@ func _update_planted(delta: float) -> void:
 	var up := to_world.basis.y.normalized()
 	var went := to_world.origin - _root_was
 	went -= up * went.dot(up)
-	var leapt := _root_was != Vector3.INF and went.length() > 2.0 * body_speed * delta + LEAP_M
+	var leapt := _root_was != Vector3.INF and went.length() > 2.0 * body_speed * delta + float(t["leap_m"])
 	if leapt:
 		_heading = Vector3.ZERO
 	elif _root_was != Vector3.INF and delta > 0.0 and went.length() / delta > STANDING_MPS:
@@ -454,6 +450,8 @@ func _on_settled() -> void:
 	var to_world := human.global_transform
 	var up_w := (to_world.basis * Vector3.UP).normalized()
 	var fwd_w := (to_world.basis * Vector3.BACK).normalized()
+	# the raise is measured in the body's own frame, which is drawn larger or smaller for a taller or shorter person
+	var tall := to_world.basis.y.length()
 	var max_tilt := deg_to_rad(t["max_foot_tilt_deg"])
 	var sk_world := skeleton.global_transform
 	for side: String in SIDES:
@@ -518,7 +516,7 @@ func _on_settled() -> void:
 			advance = seat_advance(thigh, raise * thigh_share(thigh.length(), (ankle - knee).length())) \
 				* minf(seat_advance_weight, 1.0)
 		f["advance"] = advance
-		(_target[side] as Node3D).global_position = ankle + up_w * raise + fwd_w * advance
+		(_target[side] as Node3D).global_position = ankle + (up_w * raise + fwd_w * advance) * tall
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose
 		var line := ankle - hip
 		var along := hip + line * clampf((knee - hip).dot(line) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
