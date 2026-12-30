@@ -13,6 +13,7 @@ from mineworld_cognition.controller.choice import SocialChoice
 from mineworld_cognition.controller.parts_choice import PartsChoice, judged
 from mineworld_cognition.controller.situation import Person, Situation
 from mineworld_cognition.controller.validate import Fill, Say, Unattributed, validate
+from mineworld_cognition.memory import short_names
 from mineworld_cognition.memory.records import Citation
 from mineworld_cognition.memory.retrieve import MemorySection, SectionLine
 from mineworld_cognition.memory.short_names import ShortNames
@@ -242,3 +243,23 @@ def test_a_published_text_with_a_first_name_and_a_right_number_stands() -> None:
     assert isinstance(words, Say) and words.recalls == ("[#340]",), "the fact is the words' as well"
     wrong = halves("Grace sold 530 loaves.")[1]
     assert isinstance(wrong, Unattributed) and wrong.unsafe
+
+
+def test_another_world_and_another_language_bring_their_own_names_and_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nobody of a bundled world, and a language with titles and single letters of its own: both are data."""
+    monkeypatch.setitem(short_names.TITLES, "nb", frozenset({"fru", "doktor"}))
+    monkeypatch.setitem(short_names.NO_SURNAMES, "nb", frozenset({"I", "Å"}))
+    fact = "Solveig Brekke mended 12 nets"
+    seen = {"Fru Solveig Brekke": 1, "Doktor Torvald Nygaard": 1}
+    names = ShortNames.of(seen, ["I går kom Torvald I regnet."], "nb-NO")
+    assert names.shorten(fact, "Solveig Å mended 12 nets") == "Solveig mended 12 nets"
+    # a second Solveig, known only by a title of that language, keeps the full name required
+    assert (
+        ShortNames.of({**seen, "Doktor Solveig Aune": 1}, (), "nb-NO").shorten(fact, "Solveig")
+        == fact
+    )
+    # English knows neither the title nor the letter
+    assert ShortNames.of(seen).shorten(fact, "Solveig mended 12 nets") == fact
+    assert ShortNames.of({"Solveig Brekke": 1}).shorten(fact, "Solveig Å mended 12 nets") == fact

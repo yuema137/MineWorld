@@ -25,7 +25,7 @@ C1 and C2 are "the value is in the cited line".
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from mineworld_cognition.memory.retrieve import normal_words
@@ -84,11 +84,15 @@ def has_digit(token: str) -> bool:
     return any(character.isdigit() for character in token)
 
 
+def by_locale(words: Mapping[str, frozenset[str]], locale: str) -> frozenset[str]:
+    """The list of `locale`'s language part; English when the language has none yet."""
+    return words.get(locale.replace("-", "_").split("_", 1)[0].casefold(), words[DEFAULT_LOCALE])
+
+
 def stop_words(locale: str) -> frozenset[str]:
     """The stop list of a seat's `locale` (its language part), normalized the way every token is, so that a listed
     word and the token it becomes ("does" → "doe") are both stopped. English when the locale has none yet."""
-    language = locale.replace("-", "_").split("_", 1)[0].casefold()
-    words = STOP_WORDS.get(language, STOP_WORDS[DEFAULT_LOCALE])
+    words = by_locale(STOP_WORDS, locale)
     return words | frozenset(token for word in words for token in value_words(word))
 
 
