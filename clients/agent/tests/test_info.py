@@ -393,6 +393,27 @@ def test_invitations_to_stay_the_night_are_listed_with_their_day_and_named_as_i_
     assert "stays" not in me and "sent_stays" not in me
 
 
+def test_away_from_the_house_an_invitation_to_stay_keeps_the_name_i_saw() -> None:
+    value, refs, lexicon = staying(), RefTable(), Lexicon()
+    render(decoded(value), refs, 1, True, lexicon=lexicon)
+    value["entities"] = [e for e in value["entities"] if e["id"] != HOUSE]
+    away = render(decoded(value), refs, 2, True, lexicon=lexicon)
+    for line in (*away.stays, *away.sent_stays):
+        assert line.words is not None and "at The Lantern House, until" in line.words.text
+    assert away.stays and away.sent_stays
+
+
+def test_an_invitation_to_stay_that_comes_or_ends_answers_a_whole_view() -> None:
+    refs = RefTable()
+    held = render(decoded(staying()), refs, 1, True)
+    value = staying()
+    component(entity(value, ME), "stay-invitations")["stays"] = []
+    ended = render(decoded(value), refs, 2, True)
+    assert held.stays and not ended.stays and held.sent_stays == ended.sent_stays
+    assert delta_of(held, ended, MOMENT, INBOX, Caps()) is None
+    assert delta_of(ended, held, MOMENT, INBOX, Caps()) is None
+
+
 def test_many_invitations_to_stay_page_and_a_change_to_one_answers_a_whole_view() -> None:
     shown, rendered, _ = view(staying(60))
     seen = [line.to for line in shown.me.sent_stays]

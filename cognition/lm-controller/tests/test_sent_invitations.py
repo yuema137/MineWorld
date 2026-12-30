@@ -38,10 +38,13 @@ def _sent(to: str, kind: str, declined: bool) -> dict[str, Any]:
 
 
 def _prompt(
-    sent: list[dict[str, Any]] | None, records: tuple[tuple[str, object], ...] = ()
+    sent: list[dict[str, Any]] | None,
+    records: tuple[tuple[str, object], ...] = (),
+    about: str = ALICE,
 ) -> tuple[Situation, str]:
     me = _person(ALICE, "Alice")
-    me["components"] += [_record(ALICE, kind, payload) for kind, payload in records]
+    people = {ALICE: me, BO: _person(BO, "Bo"), CY: _person(CY, "Cy")}
+    people[about]["components"] += [_record(about, kind, payload) for kind, payload in records]
     if sent is not None:
         me["components"].append(_record(ALICE, "sent-invitations", {"sent": sent}))
     observation = Observation.model_validate(
@@ -49,7 +52,7 @@ def _prompt(
             "observer": ALICE,
             "at": 28_900,
             "self_location": None,
-            "entities": [me, _person(BO, "Bo"), _person(CY, "Cy")],
+            "entities": list(people.values()),
             "relations": [],
             "events": [],
             "affordances": [],
@@ -99,6 +102,13 @@ def test_a_record_about_me_whose_entries_are_worded_is_shown_in_its_owners_words
     said = ("Bo lets me moor at the third pile, until Day 3 00:00.", "The fee is paid.")
     assert situation.standing == said
     assert f"{said[0]}\n{said[1]}\n" in user
+
+
+def test_a_worded_record_about_somebody_else_is_never_read_as_mine() -> None:
+    moored = {"berths": [_worded("The fee is paid.")]}
+    _, before = _prompt(None)
+    situation, user = _prompt(None, (("moorings", moored),), about=BO)
+    assert situation.standing == () and user == before
 
 
 def test_recollections_rows_are_left_to_their_own_section_and_nothing_else_changes() -> None:
