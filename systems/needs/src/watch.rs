@@ -213,8 +213,7 @@ pub fn slept_enough_at(
 ) -> WorldTime {
     let fell = needs.tiredness().at().seconds();
     let next = (now.seconds() - fell).max(0) / MINUTE + 1;
-    let first = next.max(i64::from(rested.first_sleep_minutes));
-    (first..=first + HORIZON / MINUTE)
+    (next..=next + HORIZON / MINUTE)
         .map(|minute| WorldTime::from_seconds(fell + minute * MINUTE))
         .find(|at| slept_enough(needs, *at, rested, parameters))
         .unwrap_or_else(|| WorldTime::from_seconds(now.seconds() + HORIZON))

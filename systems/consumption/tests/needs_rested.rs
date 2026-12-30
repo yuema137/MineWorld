@@ -12,6 +12,7 @@
 //! each_value_of_a_world_moves_its_own_minute             AC-14, first and last column
 //! without_the_block_only_the_alarm_ends_a_sleep          AC-8
 //! a_collapse_ends_when_the_body_has_slept_enough         AC-9
+//! a_collapse_slept_out_is_followed_by_no_pause           no refractory after it
 //! a_restart_in_mid_sleep_changes_no_minute               AC-9
 //! somebody_just_woken_is_not_drowsy                      AC-6
 //! short_of_sleep_the_words_are_as_before                 AC-6
@@ -276,6 +277,35 @@ fn a_collapse_ends_when_the_body_has_slept_enough() {
         .filter(|(_, fact)| fact.person().entity_id() == mara)
         .count();
     assert_eq!(collapses, 1);
+}
+
+/// A collapse the body slept out leaves no pause behind: with the longest pause a world may state after somebody was
+/// woken too early, the next collapse comes at the same second as with the default one.
+#[test]
+fn a_collapse_slept_out_is_followed_by_no_pause() {
+    let collapses = |pause: &str| {
+        let section = format!(
+            r#"{{ "parameters": [ {{ "tiredness_model": "three-process", "overcome_from_kss_tenths": 65, "overcome_wake_tiredness": 0,
+                "rested": {{}}{pause} }} ] }}"#
+        );
+        let mut town = Town::begun_with(Kind::FerryHouse, &section, genesis());
+        town.pass_to(clock(3, 0, 0));
+        let mara = town.id("mara");
+        let woke = wakings(&town, "mara");
+        assert!(
+            woke.iter()
+                .all(|(_, reason, _)| *reason == WokeReason::Rested),
+            "{woke:?}"
+        );
+        facts_of::<OvercomeBySleep>(&town.log)
+            .into_iter()
+            .filter(|(_, fact)| fact.person().entity_id() == mara)
+            .map(|(at, _)| at)
+            .collect::<Vec<_>>()
+    };
+    let usual = collapses("");
+    assert!(usual.len() > 1, "{usual:?}");
+    assert_eq!(collapses(r#", "overcome_refractory_minutes": 1440"#), usual);
 }
 
 /// AC-9: a world stopped at 02:00 and opened again wakes the sleeper at the same second as one that ran on.

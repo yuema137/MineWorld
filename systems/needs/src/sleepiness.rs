@@ -85,3 +85,49 @@ impl Sleepiness {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Sleepiness;
+
+    /// Over every pair of numbers: while neither has moved by `tenths_to_another_word`, the word is the same. So a
+    /// search may step over that much and miss no change (`occasion.rs`).
+    #[test]
+    fn no_word_changes_before_a_number_has_moved_that_far() {
+        for (thresholds, tells_just_woken) in [
+            ([55, 65, 75, 85], true),
+            ([40, 52, 70, 71], true),
+            ([55, 65, 75, 85], false),
+        ] {
+            let at = |kss_tenths, alone_tenths| Sleepiness {
+                kss_tenths,
+                alone_tenths,
+                thresholds,
+                tells_just_woken,
+            };
+            for kss in 10..=90_u16 {
+                for alone in 10..=kss {
+                    let here = at(kss, alone);
+                    let still = here.tenths_to_another_word() - 1;
+                    let around = |value: u16| {
+                        [
+                            value.saturating_sub(still).max(10),
+                            value,
+                            value.saturating_add(still).min(90),
+                        ]
+                    };
+                    for (moved, moved_alone) in around(kss)
+                        .into_iter()
+                        .flat_map(|k| around(alone).map(|a| (k, a)))
+                    {
+                        assert_eq!(
+                            at(moved, moved_alone).word(),
+                            here.word(),
+                            "{here:?} to {moved}, {moved_alone}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
