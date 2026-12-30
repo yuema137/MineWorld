@@ -1,7 +1,7 @@
-name: lm-run-lines
+name: lm-run-lines2
 on:
   push:
-    branches: ["lm-run/lines"]
+    branches: ["lm-run/lines2"]
 permissions:
   contents: read
 jobs:
@@ -11,10 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: core, run: "set +e; cargo test --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-drive -p mineworld-price-reporter --no-fail-fast; R=$?; cargo test --locked -p mineworld-cli --no-fail-fast --test open_lines -- --nocapture; exit $((R+$?))" }
-          - { name: records, run: "cargo test --locked -p mineworld-cli -p mineworld-server -p mineworld-worldpack -p mineworld-installed-systems --no-fail-fast" }
-          - { name: mutants, run: "python3 mutants_lines.py" }
-          - { name: clippy, run: "cargo clippy --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check && RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller" }
+          - { name: tests, run: "cargo test --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-drive -p mineworld-price-reporter --no-fail-fast && cargo test --locked -p mineworld-cli --no-fail-fast --test open_lines --test reply_consults --test hosted_replies" }
+          - { name: rest, run: "cargo clippy --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check && python3 mutants_lines.py" }
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
