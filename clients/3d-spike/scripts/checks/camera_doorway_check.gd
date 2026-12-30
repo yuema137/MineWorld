@@ -227,7 +227,11 @@ func _check_fences(world: String) -> void:
 	stage.add_child(rig)
 	var fenced := 0
 	var in_walls := 0
-	for door: Array in SliceDoors.rows:
+	var doors := SliceDoors.rows.duplicate()
+	for door: Array in doors:
+		# This door alone: across a yard gate there may be a house door, which is closed to the camera by itself.
+		SliceDoors.rows.clear()
+		SliceDoors.rows.append(door)
 		var shorter := 0.0
 		for off: float in [-2.0, -1.0, 1.0, 2.0]:
 			for at: float in [-1.8, -1.3, 1.3, 1.8]:

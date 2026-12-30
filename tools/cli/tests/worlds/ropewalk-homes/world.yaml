@@ -54,3 +54,5 @@ seats:
   - fitz
 
 begins: "22:30"
+
+decisions: decisions.yaml

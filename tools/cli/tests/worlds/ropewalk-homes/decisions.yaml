@@ -1,0 +1,6 @@
+# There is no food in this world, so nobody goes for any: a hungry person would otherwise leave home every quarter
+# of an hour, day and night, to look for a shop next door.
+models:
+  rule:
+    parameters:
+      needs: { fetch_food: false }

@@ -24,7 +24,7 @@ use headless::{Scratch, fresh};
 use lakeside::history::{facts_of, of};
 use lakeside::{edit, read_lf, read_world, run};
 use mineworld_contracts::{
-    ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, Rejection, WorldTime,
+    ActionId, ActionIntent, ActionRecord, ActionResult, Rejection, WorldTime,
 };
 use mineworld_presence::PersonEnteredPlace;
 use mineworld_sleep::Sleep;
@@ -115,55 +115,73 @@ fn copy(name: &str, world: &Path, with_sleep: bool) -> Scratch {
     scratch
 }
 
-/// Everybody who lives round the yard asks to sleep where `place_of` puts them; who was accepted.
+/// Each person who lives round the yard, one at a time, begins at the first door of the place `place_of` names
+/// and asks to sleep there; who was accepted.
 fn who_may_sleep(
     world: &Path,
     homes: &Homes,
-    place_of: impl Fn(&str, &str) -> String,
+    place_of: impl Fn(&str) -> String,
 ) -> BTreeSet<String> {
+    let mut accepted = BTreeSet::new();
     for (home, people) in &homes.residents {
         for person in people {
             let file = world.join("people").join(format!("{person}.yaml"));
             let text = read_lf(&file);
-            let at = text.find("location:").expect("a location");
-            let line = text[at..].lines().nth(1).expect("its place").to_owned();
-            assert!(line.starts_with("  place: "), "{person}: {line}");
-            let moved =
-                text[at..].replacen(&line, &format!("  place: {}", place_of(person, home)), 1);
-            std::fs::write(&file, format!("{}{moved}", &text[..at])).expect("writes");
-        }
-    }
-    let mut loaded = read_world(world)
-        .load(WorldTime::EPOCH)
-        .unwrap_or_else(|error| panic!("{}: {error}", world.display()));
-    let ids: BTreeMap<String, EntityId> = loaded
-        .ids()
-        .iter()
-        .map(|(key, id)| (key.as_str().to_owned(), *id))
-        .collect();
-    let at = WorldTime::EPOCH;
-    let mut accepted = BTreeSet::new();
-    for (n, person) in homes.residents.values().flatten().enumerate() {
-        let intent = ActionIntent::new(
-            ActionId::from_raw(n as u64 + 1),
-            ids[person],
-            ActionRecord::new::<Sleep>(serde_json::to_vec(&Sleep::new(60)).expect("encodes")),
-            at,
-        );
-        match loaded
-            .world_mut()
-            .dispatch(&intent, at)
-            .expect("answered")
-            .result()
-        {
-            ActionResult::Accepted { .. } => {
+            std::fs::write(&file, standing_at(world, &text, &place_of(home))).expect("writes");
+            if may_sleep(world, person) {
                 accepted.insert(person.clone());
             }
-            ActionResult::Rejected(Rejection::PermissionDenied) => {}
-            other => panic!("{person}: {other:?}"),
+            std::fs::write(&file, text).expect("writes");
         }
     }
     accepted
+}
+
+/// A person's file with its `location` block replaced: at the first door of `place`, a point of its floor
+/// where a person can stand.
+fn standing_at(world: &Path, text: &str, place: &str) -> String {
+    let door =
+        &document(&world.join("places").join(format!("{place}.yaml")))["passages"][0]["here"];
+    let mut lines: Vec<&str> = text.lines().collect();
+    let first = lines
+        .iter()
+        .position(|line| *line == "location:")
+        .expect("a location");
+    let more = lines[first + 1..]
+        .iter()
+        .take_while(|line| line.starts_with(' '))
+        .count();
+    let block = format!(
+        "location: {{ place: {place}, position: {{ x: {}, y: {} }} }}",
+        door["x"], door["y"]
+    );
+    lines.splice(first..=first + more, [block.as_str()]);
+    lines.join("\n") + "\n"
+}
+
+/// Whether the world, just loaded, accepts that `person` goes to sleep where they stand.
+fn may_sleep(world: &Path, person: &str) -> bool {
+    let at = WorldTime::EPOCH;
+    let mut loaded = read_world(world)
+        .load(at)
+        .unwrap_or_else(|error| panic!("{}: {error}", world.display()));
+    let (_, id) = loaded
+        .ids()
+        .iter()
+        .find(|(key, _)| key.as_str() == person)
+        .expect("the person");
+    let intent = ActionIntent::new(
+        ActionId::from_raw(1),
+        *id,
+        ActionRecord::new::<Sleep>(serde_json::to_vec(&Sleep::new(60)).expect("encodes")),
+        at,
+    );
+    let answer = loaded.world_mut().dispatch(&intent, at).expect("answered");
+    match answer.result() {
+        ActionResult::Accepted { .. } => true,
+        ActionResult::Rejected(Rejection::PermissionDenied) => false,
+        other => panic!("{person}: {other:?}"),
+    }
 }
 
 /// The rules of the file's head for one world. `days`: how long it runs before the evening that is looked at.
@@ -195,13 +213,13 @@ fn people_live_in_the_houses(name: &str, world: &Path, days: u64) {
     let all: BTreeSet<String> = homes.residents.values().flatten().cloned().collect();
     let out = copy(&format!("homes-yard-{name}"), world, true);
     assert_eq!(
-        who_may_sleep(&out, &homes, |_, _| homes.yard.clone()),
+        who_may_sleep(&out, &homes, |_| homes.yard.clone()),
         BTreeSet::new(),
         "{name}: nobody may sleep in the yard"
     );
     let home = copy(&format!("homes-room-{name}"), world, true);
     assert_eq!(
-        who_may_sleep(&home, &homes, |_, home| home.to_owned()),
+        who_may_sleep(&home, &homes, |home| home.to_owned()),
         all,
         "{name}: everybody may sleep at home"
     );

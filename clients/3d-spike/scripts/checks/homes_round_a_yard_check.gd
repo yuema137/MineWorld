@@ -25,7 +25,8 @@ const TALL_M := 1.5
 const CLEAR_M := 0.15
 ## How far before and behind the wall the way begins and ends.
 const WAY_M := 1.0
-const ASIDE_M := 1.3
+## Beside the door: clear of a doorway up to 1.3 m wide, and on the wall of a door 0.7 m from a corner.
+const ASIDE_M := 0.9
 const LEVEL_M := 0.02
 
 var _fails := 0
@@ -100,10 +101,16 @@ func _free(from: Vector3, way: Vector3) -> float:
 	return root.get_world_3d().direct_space_state.cast_motion(query)[0]
 
 
+## The ground at `at`: the higher of two rays 20 mm apart, for one ray down a line of the terrain's grid can
+## pass between two of its triangles.
 func _ground(at: Vector3) -> float:
-	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		at + Vector3.UP, at + Vector3.DOWN * 3.0, Build.LAYER_WORLD))
-	return NAN if hit.is_empty() else (hit["position"] as Vector3).y
+	var found := NAN
+	for beside in [Vector3.ZERO, Vector3(0.02, 0.0, 0.02)]:
+		var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+			at + beside + Vector3.UP, at + beside + Vector3.DOWN * 3.0, Build.LAYER_WORLD))
+		if not hit.is_empty() and not found >= (hit["position"] as Vector3).y:
+			found = (hit["position"] as Vector3).y
+	return found
 
 
 func _check(ok: bool, what: String, else_what: String) -> void:
