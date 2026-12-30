@@ -627,9 +627,9 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
   #915 gave `needs`' section new fields, and the configuration is compared before the versions, so `needs` would have been
   named and not `sleep`. And since #960 a worded kind raises a thought in a model person unless it is left out until
   those thoughts have been counted: `invited-to-stay` is left out (`told.py`). The guest still perceives the fact.
-- **Steps at the merge.** (1) #979 also makes Market Town's visitor save unreadable, and Social Café's. Whichever of #977
-  and #979 merges second records both again on its merge with main and runs `client_3d_undrawn` by hand. The other
-  committed saves that hold `sleep` are there to be refused. (2) Market Town's section of `scripts/baselines.txt` moves for
+- **Steps at the merge.** (1) Market Town's visitor save holds `sleep` v3 and becomes unreadable. The last pull request merged in
+  the same sitting records it once for all of them and runs `client_3d_undrawn` by hand; if that is #977, it records it
+  itself. Social Café installs no `sleep`. The other committed saves that hold `sleep` are there to be refused. (2) Market Town's section of `scripts/baselines.txt` moves for
   F1's reason. It is re-recorded after the merges, together with the other changes that move it, not here. (3) Not between two arms of a
   comparison: older saves with `sleep` become unreadable.
 
