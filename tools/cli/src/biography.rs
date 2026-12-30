@@ -23,7 +23,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use mineworld_contracts::{EntityId, EntityKey, EntityType, EventEnvelope, EventTypeId, WorldTime};
+use mineworld_contracts::{
+    EntityId, EntityKey, EntityType, EventEnvelope, EventTypeId, SystemId, WorldTime,
+};
+use mineworld_kernel::SystemDeclaration;
 use mineworld_persistence::{
     Durability, Manifest, PersistError, PersistenceBackend, SqliteBackend, WorldRevision, format,
 };
@@ -133,9 +136,15 @@ pub fn biography(request: &BiographyRequest<'_>) -> Result<(), String> {
             types.join(", "),
         );
     }
+    let composition: Vec<&SystemDeclaration> = manifest
+        .composition
+        .iter()
+        .map(|installed| &installed.declaration)
+        .collect();
     for fact in &entries {
         let place = fact.place().map(|place| name(place.entity_id()));
-        let concerned = owner(&manifest, fact.event_type())
+        let concerned = owner(&composition, fact)
+            .and_then(Capability::resolve)
             .map_or_else(|| Ok(Vec::new()), |pack| pack.also_concerns(fact))
             .map_err(|error| {
                 format!(
@@ -246,20 +255,12 @@ fn configured(
     Ok(configured)
 }
 
-/// The installed pack whose vocabulary `event_type` is.
-fn owner(manifest: &Manifest, event_type: &EventTypeId) -> Option<Capability> {
-    manifest
-        .composition
-        .iter()
-        .map(|installed| &installed.declaration)
-        .find(|declaration| {
-            declaration.emits_event(event_type)
-                && !declaration
-                    .emits_owned_by_others()
-                    .iter()
-                    .any(|(borrowed, _)| borrowed == event_type)
-        })
-        .and_then(|declaration| Capability::resolve(declaration.system()))
+/// The installed pack whose vocabulary `fact` is stated in: its emitter's, or the one its emitter says it speaks
+/// for. The same rule words a fact. Nobody when that pack is not in the composition.
+fn owner<'a>(composition: &[&'a SystemDeclaration], fact: &EventEnvelope) -> Option<&'a SystemId> {
+    let find = |system: &SystemId| composition.iter().find(|pack| pack.system() == system);
+    let emitter = find(fact.provenance().emitted_by())?;
+    find(emitter.speaks_for(fact.event_type())).map(|pack| pack.system())
 }
 
 /// Everybody else the fact names, each once: its subjects, its participants, then those its owner says it also
@@ -294,12 +295,14 @@ fn clock(seconds: i64) -> String {
 mod tests {
     use mineworld_contracts::{
         Causation, Event, EventEnvelope, EventId, EventRecord, EventSchemaVersion, EventTypeId,
-        Provenance, SystemId, Visibility, WorldTime,
+        Provenance, Visibility, WorldTime,
     };
 
     use serde::{Deserialize, Serialize};
 
-    use super::{EntityId, counterparts};
+    use serde_json::json;
+
+    use super::{EntityId, SystemDeclaration, SystemId, counterparts, owner};
 
     #[derive(Serialize, Deserialize)]
     struct Witnessed;
@@ -308,6 +311,40 @@ mod tests {
         const EVENT_TYPE: EventTypeId = EventTypeId::from_static("witnessed");
         const OWNER: SystemId = SystemId::from_static("harbour-office");
         const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    }
+
+    fn declares(system: &str, borrows: bool) -> SystemDeclaration {
+        serde_json::from_value(json!({
+            "system": system, "version": 1, "depends_on": [], "owns": [], "provides": [],
+            "emits": ["witnessed"], "subscribes": [],
+            "emits_owned_by_others": if borrows { json!([["witnessed", "harbour-office"]]) } else { json!([]) },
+        }))
+        .expect("a declaration")
+    }
+
+    /// A pack that states a fact in another's vocabulary is not its owner, wherever it stands in the composition.
+    #[test]
+    fn a_fact_belongs_to_the_pack_whose_words_it_is_stated_in() {
+        let (pilot, office) = (
+            declares("pilot-boat", true),
+            declares("harbour-office", false),
+        );
+        let stated_by = |system: &'static str| {
+            EventEnvelope::new(
+                EventId::from_raw(1),
+                WorldTime::EPOCH,
+                EventRecord::new::<Witnessed>(Vec::new()),
+                Causation::WorldGenesis,
+                Visibility::Participants,
+                Provenance::new(SystemId::from_static(system)),
+            )
+        };
+        for system in ["pilot-boat", "harbour-office"] {
+            let fact = stated_by(system);
+            assert_eq!(owner(&[&pilot, &office], &fact), Some(&Witnessed::OWNER));
+            assert_eq!(owner(&[&office, &pilot], &fact), Some(&Witnessed::OWNER));
+            assert_eq!(owner(&[&pilot], &fact), None, "only a borrower is there");
+        }
     }
 
     /// Whatever pack owns the fact: those it adds come after the envelope's, in its order, each once.
