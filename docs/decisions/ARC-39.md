@@ -369,3 +369,7 @@ Amended by `ARC-394`: `ArrivalResolver::admits` (default admitted) is the one po
 arrival that enters a place, through `presence::admission`, which `move`'s `validate` and every arrival build share.
 Rule (a) of `bodies/src/entry.rs` — "a resolver can neither refuse an arrival nor end it elsewhere" — still holds of
 `resolve`: an admitted arrival always ends in its place. Everything else in this record is unchanged.
+
+**Note, 2026-12-29 (`ARC-427`).** A resolver may add to a resolution until when it lets the person wait; `stopped-short` (schema 2)
+carries it as `waits_until`, absent when nobody was made to wait. The five rules for what a resolution may say are unchanged. A wait
+stated for somebody who was not stopped, or until a time already past, is refused.

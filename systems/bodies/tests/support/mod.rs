@@ -19,8 +19,8 @@
 use std::collections::BTreeMap;
 
 use mineworld_bodies::{
-    BodiesSystem, BodyShape, LooseObjects, ObjectMoved, PersonShoved, PlaceShape, body_formed,
-    place_shaped,
+    BodiesConfigured, BodiesSystem, BodyShape, LooseObjects, MakeRoomWait, ObjectMoved,
+    PersonShoved, PlaceShape, body_formed, place_shaped,
 };
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionRequest, ActionResult, ActionTypeId,
@@ -32,7 +32,7 @@ use mineworld_kernel::{
     Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
     WorldView,
 };
-use mineworld_movement::{Move, MovementSystem, passage};
+use mineworld_movement::{Gait, GaitDeclared, Move, MovementSystem, WalkingSpeed, passage};
 use mineworld_presence::{
     ArrivalResolver, Arrived, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem,
     StoppedShort, arrival, register_resolvers,
@@ -116,6 +116,10 @@ pub struct Plan {
     /// Homes (`ARC-394`): (person, place). When any, the `home` pack is installed and each is stated
     /// `housed` after every place's `place-shaped`, as the loader seeds people's sections after places'.
     pub homes: Vec<(&'static str, &'static str)>,
+    /// `configure/bodies.yaml`'s `make_room_wait_s`, when the world states it.
+    pub make_room_wait: Option<u32>,
+    /// How fast some people walk, mm per second: their `gait:`.
+    pub gaits: Vec<(&'static str, u32)>,
 }
 
 /// A loose object in a plan: its key, its shape, the place's key and the floor point it lies on.
@@ -245,6 +249,15 @@ impl Yard {
                     facts.push(place_shaped(places[key], shape.clone()));
                 }
             }
+        }
+        if let Some(seconds) = plan.make_room_wait {
+            let wait = MakeRoomWait::new(seconds).expect("a wait in bounds");
+            facts.push(BodiesConfigured::new(wait).emission());
+        }
+        for (person, speed) in &plan.gaits {
+            let person = PersonId::new(people[person], EntityType::Person).expect("a person");
+            let gait = Gait::new(WalkingSpeed::new(*speed).expect("a speed in bounds"));
+            facts.push(GaitDeclared::new(person, gait).emission());
         }
         for (person, place) in &plan.homes {
             let person = PersonId::new(people[person], EntityType::Person).expect("a person");

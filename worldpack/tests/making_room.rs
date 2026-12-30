@@ -1,0 +1,271 @@
+//! A world of its own states how long its walkers wait for room and how often in a row (`ARC-427`), read off the disk
+//! and walked in, with the packs a server runs.
+//!
+//! ```text
+//! Fjellstua   one room, 9 × 6 m. Gudrun walks at 600 mm/s from her `gait:`, everybody else at the world's 900.
+//!             A walker waits 2 s for room and gives up after 12 waits in a row; the packs' defaults are 1 and 20
+//! ```
+
+use std::path::PathBuf;
+
+use mineworld_contracts::{
+    Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityKey, EntityType,
+    Event, EventEnvelope, LocalPosition, Location, Millimetres, PlaceId, WorldTime,
+};
+use mineworld_kernel::World;
+use mineworld_movement::{Destination, Ended, Move, WalkEnded, WalkTo};
+use mineworld_presence::{Arrived, Presence, StoppedShort};
+use mineworld_worldpack::{PackError, WorldPack};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+struct Fjellstua {
+    root: PathBuf,
+    _guard: mineworld_test_support::Scratch,
+}
+
+const WAITS: &str = "make_room_wait_s: 2\n";
+const WALKS: &str = "walking_speed_mm_s: 900\nwaits_max: 12\n";
+
+impl Fjellstua {
+    fn new(id: &str) -> Self {
+        let guard = mineworld_test_support::scratch!(empty id);
+        let world = Self {
+            root: guard.path().to_path_buf(),
+            _guard: guard,
+        };
+        world.write(
+            "world.yaml",
+            &format!(
+                "world:\n  id: {id}\n  name: Fjellstua\nsystems:\n  - presence\n  - movement\n  - bodies\n\
+                 places:\n  - stua\npopulation:\n  - gudrun\n  - halvor\n  - ingrid\nconfigure:\n  - movement\n  - bodies\n"
+            ),
+        );
+        world.write(
+            "places/stua.yaml",
+            "tags: [stua]\nbody:\n  floor: { min: { x: 0, y: 0 }, max: { x: 9000, y: 6000 } }\n",
+        );
+        world.person("gudrun", (1_000, 3_000), "gait: { speed_mm_s: 600 }\n");
+        world.person("halvor", (4_000, 3_000), "");
+        world.person("ingrid", (1_000, 5_000), "");
+        world.write("configure/bodies.yaml", WAITS);
+        world.write("configure/movement.yaml", WALKS);
+        world
+    }
+
+    fn person(&self, who: &str, (x, y): (i32, i32), more: &str) {
+        self.write(
+            &format!("people/{who}.yaml"),
+            &format!(
+                "tags: [guest]\nlocation:\n  place: stua\n  position: {{ x: {x}, y: {y} }}\n{more}"
+            ),
+        );
+    }
+
+    fn write(&self, relative: &str, contents: &str) {
+        let path = self.root.join(relative);
+        std::fs::create_dir_all(path.parent().expect("a directory")).expect("writable");
+        std::fs::write(path, contents).expect("a writable scratch file");
+    }
+
+    fn begin(&self) -> Begun {
+        let pack = WorldPack::read(&self.root).expect("Fjellstua reads");
+        let mut assembled = pack.assemble().expect("assembles");
+        assembled
+            .world
+            .genesis(WorldTime::from_seconds(0), assembled.facts)
+            .expect("begins");
+        let id = |key: &str| assembled.ids[&EntityKey::new(key).expect("a key")];
+        Begun {
+            stua: PlaceId::new(id("stua"), EntityType::Place).expect("a place"),
+            gudrun: id("gudrun"),
+            halvor: id("halvor"),
+            ingrid: id("ingrid"),
+            world: assembled.world,
+            requests: 0,
+        }
+    }
+}
+
+struct Begun {
+    world: World,
+    stua: PlaceId,
+    gudrun: EntityId,
+    halvor: EntityId,
+    ingrid: EntityId,
+    requests: u64,
+}
+
+fn read<E: Event + DeserializeOwned>(event: &EventEnvelope) -> Option<E> {
+    let bytes = event.payload().payload_for::<E>().ok()?;
+    Some(serde_json::from_slice(bytes).expect("the owner's encoding"))
+}
+
+impl Begun {
+    fn at(&self, x: i32, y: i32) -> Location {
+        Location::in_place(self.stua).with_local(LocalPosition::new(
+            Millimetres::new(x),
+            Millimetres::new(y),
+            Millimetres::ZERO,
+        ))
+    }
+
+    fn ask<A: Action + Serialize>(&mut self, who: EntityId, action: &A) {
+        self.requests += 1;
+        let payload = serde_json::to_vec(action).expect("encodes");
+        let now = self.world.now();
+        let intent = ActionIntent::new(
+            ActionId::from_raw(self.requests),
+            who,
+            ActionRecord::new::<A>(payload),
+            now,
+        );
+        let answered = self.world.dispatch(&intent, now).expect("answers");
+        assert!(
+            matches!(answered.result(), ActionResult::Accepted { .. }),
+            "{:?}",
+            answered.result()
+        );
+    }
+
+    fn walk(&mut self, who: EntityId, to: Location) {
+        self.ask(who, &WalkTo::new(Destination::Place(to)));
+    }
+
+    fn second(&mut self) -> Vec<EventEnvelope> {
+        let next = WorldTime::from_seconds(self.world.now().seconds() + 1);
+        self.world.advance_to(next).expect("goes on").into_events()
+    }
+
+    fn point(&self, who: EntityId) -> (i32, i32) {
+        let presence = self.world.components().get::<Presence>(who);
+        let local = presence
+            .and_then(|at| at.location().local())
+            .expect("stands somewhere");
+        (local.x().value(), local.y().value())
+    }
+}
+
+/// Whether `events` hold a walk of `who` that ended, and how.
+fn ended(events: &[EventEnvelope], who: EntityId) -> Option<Ended> {
+    events
+        .iter()
+        .filter_map(read::<WalkEnded>)
+        .find(|ended| ended.person().entity_id() == who)
+        .map(|ended| ended.outcome())
+}
+
+fn stopped(events: &[EventEnvelope], who: EntityId) -> Option<StoppedShort> {
+    events
+        .iter()
+        .filter_map(read::<StoppedShort>)
+        .find(|stopped| stopped.person().entity_id() == who)
+}
+
+/// Halvor stands in Gudrun's way. She stands for the two seconds this world states, then walks on past him.
+#[test]
+fn a_walker_waits_as_long_as_the_world_says() {
+    let mut world = Fjellstua::new("fjellstua-waits").begin();
+    let (gudrun, halvor, to) = (world.gudrun, world.halvor, world.at(8_000, 3_000));
+    world.walk(gudrun, to);
+    let mut stood = Vec::new();
+    let mut went = false;
+    for _ in 0..40 {
+        let (before, theirs) = (world.point(gudrun), world.point(halvor));
+        let events = world.second();
+        let stands = world.point(gudrun) == before;
+        if world.point(halvor) != theirs {
+            let aside = events
+                .iter()
+                .filter_map(read::<Arrived>)
+                .any(|arrived| arrived.person().entity_id() == halvor);
+            assert!(aside, "Halvor makes room in one step");
+            let until = stopped(&events, gudrun).and_then(|stopped| stopped.waits_until());
+            let now = world.world.now().seconds();
+            assert_eq!(until.map(WorldTime::seconds), Some(now + 2));
+            assert!(stood.is_empty(), "Halvor is asked once");
+            stood.push(stands);
+        } else if !stood.is_empty() && !went {
+            went = !stands;
+            stood.push(stands);
+        }
+        if let Some(ended) = ended(&events, gudrun) {
+            assert_eq!(ended, Ended::Arrived);
+            // She stands in the second in which he goes and in the next one, and walks in the third.
+            assert_eq!(stood, [true, true, false]);
+            return;
+        }
+    }
+    panic!("Gudrun never arrives: {:?}", world.point(gudrun));
+}
+
+/// Halvor, steered step by step, steps back in front of Gudrun every second. She never gets by, and gives up after the
+/// twelve waits this world states.
+#[test]
+fn a_walk_that_never_gets_by_ends_after_as_many_waits_as_the_world_says() {
+    let mut world = Fjellstua::new("fjellstua-gives-up").begin();
+    let (gudrun, halvor, to) = (world.gudrun, world.halvor, world.at(8_000, 3_000));
+    world.walk(gudrun, to);
+    let mut waits = 0;
+    for _ in 0..60 {
+        let (x, _) = world.point(gudrun);
+        if waits > 0 {
+            let back = world.at(x + 700, 3_000);
+            world.ask(halvor, &Move::new(back));
+        }
+        let events = world.second();
+        if let Some(ended) = ended(&events, gudrun) {
+            assert_eq!(ended, Ended::Stalled);
+            assert_eq!(waits, 12);
+            return;
+        }
+        if stopped(&events, gudrun).is_some_and(|stopped| stopped.waits_until().is_some()) {
+            waits += 1;
+        } else {
+            assert_eq!(waits, 0, "every second counts once she waits");
+        }
+    }
+    panic!("Gudrun still walks after {waits} waits");
+}
+
+/// Ingrid, who has no gait of her own, walks at the world's 900 mm/s.
+#[test]
+fn the_same_file_still_states_the_speed() {
+    let mut world = Fjellstua::new("fjellstua-speed").begin();
+    let (ingrid, to) = (world.ingrid, world.at(8_000, 5_000));
+    world.walk(ingrid, to);
+    world.second();
+    assert_eq!(world.point(ingrid), (1_900, 5_000));
+}
+
+/// A value out of bounds is refused where it is written, with the bounds; so is a key nobody knows.
+#[test]
+fn a_value_out_of_bounds_is_refused_by_name() {
+    for (file, text, says) in [
+        ("configure/bodies.yaml", "make_room_wait_s: 6\n", "0 … 5"),
+        (
+            "configure/bodies.yaml",
+            "make_room_wait_s: -1\n",
+            "make_room_wait_s",
+        ),
+        (
+            "configure/bodies.yaml",
+            "make_room_wait: 1\n",
+            "make_room_wait_s",
+        ),
+        ("configure/movement.yaml", "waits_max: 9\n", "10 … 600"),
+        ("configure/movement.yaml", "waits_max: 601\n", "10 … 600"),
+    ] {
+        let world = Fjellstua::new("fjellstua-refused");
+        world.write(file, text);
+        match WorldPack::read(&world.root) {
+            Err(PackError::Malformed { path, detail, .. }) => {
+                println!("{text:?}: {detail}");
+                assert_eq!(path, world.root.join(file));
+                assert!(detail.contains("line 1"), "{detail}");
+                assert!(detail.contains(says), "{text:?}: {detail}");
+            }
+            other => panic!("{text:?}: expected Malformed, got {other:?}"),
+        }
+    }
+}

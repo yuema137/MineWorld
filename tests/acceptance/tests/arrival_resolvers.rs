@@ -143,7 +143,7 @@ type Row = (&'static str, fn(&Cast) -> Violation);
 #[test]
 fn presence_refuses_a_resolution_that_breaks_its_rules_and_names_the_resolver() {
     register_all();
-    let rows: [Row; 14] = [
+    let rows: [Row; 16] = [
         ("lengthened the arrival", |_| Violation::Lengthen),
         ("ended the arrival in another place", |cast| {
             Violation::OtherPlace(cast.lane)
@@ -185,6 +185,12 @@ fn presence_refuses_a_resolution_that_breaks_its_rules_and_names_the_resolver() 
         }),
         ("named what stopped a person who was not stopped", |cast| {
             Violation::StopperWithoutStop(cast.person("bob").entity_id())
+        }),
+        ("made a person wait who was not stopped", |_| {
+            Violation::WaitWithoutStop
+        }),
+        ("made a person wait until a time already past", |_| {
+            Violation::WaitUntilNow
         }),
     ];
     for (index, (rule, violation)) in rows.into_iter().enumerate() {
