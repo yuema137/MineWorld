@@ -205,9 +205,10 @@ fn reply(
     if draw.below(1_000, REPLY_DRAW) >= threshold {
         return None;
     }
-    let said = settings
-        .conversation
-        .answer(observation, &history, *speaker)?;
+    let said =
+        settings
+            .conversation
+            .answer(observation, &history, *speaker, (draw, GREETING_DRAW))?;
     Some(Some(
         ActionRequest::new(context.me, act::record(&Talk::new(said))).with_target(*speaker),
     ))
