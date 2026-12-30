@@ -312,7 +312,11 @@ impl PerceptionProvider for SleepSystem {
 
     /// To a person who is awake: that talk wakes the people who sleep here, where the world has that rule. It is told
     /// about them, so nobody hears it in a room without a sleeper (`src/interactions.rs`, `talk_wakes_here`).
-    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<mineworld_presence::OwnLine> {
+    fn own_state(
+        &self,
+        world: &WorldRead<'_>,
+        person: EntityId,
+    ) -> Vec<mineworld_presence::OwnLine> {
         let awake = living_person(world, person) && !world.has_component::<Asleep>(person);
         let Some(here) = located(world, person).filter(|_| awake) else {
             return Vec::new();
