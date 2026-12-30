@@ -14,8 +14,8 @@ use mineworld_contracts::{
 };
 use mineworld_kernel::World;
 use mineworld_movement::{
-    Destination, Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WalkEnded, WalkTo,
-    WalkingSpeed,
+    Destination, Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WaitsMax,
+    WalkEnded, WalkTo, WalkingSpeed,
 };
 use mineworld_persistence::{
     Creation, Durability, PersistenceBackend, PersistentWorld, SqliteBackend, verify,
@@ -134,7 +134,7 @@ fn a_gait_and_a_configured_default_set_the_speed() {
         |town| at(town.cafe, 500, 5_000),
         |town| {
             vec![
-                MovementConfigured::new(speed(2_000)).emission(),
+                MovementConfigured::new(speed(2_000), WaitsMax::DEFAULT).emission(),
                 GaitDeclared::new(person(town.visitor), Gait::new(speed(1_000))).emission(),
                 arrival(
                     &town.world.read(),
@@ -361,6 +361,22 @@ fn a_speed_outside_the_range_is_refused_when_read() {
     }
     let good = serde_saphyr::from_str::<MovementConfiguration>("walking_speed_mm_s: 1340\n");
     assert!(good.is_ok(), "{good:?}");
+    for bad in ["9", "601", "-1", "2.5"] {
+        let refused =
+            serde_saphyr::from_str::<MovementConfiguration>(&format!("waits_max: {bad}\n"))
+                .expect_err("refused")
+                .to_string();
+        println!("{bad}: {refused}");
+        assert!(
+            refused.contains("waits_max") || refused.contains("10 … 600"),
+            "names the key or the bound: {refused}"
+        );
+    }
+    // Either key may stand alone.
+    for alone in ["waits_max: 10\n", "waits_max: 600\n", "{}\n"] {
+        let good = serde_saphyr::from_str::<MovementConfiguration>(alone);
+        assert!(good.is_ok(), "{alone}: {good:?}");
+    }
     let unknown = serde_saphyr::from_str::<MovementConfiguration>("walking_speed: 1340\n");
     assert!(unknown.is_err(), "an unknown key is refused");
 }
