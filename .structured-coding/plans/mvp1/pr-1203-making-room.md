@@ -1,9 +1,17 @@
 # PR plan: whoever asks for room waits for it
 
-**Lifecycle:** `DRAFT`, revision 5 (2026-12-29). The red team read revision 3 and has no objection to the design. Revision 4 added the
-count as the client draws people; revision 5 corrects what the red team found in it: coming in through a door, steering step by step, two
-more rulings, and the number of waits. Nothing is implemented. No implementation before a `DESIGN FROZEN` header from the
-operator and a filled execution contract.
+## DESIGN FROZEN (operator approved 2026-12-29, item 55)
+
+- **Approval, in the operator's words:** "全部同意" (all agreed), and on the progress page that holds item 55:
+  "方向基本都同意，但是要注意generic 不要hardcode" (I agree with the direction of basically all of it, but mind that it is
+  generic, do not hardcode).
+- **What follows from the second sentence:** revision 6 turns the one second of waiting and the limit of 20 waits from
+  constants into settings a world can state. See "Settings". The mechanism is the one the red team read.
+- **Earlier rulings it changes, seven:** ARC-330 rule 2 with its note of 2026-12-06; step 11's SD-B7 with I-11; step 11's SD-B6;
+  ARC-39; ARC-333 rule 1; ARC-333 rule 2; ARC-391 rule 3. The table "Rulings it changes" says how.
+
+**Lifecycle:** `DESIGN FROZEN`, revision 6 (2026-12-29). Nothing is implemented. Revision 5 passed the red team; revision 6 adds this
+header, the settings and the execution contract.
 
 **Issue:** #1203. **Comes after:** #1105.
 
@@ -54,8 +62,8 @@ Kept as they are: coming in through a door (SD-B8 and ARC-39 item 3 (a)), no cro
 ## What the world does
 
 1. **Whoever asks for room waits for it.** In the second in which somebody is moved aside for a walker, by a nudge or by
-   making room, the walker stands. In the next second they ask for the same stride again. It is
-   normally free; if not, they wait again, up to 20 times in a row. If they went
+   making room, the walker stands, for the world's `make_room_wait_s` (default: that one second). Then they ask for the same stride again. It is
+   normally free; if not, they wait again, up to the world's `waits_max` in a row (default 20). If they went
    up to the person first, the next stride would reach further than the room that was made, and the same person could be
    pushed along. Going up to the person is measured beside it.
 2. **The way aside keeps clear of the walker.** The free spot stays clear of the whole stride the walker asked for, as
@@ -65,10 +73,10 @@ Kept as they are: coming in through a door (SD-B8 and ARC-39 item 3 (a)), no cro
    test. A nudge has no search: it goes straight away from the walker, who stands, and is only counted.
    **Nobody is put into a waiting walker's way:** somebody already moved aside in this second is not moved again into the
    stride of the one who waits for them. Whoever wants that waits too. Otherwise two walkers could push a third person
-   back and forth until both reach the limit of 20.
+   back and forth until both reach the limit of waits.
 3. **Two strides of their own in one second:** the later one (ARC-333's lower rank) yields to the way the first has
    gone. First that is clear: whole stride, turned right if head-on, half, quarter, eighth, stand.
-4. **How near:** never nearer than 510 mm, or than they already are at the start of the second if that is less.
+4. **How near:** never nearer than two person radii and the gap (`PERSON_RADIUS`, `GAP`: 510 mm today), or than they already are at the start of the second if that is less.
 5. **What is tested is what is drawn:** a person walks at their own speed and then stands. In that second each pair is one
    or two straight pieces of relative motion. Nobody's walk looks different and no client changes.
 6. Every result that `stride()` accepts goes through this test: clear, turned, swept, nudged, shortened, made room. A
@@ -87,8 +95,28 @@ Kept as they are: coming in through a door (SD-B8 and ARC-39 item 3 (a)), no cro
 
 Today such a second would count as a stall, or use up one of the 8 new plans, whenever the other has no walk (any more).
 Proposed: bodies says why the stride ended early. `Resolution` and `stopped-short` in presence carry "waits", and
-movement then counts neither a stall nor a plan and keeps the route. Only the existing limit of 20 waits in a row holds.
+movement then counts neither a stall nor a plan and keeps the route. Only the limit of waits in a row holds (`waits_max`).
 Declined: movement works it out from `arrived`. It would guess another system's rule, and case 3 would stay uncovered.
+
+## Settings
+
+| Setting | Where | Default, unit, bounds | Source of the default |
+| --- | --- | --- | --- |
+| `make_room_wait_s` | `configure/bodies.yaml`, new, owned by `bodies` | 1 world second, 0 to 5 | Somebody makes room by going at most 1,200 mm (`GIVE_WAY_MAX`). At 1,340 mm/s (Weidmann 1993, `ARC-391`) that takes 0.9 s; strides are whole seconds |
+| `waits_max` | `configure/movement.yaml`, beside `walking_speed_mm_s` | 20 waiting strides in a row, 10 to 600 | `ARC-333` R2: a queue of four or five gets through a single door |
+
+- Both are named types that refuse a value out of bounds and name the bounds, like `WalkingSpeed`. A world that states nothing gets
+  the defaults, and a file may state one of `movement`'s two settings without the other. They reach the world as `movement`'s
+  speed does: a genesis fact, then a settings process. So a saved world keeps the values it was made with.
+- `0` is the behaviour of today for making room and nudging: the walker goes in the same second. The rule for two strides
+  of their own (point 3) holds with every value.
+- With a value over 1 the walker stands until that many seconds have passed since room was made. Every one of these seconds counts as a
+  wait. The bounds do not overlap (5 < 10), so no world can state a wait that by itself ends the walk, and neither pack has
+  to read the other's setting.
+- **Not a setting here:** the stride of one world second is the step of the simulation (`ARC-391`). `PERSON_RADIUS`, `GAP`, `GIVE_WAY_MAX` and
+  `STALLS_MAX` are older constants which the route planner, the resolver and `shove` share. The new code uses them by name and writes no
+  number of its own; making them a world's choice is a change to those rules and not part of this item.
+- The rule knows people, walks and strides. It names no person, place or world.
 
 ## Ready-made parts
 
@@ -101,8 +129,8 @@ Declined: movement works it out from `arrived`. It would guess another system's 
 
 ## Who owns what
 
-- **bodies:** the rule, and a small component per person `{ at, from, to }`: the first `from` and the last `to` of the
-  second, ignored when `at` is not now. **movement:** waiting. **presence:** passes the reason on. **Clients:** nothing.
+- **bodies:** the rule, and a small component per person `{ at, from, to, waits_until }`: the first `from` and the last `to` of the
+  second, ignored when `at` is not now, and the second until which this walker stands because room is being made for them; and `make_room_wait_s`. **movement:** counting the waits; and `waits_max`. **presence:** passes the reason on. **Clients:** nothing.
 - Compared and not proposed: clients stretch a short stride over the second. Every corner and every end of a walk would
   become a creep, and a film would have to be judged.
 
@@ -117,8 +145,8 @@ Declined: movement works it out from `arrived`. It would guess another system's 
   included, is 96 contacts a day today, 72 of them somebody being moved aside. It is reported beside it and by cause. It gets no
   target: how much the turning leaves has not been tried.
 - **May not get worse than #1105:** stalled walks (25, with the carton 346) beyond the spread between seeds, walks
-  that end by the limit of 20 waits, punctuality tests, new plans per walk; waits and `stopped-short` counted,
-  and how often the same two people meet again within 5 seconds. The price: about 105 waits of one second
+  that end by the limit of waits, punctuality tests, new plans per walk; waits and `stopped-short` counted,
+  and how often the same two people meet again within 5 seconds. The price: at least about 105 waits of one second
   a day in the whole town, for 293 walks. That is every time somebody is moved aside for a walker, also when the two never come nearer
   than 490 mm.
 - Not solved here: a person turns before they step aside (up to 1.4 s, #1170), so the walker may come while they still
@@ -127,5 +155,21 @@ Declined: movement works it out from `arrived`. It would guess another system's 
   and apart, a one-metre door, two walkers
   from both sides of that door with somebody idle in it, a walker
   of lower rank who is asked aside while waiting for somebody else, a player's move, restart. Each must fail without its rule.
+- **Proof that nothing is hardcoded:** one test in a small world made for it, not one of the bundled ones, with other names, people who walk
+  at another speed, `make_room_wait_s: 2` and `waits_max: 12`. It checks how long the walker stands, and after how many waits a blocked walk
+  ends. It fails if either value is written into the code. A value out of bounds is refused by name.
 
-**Needs before code:** the operator's design approval, because it changes the rulings above.
+## Execution contract
+
+- **Base:** `main` with #1105 merged; a fresh branch. The base commit is recorded here at the first commit.
+- **Paths:** `systems/bodies`, `systems/movement`, `systems/presence`, their tests, `docs/decisions` (a new record, and a note in each record
+  named above), `docs/MODULE_SPEC.md` for the two settings, step 11's plan, recorded histories and saves. No client, no kernel, no controller.
+- **Commits:** (1) the settings with their refusals, defaults unchanged in effect; (2) "waits" in `Resolution` and `stopped-short`, and movement's
+  count; (3) the walker waits, and the way aside stays clear of them; (4) two strides of their own; (5) the test of the other world,
+  versions, histories. Each with its tests.
+- **Accepted when** every point under "What the world does" has a test that fails without it, the proof above passes, the target and the
+  "may not get worse" list are measured on eight seeds of 30 days and reported by cause, and the time one second takes with
+  100 people is measured before and after.
+- **Stop and ask** when the target is missed, when something on the "may not get worse" list gets worse, or when a contract other than `Resolution` and
+  `stopped-short` would have to change.
+- **Lands** in the shared window for changes that break saves. No model calls and no spending.
