@@ -34,39 +34,39 @@
           "arm_right_m": 0.37,
           "leg_left_m": 0.1892,
           "leg_right_m": 0.1735,
-          "leg_forward_m": 0.5932
+          "leg_forward_m": 0.5933
         },
         "alba-ferreira": {
           "set": "chair",
           "arm_left_m": 0.2949,
-          "arm_right_m": 0.3471,
-          "leg_left_m": 0.3176,
+          "arm_right_m": 0.347,
+          "leg_left_m": 0.3177,
           "leg_right_m": 0.301,
-          "leg_forward_m": 0.4827
+          "leg_forward_m": 0.4828
         },
         "alice-moreau": {
           "set": "chair",
           "arm_left_m": 0.2822,
           "arm_right_m": 0.333,
-          "leg_left_m": 0.2143,
-          "leg_right_m": 0.19,
-          "leg_forward_m": 0.551
+          "leg_left_m": 0.2144,
+          "leg_right_m": 0.1899,
+          "leg_forward_m": 0.5512
         },
         "bob-achterberg": {
           "set": "chair",
           "arm_left_m": 0.3172,
           "arm_right_m": 0.3682,
           "leg_left_m": 0.2487,
-          "leg_right_m": 0.2188,
+          "leg_right_m": 0.2189,
           "leg_forward_m": 0.5885
         },
         "bruno-lindqvist": {
           "set": "chair",
           "arm_left_m": 0.3312,
           "arm_right_m": 0.3795,
-          "leg_left_m": 0.2671,
+          "leg_left_m": 0.2672,
           "leg_right_m": 0.2272,
-          "leg_forward_m": 0.5251
+          "leg_forward_m": 0.5253
         },
         "carol-mensah": {
           "set": "chair",
@@ -82,15 +82,15 @@
           "arm_right_m": 0.3405,
           "leg_left_m": 0.2146,
           "leg_right_m": 0.1854,
-          "leg_forward_m": 0.5342
+          "leg_forward_m": 0.5343
         },
         "dario-russo": {
           "set": "chair",
           "arm_left_m": 0.2947,
           "arm_right_m": 0.3352,
           "leg_left_m": 0.2537,
-          "leg_right_m": 0.2157,
-          "leg_forward_m": 0.5716
+          "leg_right_m": 0.2158,
+          "leg_forward_m": 0.5717
         },
         "dev-raman": {
           "set": "chair",
@@ -98,31 +98,31 @@
           "arm_right_m": 0.3381,
           "leg_left_m": 0.255,
           "leg_right_m": 0.222,
-          "leg_forward_m": 0.5431
+          "leg_forward_m": 0.5432
         },
         "erin-walsh": {
           "set": "chair",
           "arm_left_m": 0.3024,
           "arm_right_m": 0.3499,
           "leg_left_m": 0.2363,
-          "leg_right_m": 0.1981,
-          "leg_forward_m": 0.5325
+          "leg_right_m": 0.1982,
+          "leg_forward_m": 0.5324
         },
         "felix-okafor": {
           "set": "chair",
           "arm_left_m": 0.3373,
           "arm_right_m": 0.3876,
           "leg_left_m": 0.2741,
-          "leg_right_m": 0.2423,
-          "leg_forward_m": 0.6137
+          "leg_right_m": 0.2422,
+          "leg_forward_m": 0.6135
         },
         "finn-halvorsen": {
           "set": "chair",
           "arm_left_m": 0.3688,
           "arm_right_m": 0.4143,
-          "leg_left_m": 0.2909,
+          "leg_left_m": 0.291,
           "leg_right_m": 0.2556,
-          "leg_forward_m": 0.5398
+          "leg_forward_m": 0.5399
         },
         "grace-liu": {
           "set": "chair",
@@ -130,7 +130,7 @@
           "arm_right_m": 0.3042,
           "leg_left_m": 0.2182,
           "leg_right_m": 0.1751,
-          "leg_forward_m": 0.5067
+          "leg_forward_m": 0.5068
         },
         "hugo-marchetti": {
           "set": "chair",
@@ -138,15 +138,15 @@
           "arm_right_m": 0.369,
           "leg_left_m": 0.2515,
           "leg_right_m": 0.2272,
-          "leg_forward_m": 0.4803
+          "leg_forward_m": 0.4804
         },
         "ines-duarte": {
           "set": "chair",
           "arm_left_m": 0.2812,
           "arm_right_m": 0.3291,
-          "leg_left_m": 0.2171,
+          "leg_left_m": 0.2172,
           "leg_right_m": 0.1717,
-          "leg_forward_m": 0.5049
+          "leg_forward_m": 0.5053
         },
         "ivan-petrov": {
           "set": "chair",
@@ -154,7 +154,7 @@
           "arm_right_m": 0.3581,
           "leg_left_m": 0.255,
           "leg_right_m": 0.2215,
-          "leg_forward_m": 0.556
+          "leg_forward_m": 0.5558
         },
         "nils-aaltonen": {
           "set": "chair",
@@ -162,35 +162,35 @@
           "arm_right_m": 0.4172,
           "leg_left_m": 0.276,
           "leg_right_m": 0.2452,
-          "leg_forward_m": 0.6112
+          "leg_forward_m": 0.6111
         },
         "otto-brandt": {
           "set": "chair",
           "arm_left_m": 0.3441,
           "arm_right_m": 0.3886,
           "leg_left_m": 0.2556,
-          "leg_right_m": 0.2315,
-          "leg_forward_m": 0.555
+          "leg_right_m": 0.2316,
+          "leg_forward_m": 0.5552
         },
         "wes-calloway": {
           "set": "chair",
           "arm_left_m": 0.3226,
           "arm_right_m": 0.3805,
           "leg_left_m": 0.3044,
-          "leg_right_m": 0.245,
-          "leg_forward_m": 0.6532
+          "leg_right_m": 0.2451,
+          "leg_forward_m": 0.6528
         }
       },
       "arm_lateral_m": 0.4172,
-      "leg_lateral_m": 0.3176,
-      "leg_forward_m": 0.6532,
+      "leg_lateral_m": 0.3177,
+      "leg_forward_m": 0.6528,
       "arm_lateral_by_forward_m": {
         "-0.15": 0.355,
         "-0.10": 0.3684,
         "-0.05": 0.3878,
         "0.00": 0.4146,
         "0.05": 0.4172,
-        "0.10": 0.4098,
+        "0.10": 0.4097,
         "0.15": 0.3915,
         "0.20": 0.3625,
         "0.25": 0.3589,
@@ -201,17 +201,17 @@
         "-0.20": 0.2293
       },
       "leg_lateral_by_forward_m": {
-        "0.25": 0.2957,
+        "0.25": 0.2973,
         "0.30": 0.3161,
-        "0.35": 0.3176,
+        "0.35": 0.3177,
         "0.40": 0.3124,
         "0.45": 0.3035,
         "0.50": 0.3044,
         "0.55": 0.2993,
-        "0.15": 0.2224,
-        "0.20": 0.2696,
+        "0.15": 0.2225,
+        "0.20": 0.2697,
         "0.60": 0.2766,
-        "0.65": 0.2083
+        "0.65": 0.208
       },
       "trunk_back_by_height_m": {
         "0.05": 0.1566,
@@ -241,10 +241,10 @@
         "1.20": 0.0
       },
       "leg_played_lateral_by_forward_m": {
-        "0.25": 0.3367,
+        "0.25": 0.3368,
         "0.30": 0.3383,
-        "0.35": 0.3367,
-        "0.40": 0.332,
+        "0.35": 0.3368,
+        "0.40": 0.3321,
         "0.45": 0.3179,
         "0.50": 0.3044,
         "0.55": 0.2993,
@@ -259,9 +259,9 @@
         "-0.45": 0.195,
         "-0.40": 0.1415,
         "-0.35": 0.1497,
-        "-0.30": 0.173,
+        "-0.30": 0.1729,
         "-0.25": 0.1894,
-        "-0.20": 0.2033,
+        "-0.20": 0.2032,
         "-0.15": 0.2266,
         "-0.10": 0.2301,
         "-0.05": 0.2458
