@@ -42,13 +42,16 @@ def _apart(a: Quat, b: Quat) -> float:
     return math.degrees(2.0 * math.acos(min(1.0, abs(sum(x * y for x, y in zip(a, b, strict=True))))))
 
 
-# No clip of the library: a tail that wags about a slant axis while it drifts by `ends` degrees and 3 cm.
+# No clip of the library: a tail that wags about the upright while it drifts by `ends` degrees
+# about a slant axis, and 3 cm.
 SLANT = (0.6, 0.0, 0.8)
 
 
 def _wag(ends: float, frames: int = 31) -> tuple[list[Quat], list[tuple[float, float, float]]]:
     shares = [i / (frames - 1) for i in range(frames)]
-    turns = [_about(SLANT, 25.0 * math.sin(2.0 * math.pi * s) + ends * s) for s in shares]
+    # the drift is about another axis than the wag: only then does the side matter on which it is taken back
+    wag = [_about((0.0, 1.0, 0.0), 40.0 + 25.0 * math.sin(2.0 * math.pi * s)) for s in shares]
+    turns = [loop_ends.times(_about(SLANT, ends * s), w) for s, w in zip(shares, wag, strict=True)]
     return turns, [(0.03 * s, 1.0, 0.0) for s in shares]
 
 

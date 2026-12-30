@@ -39,4 +39,4 @@ unchanged); the joints renamed to the client's bone map; the hips' horizontal pa
 written to the sidecar JSON (the seated loop's drift removed instead); the units converted to metres; the result
 exported as glTF. One edit of recorded rotations, in the chair take's seated loop (`SitIdle`, frames 1501 to 1558): its
 last frame differed from its first by up to 5.75 degrees at a joint, and that difference was spread evenly over the loop
-so that it ends as it starts; no frame moves by more than that. No other rotation was edited. No warranty is given by CMU or by the converter.
+so that it ends as it starts; no joint turns by more than that. No other rotation was edited. No warranty is given by CMU or by the converter.
