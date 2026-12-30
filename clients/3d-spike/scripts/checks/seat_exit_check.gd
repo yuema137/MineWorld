@@ -31,7 +31,9 @@ const NEAR_M := 0.05
 const HIPS_M := 0.09
 const FRAMES := 60
 ## Whoever walks off turns to where they go first, at 125 degrees a second: half round takes 1.4 s.
-const WALK_FRAMES := 150
+const WALK_FRAMES := 180
+## This far from the sit point (a seat lies 0.6 m off it at most) they have left the seat, and no more is judged: at the door the figure is gone.
+const LEFT_M := 1.0
 const PARTS: PackedStringArray = ["Hips", "Spine", "Chest", "UpperChest", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg",
 	"RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes"]
 ## What belongs to the seat: within AROUND_M of the pelvis point, off the floor by FLOOR_M.
@@ -328,7 +330,7 @@ func _walk_off(stage: Node3D, seat: Dictionary, spec: Array, who: String, throug
 		_fail("%s: is not on the way to the door" % who)
 	await _watch(it, "%s, walking off at once %s" % [who, how], seat, false, stood, true)
 	var gone := Vector2(it.npc.global_position.x - seat["point"].x, it.npc.global_position.z - seat["point"].z).length()
-	if gone < NEAR_M:
+	if gone < LEFT_M:
 		_fail("%s, %s: has not walked off after %.1f s" % [who, how, WALK_FRAMES / 60.0])
 	it.free_all()
 	await process_frame
@@ -361,6 +363,8 @@ func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: floa
 			before += 1
 		elif into and not down:
 			after += 1
+		if walks and Vector2(body.global_position.x - seat["point"].x, body.global_position.z - seat["point"].z).length() > LEFT_M:
+			break
 		if i == clear:
 			var goal: Vector3 = seat["at"] if down else seat["point"]
 			var here := now if down else body.global_position
