@@ -492,6 +492,9 @@ msgstr "{action}: refused ({code})"
 msgid "ui.result.unknown"
 msgstr "{action}: unknown — check the world (nothing was resent)"
 
+msgid "ui.result.not-sent"
+msgstr "{action}: not sent — there is no connection"
+
 # Panels: the observer's own disclosed components, by component type.
 msgid "panel.wallet"
 msgstr "Money"
@@ -676,6 +679,21 @@ msgstr "This client cannot write this kind of notice yet"
 msgid "board.badge"
 msgstr "{count} new"
 
+msgid "board.follow.title"
+msgstr "Topics"
+
+msgid "board.follow.yes"
+msgstr "{topic}  ·  you follow this"
+
+msgid "board.follow.no"
+msgstr "{topic}  ·  you do not follow this"
+
+msgid "board.follow"
+msgstr "Follow"
+
+msgid "board.unfollow"
+msgstr "Stop following"
+
 # Menu entries, one per action type a System Pack declares. {target}: the person the action is
 # directed at; {item}: the thing its payload names.
 msgid "action.move"
@@ -793,6 +811,12 @@ msgstr "Sleep until morning"
 msgid "action.sleep-until.done"
 msgstr "You went to sleep until morning"
 
+msgid "action.invite-to-stay"
+msgstr "Invite {target} to stay the night"
+
+msgid "action.invite-to-stay.done"
+msgstr "You invited {target} to stay the night"
+
 msgid "action.penalize"
 msgstr "Penalize {target}"
 
@@ -908,16 +932,16 @@ msgid "action.publish-notice.done"
 msgstr "You posted a notice"
 
 msgid "action.subscribe"
-msgstr "Subscribe to notices"
+msgstr "Follow a notice topic"
 
 msgid "action.subscribe.done"
-msgstr "You subscribed"
+msgstr "You follow the topic now"
 
 msgid "action.unsubscribe"
-msgstr "Unsubscribe from notices"
+msgstr "Stop following a notice topic"
 
 msgid "action.unsubscribe.done"
-msgstr "You unsubscribed"
+msgstr "You no longer follow the topic"
 
 # Letters (MSG-a's `messages` actions, ARC-389).
 msgid "action.send-message"

@@ -851,8 +851,12 @@ extension), `--plant-lift 2` (X-34f-6: the fit's seated pelvis offset doubled), 
 grounding). A planted run is never recorded.
 
 **Recording and re-checking.** `cast.py sit-gates --write` records the per-seat, per-clip extremes (each with the
-frame it occurred on), the ranges, the tolerance file's hash and the verdict as the body's `sit_gates` block (the
-manifest; the reference body's index entry). `scripts/check_cast.py` CC-14 re-judges every recorded extreme in CI.
+frame it occurred on), the ranges, the tolerance file's hash, the hash of each recorded sitting library
+and of its sidecar (`clips_sha256`) and the verdict as the body's `sit_gates` block (the manifest; the reference body's index entry).
+`scripts/check_cast.py` CC-14 re-judges every recorded extreme in CI, and refuses a block measured under another
+tolerance file or on other clip files than the client's own: whoever rebuilds a library runs `sit-gates --write` again.
+The hashes cover the clip files, not the client's code: a change to how a body is fitted, posed or grounded can move the
+recorded numbers unseen, and whoever makes one runs the gates too.
 
 **Cut seats (PR S34-f §5.4, coordinator decision (iii) of 2026-11-30).** Before a body sits on a seat height it plays
 the recorded clips onto it hidden, with the fit, and records its highest hip flexion (`Human.seat_flexion`, by the same

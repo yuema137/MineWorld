@@ -49,6 +49,7 @@ extends Node
 ## {"board": "write", "topic": t, "text": "<typed>", "minutes": "<typed>"}   post from the open board; without
 ##                                                "text" the text the line opened with is sent (#1021);
 ##                                                with "keys": true typed on real keys, each `d` held for 1 s
+## {"board": "follow", "topic": t}                click the topic's button on the open board: follow it, or no longer
 ## {"board": "draft", "topic": t, "text": "<typed>"}   leaves the text in the open line, not entered
 ## {"hud": true}                                  report the money line, the badge, the tags and the boards
 ## ```
@@ -56,7 +57,8 @@ extends Node
 ## S31-e adds, from the trade module's rows (`clients/shared/TRADE.md` §7):
 ## ```text
 ## TRADE {subject, rows, t_ms}                    the trade panel's rows changed
-## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}], badge, t_ms}
+## BOARD {notices: [{id, topic, publisher, lines}], publishing: [{topic, lines, buttons}],
+##        following: [{topic, followed, title, buttons}], badge, t_ms}
 ## BOARD_BOX {left, right, top, bottom, view, content, lines, reached}   where the open board is drawn, in
 ##                                                pixels, and how many of its lines scroll into sight
 ## HUD {money, badge, tags: [{subject, text}], boards: [{place, lines, fresh}], t_ms}
@@ -125,6 +127,9 @@ func _ready() -> void:
 			return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
 			"publishing": app.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
 			return {"topic": r["topic"], "lines": Array(r["lines"]),
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
+			"following": app.board_panel.following.map(func(r: Dictionary) -> Dictionary:
+			return {"topic": r["topic"], "followed": r["followed"], "title": r["title"],
 					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 			"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
@@ -231,6 +236,8 @@ func _step(i: int, step: Dictionary) -> String:
 	if step.has("board"):
 		if String(step["board"]) in ["write", "draft"]:
 			return await _write(i, step)
+		if String(step["board"]) == "follow":
+			return await _follow(i, step)
 		app.board_panel.toggle()
 		app.status.show_state(app.latest, app.link, app.link.client.revision)
 		await drive._seconds(0.3)
@@ -376,6 +383,23 @@ func _write(i: int, step: Dictionary) -> String:
 	else:
 		app.talk_line.type_and_send(String(step.get("text", app.talk_line.typed())))
 		app.talk_line.type_and_send(String(step["minutes"]))
+	if not await drive._until(func() -> bool: return app.intents.pending.is_empty(), STEP_LIMIT_S):
+		return "the world did not answer within %d s" % STEP_LIMIT_S
+	var seen := _observations
+	await drive._until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Clicks the button of `step.topic` on the open board with the mouse, through the engine's input (#1045).
+func _follow(i: int, step: Dictionary) -> String:
+	var button: Button = app.board_panel.follow_button(String(step["topic"]))
+	if button == null:
+		return "the board has no button for %s" % step["topic"]
+	var sent_before: int = _requests.size()
+	await app.board_panel.scroll.click(button)
+	if _requests.size() == sent_before:
+		return "the click sent nothing"
 	if not await drive._until(func() -> bool: return app.intents.pending.is_empty(), STEP_LIMIT_S):
 		return "the world did not answer within %d s" % STEP_LIMIT_S
 	var seen := _observations

@@ -1089,6 +1089,11 @@ Deviations from this design found in implementation:
   LT-a) that holds the body on the near side of a doorway until a crossing `move` is accepted, as 2D does; LT-a's
   C4 tests the 2D door hold and records the 3D gap. **B.** widen LT-a to change the 3D slice link. Recommendation:
   **A**. C4's 3D door-hold S-test is not written until ruled.
+  **Done 2026-12-28 (#857).** Measured first on main with #1013 and #1015 in: at a full door the held key drew the body up
+  to 0.125 m past the doorway, again and again (14 crossings asked in 8 s). Now `doorway_hold.gd` takes the crossing step
+  back until the server's answer: an accepted crossing puts the body where it had stepped, a refused one leaves it on
+  the near side, and held keys repeat the request every 5 s, by the memory both clients share (#858). `client_3d_occupancy` samples every frame at the shop's full
+  door and at the hall's open one: never past the edge before the answer, never in a solid or a person.
 - **DEV-a-3 (bounded): the IBC factors are read from Washington's adopted text of the 2021 IBC (WAC 51-54A-1004),
   because the ICC viewer refuses automated reads.** Evidence: C0-8. Every factor matches §3.2; no row stays
   unverified, so the `bodies-occupancy-unverified` refusal has no row to apply to and is not implemented.

@@ -18,6 +18,7 @@ from memory_fixtures import (
     CAROL,
     DAY,
     INSTANCE,
+    PARK,
     arrived,
     became_acquainted,
     conversation_started,
@@ -32,11 +33,13 @@ from memory_fixtures import (
     walk_started,
 )
 from mineworld_sdk.wire.contract import PerceivedEvent
-from mineworld_sdk.wire.ids import EventId
+from mineworld_sdk.wire.ids import EntityId, EventId
 
 from mineworld_cognition.memory import ConflictingFact, OutOfOrder, ingest
 from mineworld_cognition.memory.home import MemoryHome, SeatView, UnsupportedStoreSchema
 from mineworld_cognition.memory.home.schema import SCHEMA_VERSION
+from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 
 T = 9 * 3600
 
@@ -86,7 +89,7 @@ def test_each_renderer_sets_the_base_importance_of_the_design_table() -> None:
     ]
     rows = _l0(facts)
     expected = {
-        "1": 500,  # named
+        "1": 50,  # a name already known when the world began
         "10": 700,
         "11": 600,
         "12": 200,
@@ -135,6 +138,24 @@ def test_other_peoples_walks_are_background_and_mine_are_notable() -> None:
         "13": ("Bob Achterberg stopped walking", "ambient", 0),
         "14": ("I found no way on a walk", "notable", 1),
     }
+
+
+def test_a_person_turned_away_at_a_full_place_reads_that_and_not_that_they_stopped() -> None:
+    # ARC-394: the walk ends where the walker stands (the park), on the way to the cafe.
+    def turned_away(event: int, who: EntityId) -> PerceivedEvent:
+        ended = walk_ended(event, T + event, who, "turned-away", CAFE)
+        return ended.model_copy(update={"place": entered(1, T, who, CAFE, PARK).place})
+
+    with seat_view() as store:
+        ingest(store, names_of_everyone(), EventId("4"))
+        NameBook.load(store).learn(CAFE, "The Daily Bean")
+        ingest(store, [turned_away(10, ALICE), turned_away(11, BOB)], EventId("11"))
+        page = retrieve(store, RecallQuery(at=T + 60))
+        gists = {str(row["event_id"]): row["gist"] for row in _rows(store.dump(), "l0")}
+    text = "\n".join(line.render() for line in page.lines)
+    assert "I was turned away at a full place on my way to The Daily Bean" in text, text
+    assert "stopped walking" not in text, text
+    assert gists["11"] == "Bob Achterberg was turned away at a full place"
 
 
 @pytest.mark.parametrize("old", ["1", "2"])

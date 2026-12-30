@@ -45,6 +45,8 @@ const AGAIN_S := [0.1, 0.3, 1.5, 4.0]
 ## clip plays: there it may cover the way at twice the even speed of the cross-fade (`Human.SEAT_XFADE_S`).
 const EYE_OFF_M := 0.04
 const EYE_M_S := 1.0
+## A step back smaller than this is not a player put back ([method _walks_off]).
+const BACK_M := 0.005
 
 var _fails := 0
 var _said: Array = []
@@ -377,6 +379,24 @@ func _wait_stood(link: SliceLink, case: String) -> bool:
 		link.player_seat.log])
 
 
+## The key that stood the player up is still held: for half a second they walk off, and no frame puts them back (#1070).
+func _walks_off(case: String) -> bool:
+	var ahead := -player.global_transform.basis.z
+	var from := player.drawn_at()
+	var was := from
+	var back := 0.0
+	var t := 0.0
+	while t < 0.5:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		back = maxf(back, (was - player.drawn_at()).dot(ahead))
+		was = player.drawn_at()
+	Input.action_release("move_forward")
+	print("WALK-OFF %s: %.2f m, at most %.0f mm back in a frame" % [case, from.distance_to(was), back * 1000.0])
+	var walked := _sit_check(from.distance_to(was) > 0.2, case, "the player did not walk")
+	return _sit_check(back < BACK_M, case, "a frame put the player %.0f mm back" % (back * 1000.0)) and walked
+
+
 ## Waits until the hidden copy has measured the player's look on every seat height of the world.
 func _copy_done(link: SliceLink) -> void:
 	var seat: HumanSeat = player.body.body.seat
@@ -481,12 +501,10 @@ func _case_early(link: SliceLink, point: String) -> void:
 			return
 		Input.action_press("move_forward")
 		var stood := await _wait_stood(link, case)
-		var from := player.global_position
-		await _hold(0.5)
-		Input.action_release("move_forward")
+		var walks := await _walks_off(case)
 		if stood and _sit_check(human._inst.visible and not human.seat.measuring and not human.is_sitting(), case,
 					"the body is hidden, measured or seated after it stood") \
-				and _sit_check(from.distance_to(player.global_position) > 0.2, case, "the player did not walk") \
+				and walks \
 				and _sit_check(human.seat_flexion(float(seat["height"])) == -INF, case, "half a measurement was kept"):
 			print("PASS %s" % case)
 	await _case_round(link, point)
@@ -528,10 +546,8 @@ func _case_again(link: SliceLink, point: String, at: float) -> void:
 	link.player_seat.log.clear()
 	Input.action_press("move_forward")
 	var stood := await _wait_stood(link, case)
-	var from := player.global_position
-	await _hold(0.5)
-	Input.action_release("move_forward")
-	if stood and _sit_check(from.distance_to(player.global_position) > 0.2, case, "the player did not walk") and whole:
+	var walks := await _walks_off(case)
+	if stood and walks and whole:
 		print("PASS %s" % case)
 
 
