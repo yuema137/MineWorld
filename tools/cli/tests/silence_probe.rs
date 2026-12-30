@@ -17,6 +17,7 @@ fn measure(world: &Path, seed: u64, days: u64) -> String {
     let output = Command::new(BINARY)
         .args(["run", world.to_str().unwrap(), "--headless", "--seed", &seed.to_string()])
         .args(["--packs", concat!(env!("CARGO_MANIFEST_DIR"), "/../../presentation/mineworld-default")])
+        .args(["--packs", concat!(env!("CARGO_MANIFEST_DIR"), "/../../entities")])
         .args(["--days", &days.to_string(), "--save", save.to_str().unwrap()])
         .output()
         .unwrap();
@@ -91,11 +92,13 @@ fn measure(world: &Path, seed: u64, days: u64) -> String {
     }
     let greeting = |w: &str| ["Good morning.", "Lovely day, isn't it?", "Have you been here long?", "Hello again.", "Busy in here today.", "Nice to see you.", "Hei der."].contains(&w);
     let (mut hello_only, mut spoken_lines, mut examples) = (0, 0, 0);
+    let mut thrice = 0;
     for (from, to, a, b, count) in &talks {
         spoken_lines += *count as usize;
         let of: Vec<_> = lines.iter().filter(|l| l.0 >= *from && l.0 <= *to && ((l.1 == *a && l.2 == *b) || (l.1 == *b && l.2 == *a))).collect();
         let both = of.iter().any(|l| l.1 == *a) && of.iter().any(|l| l.1 == *b);
         if both && of.iter().all(|l| greeting(&l.3)) { hello_only += 1; }
+        if both && of.len() > 2 && of[..3].iter().all(|l| greeting(&l.3)) { thrice += 1; }
         if seed == 1 && examples < 14 && *from > 86_400 {
             examples += 1;
             println!("EX {name} {from}: {}", of.iter().map(|l| format!("[{} {}] {}", l.0 - from, l.1, l.3)).collect::<Vec<_>>().join(" | "));
@@ -105,7 +108,7 @@ fn measure(world: &Path, seed: u64, days: u64) -> String {
     format!(
         "ROW {name} seed={seed} days={days} lines={} quoting={quoting} nested={nested} talks={} people={} \
          longest={longest} acquainted={known} one_sided={one_sided} single={single} met_that_day={met_before} \
-         only_nothing_new={only_news} partly={mixed} silences={silences} hello_only={hello_only} per_talk={:.2}",
+         only_nothing_new={only_news} partly={mixed} silences={silences} hello_only={hello_only} thrice={thrice} per_talk={:.2}",
         lines.len(),
         talks.len(),
         people.len(),
