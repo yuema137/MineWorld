@@ -1,0 +1,52 @@
+# Gate Cottage: one room, on the yard's west side, nearest the gate.
+#
+# One of the three cottages with a room in the world (#1172, pr-lakeside-homes.md §3). 5 m by 6 m;
+# its door is on its east wall. Millimetres from the room's south-west corner: x east, y north
+# (docs/CORE_CONCEPTS.md §6.1). Who lives here is said by the people (`home:`), not here.
+
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Gate Cottage
+  forms:
+    zh_Hans: 门边小屋
+
+tags:
+  - cottage
+  - cottage-gate
+  - residential
+  - indoor
+
+note: >-
+  One small room by the yard's gate, with a round table and two chairs.
+
+# The door: 0.4 m inside the room, and in the yard 0.4 m in front of it (12d SD-D3).
+passages:
+  - to: cottages
+    here:
+      x: 4600
+      y: 1475
+    there:
+      x: -600
+      y: 2475
+
+# Owned by the `bodies` system (`ARC-39`, `ARC-307`): the room's floor, a round table and two chairs. There is
+# no bed: no world has a bed yet, and a person sleeps where the place allows it. Sizes are design values, the
+# furniture's from its models.
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 5000, y: 6000 } }
+  furnishings:
+    - { key: table, kind: table.round, at: { x: 1900, y: 4200 }, facing: 180000 }
+    - { key: table.chair-w, kind: chair.dining, at: { x: 1133, y: 4200 }, facing: 90000 }
+    - { key: table.chair-e, kind: chair.dining, at: { x: 2667, y: 4200 }, facing: 270000 }
+  solids:
+    # the round table
+    - { min: { x: 1483, y: 3783 }, max: { x: 2317, y: 4617 }, height: 746, furnishing: table }
+    # its two chairs, 100 mm off its edge, 500 x 470 mm each
+    - { min: { x: 883, y: 3965 }, max: { x: 1383, y: 4435 }, height: 975, furnishing: table.chair-w }
+    - { min: { x: 2417, y: 3965 }, max: { x: 2917, y: 4435 }, height: 975, furnishing: table.chair-e }
+
+# Owned by the `posture` system (`ARC-147`, `ARC-172`): one place per chair, on free floor 260 mm behind the
+# chair's box and facing the table, as at the bakery's long table.
+sit-points:
+  - { key: table.w, group: table.chair-w, at: { x: 623, y: 4200 }, facing: 90000 }
+  - { key: table.e, group: table.chair-e, at: { x: 3177, y: 4200 }, facing: 270000 }

@@ -8,10 +8,10 @@ routine:
   - { from: "07:00", place: station, label: meet }
   - { from: "11:00", place: shore, label: fishing }
   - { from: "15:00", place: bakery, label: company }
-  - { from: "19:00", place: cottages, label: home }
+  - { from: "19:00", place: cottage-gate, label: home }
 
 # Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
-home: { place: cottages }
+home: { place: cottage-gate }
 
 tags:
   - retired
@@ -19,9 +19,9 @@ tags:
 note: Has fished from the same stone for fifty years.
 
 location:
-  place: cottages
+  place: cottage-gate
   position:
-    x: 2000
-    y: 2000
+    x: 3000
+    y: 1500
 
 holdings: { milk: 1, bread: 1 }

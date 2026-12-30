@@ -7,10 +7,10 @@ routine:
   - { from: "06:00", place: bakery, label: breakfast }
   - { from: "10:00", place: pier, label: painting }
   - { from: "15:00", place: square, label: sketching }
-  - { from: "19:00", place: cottages, label: home }
+  - { from: "19:00", place: cottage-pump, label: home }
 
 # Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
-home: { place: cottages }
+home: { place: cottage-pump }
 
 tags:
   - painter
@@ -19,9 +19,9 @@ tags:
 note: Paints the lake from the end of the pier, a rod propped beside the easel.
 
 location:
-  place: cottages
+  place: cottage-pump
   position:
-    x: 3500
-    y: 1500
+    x: 1200
+    y: 2000
 
 holdings: { cake: 1, coffee: 1, notebook: 1 }

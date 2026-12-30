@@ -19,10 +19,10 @@ routine:
   - { from: "05:30", place: bakery, label: baking }
   - { from: "10:00", place: square, label: errands }
   - { from: "14:00", place: shore, label: fishing }
-  - { from: "19:00", place: cottages, label: home }
+  - { from: "19:00", place: cottage-hill, label: home }
 
 # Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
-home: { place: cottages }
+home: { place: cottage-hill }
 
 tags:
   - baker
@@ -30,9 +30,9 @@ tags:
 note: Bakes before dawn, then comes down to the water in the afternoon.
 
 location:
-  place: cottages
+  place: cottage-hill
   position:
-    x: 3000
+    x: 1500
     y: 2000
 
 holdings: { bread: 2, milk: 1 }

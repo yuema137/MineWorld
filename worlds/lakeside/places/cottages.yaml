@@ -1,4 +1,8 @@
-# The cottages: a row of small houses round a shared yard, north of the lane.
+# The cottages' yard: open ground with a pump between four small houses, north of the lane.
+#
+# Three of the houses are places of their own, one room each, whose doors open onto this yard
+# (`cottage-gate`, `cottage-pump`, `cottage-hill`; #1172). The fourth, behind the yard's north-east corner, is
+# scenery: its door does not reach the yard.
 #
 # The yard is 6 m wide (its frontage on the lane, between the neighbours' party walls) and 14 m deep
 # to the north (step-33 S33-b Q-S33b-2 (A)); the yard's gate onto the lane is on its south edge.
@@ -12,10 +16,10 @@ name:
 
 tags:
   - cottages
-  - residential
+  - outdoor
 
 note: >-
-  Four small cottages round a yard with a pump. Most of the village lives here.
+  Four small cottages round a yard with a pump. Most of the village lives in them.
 
 # The gate: 0.4 m inside the yard, and on the lane 0.4 m in front of it (12d SD-D3).
 passages:

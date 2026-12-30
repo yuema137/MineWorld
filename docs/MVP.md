@@ -138,6 +138,11 @@ otherwise through the hub first. A place no routine names may lie further in: a 
 hall that routines visit, and inner rooms behind it (the platform, the ticket bay) that are excepted
 (`MODULE_SPEC.md` §4.3).
 
+*Amended 2026-12-29 (operator ruling, item 52; `pr-lakeside-homes.md`).* A home may lie further in than two
+doors: Lakeside's cottages open onto a yard behind the lane, three doors from the bakery. The limit was for a
+controller that finds only what is two doors away; since `ARC-75` a person's walk is planned over any number
+of doors.
+
 ---
 
 # 4. MVP systems

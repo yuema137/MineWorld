@@ -7,10 +7,10 @@ routine:
   - { from: "07:00", place: bakery, label: breakfast }
   - { from: "11:00", place: pier, label: fishing }
   - { from: "15:00", place: square, label: rounds }
-  - { from: "19:00", place: cottages, label: home }
+  - { from: "19:00", place: cottage-gate, label: home }
 
 # Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
-home: { place: cottages }
+home: { place: cottage-gate }
 
 tags:
   - nurse
@@ -18,9 +18,9 @@ tags:
 note: Looks in on everybody, and spends her free hours with a line in the water.
 
 location:
-  place: cottages
+  place: cottage-gate
   position:
-    x: 4500
-    y: 2000
+    x: 2000
+    y: 2600
 
 holdings: { juice: 1, cake: 1 }

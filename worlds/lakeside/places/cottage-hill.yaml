@@ -1,0 +1,52 @@
+# Hill Cottage: one room, across the yard's north end, under the hill.
+#
+# One of the three cottages with a room in the world (#1172, pr-lakeside-homes.md §3). 5 m by 6 m;
+# its door is on its south wall. Millimetres from the room's south-west corner: x east, y north
+# (docs/CORE_CONCEPTS.md §6.1). Who lives here is said by the people (`home:`), not here.
+
+# What people call it (`naming`, `ARC-363`), with its form in Simplified Chinese.
+name:
+  default: Hill Cottage
+  forms:
+    zh_Hans: 坡下小屋
+
+tags:
+  - cottage
+  - cottage-hill
+  - residential
+  - indoor
+
+note: >-
+  One small room at the far end of the yard, with a round table and two chairs.
+
+# The door: 0.4 m inside the room, and in the yard 0.4 m in front of it (12d SD-D3).
+passages:
+  - to: cottages
+    here:
+      x: 1475
+      y: 400
+    there:
+      x: 475
+      y: 13600
+
+# Owned by the `bodies` system (`ARC-39`, `ARC-307`): the room's floor, a round table and two chairs. There is
+# no bed: no world has a bed yet, and a person sleeps where the place allows it. Sizes are design values, the
+# furniture's from its models.
+body:
+  floor: { min: { x: 0, y: 0 }, max: { x: 5000, y: 6000 } }
+  furnishings:
+    - { key: table, kind: table.round, at: { x: 3300, y: 3600 }, facing: 180000 }
+    - { key: table.chair-w, kind: chair.dining, at: { x: 2533, y: 3600 }, facing: 90000 }
+    - { key: table.chair-e, kind: chair.dining, at: { x: 4067, y: 3600 }, facing: 270000 }
+  solids:
+    # the round table
+    - { min: { x: 2883, y: 3183 }, max: { x: 3717, y: 4017 }, height: 746, furnishing: table }
+    # its two chairs, 100 mm off its edge, 500 x 470 mm each
+    - { min: { x: 2283, y: 3365 }, max: { x: 2783, y: 3835 }, height: 975, furnishing: table.chair-w }
+    - { min: { x: 3817, y: 3365 }, max: { x: 4317, y: 3835 }, height: 975, furnishing: table.chair-e }
+
+# Owned by the `posture` system (`ARC-147`, `ARC-172`): one place per chair, on free floor 260 mm behind the
+# chair's box and facing the table, as at the bakery's long table.
+sit-points:
+  - { key: table.w, group: table.chair-w, at: { x: 2023, y: 3600 }, facing: 90000 }
+  - { key: table.e, group: table.chair-e, at: { x: 4577, y: 3600 }, facing: 270000 }

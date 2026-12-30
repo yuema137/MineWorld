@@ -69,13 +69,13 @@ systems:
   # Leave it out with the `appearance:` lines and people are drawn by each client's fallback.
   - appearance
   # Where people may sit (`ARC-147`, `ARC-172`, S34-c2): the sit points of the pier's bench, the
-  # square's two benches under the lime, the bakery's five chairs and the halt's benches, in those
+  # square's two benches under the lime, the bakery's five chairs, the cottages' chairs and the halt's benches, in those
   # places' `sit-points:` sections. It depends on presence and movement, and holds a seated person in
   # place against `bodies` (S34-b). Appended, so every reduction order above stays as it was. Leave it
   # out, with every `sit-points:` section, and nobody sits and everything else stays as it was.
   - posture
-  # Where each person lives (`ARC-388`, HOME-b): the `home:` section of a person file, the cottages for
-  # the six who end their day there and the boathouse for the four fishermen who sleep by their boats.
+  # Where each person lives (`ARC-388`, HOME-b): the `home:` section of a person file, the three rooms of the
+  # cottages for the six who end their day there, two in each, and the boathouse for the four fishermen who sleep by their boats.
   # It depends on nothing and nothing depends on it, so it is appended and every reduction order above
   # stays as it was. Its genesis facts are system-internal, and each person sees only their own home.
   # Leave it out, with every `home:` section, and the village is the same, only with no home recorded.
@@ -86,11 +86,15 @@ systems:
 items:
   - fish
 
-# The village. The lane joins every other place, each through one doorway, so anybody can walk from
-# anywhere to anywhere through at most two doors.
+# The village. The lane joins every other place, each through one doorway, except the three cottages, whose doors
+# open onto their yard, and the halt's platform and ticket bay, which lie behind its waiting room. People find
+# their way over any number of doors (ARC-75).
 places:
   - bakery
   - boathouse
+  - cottage-gate
+  - cottage-hill
+  - cottage-pump
   - cottages
   - lane
   - pier

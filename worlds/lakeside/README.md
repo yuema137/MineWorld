@@ -40,5 +40,12 @@ What to look for: `packs list` marks the fishing pack `third-party`; the run sum
 `fish accepted` and `items-produced`; take `fishing` out of `systems:` (and the two `fishing:` lines)
 and the same world runs on with nothing but the fishing facts gone.
 
+## Who lives where
+
+Six of the ten share three small cottages round a yard, two in each: Greta and Ines by the gate, Celia and
+Elin past the pump, Alba and Bruno at the far end. The fourth cottage is scenery. The four fishermen sleep in
+the boathouse. A save from before the cottages had rooms still opens and runs on, with its people in the yard:
+start a new world to see them at home.
+
 How it is proven: [`step-16-packages.md`](../../.structured-coding/plans/mvp0/step-16-packages.md) §8.2
 and §18.

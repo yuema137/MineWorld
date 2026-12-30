@@ -7,7 +7,7 @@ Approved as recommended: three cottages get a room each with a door to the yard,
 **Earlier rulings this changes:** Q-S33-5 (2026-10-15), "interiors only where the world has an indoor place …; cottage doors closed": three cottages become indoor places and their doors stand open; `docs/MVP.md` §3 (2026-10-20), "every place some routine visits is at most two doors from every other such place": these rooms are three doors from the bakery.
 Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
 
-Nothing is built. Rooms, doors and who lives with whom are data of the World Pack only.
+Rooms, doors and who lives with whom are data of the World Pack only. The build's contract, plan and evidence are §§8-10.
 
 ## 1. What the world says today
 
@@ -124,3 +124,49 @@ Order: #1173 is merged, so nothing else has to come first. The world pack is con
 | 5. Proof | T-GEN: a made-up world of three homes with other names and sizes round a court, one of them with three people, with `sleep`. It validates, everybody is at home at night in their own room, nobody can sleep in the court, and the 3D client draws the rooms and lets a body in. It fails if a key, two people a room or 5 by 6 m is expected by any code |
 | 6. No abstraction | no general kind of a house with several homes: that is Q-LH-3 |
 | 7. Changed by the condition | nothing |
+
+## 8. Execution contract (filled 2026-12-30)
+
+| | |
+| --- | --- |
+| Authority | the operator's approval of 2026-12-29 in the header, dispatched by the coordinator on the same day: "52a (three lodges get one room each, door to the yard, two people each; the fourth stays shut) and 52b (Greta and Ines, Celia and Elin, Alba and Bruno); 52c is NOT in it" |
+| Base, branch | `main` a003fc3d0, `impl/lakeside-homes`, one worktree, one owner (lane RP-a) |
+| May change | `worlds/lakeside/`, Lakeside's rows in the default Presentation Pack, `docs/MVP.md` §3, tests and checks, this file. Lakeside's records are made in the save window by their owner |
+| May not change | any crate, the 2D or 3D client outside `scripts/checks/`, a schema, another world, the boathouse, Market Town |
+| Stop and ask | a line of code outside tests is needed; a save format or a public contract would move; an old save does not open |
+| Done | §5 and §7 point 5 with evidence in §10; the coordinator's planted fault, a yard tagged `residential`, is caught; draft PR; review by a1bd |
+
+**Audited on a003fc3d0, and what it changed in the plan:**
+
+- **Deviation: the yard is drawn level.** §5 levels the terrain under the three rooms; the build also levels the yard. It was drawn
+  rising 0.60 m from the gate to its north end, while the server's floor is flat. A terrain region blends into its neighbours over
+  2 m, and the cottages stand 1 m and 0 m apart, so rooms at different heights would push the ground up through each
+  other's floors; and a level room beside a rising yard would have a step of up to 0.60 m at its door. The yard is now level with
+  the lane, as the square already is, and so are the rooms. The hillside begins behind the cottages. It is data only. The
+  coordinator agreed on 2026-12-30 and shows the operator the yard before and after, from one place.
+- **The yard's low wall ends at each house.** Drawn along the whole edge, 25 cm thick, it would stand 2.5 cm inside the rooms.
+- **One more tag, `cottage`, on each room, and one 2D binding for it.** By `residential` alone the 2D map draws a home as a block of flats.
+- **Each chair has a sit point**, as every chair in Lakeside has. H-4 names the chairs and is silent on sitting.
+- **Each room has a second window**, in its back wall, so that daylight comes from two sides.
+- `player_placed_check` tried the yard as "the place people live in" because it was the sloping one. It now tries the shore, which falls a
+  metre, and the rooms.
+
+## 9. Commit plan
+
+Each item is three things: made, checked by a program, read through.
+
+1. The three rooms, the yard's tags, six homes, `world.yaml`, README, `MVP.md`.
+2. The drawing: depiction, sit points, the 2D binding.
+3. The proof: `ropewalk-homes`, `homes_round_a_yard` (Rust), `homes_round_a_yard_check` (3D), and the tests that count places.
+4. Lakeside's records are **not** made here. They are recorded once, together with other changes, in the next save window: the layout and item
+   observations, `doorways-only-30d-seed7.txt` and `[world lakeside]` in `scripts/baselines.txt`. Until then the tests that read them fail on
+   this branch, and the pull request names them.
+
+## 10. Evidence
+
+| What | Result |
+| --- | --- |
+| `mineworld validate worlds/lakeside` | PASS, 2026-12-30 |
+| 30 days headless, seed 7 | PASS, no fault |
+| A save of one day made with the world of a003fc3d0, run on to day 2 with the old and with the changed files | PASS: 7,668 facts and fingerprint 427cea0df19670ab both times |
+| Every one of the 13 places reached on foot from Alba's start | PASS |

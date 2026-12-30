@@ -7,10 +7,10 @@ routine:
   - { from: "06:00", place: bakery, label: breakfast }
   - { from: "10:00", place: shore, label: fishing }
   - { from: "15:00", place: square, label: work }
-  - { from: "19:00", place: cottages, label: home }
+  - { from: "19:00", place: cottage-hill, label: home }
 
 # Home (the `home` System Pack's section, ARC-388): the place of the routine's `home` part.
-home: { place: cottages }
+home: { place: cottage-hill }
 
 tags:
   - carpenter
@@ -18,9 +18,9 @@ tags:
 note: Mends the benches on the square and anything else made of wood.
 
 location:
-  place: cottages
+  place: cottage-hill
   position:
-    x: 4000
-    y: 2500
+    x: 3000
+    y: 1500
 
 holdings: { apple: 1, coffee: 1 }
