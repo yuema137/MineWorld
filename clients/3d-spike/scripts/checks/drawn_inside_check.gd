@@ -8,8 +8,10 @@ extends SceneTree
 ## parts of one thing that overlap; a point under a table's top; a flat and a bent open sheet, and two sheets behind each
 ## other; a mirrored box; a box turned inside out. Points at the opening of a dome of many triangles, where the first fast
 ## sum answers otherwise than the exact one. A table's low foot plate as the clip gate takes it (`SliceClipContact.solids`),
-## in both orders of its meshes, with the depth in it, and a kerb, which is floor. Then a thing of many triangles: the fast sum against the exact one, point by
-## point, within half of CLOSE, and the same answer at every point. Prints `[FAIL] …` lines and `drawn_inside_check: PASS|FAIL`; exits non-zero on a failure.
+## in both orders of its meshes, with the depth in it though a crate beside it is nearer, and a kerb, which is floor; a point
+## whose nearest face lies in the next cell of the grid. Then a thing of many triangles: the fast sum against the exact one,
+## point by point, within half of CLOSE, and the same answer at every point. Prints `[FAIL] …` lines and
+## `drawn_inside_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## A probe this far from a face is still on its own side of it.
 const NEAR_M := 0.001
@@ -145,7 +147,8 @@ func _dome() -> void:
 		_fail("the opening of a dome: %d of %d answers are wrong, %d first sums" % [other, asked, first])
 
 
-## A table whose foot plate, 4 cm high, is a mesh of its own, and a kerb beside it.
+## A table whose foot plate, 4 cm high, is a mesh of its own, a kerb beside it, and a crate that stands on the plate 1.5 mm
+## from the toe. A shelf whose side is 3 mm from a point and one cell further on.
 func _plate() -> void:
 	for plate_first: bool in [true, false]:
 		var top := Node3D.new()
@@ -156,9 +159,16 @@ func _plate() -> void:
 		var kerb := Node3D.new()
 		kerb.name = "kerb"
 		top.add_child(kerb)
+		var crate := Node3D.new()
+		crate.name = "crate"
+		top.add_child(crate)
+		var shelf := Node3D.new()
+		shelf.name = "shelf"
+		top.add_child(shelf)
 		var plate := [table, Vector3(0.0, 0.02, 0.0), Vector3(0.6, 0.04, 0.6)]
 		var column := [table, Vector3(0.0, 0.4, 0.0), Vector3(0.1, 0.8, 0.1)]
-		for part: Array in ([plate, column] if plate_first else [column, plate]) + [[kerb, Vector3(0.0, 0.06, 1.0), Vector3(2.0, 0.12, 0.2)]]:
+		for part: Array in ([plate, column] if plate_first else [column, plate]) + [[kerb, Vector3(0.0, 0.06, 1.0), Vector3(2.0, 0.12, 0.2)],
+				[crate, Vector3(0.3515, 0.25, 0.0), Vector3(0.3, 0.5, 0.3)], [shelf, Vector3(0.0015, 0.25, -1.02), Vector3(0.5, 0.5, 0.5)]]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = BoxMesh.new()
 			(mi.mesh as BoxMesh).size = part[2]
@@ -169,12 +179,15 @@ func _plate() -> void:
 		var toe := Vector3(0.2, 0.037, 0.0)
 		var name: String = "%s/table" % top.name
 		var label := "a toe in a table's foot plate, its mesh %s" % ("first" if plate_first else "last")
-		if (solid["things"] as Dictionary).keys() != [name]:
-			_fail("%s: judged are %s, not the table alone" % [label, (solid["things"] as Dictionary).keys()])
+		if (solid["things"] as Dictionary).keys() != [name, "%s/crate" % top.name, "%s/shelf" % top.name]:
+			_fail("%s: judged are %s, not the table, the crate and the shelf" % [label, (solid["things"] as Dictionary).keys()])
 		elif not (solid["things"][name] as SliceDrawnInside).has(toe):
 			_fail("%s: outside" % label)
 		elif absf(float(SliceClipContact._nearest(solid, toe, name)["d"]) - 0.003) > 1e-5:
 			_fail("%s: %.4f m deep, not 0.003" % [label, SliceClipContact._nearest(solid, toe, name)["d"]])
+		var next: float = SliceClipContact._nearest(solid, Vector3(0.2485, 0.1, -1.02), "%s/shelf" % top.name)["d"]
+		if absf(next - 0.003) > 1e-5:
+			_fail("a shelf's side in the next cell: %.4f m away, not 0.003" % next)
 		top.queue_free()
 
 
