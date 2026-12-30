@@ -77,9 +77,6 @@ var share := 0.0
 var still_to_rise := 0.0
 ## Whether the seat being sat on was `cut` for this body ([method seat_cut]): then it is also left without a clip.
 var _seat_was_cut := false
-## Whether the seat was taken by the cross-fade and not by the recorded clip. A `stand` without a depth then leaves it the
-## same way, and whoever moves the body between the seat and its sit point follows [member share] (#1221).
-var _by_fade := false
 
 
 ## Sit with the `Hips` joint `seat_y` high, at once (the seated loop of the set whose take sits that high; no
@@ -100,7 +97,8 @@ func sit(seat_y := 0.45) -> void:
 
 ## Sit with the body's own seat (its lowest buttock or thigh vertex, `SeatContact`) on a surface `surface_y` high,
 ## in the body's parent's frame (S33-f; S34-f SD-34f-2). The body's node stands at the pelvis point, facing the
-## seat's facing. `animate`: the recorded `SitDown` plays, the body starting `depth_m` in front of the node (where
+## seat's facing. A seat no clip leads to (`depth_m` 0, or `cut` for this body) is taken by the cross-fade, `animate` or
+## not; the caller then moves the node between the sit point and the pelvis point by [member share] (#1221). `animate`: the recorded `SitDown` plays, the body starting `depth_m` in front of the node (where
 ## the person stood, the sit point's `at`) and following the take's own path to the seat; otherwise the seated loop
 ## starts at once. Awaitable; returns the hips-over-seat height used, or -1 when it could not be measured (then the
 ## joint is at `surface_y`).
@@ -161,9 +159,8 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	# clip played through it ([method seat_cut])
 	_seat_was_cut = seat_cut(surface_y)
 	measuring = false
-	if _seat_was_cut:
+	if _seat_was_cut or depth_m <= 0.0:
 		animate = false
-	_by_fade = not animate
 	_seat_y = surface_y + (over if over > 0.0 else 0.0)
 	_seat_ik_on = true
 	_seat_depth = depth_m / maxf(h.scale.y, 0.01) if animate else 0.0
@@ -288,8 +285,8 @@ func _ground_now() -> float:
 
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
-## body stands on the node: at once, or from a cut seat over the cross-fade it was taken by, after which an `animate`
-## caller hears that standing ended. Asked for while the body is still going down, the sitting-down clip plays on to its
+## body stands on the node: at once, or from a seat no clip leads away from (`cut`, or `depth_m` 0) over the cross-fade it
+## was taken by, after which an `animate` caller hears that standing ended. Asked for while the body is still going down, the sitting-down clip plays on to its
 ## end first (the machine has no other way out of it) and the getting-up clip follows. While the sit is still being measured nobody has seen it sit: it stands at once,
 ## `depth_m` in front as if it had got up, and an `animate` caller hears that standing ended (a player once stayed held
 ## for good, waiting for it).
@@ -310,7 +307,7 @@ func stand(animate := false, depth_m := 0.0) -> void:
 		h._play(Human.MOVE_STATE, true)
 		h.seat_settled.emit("up", h.global_transform.basis * Vector3(0.0, 0.0, depth_m / maxf(h.scale.y, 0.01)))
 		return
-	var by_fade := _seat_was_cut or (animate and _by_fade and depth_m <= 0.0)
+	var by_fade := _seat_was_cut or (animate and depth_m <= 0.0)
 	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not by_fade:
 		_seat_depth = depth_m / maxf(h.scale.y, 0.01)
 		if _seat_phase == "idle":
@@ -945,6 +942,12 @@ func _fit_seat() -> void:
 			pos.z = -here.y * h_rest * k
 	h._inst.position = pos
 	still_to_rise = (y_seat - pos.y) * h.scale.y
+
+
+## Where the body's node is between the sit point and the seat's pelvis point, by how far its pose is seated; while it is
+## measured the pose is hidden, and the person stands.
+func on_the_way(point: Vector3, at: Vector3) -> Vector3:
+	return point.lerp(at, 0.0 if measuring else share)
 
 
 ## The height of a held first-person eye: from `standing` to the drawn `head` by [member share], and back.

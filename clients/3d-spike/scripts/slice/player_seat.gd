@@ -44,6 +44,8 @@ var _stand := ""
 ## The seat drawn: its depth (the recorded slide, `SliceSeating.slide_of`) and whether it is `cut` for this body.
 var _depth := 0.0
 var _cut := false
+## Whether the body goes between the sit point and a `cut` seat as its pose changes (`HumanSeat.on_the_way`, #1221).
+var _goes := false
 ## The seat being approached: { at (the pelvis point), point (the sit point), yaw, height }.
 var _seat := {}
 ## Whether an observation has shown the player standing in a place with sit points: a sit after one is seen
@@ -224,18 +226,27 @@ func _physics_process(delta: float) -> void:
 		_sit_down(true)
 
 
-## The body sits on the seat, from its sit point by the recorded clip, or at once.
+## On and off a `cut` seat the body goes with its pose (#1221), which changes every drawn frame.
+func _process(_delta: float) -> void:
+	var human := _human() if _goes else null
+	if human != null:
+		link.player.global_position = human.seat.on_the_way(_seat["point"], _seat["at"])
+
+
+## The body sits on the seat, from its sit point by the recorded clip or in step with its pose; at once if nobody saw it stand.
 func _sit_down(seen: bool) -> void:
 	var player := link.player
 	var human := _human()
 	phase = "seated"
-	player.global_position = _seat["at"]
+	_goes = seen and _cut
+	player.global_position = _seat["point"] if _goes else _seat["at"]
 	player.turn_held(_seat["yaw"])
-	player.view_seat_from(_seat["point"] - _seat["at"] if seen else Vector3.ZERO)
+	# a clip carries the body from the point and the node is on the seat at once; else the view goes with the node
+	player.view_seat_from(_seat["point"] - _seat["at"] if seen and not _cut else Vector3.ZERO)
 	_log_line("SEATED %s%s" % [seated_point, " CUT" if _cut else ""])
 	_bind_settled(human)
 	human.seat.waits_for_copy = false
-	human.sit_on(_seat["height"], seen and not _cut, _depth)
+	human.sit_on(_seat["height"], seen, 0.0 if _cut else _depth)
 
 
 ## The observer is no longer disclosed seated: the recorded getting-up clip, then the body is put where the world
@@ -247,6 +258,7 @@ func _rise() -> void:
 		_release()
 		return
 	phase = "rising"
+	_goes = _cut
 	_log_line("STAND_UP")
 	# a cut seat is left without a clip and still reports the end of standing (`Human.stand`)
 	human.stand(true, 0.0 if _cut else _depth)
@@ -273,6 +285,7 @@ func _release() -> void:
 	if sat:
 		link.player.global_position = _seat["point"]
 	phase = ""
+	_goes = false
 	_stand = ""
 	_seen_standing = true
 	link.player.release_hold()

@@ -353,8 +353,8 @@ func _held_step(delta: float) -> void:
 	rig.update(delta)
 
 
-## The cameras between the sit point and the seat, one tick on. A seat taken in one frame has its hips there at once: the
-## view then takes the time of the pose's cross-fade. While the body is measured they stay.
+## The cameras between the sit point and a seat a clip leads to, one tick on: as far as the body is seated, and never faster
+## than a pose's cross-fade. While the body is measured they stay.
 func _hold_view(delta: float) -> void:
 	var human: Human = body.body if body != null else null
 	if human != null and not human.seat.measuring:

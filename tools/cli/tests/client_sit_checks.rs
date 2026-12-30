@@ -646,3 +646,16 @@ fn whoever_sits_at_the_drinks_ledge_has_room() {
         "stool_room_check: PASS",
     );
 }
+
+/// #1221: who sits down on a seat no clip leads to, or gets up from it, does not stand in it: a resident and the player, on
+/// every kind of seat (`clients/3d-spike/scripts/checks/seat_exit_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn nobody_stands_in_a_seat() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/seat_exit_check.gd",
+        "seat_exit_check: PASS",
+    );
+}
