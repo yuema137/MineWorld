@@ -14,6 +14,7 @@ from memory_fixtures import (
     DEV,
     PARK,
     arrived,
+    entered,
     fact,
     names_of_everyone,
     open_view,
@@ -70,7 +71,7 @@ def test_a_gap_of_1800_seconds_joins_and_1801_splits() -> None:
 def test_a_place_change_and_a_day_boundary_split() -> None:
     facts = [
         spoke(10, T, BOB, ALICE, "a", CAFE),
-        spoke(11, T + 10, BOB, ALICE, "b", PARK),
+        entered(11, T + 10, ALICE, CAFE, PARK),
         spoke(12, DAY - 100, BOB, ALICE, "c", PARK),
         spoke(13, DAY + 100, BOB, ALICE, "d", PARK),
     ]
@@ -87,15 +88,16 @@ def test_a_fact_with_no_place_joins_the_open_episode() -> None:
 
 
 def test_others_comings_and_goings_never_split_an_episode() -> None:
-    # Carol arriving at the park while Alice talks with Bob at the café joins; an ambient fact opens an
-    # episode only when none is open.
+    # Dev arriving at the park while Alice talks with Bob at the café joins; an ambient fact opens an
+    # episode only when none is open, and then does not say where Alice is.
     facts = [
         arrived(10, T, CAROL, PARK),
-        spoke(11, T + 10, BOB, ALICE, "a", CAFE),
+        entered(11, T + 10, ALICE, PARK, CAFE),
         arrived(12, T + 20, DEV, PARK),
         spoke(13, T + 30, BOB, ALICE, "b", CAFE),
     ]
-    assert _episodes(facts) == [("10", "10", 1), ("11", "13", 0)]
+    assert _episodes(facts) == [("10", "13", 0)]
+    assert _rows(_dump(facts), "episodes")[0]["place"] == CAFE
 
 
 def test_an_episodes_counterparts_are_the_union_of_its_records() -> None:
@@ -121,9 +123,9 @@ def three_weeks() -> list[PerceivedEvent]:
         spoke(10, T, BOB, ALICE, "Morning.", CAFE),  # E2 [10-11], day 0
         spoke(11, T + 600, ALICE, BOB, "Hi.", CAFE),
         relationship_changed(12, 2 * DAY + T, ALICE, BOB, "acquaintance", "friendly", CAFE),  # E3
-        spoke(13, 9 * DAY + T, CAROL, ALICE, "Hey.", PARK),  # E4 [13-14], day 9 (week 1)
+        entered(13, 9 * DAY + T, ALICE, CAFE, PARK),  # E4 [13-14], day 9 (week 1)
         arrived(14, 9 * DAY + T + 100, BOB, PARK),
-        spoke(15, 16 * DAY + T, BOB, ALICE, "Back again.", CAFE),  # E5 [15-16], day 16 (week 2)
+        entered(15, 16 * DAY + T, ALICE, PARK, CAFE),  # E5 [15-16], day 16 (week 2)
         relationship_changed(16, 16 * DAY + T + 60, ALICE, BOB, "friendly", "friend", CAFE),
         spoke(17, 22 * DAY + T, DEV, CAROL, "Psst.", CAFE),  # E6 [17], day 22 (week 3)
         spoke(18, 22 * DAY + T + 4000, DEV, CAROL, "Later.", CAFE),  # E7 [18], open
@@ -147,14 +149,14 @@ def test_weeks_become_chapters_once_past_and_cite_their_episodes() -> None:
 def test_stable_facts_about_a_counterpart_match_the_hand_computed_values() -> None:
     # AP4-6, L3, for Bob: named (2) is the first fact naming him; 16 the last, and the newest change of
     # my level. Met in E1, E2, E3, E4 (arrived, ambient) and E5; exchanges are the notable facts with him
-    # in which I took part: 10, 11, 12, 15, 16. Its mutation sets first_key on every record.
+    # in which I took part: 10, 11, 12, 16. Its mutation sets first_key on every record.
     stable = {s["entity"]: s for s in _rows(_dump(three_weeks()), "stable")}
     assert stable[BOB] == {
         "entity": BOB,
         "first_key": 2,
         "last_key": 16,
         "times_met": 5,
-        "exchanges": 5,
+        "exchanges": 4,
         "level": "friend",
         "level_key": 16,
         # Schema v2 (pr-fg-b §5.5): the world times of facts 2 (genesis, 0) and 16.
@@ -181,11 +183,12 @@ def test_a_later_chapter_depends_only_on_the_dump_not_on_episode_who_insertion_o
         *names_of_everyone(),  # E1 [1-4], day 0, no place: Bob, Carol, Dev
         spoke(10, DAY + T, CAROL, ALICE, "Hey.", CAFE),  # E2, day 1: Carol, then Bob
         spoke(11, DAY + T + 60, BOB, ALICE, "Hi.", CAFE),
-        spoke(12, 2 * DAY + T, DEV, ALICE, "Yo.", PARK),  # E3, day 2
+        entered(12, 2 * DAY + T, ALICE, CAFE, PARK),  # E3, day 2
+        spoke(13, 2 * DAY + T, DEV, ALICE, "Yo.", PARK),
     ]
     after = [
-        spoke(13, 9 * DAY + T, DEV, ALICE, "Again.", PARK),  # E4, day 9 (week 1)
-        spoke(14, 9 * DAY + T + 4000, DEV, ALICE, "Later.", PARK),  # E5, closes E4: week 0 is past
+        spoke(14, 9 * DAY + T, DEV, ALICE, "Again.", PARK),  # E4, day 9 (week 1)
+        spoke(15, 9 * DAY + T + 4000, DEV, ALICE, "Later.", PARK),  # E5, closes E4: week 0 is past
     ]
     original, imported = open_view(), open_view()
     for store in (original, imported):

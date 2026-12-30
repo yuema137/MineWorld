@@ -530,8 +530,7 @@ fn a_same_minute_commute_town_leaves_home_without_jamming() {
 }
 
 /// AC-Ng-4: Market Town, seeds 1, 7 and 42 × 30 days — at most 8 walks to a place end `stalled` per
-/// seed (N-f: 124–162). Milestone run (`--ignored`). Every seed runs, and one line names each that stalls more
-/// (`scripts/ci_ignored.py` reads it).
+/// seed (N-f: 124–162). Milestone run (`--ignored`). Every seed runs, and one line names each that stalls more.
 #[test]
 #[ignore = "30 days × three seeds: the milestone batch"]
 fn market_town_walks_seldom_stall() {
