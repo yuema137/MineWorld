@@ -484,31 +484,38 @@ BOB_SPOKE = [
 """Bob says a line to me while I say one to somebody else, and ends before I do."""
 
 
+def _after_bob_spoke(
+    tmp_path: Path, backend: ModelBackend, restarted: bool, *steps: dict[str, Any]
+) -> None:
+    """Serves `BOB_SPOKE` and then `steps`, in one process or with a stop and a new one between them."""
+    again = [{"t": "bye"}, hello() | {"since": {"alice": "2"}}] if restarted else []
+    frames = [hello(), *BOB_SPOKE, *again, *steps, {"t": "bye"}]
+    first = frames.index({"t": "bye"}) + 1
+    for life in (frames[:first], frames[first:]):
+        if life:
+            assert serve(tmp_path, life, backend, accept=True)[0] == 0
+
+
 @pytest.mark.parametrize("restarted", [False, True])
 def test_lockstep_consults_a_line_heard_while_i_speak_when_my_own_has_ended(
     tmp_path: Path, restarted: bool
 ) -> None:
     backend = _Answers(SAY_TO_BOB)
-    again = [{"t": "bye"}, hello() | {"since": {"alice": "2"}}] if restarted else []
-    frames = [hello(), *BOB_SPOKE, *again, _lockstep_step(45), _lockstep_step(57), {"t": "bye"}]
-    first = frames.index({"t": "bye"}) + 1
-    for life in (frames[:first], frames[first:]):
-        if life:
-            assert serve(tmp_path, life, backend, accept=True)[0] == 0
+    _after_bob_spoke(tmp_path, backend, restarted, _lockstep_step(45), _lockstep_step(57))
     (record,) = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert (record.input.observation.at, record.record.outcome) == (45, "acted")
     assert len(backend.requests) == 1, "asked once, and the answer was not refused"
 
 
+@pytest.mark.parametrize("restarted", [False, True])
 @pytest.mark.parametrize("why", ["ended", "superseded"])
 def test_lockstep_makes_no_call_for_a_line_that_waited_for_mine_and_is_not_open_any_more(
-    tmp_path: Path, why: str
+    tmp_path: Path, why: str, restarted: bool
 ) -> None:
     turned = spoke("3", speaker=BOB, listener="7", at=40)
     since = _ended("3", 40) if why == "ended" else turned
-    frames = [hello(), *BOB_SPOKE, _lockstep_step(45, since), {"t": "bye"}]
     backend = _Answers(SAY_TO_BOB)
-    assert serve(tmp_path, frames, backend)[0] == 0
+    _after_bob_spoke(tmp_path, backend, restarted, _lockstep_step(45, since))
     assert backend.requests == []
     log = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8")
     rows = [json.loads(line) for line in log.splitlines()]
