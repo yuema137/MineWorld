@@ -101,9 +101,7 @@ def check(run: Path, worlds: Path) -> int:
         where = f"{decision.seat} {stored.at}"
         rest = list(new)
         for sentence in told:
-            counts[
-                "line: " + re.split(r"[:{]| \w+", sentence, maxsplit=1)[0] + " …"
-            ] += 1
+            counts["line: " + " ".join(sentence.split()[:2]) + " …"] += 1
             if sentence in rest:
                 rest.remove(sentence)
             else:
