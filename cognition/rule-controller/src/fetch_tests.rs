@@ -583,8 +583,8 @@ fn far_shops() -> Scene {
     }
 }
 
-/// The ranking is (doors, length, `PlaceId`), whatever order `ways` and `shop-stock` list them in, and
-/// row 7 walks to the winner.
+/// The ranking is (doors, length, `PlaceId`), whatever order `ways` and `shop-stock` list them in. `rule`
+/// itself walks to a shop behind a doorway here and to no other: further away it stays on its day.
 #[test]
 fn the_nearest_shop_with_food_is_ranked_by_doors_then_length_then_place() {
     let policy = NeedsPolicy::default();
@@ -595,8 +595,7 @@ fn the_nearest_shop_with_food_is_ranked_by_doors_then_length_then_place() {
         Some(place(DELI)),
         "fewest doorways wins over length"
     );
-    let walk = decided(&policy, &scene).expect("walks");
-    assert_eq!(what(&walk), ("walk-to".to_owned(), walked(DELI)));
+    assert_eq!(decided(&policy, &scene), None);
     let three_doors = Scene {
         ways: Some(vec![
             (MARKET, 3, 12_000),
@@ -619,7 +618,6 @@ fn the_nearest_shop_with_food_is_ranked_by_doors_then_length_then_place() {
         Some(place(MARKET)),
         "then the lowest PlaceId"
     );
-    // An adjacent shop with food still wins; nearest_food is only the fallback.
     let adjacent = Scene {
         doors: vec![(CAFE, vec!["shop"])],
         stock: Some(vec![(CAFE, vec![APPLE]), (DELI, vec![BREAD])]),
@@ -653,12 +651,10 @@ fn a_closed_shop_or_one_without_food_for_me_is_skipped() {
         nearest_food(&skipped.build()).map(|way| way.place),
         Some(place(MARKET))
     );
-    let walk = decided(&NeedsPolicy::default(), &skipped).expect("walks");
-    assert_eq!(what(&walk), ("walk-to".to_owned(), walked(MARKET)));
 }
 
-/// A shop movement discloses no way to — beyond the 32 nearest places — is invisible: the band stays on
-/// my day rather than guess (the disclosure's bound, `DISCLOSED_WAYS`).
+/// A shop movement discloses no way to — beyond the 32 nearest places — is invisible (the disclosure's bound,
+/// `DISCLOSED_WAYS`).
 #[test]
 fn a_shop_not_in_my_ways_is_not_an_errand() {
     let unreachable = Scene {
@@ -666,7 +662,6 @@ fn a_shop_not_in_my_ways_is_not_an_errand() {
         ..far_shops()
     };
     assert_eq!(nearest_food(&unreachable.build()), None);
-    assert_eq!(decided(&NeedsPolicy::default(), &unreachable), None);
     let one_of_three = Scene {
         ways: Some(vec![(HOME, 1, 2_000), (BAKERY, 3, 9_000)]),
         ..far_shops()
@@ -678,22 +673,26 @@ fn a_shop_not_in_my_ways_is_not_an_errand() {
     );
 }
 
-/// Row 10 gates the fallback exactly as it gates a doorway: an errand that would make me late is not
-/// walked.
+/// Row 10: an errand that would make me late is not walked.
 #[test]
 fn an_errand_that_does_not_fit_is_not_walked() {
-    let scene = far_shops().build();
+    let scene = Scene {
+        doors: vec![(CAFE, vec!["shop"])],
+        stock: Some(vec![(CAFE, vec![APPLE])]),
+        ..far_shops()
+    }
+    .build();
     let policy = NeedsPolicy::default();
     assert_eq!(policy.fetch_within(&scene, false, |_| false), None);
     let walked_to = policy
-        .fetch_within(&scene, false, |to| to == place(DELI))
+        .fetch_within(&scene, false, |to| to == place(CAFE))
         .flatten()
         .expect("walks");
-    assert_eq!(what(&walked_to), ("walk-to".to_owned(), walked(DELI)));
+    assert_eq!(what(&walked_to), ("walk-to".to_owned(), walked(CAFE)));
 }
 
-/// I-Nc-1: without `ways`, or without `shop-stock`, or without `needs`, nothing is found and the band
-/// decides as before the fallback — here nothing on a two-door street, and out of a one-door home.
+/// I-Nc-1: without `ways`, or without `shop-stock`, or without `needs`, no further shop is found and the band
+/// decides the same — here nothing on a two-door street, and out of a one-door home.
 #[test]
 fn without_ways_or_shop_stock_the_band_decides_as_before() {
     let policy = NeedsPolicy::default();
@@ -726,13 +725,13 @@ fn without_ways_or_shop_stock_the_band_decides_as_before() {
         ("walk-to".to_owned(), walked(STREET)),
         "a dead end, as before"
     );
-    // With `ways`, the same home walks straight for the nearest shop instead.
+    // With `ways`, the same: it goes out, and not for a shop further on.
     let planned = Scene {
         ways: Some(vec![(STREET, 1, 2_000), (DELI, 3, 30_000)]),
         ..home
     };
-    let errand = decided(&policy, &planned).expect("walks");
-    assert_eq!(what(&errand), ("walk-to".to_owned(), walked(DELI)));
+    let out = decided(&policy, &planned).expect("goes out");
+    assert_eq!(what(&out), ("walk-to".to_owned(), walked(STREET)));
 }
 
 /// S35 N-i §2.1 rule 1 (F2), the `rule` seat: late for a shift in force (05:00 – 13:00 at the store) and not

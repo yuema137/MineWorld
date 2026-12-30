@@ -326,8 +326,7 @@ fn sleep_for(
 }
 
 /// Where I would go for food (S35 N-i): with `needs` disclosed, holding nothing that nourishes me and no
-/// food for me offered here, the nearest shop that has some ([`fetch::nearest_food`], `rule`'s row 7
-/// fallback). A food offer here refused `insufficient-funds` or `cannot-carry` counts as food here: a walk
+/// food for me offered here, the nearest shop that has some ([`fetch::nearest_food`]). A food offer here refused `insufficient-funds` or `cannot-carry` counts as food here: a walk
 /// would not mend either (F-Nh-3). Nothing without `needs`, `shop-stock` or `ways` (I-Nc-1).
 fn errand(observation: &Observation<Value>, felt: Option<&Felt>, line: u16) -> Option<PlaceId> {
     let felt = felt?;

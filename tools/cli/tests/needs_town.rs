@@ -528,6 +528,12 @@ fn the_towns_sleep_at_night_and_eat_at_meal_times() {
                 (7.0..=9.5).contains(&numbers.sleep_hours),
                 &format!("{:.2} h", numbers.sleep_hours),
             );
+            let lost = nights_without_sleep(&run, &measured);
+            holds &= verdict(
+                &format!("{what}: no night without sleep"),
+                lost.is_empty(),
+                &format!("(person, night) {lost:?}"),
+            );
             holds &= verdict(
                 &format!("{what}: TV(food by hour, ATUS eating) ≤ 350 ‰"),
                 numbers.tv <= 350,

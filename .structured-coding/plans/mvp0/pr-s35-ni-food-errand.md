@@ -698,3 +698,22 @@ In Market Town no version loses a night or is late, and everyone eats on 30 of 3
   prototype's second computation of the weight of food is gone.
 - [ ] Tests: `needs_tests::food_nobody_eats_at_this_hour_gives_the_agenda_back`; `needs_town` gates "no night without sleep" in both
   towns (F-Ni-5).
+
+### C8 — `rule` walks only to a shop next door (r5, **PROPOSED**, 2026-12-29: the operator has not ruled; not to be merged before)
+
+§2's row 7 fallback and §2.1 rule 6's "`rule`'s row 7 fallback" would go. `motivated`'s errand stays. Reason: AC-S35-8's meal times.
+All `rule`, Market Town, 30 days, seeds 1 to 12:
+
+| Build | Distance of meals from ATUS, mean / worst (limit 350 per mille) | Longest famished, mean / worst | Meals a day |
+| --- | --- | --- | --- |
+| main (`e518a3777`) | 325.5 / 348 | 6.1 h / 7.3 h | 3.90 |
+| this branch | 337.1 / 356 | 3.6 h / 4.1 h | 3.86 |
+| this branch without the fallback | 325.2 / 348 | 6.1 h / 7.3 h | 3.91 |
+| this branch without rule 1's walk to the agenda | 337.1 / 356 | 3.6 h / 4.1 h | 3.86 |
+
+`rule` has no meal hours, so with every shop in reach it eats when it is hungry: more at 10:00 and 16:00, less at 12:00 and at 18:00 to
+19:00. What stays open: a `rule` person whose day never passes a shop finds none.
+
+- [x] Implementation: `fetch.rs`, its tests, `MODULE_SPEC.md`. `needs_town` gates "no night without sleep" for `rule` too.
+- [ ] Validation: NOT RUN (type-checked only).
+- [ ] Review.
