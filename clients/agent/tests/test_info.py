@@ -331,6 +331,104 @@ def test_many_invitations_i_made_page_and_none_is_lost() -> None:
     assert len(seen) == len(set(seen)) == 60, "every invitation exactly once"
 
 
+HOST, GUEST, HOUSE = "50000", "50001", "70000"
+
+
+def staying(guests: int = 1) -> Raw:
+    """A world of its own names: Odile asks me to stay at the Lantern House until day 2 07:10, and I ask `guests`
+    people to stay there until day 2 09:00."""
+
+    def words(text: str, person: str, until: int) -> Raw:
+        return {
+            "text": text,
+            "refs": [
+                {"entity": {"id": person, "as": "person"}},
+                {"entity": {"id": HOUSE, "as": "place"}},
+                {"instant": until},
+            ],
+        }
+
+    value = rich()
+    until, mine = 86_400 + 25_800, 86_400 + 32_400
+    for who, kind, name in ((HOST, "person", "Odile"), (HOUSE, "place", "The Lantern House")):
+        value["entities"].append(
+            {"id": who, "entity_type": kind, "location": None, "tags": [], "components": []}
+        )
+        plant(value, who, "display-name", {"name": name})
+    held = {"host": ref(HOST), "place": typed(HOUSE, "place"), "until": until}
+    held["wording"] = words("{0} invited me to stay the night at {1}, until {2}.", HOST, until)
+    plant(value, ME, "stay-invitations", {"stays": [held, {"host": ref(HOST)}]})
+    asked = [
+        {
+            "guest": ref(str(50_001 + n)),
+            "place": typed(HOUSE, "place"),
+            "until": mine,
+            "wording": words(
+                "I invited {0} to stay the night at {1}, until {2}.", str(50_001 + n), mine
+            ),
+        }
+        for n in range(guests)
+    ]
+    plant(value, ME, "sent-stays", {"sent": asked})
+    return value
+
+
+def test_invitations_to_stay_the_night_are_listed_with_their_day_and_named_as_i_saw_them() -> None:
+    shown, _, refs = view(staying())
+    (stay,), (sent_stay,) = shown.me.stays, shown.me.sent_stays
+    assert (stay.by, stay.place, stay.until) == (of(refs, HOST), of(refs, HOUSE), 112_200)
+    assert stay.words is not None and sent_stay.words is not None
+    assert (
+        stay.words.text
+        == "Odile invited me to stay the night at The Lantern House, until Day 2 07:10."
+    )
+    assert (sent_stay.to, sent_stay.place) == (of(refs, GUEST), of(refs, HOUSE))
+    # A guest I never saw named, and never an id.
+    assert (
+        sent_stay.words.text
+        == "I invited someone to stay the night at The Lantern House, until Day 2 09:00."
+    )
+    # Without the records a view says nothing of them: views of other worlds are unchanged.
+    me = view(rich())[0].model_dump(mode="json")["me"]
+    assert "stays" not in me and "sent_stays" not in me
+
+
+def test_away_from_the_house_an_invitation_to_stay_keeps_the_name_i_saw() -> None:
+    value, refs, lexicon = staying(), RefTable(), Lexicon()
+    render(decoded(value), refs, 1, True, lexicon=lexicon)
+    value["entities"] = [e for e in value["entities"] if e["id"] != HOUSE]
+    away = render(decoded(value), refs, 2, True, lexicon=lexicon)
+    for line in (*away.stays, *away.sent_stays):
+        assert line.words is not None and "at The Lantern House, until" in line.words.text
+    assert away.stays and away.sent_stays
+
+
+def test_an_invitation_to_stay_that_comes_or_ends_answers_a_whole_view() -> None:
+    refs = RefTable()
+    held = render(decoded(staying()), refs, 1, True)
+    value = staying()
+    component(entity(value, ME), "stay-invitations")["stays"] = []
+    ended = render(decoded(value), refs, 2, True)
+    assert held.stays and not ended.stays and held.sent_stays == ended.sent_stays
+    assert delta_of(held, ended, MOMENT, INBOX, Caps()) is None
+    assert delta_of(ended, held, MOMENT, INBOX, Caps()) is None
+
+
+def test_many_invitations_to_stay_page_and_a_change_to_one_answers_a_whole_view() -> None:
+    shown, rendered, _ = view(staying(60))
+    seen = [line.to for line in shown.me.sent_stays]
+    pending = [page for page in shown.more if page.list == "sent_stays"]
+    while pending:
+        page = page_of(rendered, pending.pop(), MOMENT, INBOX, Caps())
+        seen += [line.to for line in page.me.sent_stays]
+        pending += [more for more in page.more if more.list == "sent_stays"]
+    assert len(seen) == len(set(seen)) == 60, "every invitation exactly once"
+    refs = RefTable()
+    before = render(decoded(staying(1)), refs, 1, True)
+    after = render(decoded(staying(2)), refs, 2, True)
+    assert delta_of(before, after, MOMENT, INBOX, Caps()) is None
+
+
 def test_what_people_and_i_are_doing() -> None:
     shown, _, refs = view(rich())
     alice = next(p for p in shown.here.people if p.ref == of(refs, ALICE))

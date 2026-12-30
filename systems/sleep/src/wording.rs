@@ -8,6 +8,7 @@
 //!               asked: I got up after {0} of sleep.  addressed: Somebody spoke to me and I woke after {0} of sleep.
 //! invited-to-stay   I invited {0} to stay the night here, until {1}.
 //!                   {0} invited me to stay the night at {1}, until {2}.
+//! stay-invitations, sent-stays: one sentence for each entry, with the place and the day for both
 //! invite-to-stay    invite {0} to stay the night here
 //! not-my-home       I may not sleep here: this is not my home, and nobody who lives here has asked me to stay.
 //!                   (for the refused request, and on the refused offer of `sleep`; `sleep-until` beside it is silent)
@@ -23,6 +24,7 @@ use mineworld_sdk::wording::{WordingSample, words};
 
 use crate::action::{InviteToStay, Sleep};
 use crate::codec;
+use crate::component::{SentStay, StayInvitation};
 use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 use crate::place::NOT_MY_HOME;
 
@@ -98,25 +100,43 @@ fn woke_up(woke: &Woke, observer: EntityId) -> Option<Wording> {
 
 /// `invited-to-stay` for its host or its guest, the only two who perceive it.
 fn invited_to_stay(invited: &InvitedToStay, observer: EntityId) -> Option<Wording> {
-    let until = WordingRef::Instant(invited.until());
     if observer == invited.host().entity_id() {
         return words(
             "I invited {0} to stay the night here, until {1}.",
             vec![
                 named(invited.guest().entity_id(), EntityRole::Person),
-                until,
+                WordingRef::Instant(invited.until()),
             ],
         );
     }
+    stay(&StayInvitation::new(
+        invited.place(),
+        invited.host(),
+        invited.until(),
+    ))
+}
+
+/// One entry of the guest's `stay-invitations`, for the guest; the fact says the same.
+pub(crate) fn stay(stay: &StayInvitation) -> Option<Wording> {
     words(
         "{0} invited me to stay the night at {1}, until {2}.",
         vec![
-            named(invited.host().entity_id(), EntityRole::Person),
-            WordingRef::Entity {
-                id: invited.place().entity_id(),
-                role: EntityRole::Place,
-            },
-            until,
+            named(stay.host().entity_id(), EntityRole::Person),
+            named(stay.place().entity_id(), EntityRole::Place),
+            WordingRef::Instant(stay.until()),
+        ],
+    )
+}
+
+/// One entry of the host's `sent-stays`, for the host. It names the place, which the fact calls "here": the host may read
+/// it anywhere.
+pub(crate) fn sent(stay: &SentStay) -> Option<Wording> {
+    words(
+        "I invited {0} to stay the night at {1}, until {2}.",
+        vec![
+            named(stay.guest().entity_id(), EntityRole::Person),
+            named(stay.place().entity_id(), EntityRole::Place),
+            WordingRef::Instant(stay.until()),
         ],
     )
 }

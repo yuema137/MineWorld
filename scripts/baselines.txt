@@ -25,12 +25,13 @@ reason CC-d #862 (ARC-393): behaviour: a line takes speaking time and its speake
 reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every arrival has a new time; every table and most summary lines moved
 reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
 reason MT-2 #871: summary: new `occasions` lines count when a person is asked; no fact, journal row or sealed block moved
-summary-300 347 20c9361031169319c52bfbb8cb4074146ddbf1b955af62ea1263ceca052a5d80
-summary-1000 1071 870041b5ed2185a5cf90ba81e60bb217ab76b0da5745719001675cc8b33afe43
-summary-300s 346 f77b64706db72a454fbeec140b5d814910a28a6bc9789f6615b326d8f5a0d2cd
-facts-300s 11955 17f7816986172648775985b8572f2838a27b14ad78122a31d9e557b17ae76774
-journal-300s 7499 a30eb31bea828a08084afd32e410b290cf081e92a3f88416e4954c5149ceb09c
-sealed-300s 219 e4af3f6dc3ad21f5e7c8b8e51e1273edf8aaf40dc6028f234885e1aa96fc328d
+reason #1105 (ARC-75 amendment 3, bodies v14): behaviour: a new plan goes round a person as a round body of 510 mm and no longer as a square of 560 mm to each side, so people who are stopped take other ways past each other; 300 days: 1,444,172 -> 1,446,495 facts
+summary-300 347 3e666e64a910438dc3c44a165ae3fd3c3bb381af0c485a8c60137a235249d7d6
+summary-1000 1071 c58a7dcbc1a069593bc1829dc28ddfef1d26a75e1eb3c1104841a3dea2ecc85d
+summary-300s 346 c53b715f4f5177c5e703561f45b6f06127c21d631d95ebbf3d897afd42b35de6
+facts-300s 8094 73bf4cdc69d7b973b6eb7a326f643a9a50c756a831c92cce27b2e6315473aae0
+journal-300s 5242 928bcc6a27e25f7f7228564fa07c64547cba4e268a4baeccf4fe5d632e4e59a0
+sealed-300s 220 0cba42f105213a1ac3ec639e81589922f2bc130042130286c466eea1fdd6a6f8
 [world lakeside]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -70,12 +71,13 @@ reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the st
 reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
 reason not traced: from the record before it to the one of main eaeb8ba0, the changes of relationship (relationship-changed) fall by 13 % over 1000 days and by 2 % over 300; the 1000-day values were not compared change by change
 reason RI-a #979 (ARC-400): sealed blocks only: relationships is version 4 (a person file may say whom its person already knows; no bundled person file does), re-recorded from one long record of main (Linux/x86_64, run 52094904544)
-summary-300 376 e5a21cee0a029684a8fa07184e3d3ee89a93fde912a488b276c4f2f463ad5184
-summary-1000 1100 19306287542418e57805b365c627bc047781aaa45305a6776dd9de1e7807c9cf
-summary-300s 375 a31bccbb3cf180f7eea5b47733848f3d4f692ff0b2ca4b4db0931f39b0d52bfa
-facts-300s 10492 351806597763fa9141e328bbfdd9eed3b00ef8722e7480657c14139e085710a7
-journal-300s 5990 aa64c4e62dcc3f2fafddf00af1d88584946f0d177cdbd8f9013d9bf076f4f2be
-sealed-300s 150 515152435895fe2c0262a442947a9235311d462e07f07cc3c887ff1b7a4a14ed
+reason #1105 (ARC-75 amendment 3, bodies v14): behaviour: the same rule; the few walks that go round somebody take another way, and what follows shifts; 300 days: 1,079,168 -> 1,084,796 facts
+summary-300 376 00240ddb2f97d6fe11d2bed57909febdf10c0c4710e1543e2995de74380afea5
+summary-1000 1100 8f40522b427ef531134cf70ee3963775efacee0cf5e455b099440a5c6406ce04
+summary-300s 375 a392be927fdc7e2532d394da03871cc0a6ff14ed3a80de587071bb69e40b6bbb
+facts-300s 12704 67ffb115054021f26d727f312449fbb80b1d600a7fb631bae47c9bf0d1f9fd57
+journal-300s 7446 9958cb8885cadea8ca3b3893c7935183a1207ccce66953f5962f835f3c5bd917
+sealed-300s 150 2227439a2ef61e659e9ee3727d7a3bee71fc686cd5a1271217e5ccb84adf4c1d
 [world market-town]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -127,12 +129,14 @@ reason MT-2 #871: summary: new `occasions` lines count when a person is asked; t
 reason FN-1 #915 (ARC-401): contents only: the fact `needs-interactions-configured` is schema 5 (it gained fields; the new hunger is off), so the fingerprint and the sealed blocks moved
 reason RI-a #979 (ARC-400): sealed blocks only: relationships is version 4 (a person file may say whom its person already knows; no bundled person file does), re-recorded from one long record of main (Linux/x86_64, run 52094904544)
 reason LT-s #977 (ARC-416): contents only: sleep is version 4, and the settings fact at the world's start (`sleep-interactions-configured`, now version 3) states `own_home_only: false`; the number of facts and every summary line but the fingerprint are equal over 30, 300 and 1,000 days. Every key from the long record of main d9dfec544 (Linux/x86_64, run 52645858722; four platforms equal), which equals key by key the record that a run of each merge step on its own gave for #977 (run 52519862330); #963 and #964 with #991 moved no world there
-summary-300 416 9ab709d740b68097cc6fb94e4bb56d56c180de25b403bfc734ca268a74c1f4b3
-summary-1000 1140 56969e24ead5772df9650c27ce61a53f119175f71125c727da9e4487f2ae5861
-summary-300s 415 895f5aad00088b674d29358f7cf387fbcd6c0af4b7888e44b0d476163eb36784
-facts-300s 13435 b06a13b1611e38a4376bf2662f9c93dd4a90f89d01341258bd61b7f332bc8d74
-journal-300s 4791 f9044242264a5f62e832da03098bdcbb82d2b95aaeeb6c49b293dc96f2e25228
-sealed-300s 102 248a70e15f1ea4c779786925d7d725ff5c5ccb983312bad628c9e120a714daab
+reason #1105 (ARC-75 amendment 3, bodies v14): behaviour: the same rule; people get out from between the café's stools and tables where the square found no way, so fewer walks end stalled, and later meetings and errands shift; 300 days: 1,145,842 -> 1,146,260 facts
+reason #1187 (#1169, #1186): contents: in the café the drinks ledge is 90 mm less deep and the three stools before it are turned round, so walks to and past them end at other times and what follows shifts; 300 days: 1,146,260 -> 1,148,427 facts
+summary-300 416 2e13eb11187392709e80d44031663f77d3155666da48c938f20747805d2e2628
+summary-1000 1140 e3fcb6d5440afe6b7af19cd039de79a8fb09289a96d061d2eedb48c3bc572751
+summary-300s 415 d2ee962403a8b38bd4b968ffaad6d14044852d40f7a424430697b7b7fe002ad5
+facts-300s 12220 7a500182cd0b3bf6bf39fd234f9df5e7a8d2aeb1ef51f6b0a3968cab87ff5692
+journal-300s 4489 05ebd72c38720fad948da9d958f33b784d4230fa67ebccd652dd980950f13222
+sealed-300s 102 774a4f3695c75cfaf0a3586a4a6b1e42dc096aad9e14202a0df16ed270721c35
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)
@@ -169,9 +173,11 @@ reason RP-a #845 (ARC-391): behaviour: walking speed is a world rule, so every a
 reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the start now names each system's internal kinds of fact
 reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
 reason RI-a #979 (ARC-400): sealed blocks only: relationships is version 4 (a person file may say whom its person already knows; no bundled person file does), re-recorded from one long record of main (Linux/x86_64, run 52094904544)
-summary-300 374 b6344c2548998e534219842ebcc6397cc163e9c0aa778d045799c44d0cc15f28
-summary-1000 1098 69e09ffe2ebad018df5cad01e028014edac44f7bfd75a4c179c4b6d5df3e57e0
-summary-300s 373 dc216ccbb69a724352913a368815ec83446481b5905329fc4a788f8994f9c4ae
-facts-300s 13596 ef781d5c8d84900ef686b88f21aeee89c052df468c5bedc8fac5bbc2f28f62ea
-journal-300s 6689 5f45a8337448538af910238cd33429ab6f41f9489ad2838de69fad03b7f2f198
-sealed-300s 166 fc6e3a33b2868d1792b61253150502926630a4e9caf17d70961525855b5862e5
+reason #1105 (ARC-75 amendment 3, bodies v14): behaviour: the same rule; walks round people in the café take other ways, and who meets whom afterwards shifts; 300 days: 1,371,160 -> 1,373,931 facts
+reason #1187 (#1169, #1186): contents: in the café the drinks ledge is 90 mm less deep and the three stools before it are turned round, so walks to and past them end at other times and what follows shifts; 300 days: 1,373,931 -> 1,375,823 facts
+summary-300 374 24cdf24c8bc782ce123eca3c9074c2bdacf3867ee76fdd055c2cd6ee0f006cc8
+summary-1000 1098 daebecaef153397d507bcfc8420ac1a7101d10391d8f355108622be653d884fe
+summary-300s 373 d0f82cce592041a01dd1c4c3e5a4157cce97b5626b220512f3936623b8a80afa
+facts-300s 9467 ce606d34106f64c5a8968e796971250745d51a6709d8ccad181ea5161fec4867
+journal-300s 4828 dbaa9d380293ca97089b44b6204ec9b9ae0a4479a4d5d8fead3f9a9677c17696
+sealed-300s 167 fe28095c7200f4e6a0ff6e82c141270d58b06e1a5282cf78bb1c05f395d0b254

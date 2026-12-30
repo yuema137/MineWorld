@@ -14,7 +14,8 @@ emits       fell-asleep        to the room; it does not carry the alarm
 owns        Asleep             on a sleeping person, and one sleep Process ending at the alarm
 discloses   asleep             to anyone who sees the sleeper; the alarm only to the sleeper
             sleep-terms        one's own bounds for `for`, where one is
-            stay-invitations   where one is asked to stay, and until when; to the guest only
+            stay-invitations   who asked one to stay the night, where, and until when; to the guest only
+            sent-stays         whom one asked, where, and until when; to the host only
 depends on  presence
 ```
 

@@ -58,7 +58,9 @@ from mineworld_agent.models import (
     ReasonLine,
     RequirementLine,
     SentInvitationLine,
+    SentStayLine,
     SitPointLine,
+    StayLine,
     ThingLine,
     ToPerson,
     TopicLine,
@@ -93,6 +95,8 @@ class Caps:
     acquaintances: int = 24
     invitations: int = 24
     sent_invitations: int = 24
+    stays: int = 24
+    sent_stays: int = 24
     places: int = 32
     attributes: int = 32
     asks: int = 24
@@ -135,6 +139,10 @@ class Rendered:
     """`me.invitations`, kept apart for the same reason."""
     sent_invitations: tuple[SentInvitationLine, ...] = ()
     """`me.sent_invitations`, kept apart for the same reason."""
+    stays: tuple[StayLine, ...] = ()
+    """`me.stays`, kept apart for the same reason."""
+    sent_stays: tuple[SentStayLine, ...] = ()
+    """`me.sent_stays`, kept apart for the same reason."""
     places: tuple[PlaceLine, ...] = ()
     """`me.places`, kept apart for the same reason."""
     attributes: tuple[AttributeLine, ...] = ()
@@ -362,6 +370,11 @@ def render(
         for entity in observation.entities
         if entity.entity_type == "person" and (name := _name(entity)) is not None
     )
+    known.places.update(
+        (entity.id, name.text)
+        for entity in observation.entities
+        if entity.entity_type == "place" and (name := _name(entity)) is not None
+    )
 
     def named(entity: EntityId) -> WorldText | None:
         """A perceived entity's display name, else an item kind's catalogue name, else a loose object's
@@ -403,6 +416,8 @@ def render(
     acquaintances = disclosed.acquaintances(refs, mine, known)
     invitations = disclosed.invitations(refs, mine)
     sent_invitations = disclosed.sent_invitations(refs, mine)
+    stays = disclosed.stays(refs, mine, known)
+    sent_stays = disclosed.sent_stays(refs, mine, known)
     sheet = disclosed.my_attributes(mine, locale)
     my_asks = disclosed.asks(refs, mine, known)
     calendar = calendar_of(observation)
@@ -454,6 +469,8 @@ def render(
         acquaintances=tuple(acquaintances),
         invitations=tuple(invitations),
         sent_invitations=tuple(sent_invitations),
+        stays=tuple(stays),
+        sent_stays=tuple(sent_stays),
         places=tuple(_places_beyond(refs, mine, exits)),
         attributes=tuple(sheet),
         asks=tuple(my_asks),
@@ -483,6 +500,8 @@ class _Window:
     acquaintances: tuple[int, int]
     invitations: tuple[int, int]
     sent_invitations: tuple[int, int] = (0, 0)
+    stays: tuple[int, int] = (0, 0)
+    sent_stays: tuple[int, int] = (0, 0)
     places: tuple[int, int] = (0, 0)
     attributes: tuple[int, int] = (0, 0)
     asks: tuple[int, int] = (0, 0)
@@ -505,6 +524,8 @@ def _totals(rendered: Rendered) -> dict[ListName, int]:
         "acquaintances": len(rendered.acquaintances),
         "invitations": len(rendered.invitations),
         "sent_invitations": len(rendered.sent_invitations),
+        "stays": len(rendered.stays),
+        "sent_stays": len(rendered.sent_stays),
         "places": len(rendered.places),
         "attributes": len(rendered.attributes),
         "asks": len(rendered.asks),
@@ -522,6 +543,8 @@ def _windows(window: _Window) -> dict[ListName, tuple[int, int]]:
         "acquaintances": window.acquaintances,
         "invitations": window.invitations,
         "sent_invitations": window.sent_invitations,
+        "stays": window.stays,
+        "sent_stays": window.sent_stays,
         "places": window.places,
         "attributes": window.attributes,
         "asks": window.asks,
@@ -539,6 +562,8 @@ def _limits(caps: Caps) -> dict[ListName, int]:
         "acquaintances": caps.acquaintances,
         "invitations": caps.invitations,
         "sent_invitations": caps.sent_invitations,
+        "stays": caps.stays,
+        "sent_stays": caps.sent_stays,
         "places": caps.places,
         "attributes": caps.attributes,
         "asks": caps.asks,
@@ -570,11 +595,14 @@ def _view(rendered: Rendered, moment: Moment, inbox: InboxCounts, window: _Windo
     (s0, sn), (k0, kn), (n0, nn) = window.attributes, window.asks, window.notices
     (e0, en), (v0, vn) = window.sit_points, window.sent_invitations
     w0, wn = window.places
+    (g0, gn), (h0, hn) = window.stays, window.sent_stays
     me = rendered.me.model_copy(
         update={
             "acquaintances": list(rendered.acquaintances[a0 : a0 + an]),
             "invitations": list(rendered.invitations[i0 : i0 + in_]),
             "sent_invitations": list(rendered.sent_invitations[v0 : v0 + vn]),
+            "stays": list(rendered.stays[g0 : g0 + gn]),
+            "sent_stays": list(rendered.sent_stays[h0 : h0 + hn]),
             "places": list(rendered.places[w0 : w0 + wn]),
             "attributes": list(rendered.attributes[s0 : s0 + sn]),
             "asks": list(rendered.asks[k0 : k0 + kn]),
@@ -656,6 +684,8 @@ def view_of(rendered: Rendered, moment: Moment, inbox: InboxCounts, caps: Caps) 
         acquaintances=_shown(0, limits["acquaintances"], totals["acquaintances"]),
         invitations=_shown(0, limits["invitations"], totals["invitations"]),
         sent_invitations=_shown(0, limits["sent_invitations"], totals["sent_invitations"]),
+        stays=_shown(0, limits["stays"], totals["stays"]),
+        sent_stays=_shown(0, limits["sent_stays"], totals["sent_stays"]),
         places=_shown(0, limits["places"], totals["places"]),
         attributes=_shown(0, limits["attributes"], totals["attributes"]),
         asks=_shown(0, limits["asks"], totals["asks"]),
@@ -683,12 +713,15 @@ def delta_of(
     base: Rendered, newest: Rendered, moment: Moment, inbox: InboxCounts, caps: Caps
 ) -> ViewDelta | None:
     """What changed from `base` to `newest`, or `None` when the delta would not fit the cap (the caller
-    then answers a whole view). A change to my acquaintances, invitations (made to me or by me), places,
+    then answers a whole view). A change to my acquaintances, invitations (made to me or by me, to stay the
+    night too), places,
     attributes or asks, paged lists of `me`, or to my place's sit points, a paged list of `here`, also answers a whole view."""
     if (
         newest.acquaintances,
         newest.invitations,
         newest.sent_invitations,
+        newest.stays,
+        newest.sent_stays,
         newest.places,
         newest.attributes,
         newest.asks,
@@ -697,6 +730,8 @@ def delta_of(
         base.acquaintances,
         base.invitations,
         base.sent_invitations,
+        base.stays,
+        base.sent_stays,
         base.places,
         base.attributes,
         base.asks,

@@ -306,6 +306,15 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 				return Words.text("ui.row.invitation-declined" if i.get("declined") == true else "ui.row.invitation-sent",
 					{"invitee": person(_ref(i.get("to"))), "kind": str(i.get("kind", "")),
 					"until": Words.clock(int(i.get("until", 0)))}))
+		# Where I may stay the night, and whom I asked to: with the day, since one can last almost 24 hours.
+		"stay-invitations":
+			return _list(payload.get("stays"), func(s: Dictionary) -> String:
+				return Words.text("ui.row.stay-invitation", {"host": person(_ref(s.get("host"))),
+					"place": place(_ref(s.get("place"))), "until": Words.day_time(int(s.get("until", 0)))}))
+		"sent-stays":
+			return _list(payload.get("sent"), func(s: Dictionary) -> String:
+				return Words.text("ui.row.sent-stay", {"guest": person(_ref(s.get("guest"))),
+					"place": place(_ref(s.get("place"))), "until": Words.day_time(int(s.get("until", 0)))}))
 		"agenda":
 			var rows := PackedStringArray([Words.text("ui.row.agenda", {"label": str(payload.get("label", "")),
 				"place": place(_ref(payload.get("place"))), "from": Words.clock(int(payload.get("since", 0))),

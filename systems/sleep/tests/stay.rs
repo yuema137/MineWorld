@@ -7,7 +7,7 @@
 //!                    is listed exactly when dispatch accepts, over every two people and every two places
 //! until              the next 07:00 more than 15 minutes ahead; a sleep is admitted before it, not at it
 //! what it opens      that home, to that guest, and nothing else
-//! who learns of it   host and guest; the record is the guest's alone
+//! who learns of it   host and guest; each holds a record of their own (`both_sides.rs`)
 //! ```
 
 mod support;
@@ -19,7 +19,7 @@ use mineworld_kernel::World;
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
 use mineworld_presence::{OccasionProvider, PerceptionProvider};
 use mineworld_sleep::{
-    InviteToStay, InvitedToStay, Sleep, SleepSystem, SleepUntil, StayInvitations,
+    InviteToStay, InvitedToStay, SentStays, Sleep, SleepSystem, SleepUntil, StayInvitations,
 };
 use mineworld_test_support::occasions::check;
 use serde_json::{Value, json};
@@ -353,9 +353,9 @@ fn it_opens_that_home_and_no_other() {
     assert!(may_sleep_now(&mut town, "cy"), "the first still holds");
 }
 
-/// One invitation for each home, the newest; those that ended are dropped when another arrives.
+/// One invitation for each host and home, the newest; those that ended are dropped when another arrives.
 #[test]
-fn the_guest_holds_one_for_each_home_and_none_that_ended() {
+fn the_guest_holds_one_for_each_host_and_home_and_none_that_ended() {
     let held = |town: &Town| -> Vec<(EntityId, i64)> {
         town.world
             .read()
@@ -378,7 +378,13 @@ fn the_guest_holds_one_for_each_home_and_none_that_ended() {
     let (ann, bea, ben) = (town.person("ann"), town.person("bea"), town.person("ben"));
     invited(&mut town, "ann", "cy");
     invited(&mut town, "bea", "cy");
-    assert_eq!(held(&town), [(bea, MORNING)], "the same home: replaced");
+    assert_eq!(
+        held(&town),
+        [(ann, MORNING), (bea, MORNING)],
+        "the same home, another host"
+    );
+    invited(&mut town, "ann", "cy");
+    assert_eq!(held(&town).len(), 2, "the same host and home: replaced");
     town.pass_to(instant(MORNING + 60));
     invited(&mut town, "ann", "cy");
     assert_eq!(held(&town), [(ann, DAY + MORNING)], "refreshed");
@@ -389,8 +395,8 @@ fn the_guest_holds_one_for_each_home_and_none_that_ended() {
     assert_eq!(held(&town), [(ben, 2 * DAY + MORNING)], "ann's ended");
 }
 
-/// A third person in the room, a housemate even, learns nothing; the host knows the fact and holds no
-/// record; the record names neither host nor home's residents.
+/// A third person in the room, a housemate even, learns nothing. The guest's record names who asked, and no other
+/// resident; the host's own is in `both_sides.rs`.
 #[test]
 fn only_host_and_guest_learn_of_it() {
     let mut town = homes::town(
@@ -417,12 +423,14 @@ fn only_host_and_guest_learn_of_it() {
     }
     let place = serde_json::to_value(town.place("ash-flat")).expect("encodes");
     let until = serde_json::to_value(instant(MORNING)).expect("encodes");
+    let [(about, mut record)] = stays(&town, "ben").try_into().expect("one record");
+    assert_eq!(about, town.person("ben"));
+    let entry = record["stays"][0].as_object_mut().expect("an entry");
+    assert!(entry.remove("wording").is_some(), "worded");
+    let host = json!({ "entity": town.person("ann"), "entity_type": "person" });
     assert_eq!(
-        stays(&town, "ben"),
-        [(
-            town.person("ben"),
-            json!({ "stays": [ { "place": place, "until": until } ] })
-        )]
+        record,
+        json!({ "stays": [ { "host": host, "place": place, "until": until } ] })
     );
 }
 
@@ -506,7 +514,9 @@ fn its_end_is_an_occasion_of_a_guest_asleep() {
 const INSTANCE: u128 = 0x5eed_0000_0000_0000_0000_0000_0835_0001;
 
 /// A saved street of homes in which ann has asked ben to stay, a minute after it began.
-fn asked_and_saved(scratch: &mineworld_test_support::Scratch) -> (PersistentWorld, EntityId) {
+fn asked_and_saved(
+    scratch: &mineworld_test_support::Scratch,
+) -> (PersistentWorld, EntityId, EntityId) {
     let Assembled {
         world,
         people,
@@ -533,27 +543,34 @@ fn asked_and_saved(scratch: &mineworld_test_support::Scratch) -> (PersistentWorl
     .with_target(people["ben"]);
     let done = saved.dispatch(&ask, now).expect("answers");
     assert!(accepted(done.result()), "{:?}", done.result());
-    (saved, people["ben"])
+    (saved, people["ann"], people["ben"])
 }
 
-fn stays_in(world: &World, guest: EntityId) -> Option<StayInvitations> {
-    world.read().component::<StayInvitations>(guest).cloned()
+/// What `host` and `guest` hold of invitations to stay; each has one.
+fn both_sides(world: &World, host: EntityId, guest: EntityId) -> (SentStays, StayInvitations) {
+    let read = world.read();
+    let sent = read.component::<SentStays>(host).expect("the host's");
+    let held = read
+        .component::<StayInvitations>(guest)
+        .expect("the guest's");
+    assert_eq!((sent.held().len(), held.held().len()), (1, 1));
+    (sent.clone(), held.clone())
 }
 
-/// Stopped after the invitation and opened again: the same invitation, admitting a second before its end
+/// Stopped after the invitation and opened again: the same invitation on both sides, admitting a second before its end
 /// and refusing at it.
 #[test]
 fn a_restart_keeps_it_and_its_end() {
     for (at, admitted) in [(MORNING - 1, true), (MORNING, false)] {
         let scratch = mineworld_test_support::scratch!(empty "stay-restart");
-        let (saved, ben) = asked_and_saved(&scratch);
-        let before = stays_in(saved.world(), ben).expect("held");
+        let (saved, ann, ben) = asked_and_saved(&scratch);
+        let before = both_sides(saved.world(), ann, ben);
         drop(saved);
 
         let backend = SqliteBackend::open(&scratch, Durability::ProcessCrash).expect("opens");
         let (mut resumed, _) =
             PersistentWorld::resume(Box::new(backend), homes::composed().0).expect("resumes");
-        assert_eq!(stays_in(resumed.world(), ben), Some(before));
+        assert_eq!(both_sides(resumed.world(), ann, ben), before);
         let now = instant(at);
         let _ = resumed.advance_to(now).expect("advances");
         let sleep = mineworld_contracts::ActionIntent::new(

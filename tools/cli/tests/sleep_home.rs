@@ -171,14 +171,18 @@ async fn a_stranger_is_refused_a_guest_is_not_and_a_kill_changes_neither() {
     let asleep = record(&bens.observation().await, ben, "asleep").expect("Ben is asleep");
     let stays = record(&cys.observation().await, cy, "stay-invitations").expect("Cy is asked");
     assert_eq!(stays["stays"].as_array().map(Vec::len), Some(1), "{stays}");
+    let sent = record(&anns.observation().await, ann, "sent-stays").expect("Ann asked two");
+    assert_eq!(sent["sent"].as_array().map(Vec::len), Some(2), "{sent}");
     let died = server.kill();
     assert!(died.killed(), "the server died of SIGKILL: {died:?}");
     drop((anns, bens, cys));
     a_kill_mid_sleep_changes_no_fact(save.path(), ben).await;
 
     let mut server = Server::start(&command).await;
+    let mut anns = Client::connect(server.address).await;
     let mut bens = Client::connect(server.address).await;
     let mut cys = Client::connect(server.address).await;
+    anns.join("ann").await;
     bens.join("ben").await;
     cys.join("cy").await;
     assert_eq!(
@@ -189,8 +193,13 @@ async fn a_stranger_is_refused_a_guest_is_not_and_a_kill_changes_neither() {
     let still = cys.observation().await;
     assert_eq!(record(&still, cy, "stay-invitations"), Some(stays));
     assert_eq!(sleep_refusal(&still), None, "still asked to stay");
+    assert_eq!(
+        record(&anns.observation().await, ann, "sent-stays"),
+        Some(sent),
+        "and Ann still sees whom she asked"
+    );
     let _ = server.kill();
-    drop((bens, cys));
+    drop((anns, bens, cys));
 
     // The next evening, twenty-four hours after genesis: the morning has ended both invitations.
     run_to(1, Path::new(save.path()), &[]);
@@ -382,7 +391,7 @@ fn motivated_seats_ask_nobody_to_stay_and_sleep_at_home() {
     nobody_has_a_guest_by_chance("sleep-home-motivated", &["--decisions", ALL_MOTIVATED]);
 }
 
-/// `ARC-370`'s precedent: `sleep` is version 4, so a save it wrote as version 3 is refused before anything is
+/// `ARC-370`'s precedent: `sleep` is version 5, so a save it wrote as version 3 is refused before anything is
 /// read from it, and not a row of it changes.
 #[test]
 fn a_save_from_before_own_home_only_is_refused_by_name() {
@@ -413,7 +422,7 @@ fn a_save_from_before_own_home_only_is_refused_by_name() {
     let said = format!("{}{}", stderr(&output), headless::stdout(&output));
     assert!(!output.status.success(), "{said}");
     assert!(
-        said.contains("system 'sleep' is v4 here, but the save was written by the older v3"),
+        said.contains("system 'sleep' is v5 here, but the save was written by the older v3"),
         "{said}"
     );
     Tables::read(&save).assert_same_history(&before, "a refused save");

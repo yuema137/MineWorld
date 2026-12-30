@@ -101,7 +101,7 @@ impl StayInvitation {
         self.place
     }
 
-    /// Who asked last.
+    /// Who asked.
     pub const fn host(&self) -> PersonId {
         self.host
     }
@@ -112,7 +112,7 @@ impl StayInvitation {
     }
 }
 
-/// The homes a person is asked to stay the night at: at most one invitation for each place.
+/// The homes a person is asked to stay the night at: at most one invitation for each host and place.
 ///
 /// Written only while reducing this pack's own `invited-to-stay`, which also drops every invitation that
 /// has ended, so it never holds more than one night's. One that has ended may stay here until the next
@@ -142,5 +142,70 @@ impl StayInvitations {
     /// Those that still hold at `now`: `now` is before their `until`.
     pub fn in_force(&self, now: WorldTime) -> impl Iterator<Item = &StayInvitation> {
         self.stays.iter().filter(move |stay| now < stay.until)
+    }
+}
+
+/// One invitation to stay the night, as the host who made it holds it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SentStay {
+    guest: PersonId,
+    place: PlaceId,
+    until: WorldTime,
+}
+
+impl SentStay {
+    pub(crate) const fn new(guest: PersonId, place: PlaceId, until: WorldTime) -> Self {
+        Self {
+            guest,
+            place,
+            until,
+        }
+    }
+
+    /// Who was asked.
+    pub const fn guest(&self) -> PersonId {
+        self.guest
+    }
+
+    /// Where.
+    pub const fn place(&self) -> PlaceId {
+        self.place
+    }
+
+    /// The first instant at which it no longer holds.
+    pub const fn until(&self) -> WorldTime {
+        self.until
+    }
+}
+
+/// The invitations to stay that a person has made: at most one for each guest and place, sorted. The host's side of
+/// [`StayInvitations`], written beside it while reducing `invited-to-stay`, and disclosed to the host alone (LT-s r4). It
+/// does not say whether the guest came. One that has ended may stay here until the next is made.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SentStays {
+    sent: Vec<SentStay>,
+}
+
+owned_component! {
+    component = SentStays,
+    owner = SleepSystem,
+    component_type = "sent-stays",
+    schema_version = 1,
+}
+
+impl SentStays {
+    pub(crate) fn new(mut sent: Vec<SentStay>) -> Self {
+        sent.sort_unstable();
+        Self { sent }
+    }
+
+    /// Every invitation held, ended ones included.
+    pub fn held(&self) -> &[SentStay] {
+        &self.sent
+    }
+
+    /// Those that still hold at `now`: `now` is before their `until`.
+    pub fn in_force(&self, now: WorldTime) -> impl Iterator<Item = &SentStay> {
+        self.sent.iter().filter(move |stay| now < stay.until)
     }
 }

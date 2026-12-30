@@ -1,5 +1,5 @@
-//! Being asked to stay the night (LT-s §3.2, `ARC-416`): who may ask whom, until when, and what the guest
-//! then holds.
+//! Being asked to stay the night (LT-s §3.2, `ARC-416`): who may ask whom, until when, and what guest and
+//! host then hold (r4: each sees that it stands, and nobody else does).
 //!
 //! Only where `own_home_only` is in force for the host: anywhere else a guest needs nobody's word. The
 //! host asks at home, face to face; the invitation is for that place and lasts until the next morning.
@@ -14,7 +14,7 @@ use mineworld_sdk::interactions;
 
 use crate::action::InviteToStay;
 use crate::codec;
-use crate::component::{Asleep, StayInvitation, StayInvitations};
+use crate::component::{Asleep, SentStay, SentStays, StayInvitation, StayInvitations};
 use crate::event::InvitedToStay;
 use crate::interactions::{guest_and_host, terms};
 use crate::offer::morning_after;
@@ -115,7 +115,7 @@ pub(crate) fn offer(read: &WorldRead<'_>, host: EntityId, guest: EntityId) -> Ve
         .collect()
 }
 
-/// The guest's invitations after `invited`: one for each place, the newest, and none that has ended.
+/// The guest's invitations after `invited`: one for each host and place, the newest, and none that has ended.
 pub(crate) fn received(
     held: Option<&StayInvitations>,
     invited: &InvitedToStay,
@@ -124,7 +124,7 @@ pub(crate) fn received(
     let mut stays: Vec<StayInvitation> = held
         .into_iter()
         .flat_map(|held| held.in_force(now))
-        .filter(|stay| stay.place() != invited.place())
+        .filter(|stay| (stay.host(), stay.place()) != (invited.host(), invited.place()))
         .copied()
         .collect();
     stays.push(StayInvitation::new(
@@ -133,6 +133,26 @@ pub(crate) fn received(
         invited.until(),
     ));
     StayInvitations::new(stays)
+}
+
+/// The host's invitations after `invited`: one for each guest and place, the newest, and none that has ended.
+pub(crate) fn sent(
+    held: Option<&SentStays>,
+    invited: &InvitedToStay,
+    now: mineworld_contracts::WorldTime,
+) -> SentStays {
+    let mut sent: Vec<SentStay> = held
+        .into_iter()
+        .flat_map(|held| held.in_force(now))
+        .filter(|stay| (stay.guest(), stay.place()) != (invited.guest(), invited.place()))
+        .copied()
+        .collect();
+    sent.push(SentStay::new(
+        invited.guest(),
+        invited.place(),
+        invited.until(),
+    ));
+    SentStays::new(sent)
 }
 
 /// Whether an invitation to stay at `place` stands for `person` now.

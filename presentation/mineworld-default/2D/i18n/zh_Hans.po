@@ -130,6 +130,12 @@ msgstr "邀请"
 msgid "panel.sent-invitations"
 msgstr "你发出的邀请"
 
+msgid "panel.stay-invitations"
+msgstr "你可以过夜的地方"
+
+msgid "panel.sent-stays"
+msgstr "你请来过夜的人"
+
 msgid "panel.agenda"
 msgstr "你的一天"
 
@@ -156,6 +162,12 @@ msgstr "你邀请了{invitee}：{kind}（{until} 前有效）"
 
 msgid "ui.row.invitation-declined"
 msgstr "{invitee} 谢绝了：{kind}"
+
+msgid "ui.row.stay-invitation"
+msgstr "{host} 请你在{place}过夜（到 {until}）"
+
+msgid "ui.row.sent-stay"
+msgstr "你请 {guest} 在{place}过夜（到 {until}）"
 
 msgid "ui.row.agenda"
 msgstr "{from}–{until}，{label}，在{place}"

@@ -141,6 +141,12 @@ msgstr "Invitations"
 msgid "panel.sent-invitations"
 msgstr "Your invitations"
 
+msgid "panel.stay-invitations"
+msgstr "Where you may stay the night"
+
+msgid "panel.sent-stays"
+msgstr "Whom you asked to stay the night"
+
 msgid "panel.agenda"
 msgstr "Your day"
 
@@ -167,6 +173,12 @@ msgstr "You invited {invitee}: {kind} (until {until})"
 
 msgid "ui.row.invitation-declined"
 msgstr "{invitee} declined: {kind}"
+
+msgid "ui.row.stay-invitation"
+msgstr "{host} invited you to stay the night at {place} (until {until})"
+
+msgid "ui.row.sent-stay"
+msgstr "You invited {guest} to stay the night at {place} (until {until})"
 
 msgid "ui.row.agenda"
 msgstr "{label} at {place}, {from}–{until}"

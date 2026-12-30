@@ -63,6 +63,7 @@ EMPLOYMENT_COMPONENT = "employment"
 SHIFT_LABEL = "work"
 BALLOTS_COMPONENT = "ballots"
 SENT_INVITATIONS_COMPONENT = "sent-invitations"
+RECOLLECTION_COMPONENT = "recollection"
 SLEEP = ActionTypeId("sleep")
 TALK = ActionTypeId("talk")
 END_CONVERSATION = ActionTypeId("end-conversation")
@@ -219,6 +220,9 @@ class Situation(CognitionModel):
     invited: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The invitations I made that still stand, as group-activity discloses them to me (operator,
     2026-12-22), one line each; empty, and left out of the log, when none does."""
+    standing: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What a record about me says in its owner's words, one line for each entry: an invitation to stay the night, made to
+    me or by me (`ARC-416`). Empty, and left out of the log, when no record's entries are worded."""
     speaking: tuple[SpeakingNow, ...] = Field(default=(), exclude_if=lambda value: not value)
     """Who is still speaking, me included, as conversation discloses it (`speaking`, CC-d §4.2): the floor is
     theirs until their line ends. Empty, and left out of the log, when nobody is."""
@@ -357,6 +361,7 @@ class Situation(CognitionModel):
             refused_here=_refused_here(observation, names, kinds),
             governance=_governance(ballots, names),
             invited=_invited(observation, labels, names),
+            standing=_standing(observation, names, kinds),
             speaking=speaking,
             talk_after=talk_after,
             home=home,
@@ -514,6 +519,30 @@ def _invited(
             if entry.get("declined") is True
             else f"I invited {label} ({kind}): no answer yet, open until {clock(until)}"
         )
+    return tuple(lines)
+
+
+def _standing(
+    observation: Observation, names: NameBook, kinds: dict[EntityId, str]
+) -> tuple[str, ...]:
+    """One line for each worded entry of a record about me, whichever pack's it is. `recollection` words its entries too
+    and has a section of its own, which chooses among them (`controller/recollection.py`)."""
+    lines: list[str] = []
+    for entity in observation.entities:
+        if entity.id != observation.observer:
+            continue
+        for record in entity.components:
+            if record.component_type == RECOLLECTION_COMPONENT:
+                continue
+            listed = record.payload.values() if isinstance(record.payload, dict) else ()
+            for entry in chain.from_iterable(found for found in listed if isinstance(found, list)):
+                if not isinstance(entry, dict) or "wording" not in entry:
+                    continue
+                try:
+                    wording = Wording.model_validate(entry["wording"])
+                except ValidationError:
+                    continue
+                lines.append(worded.read(wording, names, kinds).text)
     return tuple(lines)
 
 

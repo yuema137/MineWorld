@@ -37,8 +37,14 @@ def _sent(to: str, kind: str, declined: bool) -> dict[str, Any]:
     return {"to": person, "kind": kind, "at": 28_800, "until": 30_600, "declined": declined}
 
 
-def _prompt(sent: list[dict[str, Any]] | None) -> tuple[Situation, str]:
+def _prompt(
+    sent: list[dict[str, Any]] | None,
+    records: tuple[tuple[str, object], ...] = (),
+    about: str = ALICE,
+) -> tuple[Situation, str]:
     me = _person(ALICE, "Alice")
+    people = {ALICE: me, BO: _person(BO, "Bo"), CY: _person(CY, "Cy")}
+    people[about]["components"] += [_record(about, kind, payload) for kind, payload in records]
     if sent is not None:
         me["components"].append(_record(ALICE, "sent-invitations", {"sent": sent}))
     observation = Observation.model_validate(
@@ -46,7 +52,7 @@ def _prompt(sent: list[dict[str, Any]] | None) -> tuple[Situation, str]:
             "observer": ALICE,
             "at": 28_900,
             "self_location": None,
-            "entities": [me, _person(BO, "Bo"), _person(CY, "Cy")],
+            "entities": list(people.values()),
             "relations": [],
             "events": [],
             "affordances": [],
@@ -74,3 +80,40 @@ def test_without_the_record_nothing_is_added() -> None:
     situation, user = _prompt(None)
     assert "I invited" not in user
     assert "invited" not in situation.model_dump(mode="json")
+
+
+def _worded(text: str, *refs: object) -> dict[str, Any]:
+    return {"wording": {"text": text, "refs": list(refs)}}
+
+
+def test_a_record_about_me_whose_entries_are_worded_is_shown_in_its_owners_words() -> None:
+    """LT-s r4 §10a.2: one line for each entry, of a pack nobody here has heard of; with the day of an instant."""
+    bo = {"entity": {"id": BO, "as": "person"}}
+    moored = {
+        "berths": [
+            _worded("{0} lets me moor at the third pile, until {1}.", bo, {"instant": 2 * 86_400}),
+            _worded("The fee is paid."),
+            {"wording": "not a wording"},
+            {"until": 5},
+        ],
+        "count": 2,
+    }
+    situation, user = _prompt(None, (("moorings", moored),))
+    said = ("Bo lets me moor at the third pile, until Day 3 00:00.", "The fee is paid.")
+    assert situation.standing == said
+    assert f"{said[0]}\n{said[1]}\n" in user
+
+
+def test_a_worded_record_about_somebody_else_is_never_read_as_mine() -> None:
+    moored = {"berths": [_worded("The fee is paid.")]}
+    _, before = _prompt(None)
+    situation, user = _prompt(None, (("moorings", moored),), about=BO)
+    assert situation.standing == () and user == before
+
+
+def test_recollections_rows_are_left_to_their_own_section_and_nothing_else_changes() -> None:
+    rows = {"rows": [_worded("I ate a pear.")]}
+    plain, before = _prompt(None)
+    situation, user = _prompt(None, (("recollection", rows), ("tide", {"levels": [{"high": 3}]})))
+    assert situation.standing == () and user == before
+    assert "standing" not in plain.model_dump(mode="json")

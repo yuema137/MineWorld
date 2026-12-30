@@ -749,6 +749,8 @@ The seat's own person as this agent sees it: state, wallet, holdings and commitm
 | `ref` | string | yes | matches `^E[1-9][0-9]{0,8}$` | — |
 | `seated` | [`SeatedLine`](#model-seatedline) or null | no | default `null` | The sit point I sit on, when posture discloses one; left out when I stand. |
 | `sent_invitations` | array of [`SentInvitationLine`](#model-sentinvitationline) | no |  | The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
+| `sent_stays` | array of [`SentStayLine`](#model-sentstayline) | no |  | Whom I asked to stay the night, while the invitation stands; left out when there are none. Paged like the other lists (`PageRef(list="sent_stays")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
+| `stays` | array of [`StayLine`](#model-stayline) | no |  | Where I am asked to stay the night, while the invitation stands; left out when there are none. Paged like the other lists (`PageRef(list="stays")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view. |
 | `subscriptions` | array of string | no |  | The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none. |
 | `walking` | [`WalkLine`](#model-walkline) or null | yes |  | — |
 | `wallet` | [`Amount`](#model-amount) or null | no | default `null` | My money (economy's `wallet`), when disclosed. |
@@ -875,7 +877,7 @@ Where a paged list of a view continues: pass it back as `observe(page=…)`.
 
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
-| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `places`, `attributes`, `asks`, `notices`, `topics`, `sit_points` | yes |  | — |
+| `list` | one of `people`, `things`, `offers`, `acquaintances`, `invitations`, `sent_invitations`, `stays`, `sent_stays`, `places`, `attributes`, `asks`, `notices`, `topics`, `sit_points` | yes |  | — |
 | `start` | integer | yes | ≥ 0 | — |
 | `view` | integer | yes | ≥ 1 | — |
 
@@ -1118,6 +1120,17 @@ An invitation I made (group-activity), shown until it lapses at `until`, or unti
 | `to` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Whom I invited. |
 | `until` | integer | yes |  | The last instant they can answer, in world seconds. |
 
+### Model SentStayLine
+
+An invitation to stay the night somewhere (sleep), made by me, shown until it ends at `until`. It does not say whether they came.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `place` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Where they may sleep. |
+| `to` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Whom I asked. |
+| `until` | integer | yes |  | The first instant it no longer holds, in world seconds. |
+| `words` | [`WorldText`](#model-worldtext) or null | no | default `null` | The same in the world's words, with people and places named as I have seen them named. |
+
 ### Model SetPriceAct
 
 Kind `set_price`: change the asking price of a kind, mine or the shop's.
@@ -1155,6 +1168,17 @@ Kind `sleep`: lie down to sleep where I am, for `minutes` minutes.
 | Field | Type | Required | Bounds and default | Description |
 | --- | --- | --- | --- | --- |
 | `kind` | `spoken_to` | no | default `spoken_to` | — |
+
+### Model StayLine
+
+An invitation to stay the night somewhere (sleep), made to me, shown until it ends at `until`.
+
+| Field | Type | Required | Bounds and default | Description |
+| --- | --- | --- | --- | --- |
+| `by` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Who asked me. |
+| `place` | string | yes | matches `^E[1-9][0-9]{0,8}$` | Where I may sleep. |
+| `until` | integer | yes |  | The first instant it no longer holds, in world seconds. |
+| `words` | [`WorldText`](#model-worldtext) or null | no | default `null` | The same in the world's words, with people and places named as I have seen them named. |
 
 ### Model StillSpeaking
 
