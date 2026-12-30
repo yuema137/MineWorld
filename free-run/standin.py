@@ -1,7 +1,7 @@
 """A stand-in for the model, on this machine only: no key, no money.   standin.py PORT_FILE WORLD LAST_DAY_WITH_MEALS
 It answers by the request's own schema and page, drawn from the request's bytes, so the same page gets the same answer. It eats only near 08:00, 13:00 and
 19:00 and stops for good after LAST_DAY_WITH_MEALS: first usual meal times form, then hunger has to come back by itself. It says nothing about people.
-It goes to bed without a word, gives each act a reason that names what the act is about, and sometimes takes leave of the one it talks with."""
+Late, or when it can hardly stay awake, it walks home if it has a home. It goes to bed without a word, gives each act a reason that names what the act is about, and sometimes takes leave of the one it talks with."""
 import hashlib, json, random, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,9 +23,10 @@ def foods(world):
 FOOD, LAST = "|".join(sorted(map(re.escape, foods(Path(sys.argv[2]))), key=len, reverse=True)), int(sys.argv[3])
 
 
-def why(a, offers, r):
+def why(a, offers, r, home):
     """A reason of its own for each act, naming its thing, person or place: beside another act it is seen to be wrong."""
-    if a["act"] == "sleep": return r.choice(["it is late and I am tired", "I want to be rested tomorrow"])
+    if a["act"] == "sleep": return r.choice(["I am tired and my bed is here", "I want to be rested tomorrow"])
+    if a["act"] == "go" and a["place"] == home: return "I want to go home to bed"
     if a["act"] == "go": return f"I want to {r.choice(['look in at', 'spend a while at'])} {a['place']}"
     w = offers.get(a["offer"], "")
     if m := re.match(r"(eat|drink) one (.+)", w): return f"it is time for a meal and I like {m[2]}"
@@ -45,9 +46,12 @@ def answer(body):
     left = re.search(r"^My food energy: (\d+)", text, re.M); left = int(left[1]) if left else 2000
     eat, buy, give, vote = those(rf"(eat|drink) one (?:{FOOD})"), those(rf"buy one (?:{FOOD})"), those("give one"), those("vote ")
     meal = day <= LAST and hour in (7, 8, 12, 13, 18, 19); k = r.random(); night = hour >= 22 or hour < 5
+    bed = night or bool(re.search("Sleepiness: (fighting|struggling)", line("How I feel") or ""))
+    home = re.sub(r" \(.*", "", line("My home") or "")
     talk = near and near != "nobody" and (night or r.random() < .4)
     if "act" in p:
-        if night and "sleep" in acts: a["act"], a["minutes"] = "sleep", 420
+        if bed and "sleep" in acts: a["act"], a["minutes"] = "sleep", 420
+        elif bed and home in places and "go" in acts: a["act"], a["place"] = "go", home
         elif vote: a["act"], a["offer"] = "attempt", r.choice(vote)
         elif meal and eat and k < .7: a["act"], a["offer"] = "attempt", r.choice(eat)
         elif day <= LAST and buy and not eat and left < 1700 and k < .8: a["act"], a["offer"] = "attempt", r.choice(buy)
@@ -62,7 +66,7 @@ def answer(body):
     leave = "end" in p.get("talk", {}).get("enum", ()) and ends and a.get("act") != "sleep" and r.random() < .15
     if leave: a["talk"], a["to"], a["words"] = "end", r.choice(ends), r.choice(["Goodbye.", ""])
     elif talk: a["to"], a["words"] = near, "Good night." if night else r.choice(["Good to see you here.", "How is your day?"])
-    if "why" in p and a["act"] != "nothing": a["why"] = why(a, dict(offers), r)
+    if "why" in p and a["act"] != "nothing": a["why"] = why(a, dict(offers), r, home if bed else None)
     if a.get("offer") and "amount" in p: a["amount"] = 1
     return a
 
