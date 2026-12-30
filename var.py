@@ -20,6 +20,10 @@ if job.startswith("back-"):
     pathlib.Path(f"out/{v}/back.log").write_text(p.stdout); keep(p,("WALK","[FAIL"))
 elif job.startswith("film-"):
     p=sh(f"python3 film.py {job[5:]}"); rows.append(f"exit {p.returncode} {job}"); print(p.stdout[-3000:])
+elif job=="putbase":
+    A="	await _put_case(stage)\n"; assert probe.count(A)==1
+    B="	h.queue_free()\n	h = _person(stage, SMALL_M)\n	await _walk_case(h, false)\n	h.queue_free()\n	h = _person(stage)\n"
+    put("base"); pathlib.Path(P).write_text(probe.replace(A,B+A)); sh(G+"--import"); rows.append("## 8a4cf4e1e, the short person first"); keep(sh(f"timeout 900 {G}--fixed-fps 144 --script res://scripts/checks/step_walk_check.gd"),("PUT","  put"))
 elif job=="probe":
     sh(G+"--import")
     for v in ["new"]:
