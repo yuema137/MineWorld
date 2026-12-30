@@ -26,7 +26,16 @@ from mineworld_sdk.reconnect import NotConnected
 from mineworld_sdk.resuming import ResumingSeat
 from mineworld_sdk.wire.contract import ActionRequest
 from mineworld_sdk.wire.ids import EventId
-from scripted_seat import OBSERVER, FakeClock, Link, ScriptedServer, perceived, spoke, until
+from scripted_seat import (
+    OBSERVER,
+    FakeClock,
+    Link,
+    ScriptedServer,
+    perceived,
+    spoke,
+    until,
+    welcome,
+)
 from support import run
 from test_lockstep_seat import FakeRun, hello, serve
 from test_speaking_hold import (
@@ -47,9 +56,10 @@ from test_words_and_act_seats import (
 )
 
 from mineworld_cognition.backend.model import ModelBackend
-from mineworld_cognition.controller.held_act import SOMETHING_ELSE, HeldActs
+from mineworld_cognition.controller.held_act import ELSEWHERE, SOMETHING_ELSE, TOO_LATE, HeldActs
 from mineworld_cognition.controller.log import replay_log
 from mineworld_cognition.controller.scheduled import ScheduledAct
+from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.record import RecordingBackend
 
 ON: dict[str, object] = {"words_with_act": True, "acts_after_words": ["moor", "go-ashore"]}
@@ -68,7 +78,12 @@ BOTH, QUIET = _said(BYE, MOOR), _said(SILENT, NOTHING)
 
 
 def _quay(
-    at: int, *, place: str | None = None, open_now: bool = True, why: str = "precondition_failed"
+    at: int,
+    *,
+    place: str | None = None,
+    open_now: bool = True,
+    why: str = "precondition_failed",
+    more: tuple[dict[str, Any], ...] = (),
 ) -> dict[str, Any]:
     """Bob beside me, my boat to moor and bread for sale. Nothing here ever says that I am speaking."""
     seen = _observation(at, speaking_until=None)
@@ -80,7 +95,7 @@ def _quay(
         moor |= {"available": False, "unavailable_reason": why}
     if place is not None:
         seen["self_location"]["place"]["entity"] = place
-    return seen | {"affordances": [talk, moor, bread]}
+    return seen | {"affordances": [talk, moor, bread, *({**bread, **each} for each in more)]}
 
 
 def _mine(event: str, *, at: int, ends: int) -> dict[str, Any]:
@@ -126,7 +141,8 @@ class _Quay(FakeRun):
     def write(self, line: str) -> None:
         frame = json.loads(line)
         kind = frame["request"]["action_type"] if frame["t"] == "submit" else None
-        busy = (kind == "moor" and (self.shut or self._at < self._ends)) or kind in self.refuses
+        waits = kind in ("moor", "walk-to") and (self.shut or self._at < self._ends)
+        busy = waits or kind in self.refuses
         self._facts += 1
         event = str(self._facts)
         self._result = {"rejected": "busy"} if busy else {"accepted": {"events": [event]}}
@@ -260,6 +276,33 @@ NOTICE = {
     "fields": {"topic": "tides", "text": "High water at noon.", "valid_for_minutes": 60},
     "source": {"file": "decisions.yaml", "line": 1, "column": 1},
 }
+BOARD: dict[str, Any] = {"action_type": "publish-notice"}
+ISLAND = {"place": {"entity": "71", "entity_type": "place"}, "local": None, "facing": None}
+ROW: dict[str, Any] = {"action_type": "walk-to", "payload": {"to": {"place": ISLAND}}}
+
+
+@pytest.mark.usefixtures("quay")
+def test_lockstep_once_handed_back_nobody_does_it_twice(tmp_path: Path) -> None:
+    """The rule Controller acts for me from then on. What I had decided is over."""
+    model = _Turns(BOTH, "I would rather not say.")
+    frames = [hello(), FIRST, _step(34, _line("150", at=34)), _step(60), _step(90), ENDING]
+    _status, fake = serve(tmp_path, frames, model, controller=ON)
+    assert isinstance(fake, _Quay)
+    assert [f["handback"] is None for f in fake.received if f["t"] == "done"][:2] == [True, False]
+    assert fake.sent() == ["talk", "moor"]
+    ((became, at),) = [(r["became"], r["at"]) for r in _log(tmp_path)]
+    assert (became, at) == ("lapsed", 34)
+
+
+@pytest.mark.usefixtures("quay")
+def test_lockstep_a_held_walk_is_a_walk_i_expect_the_end_of(tmp_path: Path) -> None:
+    walk = {"act": "attempt", "offer": 3}
+    frames = [hello(), _step(30, _line("2", at=30), more=(ROW,)), _step(60, more=(ROW,)), ENDING]
+    _status, fake = serve(tmp_path, frames, _Turns(_said(BYE, walk), QUIET), controller=ON)
+    assert isinstance(fake, _Quay)
+    assert fake.sent() == ["talk", "walk-to", "walk-to"]
+    state = json.loads((tmp_path / "store" / "alice.lockstep.json").read_text(encoding="utf-8"))
+    assert state["daily"]["walk_to"] == "71"
 
 
 @pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
@@ -268,10 +311,7 @@ def test_lockstep_a_scheduled_act_of_the_same_step_takes_its_place(
 ) -> None:
     """Whether the world took the notice or not: the person did something else first."""
     quay.refuses = ("publish-notice",) if refused else ()
-    sixty = _step(60)
-    board = {**sixty["observation"]["affordances"][2], "action_type": "publish-notice"}
-    sixty["observation"]["affordances"].append(board)
-    frames = [hello(), FIRST, sixty, _step(90), ENDING]
+    frames = [hello(), FIRST, _step(60, more=(BOARD,)), _step(90), ENDING]
     model, acts = _Turns(BOTH, QUIET), (ScheduledAct.model_validate(NOTICE),)
     _status, fake = serve(tmp_path, frames, model, controller=ON, scheduled=acts)
     assert isinstance(fake, _Quay)
@@ -318,6 +358,7 @@ class _Hosted:
     ends = 40
     sees_at_once = False
     """The offers of the moment after my words reach me before the answer to them."""
+    scheduled: tuple[ScheduledAct, ...] = ()
 
     def __init__(self, root: Path, *answers: str) -> None:
         self.root = root
@@ -336,7 +377,9 @@ class _Hosted:
 
     async def plays(self, then: Callable[[], Any], **controller: Any) -> None:  # noqa: ANN401
         given: dict[str, Any] = ON | controller
-        runner = _runner(self.root, self.server, self.answering, FakeClock(), None, **given)
+        runner = _runner(
+            self.root, self.server, self.answering, FakeClock(), None, self.scheduled, **given
+        )
         task = asyncio.create_task(runner.run())
         await until(lambda: "join" in self.link.kinds(), "the join")
         await then()
@@ -535,6 +578,99 @@ def test_hosted_between_two_connections_it_stays_held(
 
     run(hosted.plays(then))
     assert hosted.sent == ["talk", "moor", "moor"]
+
+
+def test_hosted_stopped_after_it_was_sent_the_log_says_so(tmp_path: Path) -> None:
+    """Whether the world did it is not known any more. The decision's `held` is not left without an end."""
+    hosted = _Hosted(tmp_path, BOTH, QUIET)
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        hosted.link.say(hosted.frame(2, 40))
+        await until(lambda: len(_submits(hosted.link)) == 3, "the held act is sent")
+
+    run(hosted.plays(then))
+    assert [(each["became"], each["at"]) for each in _log(tmp_path)] == [("lost", 40)]
+
+
+def test_hosted_what_i_did_while_it_waited_for_its_turn_ends_it(tmp_path: Path) -> None:
+    """My bread is not paid yet as the line ends. The boat waits for that answer, and is then not moored."""
+    hosted = _Hosted(tmp_path, BOTH, _said(SILENT, BREAD), QUIET)
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        hosted.link.say(perceived("150", _line("150", at=33)))
+        await until(lambda: len(_submits(hosted.link)) == 3, "the bread is asked for")
+        hosted.link.say(hosted.frame(2, 40))
+        await hosted.answers()
+
+    run(hosted.plays(then))
+    assert hosted.sent == ["talk", "moor", "purchase"]
+    assert [(each["became"], each["reason"]) for each in _log(tmp_path)] == [
+        ("lapsed", SOMETHING_ELSE)
+    ]
+
+
+def test_hosted_moved_while_the_home_was_busy_it_is_not_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another seat's memory pass can keep the home for as long as one model call."""
+    hosted = _Hosted(tmp_path, BOTH, QUIET)
+    write, busy = SeatRunner._write_held_act, list[int]()  # pyright: ignore[reportPrivateUsage]
+
+    async def slow(self: SeatRunner) -> None:
+        if len(hosted.sent) == 2 and not busy:
+            busy.append(1)
+            hosted.link.say(hosted.frame(3, 41, place="71"))
+            await _settle()
+        await write(self)
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        monkeypatch.setattr(SeatRunner, "_write_held_act", slow)
+        await hosted.sees(2, 40)
+
+    run(hosted.plays(then))
+    assert busy and hosted.sent == ["talk", "moor"]
+    assert [(each["became"], each["reason"]) for each in _log(tmp_path)] == [("lapsed", ELSEWHERE)]
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
+def test_hosted_a_scheduled_act_takes_its_place(tmp_path: Path, refused: bool) -> None:
+    hosted = _Hosted(tmp_path, BOTH, QUIET)
+    hosted.ends, hosted.scheduled = 90, (ScheduledAct.model_validate(NOTICE),)
+    hosted.refuses = lambda kind: kind == "moor" or (refused and kind == "publish-notice")
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        await hosted.sees(2, 60, more=(BOARD,))
+        await hosted.sees(3, 90)
+
+    run(hosted.plays(then))
+    assert hosted.sent == ["talk", "moor", "publish-notice"]
+    assert [(each["became"], each["reason"]) for each in _log(tmp_path)] == [
+        ("lapsed", SOMETHING_ELSE)
+    ]
+
+
+def test_hosted_once_handed_back_nobody_does_it_twice(tmp_path: Path) -> None:
+    hosted = _Hosted(tmp_path, BOTH, "I would rather not say.")
+    hosted.link = Link(welcome(took_over="hosted", time_scale=12), hosted.frame(1, 30))
+    hosted.server = ScriptedServer(hosted.link)
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        first = hosted.link
+        hosted.link = Link(welcome(took_over="hosted", time_scale=12), hosted.frame(1, 40))
+        hosted.server.plan(hosted.link)
+        first.say(perceived("150", _line("150", at=33)))
+        await until(lambda: "leave" in first.kinds(), "the handback")
+        await until(lambda: bool(hosted.link.sent), "the seat joins again")
+        await _settle()
+        assert _submits(hosted.link) == []
+
+    run(hosted.plays(then))
+    assert [(each["became"], each["reason"]) for each in _log(tmp_path)] == [("lapsed", TOO_LATE)]
 
 
 def test_hosted_stopped_between_taking_it_out_and_sending_it(

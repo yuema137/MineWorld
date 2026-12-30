@@ -1,7 +1,7 @@
 """An act that waits for the end of my own line (`pr-what-i-have-and-who-sleeps.md` D, `ARC-420`).
 
 A decision may hold words and an act (`parts`). When the world takes the words and then answers the act with `busy`, and
-my line has not ended yet, the act is held: it is sent once more when the line is over, and no model is asked. The code
+my line has not ended yet, the act is held: it is sent once more when the line is over, and no model is asked. The hold
 names no act. That one cannot be done while speaking is what the world says of it, act by act.
 
 ```text

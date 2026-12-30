@@ -53,6 +53,7 @@ from mineworld_cognition.controller.hold import MovedOn, stale, waits
 from mineworld_cognition.controller.homes import SeatHomes
 from mineworld_cognition.controller.log import read_decisions
 from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.scheduled import ScheduledAct
 from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.controller.triggers import detect
 from mineworld_cognition.gateway import Budget, ModelGateway, Router
@@ -219,6 +220,7 @@ def _runner(
     backend: ModelBackend,
     clock: FakeClock,
     breaker: dict[str, Any] | None = None,
+    scheduled: tuple[ScheduledAct, ...] = (),
     **controller: object,
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
@@ -240,7 +242,7 @@ def _runner(
     budget = Budget.of(BudgetPolicy(), MemoryLedger(), _Wall())
     return SeatRunner(
         config,
-        LmSeat(key=ALICE, memory=None),
+        LmSeat(key=ALICE, memory=None, scheduled=scheduled),
         router=Router({"social": ModelGateway(backend, budget)}, budget),
         connector=server,
         invite=Invite(INVITE),

@@ -72,6 +72,7 @@ from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
 from mineworld_cognition.controller.held_act import (
+    NOT_OPEN,
     SOMETHING_ELSE,
     TOO_LATE,
     HeldAct,
@@ -903,11 +904,11 @@ class SeatRunner:
 
     async def _do_held_act(self, seat: ResumingSeat, observation: Observation) -> None:
         """At `observation`, sends the held act, or gives it up, or goes on waiting. No model is asked. It is taken out of
-        the memory home before it is sent: a stop between the two costs one act and never does it twice."""
+        the memory home before it is sent: a stop between the two costs one act and never does it twice. The home may be
+        busy with another seat's memory pass, so the act is judged once more after it, by what I see then."""
         held = self._held_acts.held
-        verdict = None
-        if held is not None:
-            verdict = due(held, observation, self._controller.held_act_minutes * 60)
+        most_s = self._controller.held_act_minutes * 60
+        verdict = None if held is None else due(held, observation, most_s)
         if held is None or verdict is None:
             return
         if isinstance(verdict, Lapsed):
@@ -921,6 +922,11 @@ class SeatRunner:
             except asyncio.CancelledError:
                 self._hold_again(held)
                 raise
+            observation = self._observation()
+            verdict = due(held, observation, most_s)
+            if not isinstance(verdict, ActionRequest):
+                why = verdict.reason if isinstance(verdict, Lapsed) else NOT_OPEN
+                return self._held_acts.gave_up(held, why, observation.at)
             purpose = None
             if self._reasons is not None:
                 why, invented, recalls = held.why, held.invented, held.recalls
@@ -931,6 +937,10 @@ class SeatRunner:
                 return self._hold_again(held)  # nothing was sent
             except AnswerLost:
                 return self._held_acts.sent(held, "lost", observation.at)
+            except asyncio.CancelledError:
+                # I stop, or the seat is handed back, before the world has answered. The log still says what became of it.
+                self._held_acts.sent(held, "lost", observation.at)
+                raise
         if _accepted(answer):
             self._held_acts.sent(held, logged_answer(answer), observation.at)
             return

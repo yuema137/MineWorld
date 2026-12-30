@@ -252,18 +252,24 @@ def test_only_an_act_that_my_line_stands_in_the_way_of_is_held(
     assert ends(record)["act"][0] == "none"
 
 
-def test_an_offer_already_marked_busy_after_my_words_is_held_unsent() -> None:
-    """A hosted seat may see the offers of the moment after its words. They say what the world would answer."""
-    world = Harbour([answer(HELLO, MOORING)])
+@pytest.mark.parametrize("why", ["busy", "permission_denied"])
+def test_an_offer_already_marked_busy_after_my_words_is_held_unsent(why: str) -> None:
+    """A hosted seat may see the offers of the moment after its words. They say what the world would answer. Closed for
+    another reason than my line, the act is asked about again."""
+    nothing = json.dumps({"act": "nothing", "offer": None})
+    world = Harbour([answer(HELLO, MOORING), nothing])
     settle = world.settle
 
     async def then_shut(request: ActionRequest) -> Any:  # noqa: ANN401
         said = await settle(request)
-        world.observation = _seen(4_113, _affordance("talk", BOB), _closed(MOOR))
+        world.observation = _seen(4_113, _affordance("talk", BOB), _closed(MOOR, why))
         return said
 
     world.settle = then_shut  # type: ignore[method-assign]
     record, kept = world.settles(())
+    if why != "busy":
+        assert (kept, world.log) == ([], ["ask", "talk", "ask"])
+        return
     assert world.log == ["ask", "talk"]
     assert ends(record)["act"] == ("held", 1) and [act.request.action_type for act in kept] == [
         "moor"
