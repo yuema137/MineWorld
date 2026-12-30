@@ -156,6 +156,8 @@ pub fn outlook(
     view: &View,
 ) -> Vec<(Motive, Option<bool>)> {
     let acting = candidates(choice, view);
+    // Whoever eats is offered no second bite meanwhile.
+    let holding = view.held.keys().any(|item| view.nourishing.contains(item));
     Motive::ALL
         .into_iter()
         .filter(|motive| choice.serves.of(*motive).contains(&Entry::Buy))
@@ -166,7 +168,7 @@ pub fn outlook(
                     || matches!(entry, Entry::WalkTo(filters) if filters.matches_here(list, view))
             };
             let acts = !view.asleep && acting.iter().any(|(wanted, _)| *wanted == motive);
-            let nowhere = acts && !list.iter().any(served);
+            let nowhere = acts && !holding && !list.iter().any(served);
             (motive, view.shops_have_signs.then_some(nowhere))
         })
         .collect()
