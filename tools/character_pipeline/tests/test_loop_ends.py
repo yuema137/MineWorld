@@ -1,5 +1,5 @@
-"""A looped clip ends as it starts where its spec asks for it (#1058): the method on made-up joints, and every committed
-clip library against its own spec, whichever specs there are."""
+"""A looped clip ends as it starts where its spec asks for it (#1058): the method on made-up joints, and every
+committed clip library against its own spec, whichever specs there are."""
 
 from __future__ import annotations
 
@@ -53,7 +53,9 @@ def _wag(ends: float, frames: int = 31) -> tuple[list[Quat], list[tuple[float, f
 
 
 @pytest.mark.parametrize("ends", [4.0, -17.0, 0.0])
-def test_a_joints_track_ends_as_it_starts_and_no_frame_leaves_the_recording_by_more_than_the_step(ends: float) -> None:
+def test_a_joints_track_ends_as_it_starts_and_no_frame_leaves_the_recording_by_more_than_the_step(
+    ends: float,
+) -> None:
     turns, places = _wag(ends)
     closed, moved, spread = loop_ends.spread(turns, places, 20.0)
     assert spread == pytest.approx(abs(ends), abs=1e-6)
@@ -127,4 +129,6 @@ def test_a_committed_loop_ends_as_its_spec_says(library: str, action: str) -> No
         track = accessor(glb, animation["samplers"][channel["sampler"]]["output"])
         first, last = track[0], track[-1]
         worst = max(worst, (_apart(first, last), nodes[channel["target"]["node"]]["name"]))  # type: ignore[arg-type]
-    assert worst[0] < SAME_DEG, f"{library} {action}: {worst[1]} turns by {worst[0]:.2f} deg where the loop starts over"
+    assert worst[0] < SAME_DEG, (
+        f"{library} {action}: {worst[1]} turns by {worst[0]:.2f} deg where the loop starts over"
+    )
