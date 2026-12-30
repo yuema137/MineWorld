@@ -128,3 +128,22 @@ posture-withheld independence check was not repeated.
 `history` fingerprint (11 414 facts, `e0c3da59…` → `7b3dd9cc…`). Every other line is unchanged, so no decision moved, and Lakeside and Social
 Café came out byte-identical. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so
 the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-26 (Market Town only; PR LT-s #977, `ARC-416`, on its merge with main `eaeb8ba07`, after FN-1).** `sleep`'s section has a new
+parameter, `own_home_only`, off here, so the genesis fact that states the section has other bytes. Only the `history`
+line moved (11 414 facts, fingerprint `7b3dd9cc37c6e04e` → `e0305cab454432a9`); every other line is unchanged, so no
+decision moved. Lakeside's and Social Café's files came out byte-identical. Written by the test's own writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-29 (all three; PR #1105, `ARC-75` amendment 3; bodies v14).** A route goes round a person as the round
+body they are and no longer round a square, so people take other ways and their days move: consults Market Town 3 942 → 3 920
+and Social Café 4 693 → 4 585; Lakeside keeps its 4 319 and gains five facts (10 187 → 10 192); `stopped-short` 43 → 49 in Market Town
+and 101 → 89 in Social Café. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`) on Linux x86-64, on the merge with main
+`df6277eb3` (#977 included). Nothing posture-related changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-29 (Market Town and Social Café; PR #1187 with #1204, #1169; world data only).** The café's stools face
+its drinks ledge and the ledge is 250 mm deep, no longer 340, so people take other ways round them: facts Market Town 11 517 → 11 496, Social Café
+13 563 → 13 850; consults 3 920 → 3 873 and 4 585 → 4 740; `stopped-short` 49 → 52 and 89 → 90. Lakeside's file came out
+byte-identical. With the two `places/cafe.yaml` taken back and nothing else, the test passes against the files before. Written by
+the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`) on Linux x86-64. No code of posture changed, so the
+posture-withheld independence check was not repeated.

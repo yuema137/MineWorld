@@ -389,3 +389,47 @@ fn a_walker_discloses_the_walk_and_its_speed_and_no_step_is_offered() {
 
 // A resume mid-walk — the clock's ticks restored with the save — is `tests/clock.rs`
 // (`a_save_resumed_mid_walk_continues_the_same_strides_and_replays_byte_for_byte`).
+
+/// "Stay where you are" is `walk-to` the place one stands in, without a point: a walk under way ends
+/// `replaced` at once, the new one ends `arrived` a world second later, and nobody takes a stride.
+#[test]
+fn a_walk_to_ones_own_place_without_a_point_ends_where_the_walker_stands() {
+    for walking in [false, true] {
+        let mut town = Town::joined(|town| at(town.cafe, 1_000, 5_000));
+        let (cafe, visitor) = (town.cafe, town.visitor);
+        if walking {
+            walk_to(
+                &mut town,
+                visitor,
+                Destination::Place(at(cafe, 4_000, 5_000)),
+            );
+            step(&mut town);
+        }
+        let stood = town.presence(visitor).expect("placed");
+        let begun = if walking { 2_340 } else { 1_000 };
+        assert_eq!(stood, at(cafe, begun, 5_000));
+
+        let (result, events) = walk_to(
+            &mut town,
+            visitor,
+            Destination::Place(Location::in_place(cafe)),
+        );
+        assert!(
+            matches!(result, ActionResult::Accepted { .. }),
+            "{result:?}"
+        );
+        if walking {
+            assert_eq!(kinds(&events), ["walk-ended", "walk-started"]);
+            assert_eq!(ended(&events), Some(Ended::Replaced));
+        } else {
+            assert_eq!(kinds(&events), ["walk-started"]);
+        }
+
+        let events = step(&mut town);
+        assert_eq!(kinds(&events), ["walk-ended"], "no stride: {walking}");
+        assert_eq!(ended(&events), Some(Ended::Arrived));
+        assert_eq!(town.presence(visitor), Some(stood));
+        assert!(!is_walking(&town.world.read(), as_person(visitor)));
+        assert!(step(&mut town).is_empty(), "nothing goes on");
+    }
+}

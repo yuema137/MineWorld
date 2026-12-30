@@ -5,6 +5,7 @@
 //! ```text
 //! full-hands Commute Town   every resident starts holding six goods (no food, no drink); item-transfer
 //!                           is installed, so putting a thing down is possible
+//! working-day Commute Town  only the packs `employment` needs; no `needs`, `sleep` or `consumption`
 //! late-shop Commute Town    every shop's stock starts at zero; every producing shift ends at 13:00
 //! no-flag Market Town       every routine part's `punctual` flag is removed; jobs are unchanged
 //! ```
@@ -108,6 +109,28 @@ pub fn full_hands() -> Variant {
             );
             format!("{text}\nholdings: {{ pebble: 6 }}\n")
         });
+    }
+    variant
+}
+
+/// working-day Commute Town: only the packs `employment` needs, so nobody eats, sleeps or tires.
+pub fn working_day() -> Variant {
+    let variant = copied(COMMUTE, "working-day");
+    let without = |path: &Path, dropped: &[&str]| {
+        rewrite(path, |text| {
+            lines(text, |line| {
+                (!dropped.iter().any(|start| line.starts_with(start))).then(|| line.to_owned())
+            })
+        });
+    };
+    without(
+        &variant.path.join("world.yaml"),
+        &["  - consumption", "  - sleep", "  - needs"],
+    );
+    for folder in ["people", "items"] {
+        for file in files(&variant.path.join(folder)) {
+            without(&file, &["needs:"]);
+        }
     }
     variant
 }

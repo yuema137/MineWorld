@@ -353,6 +353,7 @@ func _bind_anchor(place: String, shaped := false) -> void:
 ## Where the street with a declared frame lies: there, at the height of the lowest sill of all the doors this depiction
 ## draws. They are drawn before the first place is learned, so the height never changes. The frame's own height is the
 ## carriageway's, and people come out of the doors onto the pavement; a higher sill has steps before it (#1199).
+## The limit: a single door drawn below the pavement (a cellar's, one at road level) would lower the street to it.
 func _street_at(e: Dictionary) -> Vector3:
 	var at: Vector3 = e["origin"]
 	var sill := INF

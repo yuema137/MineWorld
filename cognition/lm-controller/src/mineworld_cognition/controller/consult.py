@@ -488,6 +488,7 @@ async def _decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
                 heard=input.trigger.words,
                 locale=input.locale,
                 names_in=names_in,
+                gone=input.trigger.gone(shown),
             )
         else:
             proposal = parsed

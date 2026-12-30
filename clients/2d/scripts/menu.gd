@@ -20,6 +20,8 @@ extends CanvasLayer
 ## only when the frame offers one. The menu is rebuilt from every observation while it is open, and
 ## each entry carries the affordance it was built from, so choosing sends what was shown.
 ##
+## Entries that cannot be done now and read the same are drawn once (`MineWorldMenuLines`); `entries` keeps them all.
+##
 ## Verdicts are read only where entries are built, never where one is chosen (`R3'`): choosing an
 ## entry the server marked unavailable submits it, and the answer is the server's.
 
@@ -333,7 +335,7 @@ func _draw() -> void:
 	# A separator where the kind of thing offered changes between neighbours: presentation only, the
 	# order stays the server's.
 	var previous := ""
-	for entry in entries:
+	for entry in MineWorldMenuLines.drawn(entries):
 		var group: String = "\n" if entry["kind"] == "walk" else entry["action_type"]
 		if previous != "" and group != previous:
 			_list.add_child(HSeparator.new())

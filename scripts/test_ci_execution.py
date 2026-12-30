@@ -347,6 +347,9 @@ class ExecutionTests(unittest.TestCase):
         # Off Linux the shard goes through the shared native action (#713), which passes it to the layer.
         self.assertIn("uses: ./.github/actions/python-native\n        with:\n          shard: ${{ matrix.shard }}", job)
         action = (ci_layer.ROOT / ".github" / "actions" / "python-native" / "action.yml").read_text(encoding="utf-8")
+        # The saves the tests write go to the Windows runner's faster disk (#1054).
+        scratch = "if: runner.os == 'Windows'\n      shell: bash\n      run: |\n        "
+        self.assertIn(scratch + 'echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"\n        echo "TMP=$RUNNER_TEMP"', action)
         self.assertIn('ci_layer.py python --shard "$SHARD"', action)
         self.assertIn('ci_layer.py python --areas "$AREAS" --shard "$SHARD"', action)
 

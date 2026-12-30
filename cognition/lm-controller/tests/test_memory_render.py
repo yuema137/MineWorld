@@ -11,23 +11,26 @@ from memory_fixtures import (
     CAFE,
     CAROL,
     DEV,
+    PARK,
     arrived,
     conversation_ended,
     entered,
     fact,
+    named,
     names_of_everyone,
     relationship_changed,
     rows,
     seat_view,
     spoke,
 )
-from mineworld_sdk.wire.contract import Observation, PerceivedEvent
-from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, ProcessCause
+from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue, ProcessId
 
 from mineworld_cognition.controller.attributes import SelfAttributes
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.ingest import IngestReport, ingest
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 
 
 def _rows(dump: bytes, table: str) -> list[dict[str, object]]:
@@ -86,7 +89,7 @@ def test_a_conversations_end_is_remembered_with_its_extent_from_each_side() -> N
 
 
 def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
-    # pr-conversation-closings C2: a farewell by either party, a length closing, a silence, a line begun
+    # pr-conversation-closings C2: a farewell, by the one who took leave (#1005), a length closing, a silence, a line begun
     # anew; the schema-1 fact above has no `how` and reads as before.
     noon = 12 * 3600
     gists, report = _gists(
@@ -113,12 +116,8 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
         ]
     )
     extent = "Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
-    assert (
-        gists["20"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
-    )
-    assert (
-        gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
-    )
+    assert gists["20"] == f"I talked with Bob Achterberg, {extent}; I took leave"
+    assert gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg took leave"
     assert gists["22"] == (
         "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:52 (106 exchanges);"
         " we talked until we had to stop"
@@ -127,7 +126,7 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
     assert gists["24"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:00 (1 exchange)"
     assert gists["25"] == (
         "Bob Achterberg talked with Carol Mensah, Day 1, 12:00\N{EN DASH}12:05 (2 exchanges);"
-        " Bob Achterberg and Carol Mensah said goodbye"
+        " Carol Mensah took leave"
     )
     assert gists["26"].endswith("; they talked until they had to stop")
     assert report.decode_fallbacks == 0
@@ -155,6 +154,100 @@ def test_presence_of_others_is_ambient_and_mine_is_notable() -> None:
         "notable",
         1,
     )
+
+
+def _stride(event: int, at: int, place: EntityId) -> PerceivedEvent:
+    """Where a step of a walk took me: movement states one `arrived` a stride."""
+    walk = ProcessCause(process=ProcessId("46"))
+    return arrived(event, at, ALICE, place).model_copy(update={"caused_by": walk})
+
+
+def test_a_walk_across_a_place_is_one_line_and_not_one_for_each_stride() -> None:
+    # Entering is `person-entered-place`, stated once; where I stood at the start has no such fact.
+    with seat_view() as store:
+        ingest(store, names_of_everyone(), EventId("4"))
+        walk = [_stride(12 + n, 101 + n, PARK) for n in range(16)]
+        facts = [
+            arrived(5, 0, ALICE, CAFE),
+            _stride(10, 100, PARK),
+            entered(11, 100, ALICE, CAFE, PARK),
+            *walk,
+        ]
+        ingest(store, facts, EventId("27"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        held = [r for r in _rows(store.dump(), "l0") if int(str(r["event_id"])) >= 5]
+    assert [(str(r["event_id"]), str(r["gist"])) for r in held if r["salience"] == "notable"] == [
+        ("5", "I was at somewhere"),
+        ("11", "I went to somewhere"),
+    ]
+    assert len(held) == len(facts), "every fact is still held and citable"
+    day = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("I went to somewhere" in line for line in day) == 1, day
+    assert not any("arrived" in line for line in day), day
+
+
+def test_how_the_world_stood_when_it_began_is_no_line_of_my_day() -> None:
+    # Facts of the beginning nobody has words for (the street's shape, my own starting stock) and the names already known
+    # then. The same kind of fact in play is a moment, and so is one of the beginning its pack worded: I was hired.
+    def made(event: int, kind: str, who: list[EntityId], *, genesis: bool) -> PerceivedEvent:
+        subjects = who or [CAFE]
+        return fact(
+            event, 100, kind, None, subjects=subjects, participants=who, place=CAFE, genesis=genesis
+        )
+
+    hired = made(14, "hired", [ALICE], genesis=True).model_dump(mode="json")
+    hired["wording"] = {"text": "I work at the café.", "refs": []}
+    renamed = named(15, DEV, "Dev R.").model_dump(mode="json") | {"caused_by": {"process": "1"}}
+    facts = [
+        made(10, "place-shaped", [], genesis=True),
+        made(11, "stocked", [ALICE], genesis=True),
+        named(12, DEV, "Dev Raman"),
+        made(13, "place-shaped", [], genesis=False),
+        PerceivedEvent.model_validate(hired),
+        PerceivedEvent.model_validate(renamed),
+        spoke(16, 160, DEV, ALICE, "Morning.", CAFE),
+    ]
+    with seat_view() as store:
+        ingest(store, facts, EventId("16"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        rows = _rows(store.dump(), "l0")
+    held = {str(row["event_id"]): (row["salience"], row["importance"]) for row in rows}
+    ambient = ("ambient", 50)
+    assert [held[n] for n in ("10", "11", "12")] == [ambient] * 3, "held and citable"
+    assert (held["13"], held["14"]) == (("notable", 300), ("notable", 500))
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("place-shaped" in line for line in shown) == 1, shown
+    assert not any("stocked" in line or "Dev Raman" in line for line in shown), shown
+    assert sum("I work at the café." in line for line in shown) == 1, shown
+    assert sum("I learned the name Dev R." in line for line in shown) == 1, shown
+    assert any("Dev R" in line and "Morning." in line for line in shown), "the name is still taught"
+
+
+def test_what_nobody_did_and_no_pack_words_is_no_line_of_my_day() -> None:
+    # In play, a fact without words is a moment only where somebody's act stated it. What a process or another fact
+    # stated is a line once its pack words it: a step aside is not, the rain is.
+    def made(event: int, kind: str, cause: JsonValue, text: str | None = None) -> PerceivedEvent:
+        base = fact(event, 100, kind, None, subjects=[BOB], participants=[BOB, ALICE], place=CAFE)
+        wire = base.model_dump(mode="json") | {"caused_by": cause}
+        if text is not None:
+            wire["wording"] = {"text": text, "refs": []}
+        return PerceivedEvent.model_validate(wire)
+
+    facts = [
+        made(10, "stepped-aside", {"event": "9"}),
+        made(11, "light-changed", {"process": "3"}),
+        made(12, "weather-turned", {"process": "3"}, "It was raining."),
+        made(13, "danced", {"action": "7"}),
+    ]
+    with seat_view() as store:
+        ingest(store, facts, EventId("13"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        rows = _rows(store.dump(), "l0")
+    held = {str(row["event_id"]): (row["salience"], row["importance"]) for row in rows}
+    assert held["10"] == held["11"] == ("ambient", 50), "held and citable"
+    assert held["12"] == held["13"] == ("notable", 500)
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert len(shown) == 2 and "danced at" in shown[0] and "It was raining." in shown[1], shown
 
 
 def test_an_event_type_no_code_knows_is_remembered_generically() -> None:

@@ -25,7 +25,8 @@ extends Node
 ## `join`, `blink`, `listen` and `town` (`harness/many.gd`, which adds `JOIN`, `JOIN_SCREEN`,
 ## `REFUSED`, `ENDED`, `SEAT`, `BUBBLE`, `NOTICE`, `SKIPPED`, `EVENTS` lines; started without `--seat`,
 ## any scenario first chooses through the join screen), and S29-f's `station`
-## (`harness/station.gd`: into the station, its ticket office and its platform, by tag).
+## (`harness/station.gd`: into the station, its ticket office and its platform, by tag), and `plain-answers`,
+## `held-walks`, `other-walk` and `refused-walk` (`harness/answers.gd`: answers a server seldom gives).
 ## Arguments: `--strides=n`, `--hold=seconds`, `--frame` (print the first observation as a `FRAME`
 ## line), `--steps=<file>`, `--requests=<file>`, `--sync=<dir>`, `--drop-doorway=<from>,<to>` (leave
 ## that doorway out of the drawn scene: the parity test's negative case). No scenario names a world's
@@ -37,6 +38,7 @@ const SettingsScenario := preload("res://scripts/harness/settings.gd")
 const FarField2DCheck := preload("res://scripts/harness/far_field_2d_check.gd")
 const StationScenario := preload("res://scripts/harness/station.gd")
 const Many := preload("res://scripts/harness/many.gd")
+const Answers := preload("res://scripts/harness/answers.gd")
 
 ## Fixed bounds, from the requirements, never from the quantity under test (ARC-23).
 const POSITION_BOUND_M := 0.001
@@ -223,6 +225,19 @@ func _run() -> void:
 			station.app = app
 			add_child(station)
 			await station.run()
+		"plain-answers", "held-walks", "other-walk", "refused-walk":
+			var answers: Node = Answers.new()
+			answers.drive = self
+			answers.app = app
+			add_child(answers)
+			if scenario == "plain-answers":
+				await answers.plain()
+			elif scenario == "other-walk":
+				await answers.other_walk()
+			elif scenario == "refused-walk":
+				await answers.refused_walk()
+			else:
+				await answers.held()
 		"settings", "display", "controls":
 			var settings: Node = SettingsScenario.new()
 			settings.drive = self

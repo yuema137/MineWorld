@@ -188,11 +188,9 @@ func _on_submitted(token: String, request: Dictionary) -> void:
 
 ## An `ActionResult` in this client's own words. The contract carries no display text, deliberately
 ## (`DD-13`), so every client maps the closed set to its own wording.
-func _describe(result: Variant) -> String:
-	if typeof(result) == TYPE_STRING:
-		return "the world has no such action here" if result == "unavailable" else String(result)
-	if typeof(result) != TYPE_DICTIONARY:
-		return "?"
+func _describe(result: Dictionary) -> String:
+	if result.has("unavailable"):
+		return "the world has no such action here"
 	if result.has("accepted"):
 		var events: Variant = result["accepted"].get("events", [])
 		return "accepted (%d fact(s))" % (events.size() if typeof(events) == TYPE_ARRAY else 0)

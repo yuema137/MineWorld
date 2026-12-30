@@ -64,10 +64,10 @@ body:
     - { key: table.back, kind: table.round, at: { x: 2260, y: 8560 }, facing: 175416 }
     - { key: table.back.chair-w, kind: chair.dining, at: { x: 1600, y: 8460 }, facing: 85416 }
     - { key: table.back.chair-e, kind: chair.dining, at: { x: 2940, y: 8640 }, facing: 265416 }
-    # the three stools at the drinks ledge
-    - { key: stool.1, kind: stool.bar, at: { x: 3160, y: 1660 }, facing: 0 }
-    - { key: stool.2, kind: stool.bar, at: { x: 4760, y: 1660 }, facing: 354270 }
-    - { key: stool.3, kind: stool.bar, at: { x: 6360, y: 1660 }, facing: 348541 }
+    # the three stools at the drinks ledge, their low backrests on the room's side
+    - { key: stool.1, kind: stool.bar, at: { x: 3160, y: 1660 }, facing: 180000 }
+    - { key: stool.2, kind: stool.bar, at: { x: 4760, y: 1660 }, facing: 174270 }
+    - { key: stool.3, kind: stool.bar, at: { x: 6360, y: 1660 }, facing: 168541 }
     # the display shelves on the west wall, the shelf unit on the east wall, and two potted plants
     - { key: shelves.west, kind: shelves.display, at: { x: 340, y: 5710 }, facing: 90000 }
     - { key: shelves.east, kind: shelves.wall, at: { x: 7960, y: 2010 }, facing: 270000 }
@@ -107,8 +107,12 @@ body:
     - { min: { x: 7504, y: 4392 }, max: { x: 8076, y: 4888 }, height: 956, furnishing: table.north.chair-e, group: seating.north }
     - { min: { x: 1320, y: 8240 }, max: { x: 1880, y: 8680 }, height: 975, furnishing: table.back.chair-w, group: seating.back }
     - { min: { x: 2660, y: 8420 }, max: { x: 3220, y: 8860 }, height: 975, furnishing: table.back.chair-e, group: seating.back }
-    # the drinks ledge in front of the window bench, and its three stools
-    - { min: { x: 2360, y: 950 }, max: { x: 8020, y: 1290 }, height: 765 }
+    # the drinks ledge in front of the window bench, and its three stools. Its top is 970, a 30 mm slab: the highest leg
+    # under it of a person seated on a stool (seat 689) is 898, measured on all 22 characters of the 3D client. Published figures
+    # agree, read second-hand only: 216 for the 95th percentile man's thigh (NIOSH, truck drivers), and leg room for that
+    # man asked for by the draft ISO/DIS 14738:2020 (its preview).
+    # It is 250 deep, so that hands held over the knees end before its edge
+    - { min: { x: 2360, y: 950 }, max: { x: 8020, y: 1200 }, height: 970 }
     - { min: { x: 2938, y: 1436 }, max: { x: 3382, y: 1884 }, height: 751, furnishing: stool.1 }
     - { min: { x: 4517, y: 1415 }, max: { x: 5003, y: 1905 }, height: 751, furnishing: stool.2 }
     - { min: { x: 6098, y: 1397 }, max: { x: 6622, y: 1923 }, height: 751, furnishing: stool.3 }
