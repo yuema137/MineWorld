@@ -1,0 +1,28 @@
+name: scratch-934d
+on:
+  push:
+    branches: [scratch/934d]
+permissions:
+  contents: read
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [new-7, new-8, base-7, base-8, market]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - if: matrix.job == 'market'
+        run: cargo test --release -p mineworld-cli --test market_town --no-fail-fast -- --include-ignored --nocapture
+      - if: matrix.job != 'market'
+        env: { JOB: "${{ matrix.job }}" }
+        run: |
+          cp doors.rs tools/cli/tests/
+          case $JOB in base-*) git checkout -q $(git merge-base HEAD origin/main) -- cognition worlds;; esac
+          cargo build --release -p mineworld-cli
+          target/release/mineworld run worlds/market-town --headless --seed ${JOB#*-} --days 300 --save $PWD/save > run.txt
+          tail -3 run.txt; du -sb save
+          DOORS_SAVE=$PWD/save cargo test --release -p mineworld-cli --test doors -- --nocapture
