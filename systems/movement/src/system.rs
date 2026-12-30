@@ -22,9 +22,8 @@ use crate::clock::{self, StrideClock};
 use crate::codec;
 use crate::component::{Passage, Passages, Walking, Ways};
 use crate::event::{Ended, PassageOpened, WalkEnded, WalkStarted, walk_ended, walk_started};
-use crate::gait::{
-    Gait, GaitDeclared, MovementConfigured, Settings, SettingsProcess, settings, walking_speed,
-};
+use crate::gait::{Gait, GaitDeclared, walking_speed};
+use crate::settings::{self, MovementConfigured, SettingsProcess};
 use crate::walk;
 
 /// Whether a person may walk where they ask — decided here, on the server, against where the world
@@ -42,7 +41,7 @@ impl SystemIdentity for MovementSystem {
 }
 
 /// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): the
-/// `gait:` section of a person file and `configure/movement.yaml` (`ARC-61`), both in `gait.rs`
+/// `gait:` section of a person file and `configure/movement.yaml` (`ARC-61`), in `gait.rs` and `settings.rs`
 /// (`ARC-391`). It declares no biographical fact; a place's `passages` are a field of the World Pack
 /// format, bound to this pack by the loader (`ARC-31`, point 5).
 impl SystemPack for MovementSystem {
@@ -65,7 +64,9 @@ impl System for MovementSystem {
     /// `turned-away` (`ARC-394`; `walk-ended` schema 2).
     /// Version 5: both at once — the stride clock asks the admission at a door crossing (`ARC-391`,
     /// `ARC-394`; `pr-lt-a-occupancy.md` §10, DEV-a-6).
-    const VERSION: SystemVersion = SystemVersion::new(5);
+    /// Version 6: a stride that waits for somebody is neither a stall nor a re-plan, and how long a walk may
+    /// wait is a setting (`ARC-427`; `walking` schema 4, `movement-configured` schema 2).
+    const VERSION: SystemVersion = SystemVersion::new(6);
 
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
@@ -260,20 +261,19 @@ impl System for MovementSystem {
             });
             if let Some(mut walking) = read.component::<Walking>(person).cloned() {
                 walking.stopped_by = by_person;
+                walking.held = stopped.waits_until().is_some();
                 world.insert(person, walking)?;
             }
             return Ok(Vec::new());
         }
         if *kind == MovementConfigured::EVENT_TYPE {
             let configured: MovementConfigured = codec::event_payload(event.payload())?;
-            if settings(&world.read()).is_some() {
+            if settings::process(&world.read()).is_some() {
                 return Err(refused(MovementConfigured::EVENT_TYPE));
             }
             world.start_process(
-                ProcessStart::<SettingsProcess>::new(codec::encode(&Settings {
-                    walking_speed_mm_s: configured.walking_speed(),
-                }))
-                .uninterruptible(),
+                ProcessStart::<SettingsProcess>::new(codec::encode(&configured.settings()))
+                    .uninterruptible(),
             )?;
             return Ok(Vec::new());
         }
