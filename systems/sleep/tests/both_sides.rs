@@ -12,7 +12,7 @@
 mod support;
 
 use mineworld_contracts::{Action, EntityId, EventEnvelope, Rejection, WorldTime};
-use mineworld_presence::OccasionProvider;
+use mineworld_presence::{OccasionProvider, PerceptionProvider};
 use mineworld_sleep::{InviteToStay, Sleep, SleepSystem};
 use serde_json::{Value, json};
 use support::homes::{Homes, not_my_home, offer_refusal};
@@ -286,14 +286,21 @@ fn a_guest_who_is_out_reads_where_they_can_sleep() {
         json!({ "entity": town.place("lantern-house").entity_id(), "entity_type": "place" });
     let bed =
         json!({ "place": place, "uses": [ { "action": "sleep", "words": "I can sleep there" } ] });
+    // The place itself, not only its uses: another pack may give an own place a use of its own.
+    let own = |town: &Town| {
+        let read = town.world.read();
+        SleepSystem.own_places(&read, town.person("tove")).len()
+    };
     town.pass_to(instant(NINE - 1));
     assert_eq!(told(&town, "tove"), [bed]);
+    assert_eq!(own(&town), 1);
     assert!(
         told(&town, "ruo").iter().all(|each| each["place"] != place),
         "nobody asked ruo"
     );
     town.pass_to(instant(NINE));
     assert!(told(&town, "tove").is_empty());
+    assert_eq!(own(&town), 0, "her place for the night no longer");
 }
 
 /// Refusals are what they were: r4 refuses nothing because an invitation stands.
