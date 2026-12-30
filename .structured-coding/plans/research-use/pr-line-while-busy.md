@@ -85,6 +85,12 @@ When the first line gets a no, or has no answer, the next open one is looked at 
 **The limit, accepted.** A line has one instant, and another only when the listener has said a line of their own while it is still open. So it can still pass unanswered when, at its
 instant, the listener does something else, such as eating, or answers an invitation, when its speaker is talking to a third person, or when its speaker is out of reach for a moment.
 
+*A second limit, found in review, 2026-12-29 (accepted by the coordinator).* The end of my own line is told only while that conversation runs. If it is
+over before I am asked, because the other left without a word while I spoke or because it had run the length the world allows, Ivan's line is lost
+as before. In the histories of `rule` from before this change this would concern 0 of 18,436 lines (Social Café and Market Town, seed 7, 30 days each).
+That does not cover worlds that set a longest length, nor people who take leave: there it can happen. `evidence/line-while-busy/count.py` counts such lines
+apart ("my own conversation was over"). If the count after the build shows them in a town, the other way is to tell a parted pair as well until the gap has passed.
+
 ## What stays
 
 - `RuleController`, which `--agent` connects from outside, keeps its own memory of what it answered.
