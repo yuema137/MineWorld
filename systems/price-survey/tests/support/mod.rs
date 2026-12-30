@@ -25,7 +25,7 @@ use mineworld_authoring::{
 use mineworld_contracts::{
     ActionId, ActionIntent, ActionRecord, ActionResult, Affordance, EntityId, EntityKey,
     EntityType, Event, EventEnvelope, ItemId, LocalPosition, Location, Millimetres, Observation,
-    PersonId, PlaceId, Rejection, RejectionCode, WorldTime,
+    PersonId, PlaceId, Rejection, RejectionCode, Tag, Tags, WorldTime,
 };
 use mineworld_economy::{AuthoredEconomy, Buy, EconomyConfiguration, EconomySystem};
 use mineworld_inventory::{AuthoredHoldings, InventorySystem};
@@ -185,8 +185,11 @@ impl Town {
             ("pen", EntityType::Item),
             ("corner-store", EntityType::Organization),
         ] {
+            // Where people can sleep, the store has a bed.
+            let bed =
+                (setup.sleep && name == "store").then(|| Tag::new("residential").expect("a tag"));
             let id = world
-                .create_entity(key(name), entity_type)
+                .create_authored_entity(key(name), entity_type, Tags::new(bed), None)
                 .expect("created");
             keys.insert(key(name), id);
         }

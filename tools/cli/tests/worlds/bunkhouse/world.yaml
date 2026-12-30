@@ -24,6 +24,7 @@ systems:
   - needs
 
 configure:
+  - classes
   - needs
   - sleep
 
