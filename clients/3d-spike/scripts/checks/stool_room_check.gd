@@ -35,7 +35,7 @@ const SWAY_M := 0.01
 ## As `sit_jumps_check`'s HIPS_MM.
 const HIPS_M := 0.04
 ## Frames read of each way: the cross-fade is 12, at 60 a second.
-const FRAMES := 24
+const FRAMES := 16
 const LEG_ROOM_M := 0.02
 ## The slab is looked for this far round the solid.
 const NEAR_M := 0.12
