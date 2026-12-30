@@ -47,8 +47,8 @@ packs validate <world dir>`. `packs validate <pack dir>` keeps the default. The 
 state: it is never seeded and never drift-checked, and is read again at every read, including every
 resume.
 
-**Note, 2026-12-25 — the default also allows the project's own licence.** *Proposed; it holds once the operator has
-approved it.* The project's own work, the bundled System Packs included, moved from MIT to MITNC-1.0 (#970), written
+**Note, 2026-12-25 — the default also allows the project's own licence.** *Approved by the operator, 2026-12-26.*
+The project's own work, the bundled System Packs included, moved from MIT to MITNC-1.0 (#970), written
 `LicenseRef-MITNC-1.0` because it is not on the SPDX list. The default did not allow it, so no world with a bundled pack
 could start.
 
@@ -60,3 +60,12 @@ could start.
   uses a bundled pack. A list written before this note must be extended.
 - `deny.toml` and `packaging/about.toml` follow. `cargo about` finds no licence text in the project's own crates, warns, and
   leaves them out of a bundle's third-party notices. They are not third parties, and the bundle ships `LICENSE` beside them.
+
+**Note, 2026-12-29 — the shipped worlds and goods follow (operator approved).** `worlds/market-town`, `worlds/lakeside`,
+`worlds/social-cafe` and the Entity Pack `entities/modern-goods` still said MIT. They state `LicenseRef-MITNC-1.0` now, as
+the project they are part of. No save is affected: a licence is no world state.
+
+- **A world written by `mineworld create` still states MIT** (`ARC-54`), with a comment that the choice is its author's.
+  Stating the project's licence there would decide for somebody else's work.
+- A world that requires `modern-goods` and states its own `allowed` list must name `LicenseRef-MITNC-1.0`, as for any
+  bundled pack.
