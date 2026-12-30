@@ -30,8 +30,8 @@ from mwcast.feet import FeetError, Verdict
 PATH = Path(__file__).resolve().parents[1] / "feet_record.json"
 FORMAT = 1
 ABOUT = (
-    "The foot course's known faults per scene and body (cast.py feet, mwcast/feet_record.py; #1002, #1162). "
-    "A number may only fall: cast.py feet --run OUT --write-record."
+    "The foot course's known faults per scene and body (cast.py feet, mwcast/feet_record.py; #1002, #1162, "
+    "#1164). A number may only fall: cast.py feet --run OUT --write-record."
 )
 
 Counts = dict[str, int]
@@ -39,16 +39,18 @@ Record = dict[str, dict[str, Counts]]
 
 
 def measured(verdict: Verdict) -> dict[str, Counts]:
-    """Per body: planted feet out of bounds, and walked frames with neither foot down.
+    """Per body: planted feet out of bounds, and walked frames with neither foot down or with the hips jolted.
 
     The frames with no foot within bounds are printed (`Verdict.split`) and not held: there are over a
     thousand, and they fall when hops rise.
     """
-    counts = {body: {"failing": 0, "hopping": 0} for body in verdict.bodies}
+    counts = {body: {"failing": 0, "hopping": 0, "jolting": 0} for body in verdict.bodies}
     for failure in verdict.failures:
         counts[failure.body]["failing"] += 1
     for hop in verdict.hops:
         counts[hop.body]["hopping"] += hop.frames
+    for jolt in verdict.jolts:
+        counts[jolt.body]["jolting"] += 1
     return counts
 
 

@@ -44,8 +44,6 @@ const KEYS := ["ray_up_m", "ray_down_m", "max_step_m", "max_foot_tilt_deg", "pla
 const SIDES := ["left", "right"]
 ## Hips nearer than this to where they belong are there.
 const EASED_M := 0.0002
-## A swinging foot moves at up to about this many times the body's speed.
-const SWING_SHARE := 3.0
 ## Below this body speed a person is standing, and both feet are planted.
 const STANDING_MPS := 0.05
 ## How far forward of the hip-ankle line the pole leans a knee whose animated bend is about this small (PR S36-P4b): a
@@ -64,7 +62,8 @@ var _cast_at := Vector3.ZERO
 ## The height of the lower ground in the world a frame ago, and how fast the hips still come to it, m/s ([method _ease_step]).
 var _ground_was := INF
 var _ease_mps := 0.0
-var _slope_was := 0.0
+## Whether a foot came to ground that is not the slope it was on, since the hips were last eased.
+var _stepped := false
 ## A body that goes this much further in a frame than its own speed carries it (twice over) was put there, metres.
 const LEAP_M := 0.05
 ## Rounding: ground this little higher is the same ground.
@@ -287,6 +286,8 @@ func find_ground() -> void:
 	var up := (to_world.basis * Vector3.UP).normalized()
 	for side: String in SIDES:
 		var f: Dictionary = feet[side]
+		var was: Variant = f.get("at")
+		var was_n: Vector3 = f.get("at_n", Vector3.UP)
 		f["hit"] = false
 		f["y"] = 0.0
 		f["n"] = Vector3.UP
@@ -334,6 +335,9 @@ func find_ground() -> void:
 				f["hit"] = true
 				f["y"] = top
 				f["n"] = n_sum.normalized()
+		if was != null and f["at"] != null:
+			var off: Vector3 = to_floor.basis * ((f["at"] as Vector3) - (was as Vector3))
+			_stepped = _stepped or absf(off.dot(was_n)) > AHEAD_MIN_M
 		f["hits"] = hits
 		f["ahead"] = ahead
 	_cast_at = human.global_position
@@ -394,14 +398,9 @@ func _ease_step() -> void:
 	var ground := (human.global_transform * Vector3(0.0, minf(contact.ground_left, contact.ground_right), 0.0)).y
 	var jump := ground - _ground_was if _ground_was != INF else 0.0
 	_ground_was = ground
-	var slope := 0.0
-	for side: String in SIDES:
-		slope = maxf(slope, tan(Vector3.UP.angle_to(feet[side]["n"])))
-	# the rays are cast in physics ticks: a drawn frame may bring a whole tick's way
-	var way := SWING_SHARE * body_speed * maxf(dt, 1.0 / Engine.physics_ticks_per_second)
-	if absf(jump) > way * maxf(slope, _slope_was) + AHEAD_MIN_M:
+	if _stepped:
 		contact.ease = clampf(contact.ease - jump, -float(t["max_step_m"]), t["max_step_m"])
-	_slope_was = slope
+	_stepped = false
 	var rate := float(t["step_rise_per_s"]) * time_lapse
 	var pull := _ease_mps + rate * contact.ease
 	contact.ease = (contact.ease + pull * dt) * exp(-rate * dt)

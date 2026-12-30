@@ -57,6 +57,7 @@ var _by_foot := false
 var _frame := 0
 var _body_speed := 0.0
 var _last_foot := {}
+var _hips_y := INF
 var _sole: FootSole
 var _fails: Array[String] = []
 ## The street's builder: since 16f-d2 the street is pack art, and this is the authoring source's builder
@@ -532,6 +533,7 @@ func _street_run(h: Human, course: Dictionary, walker: bool) -> void:
 ## One row per frame, after every modifier: per foot, its least clearance over the drawn surface.
 func _on_updated(h: Human) -> void:
 	if _segment == "":
+		_hips_y = INF  # whoever is not measured may be put somewhere else
 		return
 	var t := FootGrounding.tunables()
 	var gc := h._ground
@@ -602,8 +604,13 @@ func _on_updated(h: Human) -> void:
 		var step := float(t["max_step_m"])
 		feet["left"]["unreached"] = grounds["left"] - grounds["right"] > step
 		feet["right"]["unreached"] = grounds["right"] - grounds["left"] > step
-	_rows.append({"frame": _frame, "segment": _segment, "lift_mm": snappedf(gc.last_lift * 1000.0, 0.01),
-		"feet": feet})
+	var row := {"frame": _frame, "segment": _segment, "lift_mm": snappedf(gc.last_lift * 1000.0, 0.01), "feet": feet}
+	# how fast the drawn hips go up or down (#1164)
+	var hips := (h.skeleton.global_transform * h.skeleton.get_bone_global_pose(h.skeleton.find_bone("Hips"))).origin.y
+	if _hips_y < INF:
+		row["hips_mps"] = snappedf((hips - _hips_y) * FPS, 0.001)
+	_hips_y = hips
+	_rows.append(row)
 	_frame += 1
 
 

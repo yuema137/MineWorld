@@ -16,6 +16,9 @@ with the runtime foot grounding on (or off, `--no-ik`), and writes one row per b
   purpose. A foot that is sunk in a step counts as down here, so a change that lifts it out can add a hop: the
   frames in which no foot is within both bounds are printed beside it.
 
+- a walking body's hips go up and down as fast as a person's can: a frame in which they are drawn going faster
+  than `JOLT_MPS` **FAILs** as a jolt (#1164).
+
 A foot is named by the stretch of the course it is over itself, not the one its body is over. Where a step
 crosses the shoe, the probe also measures the shoe at the step's edge (`foot_sole.gd`); how many verdicts that
 changes is printed, so the count never falls silently (#1002).
@@ -49,6 +52,11 @@ PROBE = "res://tools/feet_course.gd"
 # (pr-s36-p2-gait-contact.md bounded correction 2), so a foot passing the drift rule for a frame in
 # mid-swing is not judged as planted.
 MIN_RUN = 3
+# Nobody's hips go up or down faster than this while they walk: it is the peak speed of the centre of mass of
+# trained college basketball players in a full jump, 2.96 +- 0.18 and 3.03 +- 0.19 m/s
+# (https://www.researchgate.net/publication/381430943). On stairs of 170 mm it is 0.56 +- 0.08 m/s
+# (Foster et al. 2019, https://researchonline.ljmu.ac.uk/id/eprint/11224/, table 2).
+JOLT_MPS = 3.0
 # The course's stretch that is jogged (`feet_course.gd`).
 JOGGED = "jog_flat"
 # The probe rounds both readings to 0.01 mm.
@@ -99,6 +107,21 @@ class Hop:
         )
 
 
+@dataclass(frozen=True)
+class Jolt:
+    """One frame in which a walking body's hips are drawn going up or down faster than a person's can."""
+
+    body: str
+    segment: str
+    frame: int
+    mps: float
+
+    def line(self) -> str:
+        return (
+            f"FAIL {self.body} jolts, segment {self.segment}, frame {self.frame}: hips at {self.mps:+.1f} m/s"
+        )
+
+
 @dataclass
 class Extent:
     """The worst planted sink (most negative) and float (most positive) of one body, foot and segment."""
@@ -129,6 +152,7 @@ class Verdict:
     # walked frames, the hops among them, and the frames in which no foot is within both bounds
     walked: int = 0
     hops: list[Hop] = field(default_factory=lambda: list[Hop]())
+    jolts: list[Jolt] = field(default_factory=lambda: list[Jolt]())
     unsupported: Counter[str] = field(default_factory=lambda: Counter[str]())
     bodies: list[str] = field(default_factory=lambda: list[str]())
     # failures by the support points alone that the measurement at a step's edge clears, and the ones it adds
@@ -137,7 +161,7 @@ class Verdict:
 
     @property
     def passed(self) -> bool:
-        return not self.failures and not self.hops and self.frames > 0
+        return not self.failures and not self.hops and not self.jolts and self.frames > 0
 
     def split(self) -> str:
         by_segment = Counter(f.segment for f in self.failures)
@@ -146,6 +170,9 @@ class Verdict:
         for hop in self.hops:
             hopped[hop.segment] += hop.frames
         hop_rows = ", ".join(f"{segment} {count}" for segment, count in hopped.most_common()) or "none"
+        jolt_rows = (
+            ", ".join(f"{s} {n}" for s, n in Counter(j.segment for j in self.jolts).most_common()) or "none"
+        )
         longest = max((hop.frames for hop in self.hops), default=0)
         return "\n".join(
             [
@@ -153,6 +180,7 @@ class Verdict:
                 f"neither foot down while walking, by stretch: {hop_rows}",
                 f"  {hopped.total()} of {self.walked} walked frames in {len(self.hops)} hops, the longest "
                 f"{longest} frames; no foot within both bounds in {self.unsupported.total()}",
+                f"hips faster than {JOLT_MPS:.1f} m/s while walking, by stretch: {jolt_rows}",
                 f"measured at a step's edge: {len(self.edge_cleared)} foot-frames failed by the support "
                 f"points alone and pass, {self.edge_added} passed and fail",
                 *(f"  cleared: {line}" for line in self.edge_cleared),
@@ -214,7 +242,11 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> Verdict:
                 if not isinstance(foot_row, dict):
                     raise FeetError(f"{name} frame {number}: no {side} foot")
                 sides[side] = cast(dict[str, object], foot_row)
-            rows.append((number, str(frame.get("segment", "?")), sides))
+            segment = str(frame.get("segment", "?"))
+            rows.append((number, segment, sides))
+            speed = frame.get("hips_mps")
+            if isinstance(speed, int | float) and abs(speed) > JOLT_MPS and _walks(segment, sides):
+                verdict.jolts.append(Jolt(name, segment, number, float(speed)))
         verdict.frames += len(rows)
         verdict.bodies.append(name)
         for side in SIDES:
@@ -226,6 +258,11 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> Verdict:
     return verdict
 
 
+def _walks(segment: str, feet: Mapping[str, Mapping[str, object]]) -> bool:
+    body = feet[SIDES[0]].get("body_mps")
+    return isinstance(body, int | float) and body > 0.0 and segment != JOGGED
+
+
 def _judge_hops(
     verdict: Verdict, name: str, rows: Sequence[tuple[int, str, dict[str, dict[str, object]]]]
 ) -> None:
@@ -233,8 +270,7 @@ def _judge_hops(
     for number, segment, feet in rows:
         where = f"{name} frame {number}"
         left, right = (_number(feet[side], "height_mm", f"{where} {side}") for side in SIDES)
-        body = feet[SIDES[0]].get("body_mps")
-        walks = isinstance(body, int | float) and body > 0.0 and segment != JOGGED
+        walks = _walks(segment, feet)
         if walks:
             verdict.walked += 1
             verdict.unsupported[name] += not any(

@@ -10,6 +10,7 @@ extends SceneTree
 ## one walks the town figure over STEPS steps each way, each at another phase of the stride, and measures both:
 ## 1. for how long a foot is in the ground, per step;
 ## 2. for how long both feet are off it, per step, and how many separate hops that is;
+##    and how fast the hips are drawn going up or down: the body goes up a step in one frame, who is drawn does not (#1164);
 ##    and how high the lower foot then is (printed only). Also that the foot that stands does not slide on level ground;
 ##    The same of the player, who walks by the keys, back and forward again (`_player_case`);
 ## 3. after the body was put beside a step, whether both feet are drawn off the ground when those of a person who walked
@@ -41,6 +42,9 @@ const RAMP_M := 14.0
 ## it does not get worse (#1162, #1164). Before #1020 a foot was in a step for up to 388 ms.
 const MOST_IN_S := 0.100
 const MOST_OFF_S := 0.100
+## A person's hips never go up or down faster than a jumper's, m/s (`mwcast/feet.py` JOLT_MPS has the source). In one frame
+## a step of 0.12 m is 7 m/s at 60 frames a second.
+const HIPS_MOST_MPS := 3.0
 ## The world's walking pace (`movement`).
 const PACE_MPS := 1.34
 
@@ -156,6 +160,8 @@ func _walk_case(h: Human, back: bool) -> void:
 			sum[way]["none"] / STEPS * 1000.0, sum[way]["hops"], STEPS])
 		print("HIPS %s, %s: %.0f mm in a frame at most, %.2f m/s; on level ground %.2f m/s" % ["backward" if back else "forward", way,
 			sum[way]["hips"] * 1000.0, sum[way]["hips"] / dt, sum["level"]["hips"] / dt])
+		_check(sum[way]["hips"] / dt <= HIPS_MOST_MPS, "%s, %s: the hips go %.1f m/s, faster than a person's" % [
+			"backward" if back else "forward", way, sum[way]["hips"] / dt])
 		var high: Array = sum[way]["high"]
 		high.sort()
 		if not high.is_empty():

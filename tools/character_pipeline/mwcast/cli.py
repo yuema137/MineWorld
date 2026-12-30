@@ -803,11 +803,12 @@ def _feet(args: argparse.Namespace) -> int:
         *(f"listed, not judged: {line}" for line in verdict.unreached[:50]),
         *(failure.line() for failure in verdict.failures[:200]),
         *(hop.line() for hop in sorted(verdict.hops, key=lambda hop: -hop.frames)[:50]),
+        *(jolt.line() for jolt in verdict.jolts[:50]),
         verdict.split(),
         *(f"FAIL worse than recorded: {line}" for line in worse),
         *(f"FAIL better than recorded, write it down (--write-record): {line}" for line in better),
         f"feet: {status}; {verdict.frames} frames, {len(verdict.failures)} failing foot-frames, "
-        f"{len(verdict.hops)} hops, "
+        f"{len(verdict.hops)} hops, {len(verdict.jolts)} jolts, "
         f"{len(verdict.unreached)} unreached; tolerances {tolerances.sha256[:12]}",
     ]
     print("\n".join(lines))

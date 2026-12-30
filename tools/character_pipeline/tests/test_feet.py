@@ -67,6 +67,27 @@ def test_a_planted_float_past_the_bound_fails_and_an_unreached_one_is_listed() -
     ]
 
 
+def test_hips_that_go_faster_than_a_jumper_s_jolt_while_a_body_walks() -> None:
+    """#1164: a body on a 164 mm stair was drawn 164 mm higher from one frame to the next, 4.9 m/s."""
+
+    def report(segment: str, body_mps: float) -> dict[str, object]:
+        frames = [_frame(n, segment, (0.0, False), (0.0, False), body_mps=body_mps) for n in range(4)]
+        for frame, speed in zip(frames, (None, 1.2, 4.9, -4.9), strict=True):
+            if speed is not None:
+                frame["hips_mps"] = speed
+        return {"format": 1, "bodies": [{"id": "ivan", "frames": frames}]}
+
+    walking = judge(report("stairs", 1.0), Tolerances.load())
+    assert not walking.passed
+    assert [jolt.line() for jolt in walking.jolts] == [
+        "FAIL ivan jolts, segment stairs, frame 2: hips at +4.9 m/s",
+        "FAIL ivan jolts, segment stairs, frame 3: hips at -4.9 m/s",
+    ]
+    assert feet_record.measured(walking)["ivan"]["jolting"] == 2
+    for other in (report("jog_flat", 3.0), report("stairs", 0.0)):
+        assert judge(other, Tolerances.load()).jolts == []
+
+
 def test_a_foot_is_named_by_its_own_stretch_and_its_run_goes_on_across_two() -> None:
     frames = [_frame(n, "flat", (12.0, True), (0.0, True)) for n in range(3)]
     for n, over in enumerate(["flat", "kerb_up", "kerb_up"]):
