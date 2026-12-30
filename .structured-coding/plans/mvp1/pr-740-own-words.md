@@ -105,7 +105,7 @@ conversation:
   with new ones. The findings that name it get a dated note.
 - **Silence lasts.** Greetings are lines too and go on. After three lines a colleague says nothing more to you for the rest of the shift, whether you are a player, a resident
   or somebody with a language model. Under the ruling on being ignored (not one word in a whole conversation) a later conversation in the same shift would count
-  as ignored, although the person has merely nothing new to tell. This build does not change that ruling. It counts these conversations, and the number goes to the operator.
+  as ignored, although the person has merely nothing new to tell. This build does not change that ruling. How often it happens is measured before the build may land (see "Tests").
 - Recorded runs with `rule` or `motivated` change and are recorded again. No System gets a new version, so saves still open; a run continued across the change goes on with the new
   answers.
 
@@ -133,6 +133,15 @@ it by who speaks to whom and when, and by the sentences of the setting. What eac
 **Measured before and after, 8 seeds of 30 days in two bundled towns:** lines a day, answers that contain a quotation (402 of 443 before, 0 after), longest
 exchange, how many pairs know each other after 30 days, and in how many conversations somebody spoke and got not one word back. Reported, without a target, except the 0.
 
+**The price of silence, measured before the merge,** in a bundled town and in the small world made for the test:
+
+1. conversations a person has in a day;
+2. how many of the meetings within one part of the day pass without a word from the one spoken to;
+3. how many of those are counted as "ignored" only because that person had nothing new to tell. Not counted here: an answer left out by chance, asleep, or out of reach.
+
+If the third is more than a rare case, the build does not land. The number goes back with the smallest correction. One candidate, tried in the same measurement: a
+greeting that opens a conversation does not use up a line. It would need a way to tell a greeting from other lines that does not look at the words.
+
 ## Execution contract
 
 - **Base:** `main`, a fresh branch. The base commit is recorded here at the first commit. It does not wait for the save window, because no save breaks.
@@ -140,5 +149,5 @@ exchange, how many pairs know each other after 30 days, and in how many conversa
   with its schema, a new decision record, dated notes in `mt-conversation.md`, MT-2, MC-2 and the experiment findings. No System, no kernel, no client.
 - **Commits:** (1) the setting with its refusals, greetings moved, nothing said differently; (2) the tells in `rule` and `motivated`; (3) the tests that looked for quotations;
   (4) the test of the other world, measurements, records. Each with its tests.
-- **Stop and ask** when a System or a save would have to change, when `AC-15` cannot stay as it is, or when a bundled town falls silent for a whole day.
+- **Stop and ask** when a System or a save would have to change, when `AC-15` cannot stay as it is, when a bundled town falls silent for a whole day, or when people are often counted as ignored only because somebody had nothing new.
 - No model calls and no spending.
