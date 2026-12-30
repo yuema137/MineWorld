@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=3 format=3]
+[gd_resource type="Theme" load_steps=4 format=3]
 
 [sub_resource type="StyleBoxFlat" id="menu"]
 content_margin_left = 22.0
@@ -22,9 +22,23 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
+[sub_resource type="StyleBoxFlat" id="focus"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.75)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [resource]
+Button/styles/focus = SubResource("focus")
 HudPanel/base_type = &"PanelContainer"
 HudPanel/styles/panel = SubResource("hud")
 Label/colors/font_color = Color(1, 1, 1, 0.92)
 Label/font_sizes/font_size = 15
+LineEdit/styles/focus = SubResource("focus")
 PanelContainer/styles/panel = SubResource("menu")

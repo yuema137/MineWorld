@@ -28,7 +28,7 @@ Lab Motion Capture Database.
 
 Changes made (by MineWorld, clients/3d-spike/tools/blender/clip_from_bvh.py, with the frame ranges in
 clients/3d-spike/tools/blender/clips/sit_chair_lib.json and sit_stool_lib.json): three frame ranges of each take
-cut out (sitting down, sitting -- looped --, getting up); the take turned about the vertical so the seated
+cut out (sitting down, sitting -- looped; the stool take's played there and back --, getting up); the take turned about the vertical so the seated
 performer faces the client's forward; the hip, second neck, finger and thumb joints folded into their neighbours
 in world space; the skeleton's rest pose set to the performer's own standing pose at a recorded frame (the chair
 take: the first frame of sitting down; the stool take: its standing frame nearest a neutral stance, frame 127; the

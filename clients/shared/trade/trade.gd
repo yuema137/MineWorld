@@ -199,6 +199,15 @@ static func publishing_of(observation: Object) -> Array:
 	return out
 
 
+## Every topic the world tells the observer of, in the record's order: `[{topic, followed}]`.
+static func followable_of(observation: Object) -> Array:
+	var out: Array = []
+	for line in _array(observation.own_component(TOPICS).get("topics")):
+		if typeof(line) == TYPE_DICTIONARY and typeof(line.get("subscribed")) == TYPE_BOOL:
+			out.append({"topic": str(line.get("topic", "")), "followed": line["subscribed"]})
+	return out
+
+
 ## An identity as a string, from an identity string, a number or a typed reference `{entity, entity_type}`.
 static func ref_id(value: Variant) -> String:
 	if typeof(value) == TYPE_DICTIONARY:
@@ -402,15 +411,24 @@ func publishing_rows(observation: Object, clock: Callable) -> Array:
 		var row := {"topic": mine["topic"], "available": null, "buttons": [], "lines": lines,
 			"title": MineWorldText.text("board.publish.title", {"topic": mine["topic"]})}
 		for offered in offers if written else []:
-			var label := _label(offered, "")
-			row["available"] = bool(offered.get("available", false))
-			if not row["available"]:
-				label = MineWorldText.text("ui.unavailable", {"label": label,
-					"reason": reasons.call(offered.get("unavailable_reason"))})
-			var button := _button(label, offered, {"topic": mine["topic"]}, _asks(offered, "topic"))
+			var button := _topic_button(row, offered, "topic")
 			# How long a notice may stand, for the question to show: whole minutes inside the record's bounds.
 			button["minutes"] = [ceili(mine["valid_min"] / 60.0), floori(mine["valid_max"] / 60.0)]
 			row["buttons"].append(button)
+		return row)
+
+
+## The topics the observer follows and those they could, per topic: `{topic, followed, title, lines, available,
+## buttons}`. The buttons are the offers the client's table tags `followed` or `unfollowed` (#1045); an offer the
+## server marked unavailable keeps its button. Empty in a world that tells of no topics.
+func following_rows(observation: Object) -> Array:
+	return followable_of(observation).map(func(known: Dictionary) -> Dictionary:
+		var row := {"topic": known["topic"], "followed": known["followed"], "available": null, "buttons": [],
+			"lines": PackedStringArray(), "title": MineWorldText.text(
+				"board.follow.yes" if known["followed"] else "board.follow.no", {"topic": known["topic"]})}
+		var kind := "followed" if known["followed"] else "unfollowed"
+		for offered in _incomplete(observation, "", kind):
+			row["buttons"].append(_topic_button(row, offered, kind))
 		return row)
 
 
@@ -459,6 +477,16 @@ func _label(offered: Dictionary, item: String) -> String:
 	if entry.has("label"):
 		return MineWorldText.text(String(entry["label"]), args)
 	return MineWorldText.code("action", type, args)
+
+
+## A button of `row`, a topic's, for `offered`, which also gives the row its verdict: the reason joins the words.
+func _topic_button(row: Dictionary, offered: Dictionary, kind: String) -> Dictionary:
+	var label := _label(offered, "")
+	row["available"] = bool(offered.get("available", false))
+	if not row["available"]:
+		label = MineWorldText.text("ui.unavailable", {"label": label,
+			"reason": reasons.call(offered.get("unavailable_reason"))})
+	return _button(label, offered, {"topic": row["topic"]}, _asks(offered, kind))
 
 
 ## A proposal line's `valid_until`, worded by the client's clock, or as the bare world time without one.

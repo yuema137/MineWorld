@@ -27,6 +27,7 @@ from mineworld_cognition.compress.chapters import close_weeks
 from mineworld_cognition.compress.episodes import Episodes
 from mineworld_cognition.compress.stable import Stable
 from mineworld_cognition.compress.summarize import StructuralSummarizer
+from mineworld_cognition.memory.acts import Acts
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import event_key, event_of
@@ -88,6 +89,7 @@ def ingest(
     with store.transaction():
         names = NameBook.load(store)
         stable = Stable(store)
+        acts = Acts(store)
         summarizer = StructuralSummarizer()
         episodes = Episodes(store, names, summarizer, stable)
         cursor = store.cursor()
@@ -112,7 +114,7 @@ def ingest(
                 continue
             if key <= bound:
                 raise OutOfOrder(fact.id, event_of(bound))
-            rendered = render(fact, me, names)
+            rendered = acts.told(fact, render(fact, me, names))
             for entity, name in rendered.names:
                 names.learn(entity, name, fact.id)
             involved = me in fact.participants  # derived, never stored (F-S28a-7)
