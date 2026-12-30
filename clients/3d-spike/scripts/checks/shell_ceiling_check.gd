@@ -4,11 +4,12 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/shell_ceiling_check.gd [-- --world=<one recorded world>]
 ##
-## 1. **Every recorded world**, with the selected pack and every other 3D pack beside it (`_packs`). A room whose style asks for a ceiling is covered at GRID by GRID points, at one height, as its
-##    style and its solids say; every other plainly drawn place is open to the sky. Nothing the world discloses stands through
+## 1. **Every recorded world**, with the selected pack and every other 3D pack beside it (`_packs`). A room whose style asks
+##    for a ceiling is covered at GRID by GRID points, at one height, as its style and its solids say; every other plainly drawn place is open to the sky. Nothing the world discloses stands through
 ##    a ceiling, and a body that jumps does not reach it. A level ray from the middle of a room ends at a wall or leaves through
-##    a doorway; the rear camera of a body there, at every pitch, is never above the ceiling and never as near as hides
-##    the body. No part of a house is in the ceiling, and from inside a place without one nobody looks up into a hollow house.
+##    a doorway; the rear camera of a body there, at every pitch, is never above the ceiling, and its
+##    boom never at its shortest, where the body fills the view. No part of a house is in the ceiling, and from inside a
+##    place without one nobody looks up into a hollow house.
 ## 2. **Lamps** are as many as §6 says, hang in no solid, and burn while their light can be seen and no longer.
 ## 3. **The lamp behind a closed shop's window**, or any other indoors without a shadow, reaches into no plainly drawn room.
 ## 4. **A made-up world** of three places -- a room behind a house front, a hall, an open court -- whose tags, sizes and pack are
@@ -22,7 +23,7 @@ const SAME_M := 0.01
 const RAYS := 72
 ## A body's height and how high it jumps, in metres.
 const JUMP_TOP_M := 1.77 + 0.45
-## The rear camera nearer than this hides the body (`CameraRig.MIN_DISTANCE`).
+## One physics tick, in seconds.
 const TICK := 1.0 / 60.0
 const MADE_UP := {
 	"format": 1,
@@ -223,8 +224,10 @@ func _check_camera(label: String, shells: SliceShells, place: String, rig: Camer
 			views += 1
 			above += 1 if rig.active().global_position.y > ceiling else 0
 			nearest = minf(nearest, rig._rear_len)
-	_check(above == 0, "%s: in %d views no camera is above the ceiling (nearest %.2f m)" % [label, views, nearest],
-		"%d are" % above)
+	_check(above == 0, "%s: in %d views no camera is above the ceiling" % [label, views], "%d are" % above)
+	# the boom is never let shorter than MIN_DISTANCE: there it is at its end, and the body fills the view
+	_check(nearest > CameraRig.MIN_DISTANCE + SAME_M, "%s: nor is the boom at its shortest, the nearest is %.2f m" % [label, nearest],
+		"%.2f m" % nearest)
 
 
 ## Lines straight up from a place without a ceiling: the first of the house's faces each meets looks down. A face that looks
