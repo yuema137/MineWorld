@@ -518,6 +518,12 @@ func _on_walk_ended(completed: bool) -> void:
 		_carry_out(chain.walk_ended(latest, completed))
 
 
+## The "walk to" button of a message: another walk than the one to a seat, whose sit is forgotten.
+func _walk_up_to(id: String) -> void:
+	chain.cancel()
+	walker.approach(id)
+
+
 ## Carries out one chain answer: `submit` sends the offer as offered, and a walk still to be sent, which
 ## would undo it, is forgotten; `walk` walks to the seat's position.
 func _carry_out(answer: Dictionary) -> void:
@@ -789,7 +795,7 @@ func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 		if Words.code(reason) == "too_far_away" and target != null and latest != null \
 				and not intents.offered_walk(latest).is_empty():
 			button = Words.text("ui.walk-to", {"target": readers.person(String(target))})
-			press = walker.approach.bind(String(target))
+			press = _walk_up_to.bind(String(target))
 		var record := _record("rejected", asked)
 		record["reason"] = reason
 		toasts.toast(record, Words.text("ui.result.rejected", {"action": _what(asked, false),

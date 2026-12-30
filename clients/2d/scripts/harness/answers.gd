@@ -9,11 +9,17 @@ extends Node
 ## `--drive=held-walks`: a walk to a clicked place is refused by the request budget and held. The player then opens the
 ## menu, opens the settings, or sits down, and the walk is dropped; when nothing else is done, it is asked for again.
 ##
+## `--drive=other-walk`: a click on a seat out of reach asks for the walk there, the sit to follow. The walk is dropped by
+## the settings, or replaced at once, and the player goes to somebody through a message's "walk to" button: nothing is sat
+## on at its end. Left alone, a click on the seat does end in the sit.
+##
 ## The stub's record of the requests is the oracle. The client says what it told the player as `TOAST` lines.
 
 const ANSWER_S := 5.0
 ## Longer than the budget's wait in the stub (300 ms).
 const SETTLED_S := 1.0
+## The stub's sit point.
+const SEAT := "stool"
 
 var drive: Node
 var app: Node
@@ -54,6 +60,34 @@ func held() -> void:
 	await drive._seconds(SETTLED_S)
 	await _click(4.0)
 	await drive._seconds(SETTLED_S)
+
+
+func other_walk() -> void:
+	var person: Dictionary = app.latest.affordances().filter(func(offer: Dictionary) -> bool:
+		return offer.get("target") != null)[0]
+	for settings: bool in [true, false]:
+		var before := _answers
+		app.intents.submit_offered(person)
+		await _answered(before, "what is asked of somebody out of reach")
+		await drive._seconds(0.2)
+		app._on_sit_clicked(SEAT)
+		if settings:
+			app.settings_menu.open()
+			app.settings_menu.close()
+		before = _answers
+		_press_last_message()
+		await _answered(before, "the walk to them")
+		await drive._seconds(SETTLED_S)
+	app._on_sit_clicked(SEAT)
+	await drive._seconds(SETTLED_S)
+
+
+func _press_last_message() -> void:
+	var buttons: Array[Node] = app.toasts.find_children("*", "Button", true, false).filter(func(button: Node) -> bool:
+		return not button.is_queued_for_deletion())
+	drive._check(not buttons.is_empty(), "the message offers the walk", "")
+	if not buttons.is_empty():
+		(buttons.back() as Button).pressed.emit()
 
 
 ## Clicks a point this far along the room, and waits for the answer.
