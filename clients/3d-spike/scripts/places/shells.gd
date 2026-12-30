@@ -72,6 +72,8 @@ var volumes := {}
 var _next := 0
 ## The scene root the volumes hang directly under (the depiction's world node).
 var _root: Node3D = null
+## What the depiction drew itself (`SliceDepiction.art`), for its lamps.
+var _art: Array = []
 
 
 ## Reads the pack's style file. A missing or faulty file leaves every place plain grey, named in
@@ -189,8 +191,7 @@ func forget() -> void:
 	nodes.clear()
 	_built.clear()
 	ways.clear()
-	if _root != null and is_instance_valid(_root):
-		SliceWindowLamps.limit(_root, [])
+	SliceWindowLamps.limit(_art, [])
 	for place in volumes.keys():
 		_free_volume(place)
 	volumes.clear()
@@ -250,7 +251,8 @@ func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictio
 		lamps.doorways = mine
 	ways = ways.filter(func(way: Array) -> bool: return way[3] != place)
 	ways.append_array(mine.filter(func(way: Array) -> bool: return not _has_door(way)))
-	SliceWindowLamps.limit(world_root, _walled())
+	_art = layout.depiction.art if layout.depiction != null else []
+	SliceWindowLamps.limit(_art, _walled())
 	var floor_d: Dictionary = shape.get("floor", {})
 	var lo := _m(floor_d.get("min", {}))
 	var hi := _m(floor_d.get("max", {}))

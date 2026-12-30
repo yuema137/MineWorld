@@ -10,7 +10,7 @@ extends SceneTree
 ##    a doorway; the rear camera of a body there, at every pitch, is never above the ceiling and never as near as hides
 ##    the body. No part of a house is in the ceiling, and from inside a place without one nobody looks up into a hollow house.
 ## 2. **Lamps** are as many as §6 says, hang in no solid, and burn while their light can be seen and no longer.
-## 3. **The lamp behind a closed shop's window** reaches into no plainly drawn room.
+## 3. **The lamp behind a closed shop's window**, or any other indoors without a shadow, reaches into no plainly drawn room.
 ## 4. **A made-up world** of three places -- a room behind a house front, a hall, an open court -- whose tags, sizes and pack are
 ##    its own. A height, a thickness or a number of lamps that stands in the code instead of the pack fails here.
 ## 5. **Closing from below** (`SliceCutMesh`): a body cut over a hole is closed there, with its cavities open.
@@ -254,45 +254,53 @@ func _check_no_hollow(label: String, room: AABB, art: Array) -> void:
 		"%s" % hollow)
 
 
-## The lamps behind the windows of closed shops reach into no plainly drawn room with walls, and never farther than their own.
+## The shadowless lamps that hang indoors reach into no plainly drawn room with walls, and never farther than their own. Every
+## other keeps its range.
 func _check_windows(world: String, w: RecordedWorld) -> void:
 	var into := []
 	var shorter := 0
-	var lamps := w.stage.find_children("*", "OmniLight3D", true, false).filter(func(l: Node) -> bool:
-		return l.is_in_group(SliceWindowLamps.GROUP))
+	var out := 0
+	var lamps := SliceWindowLamps.of(w.depiction.art)
 	for lamp: OmniLight3D in lamps:
 		var own: float = lamp.get_meta(SliceWindowLamps.OWN, lamp.omni_range)
 		shorter += 1 if lamp.omni_range < own else 0
+		out += 0 if lamp.visible else 1
 		for place: String in w.shells._built:
-			var room := w.shells.interior(place)
-			if w.shells._built[place][2]["wall"] == null or room.has_point(lamp.global_position):
+			if w.shells._built[place][2]["wall"] == null or not lamp.visible:
 				continue
+			var room := w.shells.interior(place)
 			var apart := lamp.global_position.distance_to(lamp.global_position.clamp(room.position, room.end))
-			if lamp.omni_range > apart + SAME_M or lamp.omni_range > own:
+			if lamp.omni_range > apart + SAME_M and lamp.get_meta(SliceWindowLamps.INDOORS, false) or lamp.omni_range > own:
 				into.append("%s into place %s" % [lamp.global_position, place])
-	_check(into.is_empty(), "%s: %d lamps of closed windows, %d of them shortened, reach into no room" % [world, lamps.size(), shorter],
-		"; ".join(PackedStringArray(into.slice(0, 3))))
+	_check(into.is_empty(), "%s: %d lamps without a shadow; %d shortened, %d of them out; none that hangs indoors reaches into a room" % [world,
+		lamps.size(), shorter, out], "; ".join(PackedStringArray(into.slice(0, 3))))
 
 
+## Under a roof a lamp ends at the next room, and is out in a room; in the open and with a shadow of its own it stays as it is.
 func _check_window_lamp() -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
-	var lamp := OmniLight3D.new()
-	lamp.omni_range = 6.0
-	lamp.add_to_group(SliceWindowLamps.GROUP)
-	stage.add_child(lamp)
-	lamp.global_position = Vector3(1.0, 2.0, 0.0)
-	var other := OmniLight3D.new()
-	other.omni_range = 6.0
-	stage.add_child(other)
-	var next := AABB(Vector3(3.0, 0.0, -2.0), Vector3(4.0, 3.0, 4.0))
-	var own := AABB(Vector3(0.0, 0.0, -1.0), Vector3(2.0, 3.0, 2.0))
-	SliceWindowLamps.limit(stage, [own, next])
-	var near := lamp.omni_range
-	SliceWindowLamps.limit(stage, [])
-	_check(is_equal_approx(near, 2.0) and is_equal_approx(lamp.omni_range, 6.0) and other.omni_range == 6.0,
-		"a window's lamp ends at the next room and gets its range back; no other lamp is touched", "%.2f, %.2f, %.2f" % [near,
-		lamp.omni_range, other.omni_range])
+	var roof := MeshInstance3D.new()
+	roof.mesh = BoxMesh.new()
+	(roof.mesh as BoxMesh).size = Vector3(5.0, 0.2, 5.0)
+	stage.add_child(roof)
+	roof.global_position = Vector3(0.0, 3.0, 0.0)
+	var made := func(at: Vector3, shadow: bool) -> OmniLight3D:
+		var lamp := OmniLight3D.new()
+		lamp.omni_range = 6.0
+		lamp.shadow_enabled = shadow
+		stage.add_child(lamp)
+		lamp.global_position = at
+		return lamp
+	var lamps := [made.call(Vector3(1.0, 2.0, 0.0), false), made.call(Vector3(-1.5, 2.0, 0.0), false),
+		made.call(Vector3(1.0, 2.0, 8.0), false), made.call(Vector3(1.0, 2.0, 0.0), true)]
+	var rooms: Array[AABB] = [AABB(Vector3(3.0, 0.0, -2.0), Vector3(4.0, 3.0, 12.0)), AABB(Vector3(-2.0, 0.0, -1.0), Vector3(1.0, 3.0, 2.0))]
+	var ranges := func() -> Array: return lamps.map(func(l: OmniLight3D) -> float: return snappedf(l.omni_range, 0.001) if l.visible else -1.0)
+	SliceWindowLamps.limit([stage], rooms)
+	var near: Array = ranges.call()
+	SliceWindowLamps.limit([stage], [])
+	_check(near == [2.0, -1.0, 6.0, 6.0] and ranges.call() == [6.0, 6.0, 6.0, 6.0],
+		"a lamp indoors ends at the next room or is out in it, others stay, and each gets its range back", "%s, %s" % [near, ranges.call()])
 	stage.queue_free()
 	_through += 1
 
