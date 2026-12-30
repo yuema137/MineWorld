@@ -4,8 +4,8 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/drawn_inside_check.gd
 ##
-## A closed box; a box without its bottom; two parts of one thing that overlap; a point under a table's top; an open sheet;
-## a mirrored box; a box turned inside out. Then a thing of many triangles: the fast sum against the exact one, point by
+## A closed box; a box without its bottom; two parts of one thing that overlap; a point under a table's top; a flat and a
+## bent open sheet; a mirrored box; a box turned inside out. Then a thing of many triangles: the fast sum against the exact one, point by
 ## point, within half of CLOSE, and the same answer at every point. Prints `[FAIL] …` lines and `drawn_inside_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## A probe this far from a face is still on its own side of it.
@@ -43,9 +43,17 @@ func _run() -> void:
 	_is(table, Vector3(0.4, 0.5, 0.0), false, "under a table's top, beside its post")
 	_is(table, Vector3(0.4, 0.9 - NEAR_M, 0.0), false, "1 mm under a table's top")
 
-	var sheet := _of([_box(Vector3.ZERO, Vector3.ONE, Vector3.UP, true)])
-	for y: float in [-0.3, -NEAR_M, NEAR_M, 0.3]:
-		_is(sheet, Vector3(0.1, 0.5 + y, 0.2), false, "%.3f m from an open sheet" % y)
+	# turned, so that its box has room for the points beside it
+	var turn := Basis(Vector3(1.0, 0.0, 1.0).normalized(), 0.6)
+	var sheet := _of([Transform3D(turn, Vector3.ZERO) * _box(Vector3.ZERO, Vector3.ONE, Vector3.UP, true)])
+	for y: float in [-0.1, -NEAR_M, NEAR_M, 0.1]:
+		var beside := turn * Vector3(0.1, 0.5 + y, 0.1)
+		_is(sheet, beside, false, "%.3f m from a flat open sheet" % y)
+		if not sheet.box.has_point(beside):
+			_fail("%.3f m from a flat open sheet: the point is not in its box, so the number is not asked" % y)
+	var bent := _of([_box(Vector3.ZERO, Vector3.ONE, Vector3.UP, true), _box(Vector3.ZERO, Vector3.ONE, Vector3.RIGHT, true)])
+	_is(bent, Vector3(0.45, 0.45, 0.0), true, "5 cm deep in the fold of a bent sheet")
+	_is(bent, Vector3.ZERO, false, "half a metre out of the fold of a bent sheet")
 
 	var mirrored := MeshInstance3D.new()
 	mirrored.mesh = BoxMesh.new()

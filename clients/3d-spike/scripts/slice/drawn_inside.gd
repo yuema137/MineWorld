@@ -10,8 +10,10 @@
 ##   - a closed surface: 1 inside, 0 outside. Parts of one thing that overlap: 2 where they do, so inside.
 ##   - a surface with an opening (a box without its bottom): over a half inside it, falling to about a half in the
 ##     opening. Such a thing has an inside, and its edge lies near the opening.
-##   - an open sheet (a cloth, a leaf, a wall drawn as one face): at most a half at any point, so nothing is ever inside
-##     it. A body that goes through a sheet is not found by this rule.
+##   - a flat open sheet (a leaf, a wall drawn as one face): under a half at any point, so nothing is ever inside it. A
+##     body that goes through it is not found by this rule.
+##   - a bent open sheet (a cloth, two faces of a corner): over a half close in its fold, on the side its faces turn
+##     their backs to, and under it further out. What is counted there is a matter of the bend, not of a body it has.
 ##   - a surface turned inside out, or drawn twice with both faces: -1 or 0, so nothing is inside.
 ##
 ## A thing of many triangles is summed with G. Barill, N. Dickson, R. Schmidt, D. Levin, A. Jacobson, "Fast Winding
@@ -39,7 +41,7 @@ var _second := PackedInt32Array()
 # the area vectors' sum, where it acts, and (FAR * radius)^2
 var _area := PackedVector3Array()
 var _middle := PackedVector3Array()
-var _reach2 := PackedFloat32Array()
+var _far2 := PackedFloat32Array()
 
 
 ## Of the triangles `of`, three corners each, clockwise seen from outside (Godot's front faces, `Mesh.get_faces()`).
@@ -69,7 +71,7 @@ static func triangles(mi: MeshInstance3D) -> PackedVector3Array:
 	return out
 
 
-## A point outside the thing's box is outside it: seen from there it is at most a half, sheet by sheet.
+## Whether `p` is inside the thing. What is outside its box is outside it.
 func has(p: Vector3) -> bool:
 	if not box.has_point(p):
 		return false
@@ -100,7 +102,7 @@ func _group(of: PackedVector3Array, middles: PackedVector3Array, order: Array) -
 	_second.append(0)
 	_area.append(area)
 	_middle.append(middle)
-	_reach2.append(radius2 * FAR * FAR)
+	_far2.append(radius2 * FAR * FAR)
 	if order.size() <= LEAF:
 		for t: int in order:
 			for k in 3:
@@ -126,7 +128,7 @@ func winding(p: Vector3, exact := false) -> float:
 		todo.resize(todo.size() - 1)
 		var to := _middle[g] - p
 		var d2 := to.length_squared()
-		if not exact and d2 > _reach2[g]:
+		if not exact and d2 > _far2[g]:
 			sum += _area[g].dot(to) / (d2 * sqrt(d2))
 		elif _second[g] != 0:
 			todo.append(g + 1)
