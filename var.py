@@ -7,6 +7,7 @@ def sh(c):
 def put(v):
     sh("git checkout -q HEAD -- clients")
     if v=="base": sh("git checkout -q 8a4cf4e1e -- clients"); pathlib.Path(P).write_text(probe)
+    if v=="prior": sh("git checkout -q 2c2e2e591 -- clients"); pathlib.Path(P).write_text(probe)
     if v in V: pathlib.Path(F).write_text(V[v])
     J="clients/3d-spike/assets/characters/foot_grounding.json"; s=pathlib.Path(J).read_text()
     if v=="nopace": s=s.replace('"value": 1397','"value": 1000000'); assert "1000000" in s; pathlib.Path(J).write_text(s)
