@@ -62,7 +62,7 @@ from pathlib import Path
 import ci_ignored
 import ci_shard
 from ci_repeat import render as render_samples
-from ci_repeat import repeat
+from ci_repeat import Sample, repeat
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "artifacts" / "nightly"
@@ -858,6 +858,14 @@ def runs_nightly_list(system: str, impact: bool) -> bool:
     return system == "Linux" and not impact
 
 
+def judge_run(system: str, samples: list[Sample], weights: dict[str, int]) -> tuple[list[str], int]:
+    """What the run says of outgrown weights, and its exit code: 1 for a failed or unclean sample, and on Linux, whose
+    times the table holds, for an outgrown weight."""
+    stale = [line for sample in samples for line in drifted(sample.took, weights)] if system == "Linux" else []
+    failed = any(sample.status != 0 or sample.scratch != "clean" for sample in samples)
+    return stale, 1 if failed or stale else 0
+
+
 def run_tests(system: str, shard: str | None = None, impact: bool = False) -> int:
     skips = skips_on(system)
     targets, own_left_out = tests_targets(system, shard, impact)
@@ -879,13 +887,12 @@ def run_tests(system: str, shard: str | None = None, impact: bool = False) -> in
     if skips:
         with open(OUT / "notes.txt", "a", encoding="utf-8", newline="\n") as out:
             out.writelines(f"skipped on {system} {name} {reason}\n" for name, reason in sorted(skips.items()))
-    failed = [sample for sample in samples if sample.status != 0 or sample.scratch != "clean"]
-    stale = [line for sample in samples for line in drifted(sample.took, GODOT_WEIGHTS)] if system == "Linux" else []
+    stale, code = judge_run(system, samples, GODOT_WEIGHTS)
     for line in stale:
         print(f"[godot] FAIL {line}", flush=True)
     print(f"[godot] {len(skips)} test(s) skipped on {system} by name (QC-5, QC-5b); "
-          f"{'FAILED' if failed or stale else 'passed'}", flush=True)
-    return 1 if failed or stale else 0
+          f"{'FAILED' if code else 'passed'}", flush=True)
+    return code
 
 
 def listed_tests() -> list[str]:
@@ -1117,6 +1124,14 @@ def self_test() -> int:
          [line.split()[0] for line in drifted({"client_sit_checks": 2447.0, "client_settings": 2151.0}, GODOT_WEIGHTS)]
          == ["client_settings", "client_sit_checks"]
          and not drifted({"client_sit_checks": 1846 * 1.2, "client_settings": 1550 * 1.2}, GODOT_WEIGHTS)),
+        ("an outgrown weight fails the run on Linux and is named, elsewhere it is not judged",
+         [(code, [line.split()[0] for line in lines]) for lines, code in
+          (judge_run(name, [Sample("s", 0, True, took={"a": 966.0})], {"a": 264}) for name in ("Linux", "macOS", "Windows"))]
+         == [(1, ["a"]), (0, []), (0, [])]),
+        ("a failed or unclean sample fails the run on every OS, a clean one within its weight passes",
+         [judge_run(name, [Sample("s", status, True, scratch=scratch, took={"a": 264.0})], {"a": 264})
+          for name in ("Linux", "macOS", "Windows") for status, scratch in ((101, "clean"), (0, "left"), (0, "clean"))]
+         == [([], 1), ([], 1), ([], 0)] * 3),
         ("a long target without a weight is named", len(drifted({"new": 90.0}, {})) == 1),
         # #746: the nightly clients jobs on Linux and Windows leave client_far_field out, sharded or not; macOS
         # keeps it; and each of those OSes runs it in a nightly job of its own.
