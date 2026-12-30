@@ -40,3 +40,10 @@ where the owner allows); otherwise the compiled set above decides. `mineworld bi
 reads the save's genesis `*-interactions-configured` facts and each entity's type and tags (from the
 World Pack it already reads for keys and names), and each composed capability's declared facts. It still
 writes nothing and resumes nothing. With no configured section it is this decision exactly.
+
+**Note, 2026-12-29 (item 26; `pr-biography-counterparts.md`).** An entry's counterparts are the fact's subjects and
+participants, then whomever the pack that owns the fact answers to `SystemPack::also_concerns`. The projection still decodes
+no pack's payload. The answer selects nothing: a fact is in the biography of its subjects and participants only. A payload its
+owner cannot decode stops the command and names the fact. This amends the last limitation above: a pack may leave somebody out
+of the envelope on purpose, because they may not perceive the fact (`acquaintance-authored`, `ARC-400`), and then says here whom
+the fact concerns. The answer is never an audience.

@@ -61,7 +61,7 @@ pub mod __private {
         PackConfiguration, ProviderContexts, ResolveRefusal, ResolvedSeeds, ShippedData,
         data_context, decode_data_file, resolve_erased,
     };
-    pub use mineworld_contracts::{EventTypeId, SystemId};
+    pub use mineworld_contracts::{EntityId, EventEnvelope, EventTypeId, SystemId};
     pub use mineworld_kernel::{
         KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
     };

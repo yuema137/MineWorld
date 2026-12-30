@@ -246,6 +246,10 @@ world that does not enable an installed pack is not affected by it
 PACKAGE          the pack's package identity (ARC-53): its Cargo name, version, licence, authors and
                  repository, recorded at compile time by mineworld_sdk::package!(); required
 BIOGRAPHICAL     the pack's event types that belong in a person's biography (ARC-29); default none
+also_concerns    whom else a fact of the pack's own kinds concerns, beyond its subjects and participants (ARC-29):
+                 for a pack that leaves somebody out of the envelope because they may not perceive the fact.
+                 Asked by readers of a whole save only (mineworld biography). It is never an audience, and
+                 nothing a person or a client perceives may be built from it; default nobody
 SECTION          the authored section the pack owns (ARC-31), if any; default none
 decode_section   how that section is decoded from a content file; default: refused, naming the pack
 CONFIGURATION, CONFIGURATION_FACTS, decode_configuration

@@ -90,6 +90,16 @@ impl SystemPack for RelationshipsSystem {
     mineworld_sdk::owns_section!();
     mineworld_sdk::interactions!();
 
+    /// Whom a tie from before the world is with: the only fact here whose envelope leaves them out.
+    fn also_concerns(fact: &EventEnvelope) -> Result<Vec<EntityId>, String> {
+        if *fact.event_type() != AcquaintanceAuthored::EVENT_TYPE {
+            return Ok(Vec::new());
+        }
+        codec::event_payload::<AcquaintanceAuthored>(fact.payload())
+            .map(|tie| vec![tie.counterpart().entity_id()])
+            .map_err(|error| error.to_string())
+    }
+
     /// A tie from before the world, worded for its holder (`ARC-396`).
     fn word_fact(
         &self,

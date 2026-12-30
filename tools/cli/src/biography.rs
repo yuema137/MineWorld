@@ -11,7 +11,9 @@
 //!             section's biography for the fact's roles (ARC-65); otherwise its event type is one
 //!             the composition declares biographical (ARC-29) — the SDK's
 //!             interactions::biography::selected decides
-//! entry       { at, event id, event type, place, counterparts } — envelope fields only
+//! entry       { at, event id, event type, place, counterparts } — envelope fields; the counterparts are the
+//!             fact's subjects and participants, then whomever the pack that owns the fact says it also
+//!             concerns (SystemPack::also_concerns), which selects nothing
 //! ```
 //!
 //! It names no event type of its own: the biographical set is each installed pack's own declaration
@@ -133,7 +135,16 @@ pub fn biography(request: &BiographyRequest<'_>) -> Result<(), String> {
     }
     for fact in &entries {
         let place = fact.place().map(|place| name(place.entity_id()));
-        let met = counterparts(fact, person);
+        let concerned = owner(&manifest, fact.event_type())
+            .map_or_else(|| Ok(Vec::new()), |pack| pack.also_concerns(fact))
+            .map_err(|error| {
+                format!(
+                    "[mineworld] fact #{} ({}) does not say whom it concerns: {error}",
+                    fact.id().raw(),
+                    fact.event_type()
+                )
+            })?;
+        let met = counterparts(fact, person, &concerned);
         if request.json {
             let others: Vec<String> = met.iter().copied().map(name).collect();
             let their_names: Vec<Option<String>> = met.iter().copied().map(display).collect();
@@ -235,10 +246,32 @@ fn configured(
     Ok(configured)
 }
 
-/// Everybody else the fact names, subjects first, each once.
-fn counterparts(fact: &EventEnvelope, person: EntityId) -> Vec<EntityId> {
+/// The installed pack whose vocabulary `event_type` is.
+fn owner(manifest: &Manifest, event_type: &EventTypeId) -> Option<Capability> {
+    manifest
+        .composition
+        .iter()
+        .map(|installed| &installed.declaration)
+        .find(|declaration| {
+            declaration.emits_event(event_type)
+                && !declaration
+                    .emits_owned_by_others()
+                    .iter()
+                    .any(|(borrowed, _)| borrowed == event_type)
+        })
+        .and_then(|declaration| Capability::resolve(declaration.system()))
+}
+
+/// Everybody else the fact names, each once: its subjects, its participants, then those its owner says it also
+/// concerns.
+fn counterparts(fact: &EventEnvelope, person: EntityId, concerned: &[EntityId]) -> Vec<EntityId> {
     let mut others: Vec<EntityId> = Vec::new();
-    for entity in fact.subjects().iter().chain(fact.participants()) {
+    for entity in fact
+        .subjects()
+        .iter()
+        .chain(fact.participants())
+        .chain(concerned)
+    {
         if *entity != person && !others.contains(entity) {
             others.push(*entity);
         }
@@ -255,4 +288,42 @@ fn clock(seconds: i64) -> String {
         of_day % 3_600 / 60,
         of_day % 60
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use mineworld_contracts::{
+        Causation, Event, EventEnvelope, EventId, EventRecord, EventSchemaVersion, EventTypeId,
+        Provenance, SystemId, Visibility, WorldTime,
+    };
+
+    use super::{EntityId, counterparts};
+
+    struct Witnessed;
+
+    impl Event for Witnessed {
+        const EVENT_TYPE: EventTypeId = EventTypeId::from_static("witnessed");
+        const OWNER: SystemId = SystemId::from_static("harbour-office");
+        const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    }
+
+    /// Whatever pack owns the fact: those it adds come after the envelope's, in its order, each once.
+    #[test]
+    fn those_the_owner_names_come_last_in_its_order_and_once() {
+        let id = EntityId::from_raw;
+        let fact = EventEnvelope::new(
+            EventId::from_raw(1),
+            WorldTime::EPOCH,
+            EventRecord::new::<Witnessed>(Vec::new()),
+            Causation::WorldGenesis,
+            Visibility::Participants,
+            Provenance::new(Witnessed::OWNER),
+        )
+        .about(vec![id(4), id(2)]);
+        assert_eq!(
+            counterparts(&fact, id(4), &[id(9), id(2), id(4), id(7)]),
+            [id(2), id(9), id(7)]
+        );
+        assert_eq!(counterparts(&fact, id(4), &[]), [id(2)]);
+    }
 }
