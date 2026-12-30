@@ -34,8 +34,8 @@
     },
     "step_rise_per_s": {
       "value": 20,
-      "reason": "How fast the hips follow a step: a critically damped spring of this rate moves a 170 mm step at 0.55 m/s at its fastest (rate = e x 0.55 / 0.17). That is the peak speed of the body's centre of mass of 17 adults on 170 mm stairs, 0.55 +- 0.09 m/s, measured going down (Foster et al., Gait and Posture 73, 2019, table 2, https://researchonline.ljmu.ac.uk/id/eprint/11224/). No number for going up was found; the same is used.",
-      "status": "cited"
+      "reason": "How fast the hips follow a step, per second: a critically damped spring of this rate, at its fastest rate x height / e, so 1.25 m/s on a 170 mm step. Chosen, not measured on people: 17 adults going down 170 mm stairs move their centre of mass at 0.55 +- 0.09 m/s at most (Foster et al., Gait and Posture 73, 2019, table 2, https://researchonline.ljmu.ac.uk/id/eprint/11224/), which is a rate of 8.8. But they put the foot down for the step, and our clip is one for a level floor: at 8.8 both feet are off the ground for 129 to 215 ms a step going down (step_walk_check.gd). 20 is the number of a published Godot stair controller for its camera (https://dresswithpockets.github.io/2025/03/19/godot-stair-stepping.html), which follows without the spring's slow start. A clip or a landing that steps down (#1002) could bring it to 8.8.",
+      "status": "inconclusive"
     },
     "max_joint_deg_per_s": {
       "value": 1397.0,

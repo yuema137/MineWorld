@@ -58,7 +58,8 @@ const BIAS_MAX_M := 0.05
 var _heading := Vector3.ZERO
 var _root_was := Vector3.INF
 var _leapt := false
-## Seconds drawn since the rays were cast.
+## Where the body was when the rays were cast, and the seconds drawn since.
+var _cast_at := Vector3.ZERO
 var _since_cast := 0.0
 ## The height of the lower ground in the world a frame ago, and how fast the hips still come to it, m/s ([method _ease_step]).
 var _ground_was := INF
@@ -350,19 +351,22 @@ func find_ground() -> void:
 		_ground_was = INF
 		_stepped = false
 	_placed = false
+	_cast_at = human.global_position
 	_since_cast = 0.0
 	_set_grounds()
 
 
 ## The height each foot's ground has over the floor node, where that is now: a body that has been put a step higher since
-## the rays stands over the same ground. A foot that goes on over a slope is further along it by its own way since the
-## rays, not by the body's: a standing foot stays where its ground is (#1164).
+## the rays stands over the same ground. Over a slope a standing foot stays where its ground is, but for its own drift; a
+## swinging one is taken as far along as the body: the hips settle on the lower ground, and one that swings ahead of the
+## body at twice its pace would lift them off the foot that stands (#1164).
 func _set_grounds() -> void:
 	var to_floor := human.global_transform.affine_inverse()
 	var t := tunables()
 	for side: String in SIDES:
 		if feet[side]["hit"] and feet[side].get("at") != null:
-			var on := to_floor.basis * (_way(side) * _since_cast)
+			var on := to_floor.basis * (_way(side) * _since_cast if feet[side]["planted"]
+				else human.global_position - _cast_at)
 			var n: Vector3 = feet[side]["at_n"]
 			feet[side]["y"] = (to_floor * (feet[side]["at"] as Vector3)).y - (n.x * on.x + n.z * on.z) / n.y
 	var gl: float = feet["left"]["y"]
