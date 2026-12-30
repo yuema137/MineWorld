@@ -294,6 +294,16 @@ pub fn island(configured: bool) -> Island {
 /// The island begun with `section`, stated before or after `stamped`, filings stated for the record at
 /// genesis; the names always come last.
 pub fn island_at(section: Option<&str>, stamped: &[Filing], archive_first: bool) -> Island {
+    crowded(section, stamped, archive_first, 0)
+}
+
+/// [`island_at`], with `visitors` more people on the pier.
+pub fn crowded(
+    section: Option<&str>,
+    stamped: &[Filing],
+    archive_first: bool,
+    visitors: usize,
+) -> Island {
     let mut world = installed();
     let mut create = |key: &str, kind, tag: &str| {
         let (key, tags) = (
@@ -309,6 +319,9 @@ pub fn island_at(section: Option<&str>, stamped: &[Filing], archive_first: bool)
     let cave = create("cave", EntityType::Place, "dark");
     let keeper = create("keeper", EntityType::Person, "islander");
     let mate = create("mate", EntityType::Person, "islander");
+    let visitors: Vec<EntityId> = (0..visitors)
+        .map(|n| create(&format!("visitor-{n}"), EntityType::Person, "visitor"))
+        .collect();
     let place = |entity| PlaceId::new(entity, EntityType::Place).expect("a place");
     let person = |entity| PersonId::new(entity, EntityType::Person).expect("a person");
     let name = |text: &str| Name::new(text).expect("a name");
@@ -337,7 +350,7 @@ pub fn island_at(section: Option<&str>, stamped: &[Filing], archive_first: bool)
     if !archive_first {
         facts.reverse();
     }
-    for who in [keeper, mate] {
+    for who in [keeper, mate].into_iter().chain(visitors) {
         let there = Location::in_place(place(pier));
         facts.push(arrival(&world.read(), person(who), there).expect("admitted"));
     }
@@ -442,9 +455,16 @@ impl Island {
 
     /// What `observer` perceives now, of this pack and the ones it stands on.
     pub fn observation(&self, observer: EntityId) -> Observation<serde_json::Value> {
-        let providers: [&dyn PerceptionProvider; 3] =
-            [&PresenceSystem, &SleepSystem, &ArchiveSystem];
-        observe(&self.world, observer, self.world.read().at(), &providers)
+        self.observation_by(observer, &[&PresenceSystem, &SleepSystem, &ArchiveSystem])
+    }
+
+    /// What `observer` perceives now, as far as `providers` tell.
+    pub fn observation_by(
+        &self,
+        observer: EntityId,
+        providers: &[&dyn PerceptionProvider],
+    ) -> Observation<serde_json::Value> {
+        observe(&self.world, observer, self.world.read().at(), providers)
     }
 
     /// Everything on record under `collection`/`heading`, newest first.

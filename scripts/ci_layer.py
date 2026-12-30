@@ -79,7 +79,7 @@ ACCEPTANCE: dict[str, list[str]] = {
     "food_liquidity": ["three_hundred_days_keep_every_rule_seat_solvent_fed_and_stocked"],
     "needs_lazy": ["needs_states_only_its_genesis_facts_over_thirty_days"],
     "integrity": ["sleep_integrity_holds_over_thirty_days"],
-    "cost": ["a_full_shelf_is_filed_and_read_in_time"],
+    "cost": ["a_full_shelf_is_filed_and_read_in_time", "a_hundred_people_perceive_what_is_kept_in_time"],
 }
 """The `acceptance` layer's tests, `{test target: its ignored tests}`: long runs that assert something, and a
 release build's times. By name, because their files also hold recorders and known failures, which ci_ignored.py lists with
