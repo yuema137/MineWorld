@@ -10,14 +10,16 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem, Use};
+use mineworld_presence::{
+    Arrived, Offer, OwnPlace, PerceptionProvider, Presence, PresenceSystem, Use,
+};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
 use serde_json::Value;
 
 use crate::action::{InviteToStay, Sleep, SleepUntil, Wake};
 use crate::codec;
-use crate::component::{Asleep, SleepTerms, StayInvitations};
+use crate::component::{Asleep, SentStays, SleepTerms, StayInvitations};
 use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 use crate::interactions::{audience, terms};
 use crate::offer::{disclosed, offered};
@@ -85,7 +87,8 @@ impl System for SleepSystem {
     // encoding (`ARC-370`'s precedent).
     // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
     // 4 since `own_home_only` and `invite-to-stay` (LT-s): the resolved section changed encoding again.
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    // 5 since a host holds the invitations to stay they made, and a guest one for each host and place (LT-s r4).
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     /// Depends on presence, whose positions it reads. Hears presence's `arrived` and conversation's
     /// `spoke` through their published types, with no dependency on conversation (`ARC-28`).
@@ -96,6 +99,7 @@ impl System for SleepSystem {
                 .owning::<Asleep>()
                 .owning::<SleepTerms>()
                 .owning::<StayInvitations>()
+                .owning::<SentStays>()
                 .providing::<Sleep>()
                 .providing::<SleepUntil>()
                 .providing::<Wake>()
@@ -117,7 +121,8 @@ impl System for SleepSystem {
         interactions::install::<Self>(tables)?;
         tables.component::<Asleep>()?;
         tables.component::<SleepTerms>()?;
-        tables.component::<StayInvitations>()
+        tables.component::<StayInvitations>()?;
+        tables.component::<SentStays>()
     }
 
     /// Whether this request may happen, in order (step-35 §4.2; SD-Na-2).
@@ -229,7 +234,7 @@ impl System for SleepSystem {
 
     /// The only writes of [`Asleep`]: `alarm-set` starts the sleep's Process and inserts it; `woke`
     /// removes it and ends the Process when it is still running (an early wake). `invited-to-stay` is the
-    /// only write of [`StayInvitations`]. The world's section is reduced first.
+    /// only write of the guest's [`StayInvitations`] and the host's [`SentStays`]. The world's section is reduced first.
     ///
     /// Two other packs' facts end a sleep, each by stating `woke` — never by touching `Asleep`:
     /// conversation's `spoke` wakes an asleep speaker (`acted`) and, when the listener's
@@ -279,6 +284,13 @@ impl System for SleepSystem {
                 event.at(),
             );
             world.insert(guest, held)?;
+            let host = invited.host().entity_id();
+            let sent = stay::sent(
+                world.read().component::<SentStays>(host),
+                &invited,
+                event.at(),
+            );
+            world.insert(host, sent)?;
         } else if *kind == OvercomeBySleep::EVENT_TYPE {
             let overcome: OvercomeBySleep = codec::event_payload(event.payload())?;
             return Ok(overcome_where_they_are(&world.read(), &overcome)
@@ -353,7 +365,7 @@ impl PerceptionProvider for SleepSystem {
     }
 
     /// `asleep { asleep, since }` to whoever perceives the sleeper, with `alarm` only to the sleeper;
-    /// `sleep-terms` and `stay-invitations` to oneself (`src/offer.rs`).
+    /// `sleep-terms`, `stay-invitations` and `sent-stays` to oneself (`src/offer.rs`).
     fn discloses(
         &self,
         world: &WorldRead<'_>,
@@ -361,6 +373,17 @@ impl PerceptionProvider for SleepSystem {
         subject: EntityId,
     ) -> Vec<ComponentRecord<Value>> {
         disclosed(world, observer, subject)
+    }
+
+    /// The homes a Person is asked to stay the night at, while an invitation stands (LT-s r4, §10a.10): wherever they are
+    /// they read that they can sleep there.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        world
+            .component::<StayInvitations>(person)
+            .into_iter()
+            .flat_map(|held| held.in_force(world.at()))
+            .map(|stay| OwnPlace::by::<StayInvitations>(stay.place()))
+            .collect()
     }
 
     /// Where a living Person may sleep, by the rule that judges their request there (`src/place.rs`).

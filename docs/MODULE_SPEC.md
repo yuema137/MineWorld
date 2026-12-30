@@ -2724,8 +2724,13 @@ is byte-identical to one written before they existed.
   participants alone (a `consequences` entry may switch `biography` on), with `until` the instant `sleep-until` would
   be offered for: the first `morning_minute` more than `shortest_minutes` ahead, by the host's parameters there. While
   now is before `until`, that home admits the guest as their own does; at `until` it no longer does, and a sleep already
-  begun runs to its alarm. The guest holds `stay-invitations`, at most one for each home, and is shown it as
-  `{ stays: [{ place, until }] }`, themself alone.
+  begun runs to its alarm. Both of them see that it stands (*revised 2026-12-29*, LT-s r4). The guest holds
+  `stay-invitations`, at most one for each host and place, and is shown it as
+  `{ stays: [{ host, place, until, wording }] }`; the host holds `sent-stays`, at most one for each guest and place,
+  shown as `{ sent: [{ guest, place, until, wording }] }`. Each record goes to its holder alone, without the entries that
+  have ended, and is absent when none is left. While any entry for a place stands, the guest may sleep there and reads it
+  among their own places (`ARC-417`). A repeated request is accepted and replaces the entry of the same host, guest and
+  place on both sides. The host's record does not say whether the guest came.
 - **Parameters.**
 
   | Field | Bound | Default | Meaning |

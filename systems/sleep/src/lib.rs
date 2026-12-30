@@ -21,7 +21,8 @@
 //!             invited-to-stay    { host, guest, place, until }: to the two of them alone
 //! owns        Asleep             { since, alarm, process, how? } on a sleeping person
 //!             SleepTerms         declared, never stored: the `sleep-terms` record, computed
-//!             StayInvitations    on a guest: where they may stay the night, and until when
+//!             StayInvitations    on a guest: who asked them to stay the night, where, and until when
+//!             SentStays          on a host: whom they asked, where, and until when
 //! process     sleep              one per sleeper, ending at the alarm
 //! hears       arrived            presence's: a sleeper who walks wakes (`acted`)
 //!             spoke              conversation's: the listener wakes (`addressed`), the speaker too
@@ -58,7 +59,7 @@ pub mod recovery;
 pub mod system;
 
 pub use action::{InviteToStay, Sleep, SleepUntil, Wake};
-pub use component::{Asleep, SleepTerms, StayInvitation, StayInvitations};
+pub use component::{Asleep, SentStay, SentStays, SleepTerms, StayInvitation, StayInvitations};
 pub use event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 pub use interactions::{SleepParameters, SleepPartial};
 pub use place::NOT_MY_HOME;

@@ -50,6 +50,8 @@ class Lexicon:
     """Item kind → its name, from every `item-catalogue` my places disclosed; a name, once disclosed, is kept."""
     people: dict[EntityId, str] = field(default_factory=dict[EntityId, str])
     """Person → the display name I last saw them carry, so somebody who has left is still named."""
+    places: dict[EntityId, str] = field(default_factory=dict[EntityId, str])
+    """Place → the display name I last saw it carry, so a place I have left is still named."""
     references: dict[EntityId, int] = field(default_factory=dict[EntityId, int])
     """Item kind → its reference value in minor units, from `currency.references`; kept the same way."""
 

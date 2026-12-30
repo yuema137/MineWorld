@@ -1052,6 +1052,20 @@
                 },
                 "type": "array"
               },
+              "sent_stays": {
+                "description": "Whom I asked to stay the night, while the invitation stands; left out when there are none. Paged like the other\nlists (`PageRef(list=\"sent_stays\")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentStayLine"
+                },
+                "type": "array"
+              },
+              "stays": {
+                "description": "Where I am asked to stay the night, while the invitation stands; left out when there are none. Paged like the\nother lists (`PageRef(list=\"stays\")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/StayLine"
+                },
+                "type": "array"
+              },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
                 "items": {
@@ -1423,6 +1437,8 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "stays",
+                  "sent_stays",
                   "places",
                   "attributes",
                   "asks",
@@ -1933,6 +1949,44 @@
             ],
             "type": "object"
           },
+          "SentStayLine": {
+            "additionalProperties": false,
+            "description": "An invitation to stay the night somewhere (sleep), made by me, shown until it ends at `until`. It does not say\nwhether they came.",
+            "properties": {
+              "place": {
+                "description": "Where they may sleep.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "to": {
+                "description": "Whom I asked.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The first instant it no longer holds, in world seconds.",
+                "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The same in the world's words, with people and places named as I have seen them named."
+              }
+            },
+            "required": [
+              "to",
+              "place",
+              "until"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -1955,6 +2009,44 @@
               "point",
               "words",
               "position"
+            ],
+            "type": "object"
+          },
+          "StayLine": {
+            "additionalProperties": false,
+            "description": "An invitation to stay the night somewhere (sleep), made to me, shown until it ends at `until`.",
+            "properties": {
+              "by": {
+                "description": "Who asked me.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "place": {
+                "description": "Where I may sleep.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The first instant it no longer holds, in world seconds.",
+                "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The same in the world's words, with people and places named as I have seen them named."
+              }
+            },
+            "required": [
+              "by",
+              "place",
+              "until"
             ],
             "type": "object"
           },
@@ -2461,6 +2553,8 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "stays",
+                  "sent_stays",
                   "places",
                   "attributes",
                   "asks",
@@ -3469,6 +3563,20 @@
                 },
                 "type": "array"
               },
+              "sent_stays": {
+                "description": "Whom I asked to stay the night, while the invitation stands; left out when there are none. Paged like the other\nlists (`PageRef(list=\"sent_stays\")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentStayLine"
+                },
+                "type": "array"
+              },
+              "stays": {
+                "description": "Where I am asked to stay the night, while the invitation stands; left out when there are none. Paged like the\nother lists (`PageRef(list=\"stays\")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/StayLine"
+                },
+                "type": "array"
+              },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
                 "items": {
@@ -3840,6 +3948,8 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "stays",
+                  "sent_stays",
                   "places",
                   "attributes",
                   "asks",
@@ -4350,6 +4460,44 @@
             ],
             "type": "object"
           },
+          "SentStayLine": {
+            "additionalProperties": false,
+            "description": "An invitation to stay the night somewhere (sleep), made by me, shown until it ends at `until`. It does not say\nwhether they came.",
+            "properties": {
+              "place": {
+                "description": "Where they may sleep.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "to": {
+                "description": "Whom I asked.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The first instant it no longer holds, in world seconds.",
+                "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The same in the world's words, with people and places named as I have seen them named."
+              }
+            },
+            "required": [
+              "to",
+              "place",
+              "until"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -4372,6 +4520,44 @@
               "point",
               "words",
               "position"
+            ],
+            "type": "object"
+          },
+          "StayLine": {
+            "additionalProperties": false,
+            "description": "An invitation to stay the night somewhere (sleep), made to me, shown until it ends at `until`.",
+            "properties": {
+              "by": {
+                "description": "Who asked me.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "place": {
+                "description": "Where I may sleep.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The first instant it no longer holds, in world seconds.",
+                "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The same in the world's words, with people and places named as I have seen them named."
+              }
+            },
+            "required": [
+              "by",
+              "place",
+              "until"
             ],
             "type": "object"
           },
@@ -8545,6 +8731,20 @@
                 },
                 "type": "array"
               },
+              "sent_stays": {
+                "description": "Whom I asked to stay the night, while the invitation stands; left out when there are none. Paged like the other\nlists (`PageRef(list=\"sent_stays\")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/SentStayLine"
+                },
+                "type": "array"
+              },
+              "stays": {
+                "description": "Where I am asked to stay the night, while the invitation stands; left out when there are none. Paged like the\nother lists (`PageRef(list=\"stays\")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view.",
+                "items": {
+                  "$ref": "#/$defs/StayLine"
+                },
+                "type": "array"
+              },
               "subscriptions": {
                 "description": "The notice topics I subscribe to (the notices pack's `subscriptions`, mine alone); left out when none.",
                 "items": {
@@ -9006,6 +9206,8 @@
                   "acquaintances",
                   "invitations",
                   "sent_invitations",
+                  "stays",
+                  "sent_stays",
                   "places",
                   "attributes",
                   "asks",
@@ -9803,6 +10005,44 @@
             ],
             "type": "object"
           },
+          "SentStayLine": {
+            "additionalProperties": false,
+            "description": "An invitation to stay the night somewhere (sleep), made by me, shown until it ends at `until`. It does not say\nwhether they came.",
+            "properties": {
+              "place": {
+                "description": "Where they may sleep.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "to": {
+                "description": "Whom I asked.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The first instant it no longer holds, in world seconds.",
+                "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The same in the world's words, with people and places named as I have seen them named."
+              }
+            },
+            "required": [
+              "to",
+              "place",
+              "until"
+            ],
+            "type": "object"
+          },
           "SitPointLine": {
             "additionalProperties": false,
             "description": "One sit point of my place, as posture discloses it (`sit-points`). Whether it is free is never shown\nhere: the `sit` offer for it carries the server's verdict (`OfferLine.sit_point`).",
@@ -9825,6 +10065,44 @@
               "point",
               "words",
               "position"
+            ],
+            "type": "object"
+          },
+          "StayLine": {
+            "additionalProperties": false,
+            "description": "An invitation to stay the night somewhere (sleep), made to me, shown until it ends at `until`.",
+            "properties": {
+              "by": {
+                "description": "Who asked me.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "place": {
+                "description": "Where I may sleep.",
+                "pattern": "^E[1-9][0-9]{0,8}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The first instant it no longer holds, in world seconds.",
+                "type": "integer"
+              },
+              "words": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/WorldText"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "The same in the world's words, with people and places named as I have seen them named."
+              }
+            },
+            "required": [
+              "by",
+              "place",
+              "until"
             ],
             "type": "object"
           },

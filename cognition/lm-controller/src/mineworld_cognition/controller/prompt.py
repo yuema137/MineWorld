@@ -410,6 +410,7 @@ def told(
             *(() if reasons is None else reasons.holding()),
             *situation.governance,
             *situation.invited,
+            *situation.standing,
             "Offers:",
             offers,
             "",

@@ -11,7 +11,8 @@
 //! ```
 //!
 //! Awake or asleep, and wherever they are, an invitation to stay that a Person holds leaves their
-//! `stay-invitations` at its `until`; where it was their bed, both offers are refused from then on.
+//! `stay-invitations` at its `until`; where it was their bed, both offers are refused from then on. One that they made
+//! leaves their `sent-stays` in the same way.
 //!
 //! Asleep, `sleep` and `sleep-until` are refused `Busy` and `wake` depends on how the sleep began: every
 //! change of an offer is a fact (`woke`). The refusal's detail text names the instant it was asked at; it is wording for
@@ -20,12 +21,12 @@
 use mineworld_contracts::{EntityId, WorldTime};
 use mineworld_kernel::WorldRead;
 
-use crate::component::{Asleep, StayInvitation, StayInvitations};
+use crate::component::{Asleep, SentStay, SentStays, StayInvitation, StayInvitations};
 use crate::interactions::terms;
 use crate::offer::morning_after;
 use crate::system::{SleepSystem, living_person, located};
 
-/// The first instant strictly after `after` at which an invitation `person` holds ends, or at which their
+/// The first instant strictly after `after` at which an invitation `person` holds or has made ends, or at which their
 /// `sleep-until` offer changes: it becomes available, or its morning moves to the next day. The offer's
 /// instants are asked only of a living, located Person who is awake. Exact. Host-only.
 pub fn next_offer_change(
@@ -36,8 +37,12 @@ pub fn next_offer_change(
     let invited = read
         .component::<StayInvitations>(person)
         .and_then(|held| held.in_force(after).map(StayInvitation::until).min());
+    let asked = read
+        .component::<SentStays>(person)
+        .and_then(|sent| sent.in_force(after).map(SentStay::until).min());
     invited
         .into_iter()
+        .chain(asked)
         .chain(next_morning_change(read, person, after))
         .min()
 }

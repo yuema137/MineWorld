@@ -6,7 +6,8 @@ extends CanvasLayer
 ## Rebuilt from every observation: a panel is drawn only while its component is in the newest frame.
 
 ## Which group a component's panel belongs to; any other is a thing.
-const TALK := ["conversation-history", "acquaintances", "invitations", "sent-invitations"]
+const TALK := ["conversation-history", "acquaintances", "invitations", "sent-invitations",
+	"stay-invitations", "sent-stays"]
 const Words := preload("res://scripts/hud/words.gd")
 
 signal changed(panels: Array)

@@ -33,6 +33,7 @@ from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue
 from pydantic import ValidationError
 
 from mineworld_cognition.compress.summarize import clock, day_number
+from mineworld_cognition.controller.situation import RECOLLECTION_COMPONENT as COMPONENT
 from mineworld_cognition.controller.situation import item_names
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Citation
@@ -50,7 +51,6 @@ from mineworld_cognition.memory.retrieve import (
 )
 from mineworld_cognition.memory.scopes.interface import SectionLine
 
-COMPONENT = "recollection"
 KEY = "recollection"
 """The section's key in the decision log."""
 HEADER = "What I did and know:"

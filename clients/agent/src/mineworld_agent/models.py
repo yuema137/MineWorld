@@ -205,6 +205,8 @@ ListName = Literal[
     "acquaintances",
     "invitations",
     "sent_invitations",
+    "stays",
+    "sent_stays",
     "places",
     "attributes",
     "asks",
@@ -534,6 +536,33 @@ class SentInvitationLine(AgentModel):
     """Whether they said no. `false`: not answered yet."""
 
 
+class StayLine(AgentModel):
+    """An invitation to stay the night somewhere (sleep), made to me, shown until it ends at `until`."""
+
+    by: Ref
+    """Who asked me."""
+    place: Ref
+    """Where I may sleep."""
+    until: int
+    """The first instant it no longer holds, in world seconds."""
+    words: WorldText | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The same in the world's words, with people and places named as I have seen them named."""
+
+
+class SentStayLine(AgentModel):
+    """An invitation to stay the night somewhere (sleep), made by me, shown until it ends at `until`. It does not say
+    whether they came."""
+
+    to: Ref
+    """Whom I asked."""
+    place: Ref
+    """Where they may sleep."""
+    until: int
+    """The first instant it no longer holds, in world seconds."""
+    words: WorldText | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The same in the world's words, with people and places named as I have seen them named."""
+
+
 class DoingLine(AgentModel):
     """What a person is doing: group-activity's `Participation`, disclosed for anyone perceived."""
 
@@ -707,6 +736,16 @@ class MeLine(AgentModel):
     """The invitations I made that have not lapsed, by invitee; left out when there are none. Paged like the
     other lists (`PageRef(list="sent_invitations")`). Always empty in a `ViewDelta`'s `me`: a change to it
     answers a whole view."""
+    stays: list[StayLine] = Field(
+        default_factory=list[StayLine], exclude_if=lambda value: not value
+    )
+    """Where I am asked to stay the night, while the invitation stands; left out when there are none. Paged like the
+    other lists (`PageRef(list="stays")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view."""
+    sent_stays: list[SentStayLine] = Field(
+        default_factory=list[SentStayLine], exclude_if=lambda value: not value
+    )
+    """Whom I asked to stay the night, while the invitation stands; left out when there are none. Paged like the other
+    lists (`PageRef(list="sent_stays")`). Always empty in a `ViewDelta`'s `me`: a change to it answers a whole view."""
     places: list[PlaceLine] = Field(
         default_factory=list[PlaceLine], exclude_if=lambda value: not value
     )

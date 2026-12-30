@@ -24,6 +24,8 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`; the `words` of a tie from before the world are read with names I have seen |
 | `invitations`    | group-activity | the invitee          | `MeLine.invitations`         |
 | `sent-invitations` | group-activity | the inviter        | `MeLine.sent_invitations`    |
+| `stay-invitations` | sleep        | the guest            | `MeLine.stays`               |
+| `sent-stays`     | sleep          | the host             | `MeLine.sent_stays`          |
 | `participation`  | group-activity | anyone perceiving    | `MeLine.doing`, `PersonLine.doing` |
 | `item-catalogue` | item           | anyone in the place  | `ItemCount.name`, `AskLine.name`, `OfferLine.about_names`, `inspect(item)` |
 | `loose-objects`  | bodies         | anyone in the place  | `OfferLine.about_names`, `inspect(item)` (the object's tags) |
@@ -57,10 +59,11 @@ price the world settles at. The `shop` listing is not read for prices.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from mineworld_sdk import attributes, ways
-from mineworld_sdk.wire.contract import EntityRef, PerceivedEntity, Wording
+from mineworld_sdk.wire.contract import EntityRef, InstantRef, PerceivedEntity, Wording
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 from pydantic import ValidationError
 
@@ -95,7 +98,9 @@ from mineworld_agent.models import (
     ProposalsLine,
     SeatedLine,
     SentInvitationLine,
+    SentStayLine,
     SitPointLine,
+    StayLine,
     TopicLine,
     WealthLine,
     WeatherLine,
@@ -585,24 +590,32 @@ def plans(refs: RefTable, me: PerceivedEntity | None) -> PlansLine | None:
 _PLACEHOLDER = re.compile(r"\{(\d+)\}")
 
 
-def _tie_words(value: JsonValue, lexicon: Lexicon) -> WorldText | None:
-    """A tie's `words` (`ARC-400`) with each person named as I have seen them named, else "someone", never an id.
-    `None` without words, or for ones that do not read."""
+DAY_S = 86_400
+
+
+def worded(value: JsonValue, lexicon: Lexicon) -> WorldText | None:
+    """An owner's wording as one line: each person and place named as I have seen them named, else "someone" or
+    "somewhere", never an id; an instant with its day, `Day 3 07:00`. `None` without a wording, or for one that does
+    not read."""
     if value is None:
         return None
     try:
         words = Wording.model_validate(value)
     except ValidationError:
         return None
-    if not all(isinstance(ref, EntityRef) for ref in words.refs):
-        return None
-
-    def name(match: re.Match[str]) -> str:
-        ref = words.refs[int(match.group(1))]
-        assert isinstance(ref, EntityRef)
-        return lexicon.people.get(ref.entity.id, "someone")
-
-    return WorldText(text=_PLACEHOLDER.sub(name, words.text), kind="label")
+    said: list[str] = []
+    for ref in words.refs:
+        if isinstance(ref, EntityRef) and ref.entity.as_ == "person":
+            said.append(lexicon.people.get(ref.entity.id, "someone"))
+        elif isinstance(ref, EntityRef) and ref.entity.as_ == "place":
+            said.append(lexicon.places.get(ref.entity.id, "somewhere"))
+        elif isinstance(ref, InstantRef):
+            day, second = divmod(ref.instant, DAY_S)
+            said.append(f"Day {day + 1} {second // 3600:02d}:{second % 3600 // 60:02d}")
+        else:
+            return None
+    text = _PLACEHOLDER.sub(lambda match: said[int(match.group(1))], words.text)
+    return WorldText(text=text, kind="label")
 
 
 def acquaintances(
@@ -643,7 +656,7 @@ def acquaintances(
                 activities_shared=shared,
                 first_met=_int(first),
                 last_contact=last,
-                words=_tie_words(line.get("words"), lexicon),
+                words=worded(line.get("words"), lexicon),
             )
         )
     return out
@@ -695,6 +708,48 @@ def sent_invitations(refs: RefTable, me: PerceivedEntity | None) -> list[SentInv
             )
         )
     return out
+
+
+def _stay_entries(
+    me: PerceivedEntity | None, component: str, listed: str, who: str
+) -> Iterator[tuple[EntityId, EntityId, int, JsonValue]]:
+    """Each entry of one of `sleep`'s two records about me: the other person, the place, its end and its wording. One
+    that does not read is left out, and none is judged: the pack stops disclosing what has ended."""
+    found = _obj(payload(me, component))
+    for entry in _list(None if found is None else found.get(listed)):
+        line = _obj(entry)
+        if line is None:
+            continue
+        person, place = entity_id(line.get(who)), entity_id(line.get("place"))
+        until = _int(line.get("until"))
+        if person is not None and place is not None and until is not None:
+            yield person, place, until, line.get("wording")
+
+
+def stays(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> list[StayLine]:
+    """Where I am asked to stay the night, as `stay-invitations` lists it."""
+    return [
+        StayLine(
+            by=refs.ref(host),
+            place=refs.ref(place),
+            until=until,
+            words=worded(wording, lexicon),
+        )
+        for host, place, until, wording in _stay_entries(me, "stay-invitations", "stays", "host")
+    ]
+
+
+def sent_stays(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> list[SentStayLine]:
+    """Whom I asked to stay the night, as `sent-stays` lists it."""
+    return [
+        SentStayLine(
+            to=refs.ref(guest),
+            place=refs.ref(place),
+            until=until,
+            words=worded(wording, lexicon),
+        )
+        for guest, place, until, wording in _stay_entries(me, "sent-stays", "sent", "guest")
+    ]
 
 
 def doing(entity: PerceivedEntity | None) -> DoingLine | None:

@@ -1,7 +1,7 @@
 //! What a person is offered and told about sleep (SD-Na-6).
 
 use mineworld_contracts::{
-    ComponentRecord, EntityId, PlaceId, Rejection, SpatialRequirement, WorldTime,
+    ComponentRecord, EntityId, PersonId, PlaceId, Rejection, SpatialRequirement, Wording, WorldTime,
 };
 use mineworld_kernel::WorldRead;
 use mineworld_presence::Offer;
@@ -10,11 +10,12 @@ use serde_json::Value;
 
 use crate::action::{Sleep, SleepUntil, Wake};
 use crate::codec;
-use crate::component::{Asleep, SleepTerms, StayInvitations};
+use crate::component::{Asleep, SentStays, SleepTerms, StayInvitations};
 use crate::interactions::{SleepParameters, terms};
 use crate::place::may_sleep_at;
 use crate::stay;
 use crate::system::{Asked, alarm_within, living_person, located, may_wake};
+use crate::wording;
 
 /// The `asleep` record as disclosed: whether, and since when; the alarm only to the sleeper. The
 /// sleep's Process is never disclosed.
@@ -26,22 +27,41 @@ struct AsleepRecord {
     alarm: Option<mineworld_contracts::WorldTime>,
 }
 
-/// The `stay-invitations` record as disclosed: where the guest may stay the night, and until when. Who
-/// asked is the fact's to say; whose home it is, nobody's (`home` tells that to the people who live there).
+/// The `stay-invitations` record as disclosed: who asked the guest, where they may stay the night,
+/// and until when. It names nobody else who lives there: `home` tells that to the people who do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StaysRecord {
     stays: Vec<StayRecord>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// `wording` is the pack's sentence for the entry; every other field is what it says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StayRecord {
+    host: PersonId,
     place: PlaceId,
     until: WorldTime,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wording: Option<Wording>,
+}
+
+/// `sent-stays` as disclosed: the invitations to stay that the observer made and that still hold.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct SentStaysRecord {
+    sent: Vec<SentRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct SentRecord {
+    guest: PersonId,
+    place: PlaceId,
+    until: WorldTime,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wording: Option<Wording>,
 }
 
 /// What `observer` may know about `subject`'s sleep: `asleep` to anyone perception hands the subject
 /// to, with the alarm only to the sleeper; `sleep-terms` to oneself, a living Person who is located;
-/// `stay-invitations` to oneself while any still holds.
+/// `stay-invitations` and `sent-stays` to oneself while any still holds.
 pub(crate) fn disclosed(
     world: &WorldRead<'_>,
     observer: EntityId,
@@ -77,14 +97,33 @@ pub(crate) fn disclosed(
         let stays: Vec<StayRecord> = held
             .in_force(world.at())
             .map(|stay| StayRecord {
+                host: stay.host(),
                 place: stay.place(),
                 until: stay.until(),
+                wording: wording::stay(stay),
             })
             .collect();
         if !stays.is_empty() {
             records.push(ComponentRecord::new::<StayInvitations>(
                 subject,
                 codec::to_value(&StaysRecord { stays }),
+            ));
+        }
+    }
+    if own && let Some(held) = world.component::<SentStays>(subject) {
+        let sent: Vec<SentRecord> = held
+            .in_force(world.at())
+            .map(|stay| SentRecord {
+                guest: stay.guest(),
+                place: stay.place(),
+                until: stay.until(),
+                wording: wording::sent(stay),
+            })
+            .collect();
+        if !sent.is_empty() {
+            records.push(ComponentRecord::new::<SentStays>(
+                subject,
+                codec::to_value(&SentStaysRecord { sent }),
             ));
         }
     }

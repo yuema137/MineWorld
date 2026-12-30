@@ -351,6 +351,22 @@ async fn the_panels_show_what_is_disclosed() {
             (
                 record(
                     me,
+                    "stay-invitations",
+                    json!({ "stays": [{ "host": pia, "place": place, "until": 2 * 86_400 + 25_800 }] }),
+                ),
+                None,
+            ),
+            (
+                record(
+                    me,
+                    "sent-stays",
+                    json!({ "sent": [{ "guest": pia, "place": place, "until": 86_400 + 32_400 }] }),
+                ),
+                None,
+            ),
+            (
+                record(
+                    me,
                     "agenda",
                     json!({ "label": "visit", "place": place, "routine": "4",
                 "since": 28800, "until": 43200 }),
@@ -421,6 +437,15 @@ async fn the_panels_show_what_is_disclosed() {
     has(
         "sent-invitations",
         &["You invited Pia Stub", "chess", "09:00", "declined", "tea"],
+    );
+    // Asked to stay the night, and whom one asked: with the day (LT-s r4 §10a.2).
+    has(
+        "stay-invitations",
+        &["Pia Stub invited you to stay the night", "day 3", "7:10"],
+    );
+    has(
+        "sent-stays",
+        &["You invited Pia Stub to stay the night", "day 2", "9:00"],
     );
     has("agenda", &["visit", "08:00", "12:00"]);
     has("employment", &["90.00", "25200", "54000"]);
