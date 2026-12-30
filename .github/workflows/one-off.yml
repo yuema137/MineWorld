@@ -1,0 +1,66 @@
+name: timing
+on:
+  push:
+    branches: ["room-measure/**"]
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: rustup toolchain install && cargo fetch --locked
+      - run: |
+          cat > ../probe.rs <<'RSEND'
+          //! One-off measurement: what one second costs with 100 people walking in one room.
+          mod support;
+          use std::time::Instant;
+          use mineworld_contracts::ActionRecord;
+          use mineworld_movement::{Destination, WalkTo};
+          use support::{Plan, Yard, encode, shape};
+
+          #[test]
+          #[ignore = "a measurement"]
+          fn a_second_with_a_hundred_walkers() {
+              for (many, floor, name) in [(49, 14_000, "50 people, 14 m"), (100, 20_000, "100 people, 20 m"), (196, 28_000, "200 people, 28 m"), (49, 20_000, "50 people, 20 m")] {
+                  let side = if many == 49 { 7 } else if many == 100 { 10 } else { 14 };
+                  let pitch = floor / side;
+                  let people: Vec<(&'static str, (i32, i32))> = (0..many)
+                      .map(|n| {
+                          let key: &'static str = Box::leak(format!("p{n:03}").into_boxed_str());
+                          (key, (pitch / 2 + (n % side) * pitch, pitch / 2 + (n / side) * pitch))
+                      })
+                      .collect();
+                  let mut yard = Yard::new(&Plan::room(shape((0, 0, floor, floor), &[]), &people));
+                  let mut state = 42_u64;
+                  let mut times = Vec::new();
+                  for _ in 0..120 {
+                      for (who, _) in &people {
+                          if !yard.walking(who) {
+                              let mut draw = || {
+                                  state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                                  400 + i32::try_from((state >> 33) % u64::try_from(floor - 800).unwrap()).unwrap()
+                              };
+                              let to = yard.at("room", (draw(), draw()));
+                              let _ = yard.submit(who, ActionRecord::new::<WalkTo>(encode(&WalkTo::new(Destination::Place(to)))));
+                          }
+                      }
+                      let begun = Instant::now();
+                      let _ = yard.tick();
+                      times.push(begun.elapsed().as_secs_f64() * 1000.0);
+                  }
+                  times.sort_by(f64::total_cmp);
+                  println!("TIMING {name}: median {:.1} ms, 95th {:.1} ms, longest {:.1} ms", times[60], times[113], times[119]);
+              }
+          }
+          RSEND
+          H=$PWD
+          for p in before:e0e929a0a now:ee7705a08; do n=${p%%:*}; git checkout -q -f --detach ${p#*:}; cp ../probe.rs systems/bodies/tests/timing_probe.rs
+          CARGO_TARGET_DIR=$H/../t-$n cargo test --release --locked --no-run -p mineworld-bodies --test timing_probe
+          CARGO_TARGET_DIR=$H/../t-$n cargo build --release --locked -p mineworld-cli
+          cp "$(ls -t $H/../t-$n/release/deps/timing_probe-* | grep -v '\.' | head -1)" ../probe-$n; cp "$(find $H/../t-$n/release -maxdepth 1 -name 'mineworld*' -type f -perm -u+x | head -1)" ../mw-$n; rm systems/bodies/tests/timing_probe.rs; rm -rf ../town-$n; mkdir ../town-$n; cp -R worlds/market-town ../town-$n/; rm -rf $H/../t-$n; done
+          set +e
+          for k in 1 2; do for n in before now; do ../probe-$n --ignored --nocapture 2>&1 | grep -E "TIMING|panicked|refused" | sed "s/^/$n /"; done; done
+          for s in 1 7 42; do for k in 1 2; do for n in before now; do rm -rf ../save; /usr/bin/time -f "TIMING town $n seed $s: %e s, cpu %U s" ../mw-$n run ../town-$n/market-town --headless --seed $s --days 30 --save ../save > /dev/null 2> ../err; grep "^TIMING" ../err || tail -2 ../err; done; done; done
