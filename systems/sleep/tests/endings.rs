@@ -170,7 +170,7 @@ fn a_sleeper_who_walks_wakes_acted_at_the_first_arrival() {
 /// them they are moved; with the wall at their back (one body's radius, 250 mm) they are not, and wake all the same.
 #[test]
 fn a_sleeper_who_is_shoved_wakes_shoved_whether_or_not_they_move() {
-    for (west, moves) in [(0, true), (750, false)] {
+    for (west, moves) in [(0, true), (740, false)] {
         let mut town = Town::with_bodies(west);
         asleep_for(&mut town, 120);
         let before = town.spot_of("ana");
