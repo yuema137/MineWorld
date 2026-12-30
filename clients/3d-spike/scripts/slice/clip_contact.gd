@@ -7,11 +7,10 @@
 ## (Σ w · pose(bone) · bind, `SeatContact`'s skinning, `SkinArrays`' checked read-back), then judged against the
 ## drawn triangles near the seat (the place's furnishings and place art):
 ##
-##   - inside a drawn solid (the first drawn triangle straight above the vertex faces up, so it is seen from behind:
-##     `_inside`) and deeper than
+##   - inside a drawn thing (`SliceDrawnInside`, the winding number of each on its own) and deeper than
 ##     `item.overlap.parts` (the distance to the nearest drawn triangle, searched within DEPTH_SEARCH_M; deeper is
-##     reported as "beyond" it) fails, naming the bone, the clip, the frame and the furnishing met -- unless the
-##     triangle above it is the seat surface under the pelvis (horizontal, within `seat_m` of the drawn seat) and
+##     reported as "beyond" it) fails, naming the bone, the clip, the frame and the furnishing met -- unless a
+##     triangle over it is the seat surface under the pelvis (horizontal, within `seat_m` of the drawn seat) and
 ##     the vertex belongs to the hips or a thigh: that contact is the seat's, judged by G-13;
 ##   - a foot whose support points (`GroundContact`, the cast pipeline's step-26 G-4 measure, as C3's clip gate reads
 ##     them) sink below the floor by more than `floor.sink.foot` fails, naming the side; any other part below the
@@ -250,6 +249,8 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 		AROUND_M * 2.0))
 	var faces := PackedVector3Array()
 	var owner: Array[String] = []
+	# the same things whole, for the inside test: one cut off at the reach would be open there
+	var whole := {}
 	for root: Variant in drawn:
 		if not (root is Node3D) or not is_instance_valid(root):
 			continue
@@ -259,12 +260,13 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 			var xf := mi.global_transform
 			if not (xf * mi.get_aabb()).intersects(near):
 				continue
-			var f := mi.mesh.get_faces()
+			var f := SliceDrawnInside.triangles(mi)
 			var name := _owner_name(mi, root as Node3D)
+			var kept := owner.size()
 			for k in range(0, f.size(), 3):
-				var a := xf * f[k]
-				var b := xf * f[k + 1]
-				var c := xf * f[k + 2]
+				var a := f[k]
+				var b := f[k + 1]
+				var c := f[k + 2]
 				if not near.intersects(AABB(a, Vector3.ZERO).expand(b).expand(c)):
 					continue
 				var nrm := (b - a).cross(c - a)
@@ -275,6 +277,10 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 					continue   # the floor: judged by its own bound
 				faces.append_array([a, b, c])
 				owner.append(name)
+			if owner.size() > kept or whole.has(name):
+				if not whole.has(name):
+					whole[name] = PackedVector3Array()
+				whole[name] += f
 	var grid := {}
 	for k in range(0, faces.size(), 3):
 		var lo := Vector2(minf(faces[k].x, minf(faces[k + 1].x, faces[k + 2].x)),
@@ -289,7 +295,10 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 				if not grid.has(key):
 					grid[key] = []
 				(grid[key] as Array).append(k / 3)
-	return {"faces": faces, "owner": owner, "grid": grid}
+	var things := {}
+	for name: String in whole:
+		things[name] = SliceDrawnInside.new(whole[name])
+	return {"faces": faces, "owner": owner, "grid": grid, "things": things}
 
 
 ## A drawn mesh's furnishing or asset: the nearest named ancestor below the drawn root.
@@ -408,14 +417,12 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 				worst_sink[bn] = maxf(float(worst_sink.get(bn, 0.0)), sink)
 			if not box.has_point(p):
 				continue
-			var hit := _inside(solid, p)
-			if hit.is_empty():
+			var thing := _inside(solid, p)
+			if thing == "":
 				continue
 			out["inside"] = int(out["inside"]) + 1
 			var bn2 := bone_of[i]
-			var above: Vector3 = hit["position"]
-			if absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) <= seat_m \
-					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m:
+			if bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m and _under_seat(solid, p, seat_top, seat_m):
 				continue   # resting on the seat under the pelvis, within G-13's bound of its top: G-13's contact
 			var near := _nearest(solid, p)
 			var depth: float = near["d"]
@@ -424,7 +431,7 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			if depth > overlap_m:
 				var was: Array = worst_clip.get(bn2, [0.0, Vector3.ZERO])
 				if depth > float(was[0]):
-					worst_clip[bn2] = [depth, above, p, int(hit["tri"]), surface]
+					worst_clip[bn2] = [depth, near.get("q", p), p, thing, surface]
 			elif surface != "":
 				# a graze on the seat's front edge or its backrest within item.overlap.parts: seat contact (D-s6-1)
 				var grazes: Dictionary = out.get("grazes", {})
@@ -435,9 +442,9 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 		var w: Array = worst_clip[bn]
 		var named := String(w[4])
 		_find(out, "inside drawn furniture" if named == "" else "inside %s" % named,
-			minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s%s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the face over it at %.3f m; %s)" % [
+			minf(float(w[0]), DEPTH_SEARCH_M) * 1000.0, "%s: %s %s mm inside %s%s (item.overlap.parts %.0f mm; the vertex %.3f m over the floor, the drawn face nearest to it at %.3f m; %s)" % [
 			where, bn, "%.1f" % (float(w[0]) * 1000.0) if float(w[0]) < INF else "beyond %.0f" % (DEPTH_SEARCH_M * 1000.0),
-			"" if named == "" else named + ", ", _owner_at(solid, int(w[3])), overlap_m * 1000.0, (w[2] as Vector3).y - floor_y,
+			"" if named == "" else named + ", ", w[3], overlap_m * 1000.0, (w[2] as Vector3).y - floor_y,
 			(w[1] as Vector3).y - floor_y, _where_from_pelvis(solid, w[2])])
 	for bn: String in worst_sink:
 		_find(out, "a body part below the floor", float(worst_sink[bn]) * 1000.0,
@@ -453,36 +460,27 @@ static func _find(out: Dictionary, kind: String, mm: float, text: String) -> voi
 		out["deepest"][kind] = [mm, text]
 
 
-## The drawn furnishing or asset of triangle `tri`.
-static func _owner_at(solid: Dictionary, tri: int) -> String:
-	return String(solid["owner"][tri]) if tri >= 0 else "?"
+## The drawn thing that `p` is inside of, by name, or "".
+static func _inside(solid: Dictionary, p: Vector3) -> String:
+	for name: String in solid["things"]:
+		if (solid["things"][name] as SliceDrawnInside).has(p):
+			return name
+	return ""
 
 
-## The lowest drawn triangle straight above `p` ({position, normal, tri}) when `p` is inside the drawn solids, else {}.
-## Inside: that triangle faces up (its outward normal, by Godot's clockwise front faces, has y > 0), so the ray from
-## `p` meets it from behind. One triangle decides, so an unclosed mesh (a seat with no underside, a chair modelled as
-## open shells) is judged, which the odd-crossings count it replaced could not be. (Session 3's miss of the café chair
-## under X-34f-2 was the empty grid of `_solids`, fixed with it.) The winding was checked on `BoxMesh.get_faces()`:
-## `(c - a) x (b - a)` points out on all 12 triangles; the test itself on a box at known points (session 4).
-static func _inside(solid: Dictionary, p: Vector3) -> Dictionary:
-	var cell: Variant = solid["grid"].get(Vector2i(floori(p.x / CELL_M), floori(p.z / CELL_M)))
-	if cell == null:
-		return {}
+## Whether the drawn seat's own top is straight over `p`: a horizontal triangle within `band` of `seat_top`.
+static func _under_seat(solid: Dictionary, p: Vector3, seat_top: float, band: float) -> bool:
 	var faces: PackedVector3Array = solid["faces"]
-	var first := {}
-	for tri: int in cell:
+	for tri: int in solid["grid"].get(Vector2i(floori(p.x / CELL_M), floori(p.z / CELL_M)), []):
 		var a := faces[tri * 3]
 		var b := faces[tri * 3 + 1]
 		var c := faces[tri * 3 + 2]
-		var hit: Variant = Geometry3D.ray_intersects_triangle(p, Vector3.UP, a, b, c)
-		if hit == null:
-			# the ray meets a triangle from either side: try it facing down as well
-			hit = Geometry3D.ray_intersects_triangle(p, Vector3.UP, a, c, b)
-		if hit == null:
+		if absf(a.y - seat_top) > band or (c - a).cross(b - a).normalized().y <= 0.99:
 			continue
-		if first.is_empty() or (hit as Vector3).y < (first["position"] as Vector3).y:
-			first = {"position": hit, "normal": (c - a).cross(b - a).normalized(), "tri": tri}
-	return first if not first.is_empty() and (first["normal"] as Vector3).y > 0.0 else {}
+		if Geometry3D.ray_intersects_triangle(p, Vector3.UP, a, b, c) != null \
+				or Geometry3D.ray_intersects_triangle(p, Vector3.UP, a, c, b) != null:
+			return true
+	return false
 
 
 ## The seat's own surface a finding's nearest drawn point `near` ([method _nearest]) lies on, named by where it stands
