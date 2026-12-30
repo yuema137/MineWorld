@@ -10,12 +10,13 @@
 //! R-3        their money buys their own energy a day, in one kind of food, at one shop they can reach
 //! ```
 //!
-//! The share eaten at home and the least days come from FILE, the file the town generator reads; the energy a day,
+//! The share eaten at home and the least days come from FILE, the file the town generator reads, and from the town's
+//! spec given after it, whose numbers win as they do in the generator; the energy a day,
 //! the foods, the prices and the money are the world's. A row whose system is not in the world says so and is never a
-//! pass. A town in which nobody carries TAG is refused.
+//! pass; a world in which nothing can be judged is refused, as is one in which nobody carries TAG.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use mineworld_contracts::{
     Component, EntityId, EntityKey, EntityType, ItemId, Location, PlaceId, Tag,
@@ -39,9 +40,9 @@ pub struct ResidentsArgs {
     #[arg(long, value_name = "TAG", requires = "first_food", value_parser = tag)]
     residents: Option<Tag>,
     /// The share of energy eaten at home and the least days of food, as the town generator reads them
-    /// (tools/worldgen/data/groceries.yaml).
+    /// (tools/worldgen/data/groceries.yaml). Again for a town with numbers of its own: its spec, after the table.
     #[arg(long, value_name = "FILE", requires = "residents")]
-    first_food: Option<PathBuf>,
+    first_food: Vec<PathBuf>,
 }
 
 fn tag(text: &str) -> Result<Tag, String> {
@@ -55,15 +56,17 @@ struct FirstFood {
     days_least: f64,
 }
 
-#[derive(Deserialize)]
+/// What one FILE may state; a file without `first_food`, or with a part of it, states that much.
+#[derive(Default, Deserialize)]
 struct FirstFoodFile {
+    #[serde(default)]
     first_food: FirstFoodEntries,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct FirstFoodEntries {
-    at_home: Stated,
-    days_least: Stated,
+    at_home: Option<Stated>,
+    days_least: Option<Stated>,
 }
 
 #[derive(Deserialize)]
@@ -72,18 +75,32 @@ struct Stated {
 }
 
 impl FirstFood {
-    fn read(file: &Path) -> Result<Self, String> {
-        let refused = |why: String| format!("[mineworld] {}: {why}", file.display());
-        let text = std::fs::read_to_string(file).map_err(|error| refused(error.to_string()))?;
-        let FirstFoodEntries {
-            at_home,
-            days_least,
-        } = serde_saphyr::from_str::<FirstFoodFile>(&text)
-            .map_err(|error| refused(error.to_string()))?
-            .first_food;
+    /// The settings `files` state, a later file's in place of an earlier one's: the generator's table, then the
+    /// town's own spec, as the generator reads them.
+    fn read(files: &[PathBuf]) -> Result<Self, String> {
+        let named: Vec<String> = files
+            .iter()
+            .map(|file| file.display().to_string())
+            .collect();
+        let refused = |why: String| format!("[mineworld] {}: {why}", named.join(", "));
+        let mut stated = FirstFoodEntries::default();
+        for file in files {
+            let own = |why: String| format!("[mineworld] {}: {why}", file.display());
+            let text = std::fs::read_to_string(file).map_err(|error| own(error.to_string()))?;
+            let more = serde_saphyr::from_str::<FirstFoodFile>(&text)
+                .map_err(|error| own(error.to_string()))?
+                .first_food;
+            stated.at_home = more.at_home.or(stated.at_home);
+            stated.days_least = more.days_least.or(stated.days_least);
+        }
+        let value = |entry: Option<Stated>, name: &str| {
+            entry
+                .map(|stated| stated.value)
+                .ok_or_else(|| refused(format!("no first_food.{name} is stated")))
+        };
         let read = Self {
-            at_home: at_home.value,
-            days_least: days_least.value,
+            at_home: value(stated.at_home, "at_home")?,
+            days_least: value(stated.days_least, "days_least")?,
         };
         if !(read.at_home > 0.0 && read.at_home <= 1.0) {
             return Err(refused(format!(
@@ -244,10 +261,10 @@ fn pays_a_day(
 
 /// Runs the check when it was asked for: one row a resident, then the names of those who fail.
 pub fn check(args: ResidentsArgs, loaded: LoadedWorld) -> Result<(), String> {
-    let (Some(tag), Some(file)) = (args.residents, args.first_food) else {
+    let Some(tag) = args.residents else {
         return Ok(());
     };
-    let least = FirstFood::read(&file)?;
+    let least = FirstFood::read(&args.first_food)?;
     let keys = loaded.ids().clone();
     let running = loaded.into_running();
     let perception = PackPerception::new(running.providers, running.wordings);
@@ -258,6 +275,14 @@ pub fn check(args: ResidentsArgs, loaded: LoadedWorld) -> Result<(), String> {
         ));
     }
     print(&rows);
+    let judged = |cell: &Cell| matches!(cell, Cell::Judged { .. });
+    let mut cells = rows.iter().filter_map(|row| row.cells.as_ref()).flatten();
+    if !cells.any(judged) {
+        return Err(
+            "[mineworld] nothing was judged: this world has no energy to eat for and no money"
+                .to_owned(),
+        );
+    }
     let failing: Vec<&str> = rows
         .iter()
         .filter(|row| {

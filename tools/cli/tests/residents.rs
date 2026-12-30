@@ -238,7 +238,7 @@ fn a_world_without_hunger_or_money_says_so_and_is_no_pass() {
         write(&root, &format!("items/{kind}.yaml"), &text);
     }
     let (ok, report) = residents(&scratch, "villager");
-    assert!(ok, "{report}");
+    assert!(!ok && report.contains("nothing was judged"), "{report}");
     assert_eq!(
         row(&report, "ada"),
         "ada not in this world not in this world"
@@ -269,4 +269,42 @@ fn the_tag_and_the_file_are_asked_for_together_and_plain_validate_is_unchanged()
         let (ok, refused) = residents(&scratch, "villager");
         assert!(!ok && refused.contains(named), "{wrong}: {refused}");
     }
+}
+
+/// A town's own numbers win over the table's, one by one, as in the generator; a file that states none changes none.
+#[test]
+fn a_later_file_wins_where_it_states_a_number() {
+    let fed = person("loft", "villager", FED);
+    let one = person(
+        "loft",
+        "villager",
+        "holdings: { dried-fish: 1 }\neconomy: { wallet: 600 }",
+    );
+    let scratch = saltmarsh("own-numbers", &fed, &one);
+    let own = "population: 3\nfirst_food: { shops: [chandlery], days_least: { value: 0.2 } }\n";
+    write(&scratch, "spec.yaml", own);
+    write(&scratch, "silent.yaml", "population: 3\n");
+    let path = |file: &str| scratch.join(file).to_str().expect("a path").to_owned();
+    let with = |files: &[&str]| {
+        let mut asked = vec!["--residents".to_owned(), "villager".to_owned()];
+        for file in files {
+            asked.extend(["--first-food".to_owned(), path(file)]);
+        }
+        check(
+            &scratch,
+            &asked.iter().map(String::as_str).collect::<Vec<_>>(),
+        )
+    };
+    assert!(!with(&["first-food.yaml"]).0, "250 of 594");
+    let (ok, report) = with(&["first-food.yaml", "silent.yaml", "spec.yaml"]);
+    assert!(ok, "{report}");
+    assert_eq!(
+        row(&report, "bo"),
+        "bo 250 of 238 kcal PASS 600 of 600 PASS"
+    );
+    let (ok, refused) = with(&["spec.yaml"]);
+    assert!(
+        !ok && refused.contains("no first_food.at_home is stated"),
+        "{refused}"
+    );
 }

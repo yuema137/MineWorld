@@ -180,14 +180,15 @@ A row whose pack is not in the world reads `not in this world`, never PASS. The 
 
 | Commit | Implementation | Validation | Review |
 | --- | --- | --- | --- |
-| C1 | [x] `tools/cli/src/residents.rs`; `MODULE_SPEC.md` §8.1 | [x] `tools/cli/tests/residents.rs`, 7 tests on Saltmarsh, PASS. Market Town today: Carol, Dev, Erin and Otto fail R-1, nobody fails R-3, as planned | [ ] |
+| C1 | [x] `tools/cli/src/residents.rs`; `MODULE_SPEC.md` §8.1 | [x] `tools/cli/tests/residents.rs`, 8 tests on Saltmarsh, PASS; 8 planted mistakes, 8 caught. Market Town today: Carol, Dev, Erin and Otto fail R-1, nobody fails R-3, as planned | [ ] |
 | C2 | [x] `town_food.py`, `data/groceries.yaml`, Larkfield's spec | [x] `tests/test_town_food.py`, 18 PASS. Real program: R-1 and R-3 hold for every resident at 30 and 100 residents, seeds 1 to 5, and a resident whose food is taken away is named. 11 planted mistakes, 11 caught | [ ] |
 | C3 | waits for the paid comparison (D-a3) | | |
 
 - **A key the design did not name.** The spec says in `first_food.shops` where the first groceries are bought (Larkfield: `store`). Without it the generator would have to know which kind of shop is a grocery.
 - **The 34 %** was read at USDA ERS, Charts of Note 79054; the EIB-196 PDF does not show it in that form. `groceries.yaml` cites what was read.
-- `first_food` settings are read by the generator and by the check from one file, so they cannot drift apart. The check has no default for either.
-- A town without `needs` or without an economy gets rows that say so, and status 0: there is nothing to fail.
+- **Corrected in review (a town with its own numbers failed its own check).** The check takes the generator's table and, after it, the town's spec, whose numbers win one by one as they do in the generator. It has no default for either number.
+- **The generator gives everybody the same energy a day**, the first entry of the world's `needs` parameters. Only the check looks at each person's own; it names somebody of a hungrier class whom the generator did not deal enough.
+- A world without `needs` or without an economy gets rows that say so. If nothing at all could be judged, that is refused with status 1, as a tag nobody carries is: it must not read as passed.
 
 **Mutants to catch:** a kind named in the code; a default used where the town states another value; the whole household's food to one adult; days drawn from 0; coffee counted as food; another person's hands counted; a refill after genesis; whole items dealt until the target is passed; a resident without the tag left out silently.
 

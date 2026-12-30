@@ -79,9 +79,29 @@ def test_a_resident_whose_food_is_taken_away_is_named(binary: Path, tmp_path: Pa
     assert refused.stderr.rstrip().endswith(f": {robbed.stem}"), refused.stderr
 
 
-def _check_residents(binary: Path, pack: Path) -> subprocess.CompletedProcess[str]:
+def test_a_town_with_numbers_of_its_own_passes_its_own_check(binary: Path, tmp_path: Path) -> None:
+    """The generator takes the spec's days in place of the table's; so does the check, given the spec after it."""
+    document = cast(dict[str, object], yaml.safe_load(SPEC.read_text(encoding="utf-8")))
+    first = cast(dict[str, object], document["first_food"])
+    source = next(iter(cast(dict[str, object], document["sources"])))
+    first |= {
+        "days_least": {"value": 0.1, "source": source},
+        "days_most": {"value": 0.2, "source": source},
+    }
+    own = tmp_path / SPEC.name
+    own.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    out = tmp_path / "larkfield-30"
+    write(generate(load_spec(own), TABLES, 30, 1, binary, "ibc"), out)
+    assert _check_residents(binary, out, own).returncode == 0
+    assert (
+        _check_residents(binary, out).returncode == 1
+    )  # by the table's days, which this town does not use
+
+
+def _check_residents(binary: Path, pack: Path, *spec: Path) -> subprocess.CompletedProcess[str]:
     command = [str(binary), "validate", str(pack), "--residents", "resident"]
-    command += ["--first-food", str(REPOSITORY / "tools/worldgen/data/groceries.yaml")]
+    for file in (REPOSITORY / "tools/worldgen/data/groceries.yaml", *spec):
+        command += ["--first-food", str(file)]
     command += [
         "--packs",
         str(REPOSITORY / "entities"),

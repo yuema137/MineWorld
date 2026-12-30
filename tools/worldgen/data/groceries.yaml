@@ -1,7 +1,7 @@
 # How much food a resident has on the first morning (pr-day-one-residents.md §2.1, §4.1). Hand-read. Each number is
 # a setting: a town's spec may state its own under `first_food`. The foods themselves, their energy and their prices
 # are the town's shops', never written here. `mineworld validate --residents TAG --first-food FILE` reads this same
-# file, so the generator and the check cannot disagree.
+# file, and the town's spec given after it, so both use the same numbers.
 format: 1
 table: groceries
 sources:
