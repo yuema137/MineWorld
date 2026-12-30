@@ -468,23 +468,38 @@ fn a_slow_walker_is_still_there_when_a_fast_one_comes() {
     assert_eq!(found.waits(&yard, "second"), Some(1));
 }
 
-/// The world lets them wait five seconds; "walker" sets out somewhere else after one, and goes at once.
+/// The world lets them wait five seconds. After one, "walker" sets out somewhere else, and is under way until long after
+/// the old wait is over: never held for it. "third", who ranks lower, ends in the stride the old walk waited to take.
 #[test]
-fn a_new_walk_does_not_wait_for_the_room_the_old_one_asked_for() {
-    let mut plan = open_room(&[("walker", (2_000, 3_000)), ("idle", (3_000, 3_000))]);
+fn a_wait_ends_with_the_walk_that_asked_for_room() {
+    let mut plan = open_room(&[
+        ("walker", (6_000, 3_000)),
+        ("idle", (7_000, 3_000)),
+        ("third", (5_800, 4_400)),
+    ]);
     plan.make_room_wait = Some(5);
+    plan.gaits = vec![("walker", 700)];
     let mut yard = Yard::new(&plan);
-    let (east, west) = (
+    let (east, west, down) = (
         yard.at("room", (9_000, 3_000)),
         yard.at("room", (500, 3_000)),
+        yard.at("room", (5_800, 3_100)),
     );
     walk_to(&mut yard, "walker", east);
     let before = points(&yard, "room");
     let asked = second(&mut yard, "room", &plan, before);
     assert_eq!(asked.waits(&yard, "walker"), Some(5), "located");
     walk_to(&mut yard, "walker", west);
-    let before = points(&yard, "room");
-    assert!(second(&mut yard, "room", &plan, before).went("walker"));
+    for passed in 1..=7 {
+        if passed == 2 {
+            walk_to(&mut yard, "third", down);
+        }
+        let before = points(&yard, "room");
+        let found = second(&mut yard, "room", &plan, before);
+        assert!(found.went("walker"), "second {passed}");
+        assert_eq!(found.stopped(&yard, "third"), None, "second {passed}");
+    }
+    assert_eq!(yard.point("third"), Some((5_800, 3_100)));
 }
 
 /// Somebody who waits for room can be shoved like anybody else.

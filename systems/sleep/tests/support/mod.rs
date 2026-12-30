@@ -158,6 +158,23 @@ impl Town {
         Self::build(Kind::FlatAndPark, true, Some(configured(section, classes)))
     }
 
+    /// [`configured`](Self::configured), with `who` carrying one `tag`.
+    pub fn configured_with_tag(
+        section: &str,
+        classes: &str,
+        who: &str,
+        tag: &'static [&'static str; 1],
+    ) -> Self {
+        let mut shape = layout(Kind::FlatAndPark);
+        for (key, tags, _, _) in &mut shape.people {
+            if *key == who {
+                *tags = tag;
+            }
+        }
+        let section = Some(configured(section, classes));
+        Self::begin(assemble_layout(shape, true, true, section))
+    }
+
     /// The world without the sleep pack (and so without its section).
     pub fn without_sleep(kind: Kind) -> Self {
         Self::build(kind, false, None)
@@ -241,8 +258,19 @@ pub fn assemble_with(
     conversation: bool,
     section: Option<Emission>,
 ) -> Assembled {
+    let hostel =
+        (sleep && kind == Kind::Hostel).then(|| configured(HOSTEL_SECTION, HOSTEL_CLASSES));
+    let sections = hostel.into_iter().chain(section);
+    assemble_layout(layout(kind), sleep, conversation, sections)
+}
+
+fn assemble_layout(
+    shape: Layout,
+    sleep: bool,
+    conversation: bool,
+    sections: impl IntoIterator<Item = Emission>,
+) -> Assembled {
     let (mut world, providers) = compose_with(sleep, conversation);
-    let shape = layout(kind);
     let mut create = |key: &str, entity_type, tags: &[&str]| {
         world
             .create_authored_entity(
@@ -287,10 +315,7 @@ pub fn assemble_with(
         let person = PersonId::new(person, EntityType::Person).expect("a person");
         facts.push(arrival(&world.read(), person, at(place, x, y)).expect("admitted"));
     }
-    if sleep && kind == Kind::Hostel {
-        facts.push(configured(HOSTEL_SECTION, HOSTEL_CLASSES));
-    }
-    facts.extend(section);
+    facts.extend(sections);
     Assembled {
         world,
         providers,
