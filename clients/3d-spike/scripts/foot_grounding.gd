@@ -40,8 +40,10 @@ extends Node
 
 const DATA := "res://assets/characters/foot_grounding.json"
 const KEYS := ["ray_up_m", "ray_down_m", "max_step_m", "max_foot_tilt_deg", "planted_drift_share",
-	"influence_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
+	"influence_per_s", "step_rise_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
 const SIDES := ["left", "right"]
+## A swinging foot moves at up to about this many times the body's speed.
+const SWING_SHARE := 3.0
 ## Below this body speed a person is standing, and both feet are planted.
 const STANDING_MPS := 0.05
 ## How far forward of the hip-ankle line the pole leans a knee whose animated bend is about this small (PR S36-P4b): a
@@ -54,6 +56,10 @@ const BIAS_MAX_M := 0.05
 ## Where the body goes, along the floor. Kept while it stands, because its legs still come after it for a moment.
 var _heading := Vector3.ZERO
 var _root_was := Vector3.INF
+var _leapt := false
+## The height of the lower ground in the world a frame ago, and how fast the hips still come to it, m/s ([method _ease_step]).
+var _ground_was := INF
+var _ease_mps := 0.0
 ## A body that goes this much further in a frame than its own speed carries it (twice over) was put there, metres.
 const LEAP_M := 0.05
 ## Rounding: ground this little higher is the same ground.
@@ -178,6 +184,7 @@ static func for_body(h: Node3D, sk: Skeleton3D, gc: GroundContact) -> FootGround
 	h.add_child(fg)
 	fg._build_modifiers()
 	gc.settled = fg._on_settled
+	gc.grounds = fg._on_grounds
 	return fg
 
 
@@ -223,6 +230,7 @@ func set_enabled(on: bool) -> void:
 	if not on:
 		contact.ground_left = 0.0
 		contact.ground_right = 0.0
+		_no_step()
 		# what was carried belongs to the pose drawn before; it must not act on the next one
 		for side: String in SIDES:
 			feet[side]["bias"] = 0.0
@@ -277,6 +285,7 @@ func find_ground() -> void:
 		f["hit"] = false
 		f["y"] = 0.0
 		f["n"] = Vector3.UP
+		f["at"] = null
 		var hits := {}
 		var ahead := {}
 		var pts: PackedVector3Array = contact.last_points[side]
@@ -310,7 +319,9 @@ func find_ground() -> void:
 					continue
 				hits[i] = [hit["position"], hit["normal"]]
 				n_sum += n
-				top = maxf(top, p.y)
+				if p.y > top:
+					top = p.y
+					f["at"] = hit["position"]
 			if seat_share <= 0.0:
 				ahead = _ground_ahead(side, pts, drawn, hits, space, up)
 			if not hits.is_empty():
@@ -319,12 +330,73 @@ func find_ground() -> void:
 				f["n"] = n_sum.normalized()
 		f["hits"] = hits
 		f["ahead"] = ahead
+	_set_grounds()
+
+
+## The height each foot's ground has over the floor node, where that is now: a body that has been put a step higher since
+## the rays stands over the same ground (#1164).
+func _set_grounds() -> void:
+	var to_floor := human.global_transform.affine_inverse()
+	var t := tunables()
+	for side: String in SIDES:
+		if feet[side]["hit"] and feet[side].get("at") != null:
+			feet[side]["y"] = (to_floor * (feet[side]["at"] as Vector3)).y
 	var gl: float = feet["left"]["y"]
 	var gr: float = feet["right"]["y"]
 	feet["left"]["unreached"] = gl - gr > t["max_step_m"]
 	feet["right"]["unreached"] = gr - gl > t["max_step_m"]
 	contact.ground_left = gl
 	contact.ground_right = gr
+
+
+func _on_grounds() -> void:
+	if not enabled:
+		return
+	_go(step_s if step_s > 0.0 else get_process_delta_time())
+	if _leapt:
+		_no_step()
+	_set_grounds()
+	_ease_step()
+
+
+## Which way the body went since the last frame, and whether it was put somewhere else.
+func _go(delta: float) -> void:
+	var up := human.global_transform.basis.y.normalized()
+	var went := human.global_position - _root_was
+	went -= up * went.dot(up)
+	_leapt = _root_was != Vector3.INF and went.length() > 2.0 * body_speed * delta + LEAP_M
+	if _leapt:
+		_heading = Vector3.ZERO
+	elif _root_was != Vector3.INF and delta > 0.0 and went.length() / delta > STANDING_MPS:
+		_heading = went.normalized()
+	_root_was = human.global_position
+
+
+## The hips do not go up or down a step in one frame. When the lower ground jumps, the jump is taken out of what is drawn
+## and eased away as a critically damped spring does: Unreal's Foot Placement holds the hips on a spring while the capsule
+## steps, Xonotic draws a player's model behind its stairs, by at most a step. A slope is followed at once. Where the body
+## is does not change.
+func _ease_step() -> void:
+	var t := tunables()
+	if not (feet["left"]["hit"] and feet["right"]["hit"]) or reference_floor or step_s > 0.0 or seat_share > 0.0:
+		_no_step()
+		return
+	var dt := get_process_delta_time()
+	var ground := (human.global_transform * Vector3(0.0, minf(contact.ground_left, contact.ground_right), 0.0)).y
+	var jump := ground - _ground_was if _ground_was != INF else 0.0
+	_ground_was = ground
+	if absf(jump) > SWING_SHARE * body_speed * dt * tan(deg_to_rad(t["max_foot_tilt_deg"])) + AHEAD_MIN_M:
+		contact.ease = clampf(contact.ease - jump, -float(t["max_step_m"]), t["max_step_m"])
+	var rate := float(t["step_rise_per_s"]) * time_lapse
+	var pull := _ease_mps + rate * contact.ease
+	contact.ease = (contact.ease + pull * dt) * exp(-rate * dt)
+	_ease_mps = (_ease_mps - rate * pull * dt) * exp(-rate * dt)
+
+
+func _no_step() -> void:
+	contact.ease = 0.0
+	_ease_mps = 0.0
+	_ground_was = INF
 
 
 ## The steps each ray point is coming to: what lies under it `look_s` further on in the body's direction, if that is
@@ -397,15 +469,6 @@ func _update_planted(delta: float) -> void:
 	var t := tunables()
 	var to_world := human.global_transform
 	var share := float(t["planted_drift_share"])
-	var up := to_world.basis.y.normalized()
-	var went := to_world.origin - _root_was
-	went -= up * went.dot(up)
-	var leapt := _root_was != Vector3.INF and went.length() > 2.0 * body_speed * delta + LEAP_M
-	if leapt:
-		_heading = Vector3.ZERO
-	elif _root_was != Vector3.INF and delta > 0.0 and went.length() / delta > STANDING_MPS:
-		_heading = went.normalized()
-	_root_was = to_world.origin
 	var held := body_speed < STANDING_MPS or absf(gait_speed - body_speed) > share * body_speed
 	for side: String in SIDES:
 		var f: Dictionary = feet[side]
@@ -421,12 +484,13 @@ func _update_planted(delta: float) -> void:
 		if prev.size() == world.size() and not world.is_empty() and delta > 0.0:
 			speed = (world[low] - prev[low]).length() / delta
 		var going := PackedVector3Array()
-		if leapt:
+		if _leapt:
 			# it is not on its way anywhere, and what was found belongs to the place it left
 			f["ahead"] = {}
 			f["hits"] = {}
 			f["hit"] = false
 			f["need"] = 0.0
+			f["at"] = null
 		elif prev.size() == world.size() and delta > 0.0:
 			for i in world.size():
 				going.append((world[i] - prev[i]) / delta)

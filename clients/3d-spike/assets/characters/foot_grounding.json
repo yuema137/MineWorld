@@ -32,6 +32,11 @@
       "reason": "A foot's influence goes 0 to 1 in 33 ms, one frame at 30 fps: a contact begins at touchdown, and the design's 8/s (125 ms) left the first frames of every stance under-corrected (S36-P4 commit 4 course run: planted floats of 12 mm on stairs while the influence was 0.8). What stops a visible pop is max_joint_deg_per_s, not this ramp.",
       "status": "cited"
     },
+    "step_rise_per_s": {
+      "value": 8.8,
+      "reason": "How fast the hips follow a step: a critically damped spring of this rate moves a 170 mm step at 0.55 m/s at its fastest (rate = e x 0.55 / 0.17). That is the peak speed of the body's centre of mass of 17 adults on 170 mm stairs, 0.55 +- 0.09 m/s, measured going down (Foster et al., Gait and Posture 73, 2019, table 2, https://researchonline.ljmu.ac.uk/id/eprint/11224/). No number for going up was found; the same is used.",
+      "status": "cited"
+    },
     "max_joint_deg_per_s": {
       "value": 1397.0,
       "reason": "The fastest knee of 79 male sprinters at 9.9 m/s, 1,397 degrees/s; their mean is 1,185 (Frontiers in Sports and Active Living 1:37, 2019, table 1, https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2019.00037/full). A leg whose ground changes at once (a step's edge) goes to its new pose no faster than that, or than the clip turns the joint in the same frame; joint_speed_check.gd holds every joint to the same number. So the clip is never held back: the limit that stood here before (720 degrees/s, twice a walking knee) held a jogging leg back and let it go in one frame (#1020).",

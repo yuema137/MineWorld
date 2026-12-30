@@ -54,6 +54,10 @@ var last_lift := 0.0
 ## S26-c-ground behaviour; `FootGrounding` sets them from its rays. See [method lift_for].
 var ground_left := 0.0
 var ground_right := 0.0
+## Added to the lift, metres: what the hips are still away from the height of a step they came to (`FootGrounding`).
+var ease := 0.0
+## Asked before the lift, for the grounds where the body is now (`FootGrounding`).
+var grounds := Callable()
 ## Per side, the lowest point's height above that side's ground after the lift (`{"left": m, "right": m}`; the probe).
 var last_heights := {"left": 0.0, "right": 0.0}
 ## Per side, the support points after the lift, in the floor node's frame (`FootGrounding` aims its IK with them).
@@ -249,7 +253,9 @@ func _process_modification() -> void:
 	var low_r := _low(by["right"])
 	if minf(low_l, low_r) == INF:
 		return
-	var lift := lift_for(low_l, low_r, ground_left, ground_right, pin) if lift_hips else 0.0
+	if grounds.is_valid():
+		grounds.call()
+	var lift := lift_for(low_l, low_r, ground_left, ground_right, pin) + ease if lift_hips else 0.0
 	last_lift = lift
 	last_heights = {"left": low_l + lift - ground_left, "right": low_r + lift - ground_right}
 	var shift := Vector3(0, lift, 0)

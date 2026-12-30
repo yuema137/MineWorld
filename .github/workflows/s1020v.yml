@@ -1,0 +1,32 @@
+name: scratch-1020v
+on:
+  push:
+    branches: [scratch/1020v]
+permissions:
+  contents: read
+jobs:
+  lfs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/cast-lfs
+        with: { role: source }
+  t:
+    needs: lfs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { job: [probe, new, rate20, base] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: ./.github/actions/cast-lfs
+        with: { role: consumer }
+      - uses: ./.github/actions/godot
+      - run: pipx install uv
+      - run: python3 var.py ${{ matrix.job }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "r-${{ matrix.job }}", path: out, retention-days: 3, if-no-files-found: ignore }

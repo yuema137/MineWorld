@@ -122,7 +122,8 @@ func _walk_case(h: Human, back: bool) -> void:
 	var slide := {"way": 0.0, "time": 0.0}
 	var sum := {}
 	for way: String in ["up", "down", "level"]:
-		sum[way] = {"in": 0.0, "off": 0.0, "none": 0.0, "hops": 0, "high": [], "run": 0, "longest": 0}
+		sum[way] = {"in": 0.0, "off": 0.0, "none": 0.0, "hops": 0, "high": [], "run": 0, "longest": 0, "hips": 0.0}
+	var hips := INF
 	var was_off := false
 	while z < _edges[_edges.size() - 1] + 2.0:
 		z += pace * dt
@@ -132,6 +133,7 @@ func _walk_case(h: Human, back: bool) -> void:
 		var near := _near(z)
 		_stand(slide, seen["at"] if near == "level" else {}, dt)
 		if near != "":
+			sum[near]["hips"] = maxf(sum[near]["hips"], absf(seen["hips"] - hips) if hips != INF else 0.0)
 			sum[near]["in"] += dt if seen["in"] else 0.0
 			sum[near]["off"] += dt if seen["off"] else 0.0
 			sum[near]["none"] += dt if seen["none"] else 0.0
@@ -141,6 +143,7 @@ func _walk_case(h: Human, back: bool) -> void:
 			if seen["off"]:
 				(sum[near]["high"] as Array).append(float(seen["low"]) * 1000.0)
 		was_off = seen["off"]
+		hips = seen["hips"]
 	h.backward = false
 	h.set_gait(0.0)
 	_judge_slide("WALK %s, level" % ("backward" if back else "forward"), slide)
@@ -151,6 +154,8 @@ func _walk_case(h: Human, back: bool) -> void:
 		print("WALK %s, %s: a foot in the ground for %.0f ms a step, both feet off it for %.0f ms a step, no foot on it for %.0f ms a step, %d hops at %d steps" % [
 			"backward" if back else "forward", way, sum[way]["in"] / STEPS * 1000.0, sum[way]["off"] / STEPS * 1000.0,
 			sum[way]["none"] / STEPS * 1000.0, sum[way]["hops"], STEPS])
+		print("HIPS %s, %s: %.0f mm in a frame at most, %.2f m/s; on level ground %.2f m/s" % ["backward" if back else "forward", way,
+			sum[way]["hips"] * 1000.0, sum[way]["hips"] / dt, sum["level"]["hips"] / dt])
 		var high: Array = sum[way]["high"]
 		high.sort()
 		if not high.is_empty():
@@ -343,7 +348,8 @@ func _look(h: Human) -> void:
 			at_ = {"side": side, "p": sum / drawn[side].size()}
 		low = minf(low, over)
 		stands = stands or absf(over) <= OFF_M
-	_by[h] = {"in": sunk, "off": low > OFF_M, "low": low, "none": not stands, "at": at_}
+	_by[h] = {"in": sunk, "off": low > OFF_M, "low": low, "none": not stands, "at": at_,
+		"hips": (h.skeleton.global_transform * h.skeleton.get_bone_global_pose(h.skeleton.find_bone("Hips"))).origin.y}
 	_seen = _by[h]
 
 
