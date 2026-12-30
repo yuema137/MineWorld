@@ -1,0 +1,27 @@
+name: lm-run-lines
+on:
+  push:
+    branches: ["lm-run/lines"]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: core, run: "cargo test --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-drive -p mineworld-price-reporter --no-fail-fast; R=$?; cargo test --locked -p mineworld-cli --no-fail-fast --test open_lines -- --nocapture && exit $R" }
+          - { name: records, run: "cargo test --locked -p mineworld-cli -p mineworld-server -p mineworld-worldpack -p mineworld-installed-systems --no-fail-fast" }
+          - { name: mutants, run: "python3 mutants_lines.py" }
+          - { name: clippy, run: "cargo clippy --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check && RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", enable-cache: false }
+      - run: uv sync --locked
+      - run: ${{ matrix.run }}
