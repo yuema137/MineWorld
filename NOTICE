@@ -29,16 +29,25 @@ terms and the changes MineWorld made are in
 clients/3d-spike/assets/characters/LICENSE.cmu-mocap.txt (docs/DECISIONS.md, DEP-8 and
 DEP-166).
 
+The round table of the 3D client, clients/3d-spike/assets/models/round_pedestal_table_01/,
+is adapted from Amazon Berkeley Objects (c) Amazon.com, model B07QFB1TMP
+(https://amazon-berkeley-objects.s3.amazonaws.com/index.html), and is licensed under the
+Creative Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/). MineWorld's own licence does not cover it. The changes are in
+presentation/mineworld-default/LICENSES/AMAZON_BERKELEY_OBJECTS.txt (docs/DECISIONS.md, DEP-172).
+
 Bundled assets keep the status recorded for each of them. None is under a licence
-that forbids redistribution. Third-party assets are CC0 1.0. AI-generated assets
+that forbids redistribution. Third-party assets are CC0 1.0 or, where their record says so, CC BY 4.0. AI-generated assets
 are owned output under their generator's terms, and they are distributed under
 this repository's licence. The records:
 
 - clients/3d-spike/ASSETS.md
-    the 3D client's third-party files (Poly Haven, CharMorph, Quaternius; all CC0),
+    the 3D client's third-party files (Poly Haven, CharMorph, Quaternius: CC0; Amazon
+    Berkeley Objects, 100STYLE: CC BY 4.0),
     the Meshy character and the gpt-image-1 garment source art
 - presentation/mineworld-default/LICENSES/
-    per-asset licence records (Meshy route D+ character, OwlishMedia hair alphas)
+    per-asset licence records (Meshy route D+ character, OwlishMedia hair alphas, Amazon
+    Berkeley Objects)
 - presentation/mineworld-default/2D/references/PROVENANCE.md
   presentation/mineworld-default/3D/references/PROVENANCE.md
     the reference images, generated with ChatGPT, and the crops derived from them

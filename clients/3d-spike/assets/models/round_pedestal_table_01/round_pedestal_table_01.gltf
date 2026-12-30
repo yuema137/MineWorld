@@ -1,0 +1,196 @@
+{
+  "asset": {
+    "generator": "MI2glTF",
+    "version": "2.0",
+    "copyright": "Amazon Berkeley Objects (c) Amazon.com, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; model B07QFB1TMP, maps reduced and file repacked by MineWorld"
+  },
+  "scene": 0,
+  "buffers": [
+    {
+      "byteLength": 451872,
+      "uri": "round_pedestal_table_01.bin"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 107136,
+      "byteOffset": 0,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 129276,
+      "byteOffset": 107136,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 129276,
+      "byteOffset": 236412,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 86184,
+      "byteOffset": 365688,
+      "target": 34962
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Root Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "componentType": 5123,
+      "type": "SCALAR",
+      "count": 53568,
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 10773,
+      "bufferView": 1,
+      "byteOffset": 0,
+      "min": [
+        -0.400049805641174,
+        0.0,
+        -0.400049895048141
+      ],
+      "max": [
+        0.400050193071365,
+        0.780033886432648,
+        0.400049656629562
+      ]
+    },
+    {
+      "componentType": 5126,
+      "type": "VEC3",
+      "count": 10773,
+      "bufferView": 2,
+      "byteOffset": 0
+    },
+    {
+      "componentType": 5126,
+      "type": "VEC2",
+      "count": 10773,
+      "bufferView": 3,
+      "byteOffset": 0
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/jpeg",
+      "uri": "textures/round_pedestal_table_01_nor_gl_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "uri": "textures/round_pedestal_table_01_arm_1k.jpg"
+    },
+    {
+      "mimeType": "image/jpeg",
+      "uri": "textures/round_pedestal_table_01_diff_1k.jpg"
+    }
+  ],
+  "samplers": [
+    {}
+  ],
+  "textures": [
+    {
+      "name": "Normal",
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "name": "ao_met_rough_Metallic_466174a9-21b4-4321-ba00-af7935bfc679_Roughness_e47cb414-936b-4471-a5eb-52658c66e061",
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "name": "Albedo",
+      "sampler": 0,
+      "source": 2
+    }
+  ],
+  "materials": [
+    {
+      "name": "\"AJJMECOJBMBAAAAAFMBAAAAAAAAAJHILEAID\"",
+      "alphaMode": "OPAQUE",
+      "doubleSided": false,
+      "extras": {
+        "fromMI": {
+          "shadingModel": "Metallic/Roughness",
+          "isTruePBR": true
+        }
+      },
+      "normalTexture": {
+        "index": 0,
+        "texCoord": 0
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        },
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicRoughnessTexture": {
+          "index": 1,
+          "texCoord": 0
+        },
+        "roughnessFactor": 1.0,
+        "metallicFactor": 1.0
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "RootMesh",
+      "primitives": [
+        {
+          "material": 0,
+          "mode": 4,
+          "attributes": {
+            "NORMAL": 2,
+            "POSITION": 1,
+            "TEXCOORD_0": 3
+          },
+          "indices": 0
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "RootNode",
+      "translation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh": 0
+    }
+  ]
+}

@@ -259,9 +259,9 @@ read by `scripts/slice/furnishings.gd`, the one script that draws furnishings.
 {
   "format": 1,
   "kinds": {
-    "table.round": { "model": "round_wooden_table_02", "front_md": 180000, "tint": [1.04, 0.96, 0.86],
+    "table.round": { "model": "round_pedestal_table_01", "front_md": 210000, "tint": [1.04, 0.96, 0.86],
                      "dressing": [[ { "model": "tea_set_01", "parts": ["_cup_small_01"],
-                                      "at": [-0.04, -0.03], "up": 0.764, "yaw_md": 64000 } ]] },
+                                      "at": [-0.04, -0.03], "up": 0.796, "yaw_md": 64000 } ]] },
     "chair": { "model": "dining_chair_02", "front_md": 180000 }
   }
 }
@@ -271,7 +271,7 @@ read by `scripts/slice/furnishings.gd`, the one script that draws furnishings.
 | --- | --- |
 | `kinds.<kind>` | the binding of one kind. A furnishing's kind is looked up as written, then by each shorter `.`-prefix (`chair.painted` → `chair`) |
 | `model` | a prop slug under `assets/models/`, whose S36-P1 mount in `assets/models/contact.json` is `floor` |
-| `front_md` | the model's Godot yaw, in millidegrees, that turns it to face north. The drawn yaw is `front_md − facing`, in radians about +Y. Poly Haven models face +Z, so `180000` |
+| `front_md` | the model's Godot yaw, in millidegrees, that turns it to face north. The drawn yaw is `front_md − facing`, in radians about +Y. Poly Haven models face +Z, so `180000`. A piece without a front may use it to keep clear of its sitters: `210000` turns one of the three feet of the round table square to its facing, where a chair stands, so that the foot lies between two shoes and not under one |
 | `tint`, `parts` | as `SliceProps.put` takes them: a colour multiplier, and the members of a variant set to keep |
 | `dressing` | hand-scale props that follow the piece (cups on a table): a list of sets, each a list of props. One set is chosen by FNV-1a 32 of `<place id>/<furnishing key>`, so a piece keeps its cups and a moved table carries them. Each prop: `at` = `[x, z]` metres in the model's own frame, `up` = metres above the floor, `yaw_md` relative to the model; its mount is `surface`. Dressing is never a solid (`ARC-306` 1) |
 | `repeat` | `true`: the model is copied along the longer side of the piece's own solids, evenly, as many times as its drawn length fits (rounded): a 3.1 m bench of a 1.5 m model is two benches end to end (S33-f) |

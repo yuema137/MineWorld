@@ -1,0 +1,22 @@
+round_pedestal_table_01 -- the round table of the 3D client -- is adapted from Amazon Berkeley Objects.
+
+  Files:       clients/3d-spike/assets/models/round_pedestal_table_01/ (.gltf, .bin and three maps)
+  Source:      Amazon Berkeley Objects, 3D model B07QFB1TMP
+               https://amazon-berkeley-objects.s3.amazonaws.com/index.html
+               https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/P/B07QFB1TMP.glb
+               (downloaded 2026-12-29, SHA-256
+               5a97acd5fd06e98d2317a3163fbe785209791aa1c5b6dc620b1df019936cbe1b)
+  Credit:      Amazon Berkeley Objects (c) Amazon.com
+               The dataset, archives and benchmark sets were built by Matthieu Guillaumin, Thomas Dideriksen,
+               Kenan Deng, Himanshu Arora, Arnab Dhua, Xi (Brian) Zhang, Tomas Yago-Vicente (Amazon.com),
+               Jasmine Collins, Shubham Goel and Jitendra Malik (UC Berkeley).
+  Licence:     Creative Commons Attribution 4.0 International (CC BY 4.0)
+               https://creativecommons.org/licenses/by/4.0/
+               (the dataset's LICENSE-CC-BY-4.0.txt, read 2026-12-29, SHA-256
+               419896aea50c15d6e40c5b4baf4bd346f78223b9a354c7357ad00262afdc08ec)
+
+Changes made (by MineWorld, clients/3d-spike/tools/fetch_glb_models.py): the single .glb unpacked into a .gltf,
+a .bin and three maps; the maps reduced from 4096 to 1024 pixels and written as JPEG; the geometry unchanged. The
+client tints the table and stands small things on it when it draws it. No warranty is given by the authors, and
+naming them does not mean that they endorse MineWorld; see the licence. MineWorld's own licence does not cover
+these files.

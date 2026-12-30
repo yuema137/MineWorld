@@ -78,6 +78,7 @@ MineWorld's own clients.
 | Source | Licence | For |
 | --- | --- | --- |
 | [Poly Haven](https://polyhaven.com) | CC0 1.0, redistribution explicit | models, textures, HDRIs; ships glTF at real metric scale, so Godot needs no conversion |
+| [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) | CC BY 4.0, credit "Amazon.com" (`DEP-172`) | furniture and household models at real size, one `.glb` each |
 | [ambientCG](https://ambientcg.com) | CC0 1.0, raw files may ship in a game | the PBR material library, and the main lever for visual coherence |
 | [MakeHuman / MPFB2](https://static.makehumancommunity.org) | core assets CC0 | character meshes. **The code is AGPL/GPL and the meshes are CC0** — we ship meshes only. Community-repository clothes and hair carry per-asset licences and need individual checking |
 | Blender Studio Human Base Meshes | CC0 | retarget skeleton and scale yardstick |

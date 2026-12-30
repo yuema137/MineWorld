@@ -147,6 +147,19 @@ Also fetched, inspected and rejected **on appearance**, not on licence: `granite
 `white_plaster_rough_02`, `yellow_plaster_02` and `grey_cartago_02`. The reasons are in the
 fetch script.
 
+### Amazon Berkeley Objects — CC BY 4.0 — `assets/models/round_pedestal_table_01/`
+
+The round table on one iron column (kinds `table.round` and `table`, #1217, `DEP-172`): model `B07QFB1TMP` of the Amazon
+Berkeley Objects dataset, <https://amazon-berkeley-objects.s3.amazonaws.com/index.html>. The dataset's own licence file
+(read 2026-12-29) is Creative Commons Attribution 4.0; its page asks that credit for the data, "including all images and 3D
+models", be given to **Amazon.com**. Fetched and unpacked by `tools/fetch_glb_models.py` from `assets/models/glb_sources.json`,
+which holds the file's address and SHA-256. Changed: the three 4k maps reduced to 1k and written as JPEG beside the model;
+the geometry is as published. The base colour, inspected as pixels, is wood grain and grey iron, with no lettering, logo or
+artwork. The credit and the changes travel with it in
+[`LICENSES/AMAZON_BERKELEY_OBJECTS.txt`](../../presentation/mineworld-default/LICENSES/AMAZON_BERKELEY_OBJECTS.txt), in
+`NOTICE` and in the model's `asset.copyright` field. MineWorld names Amazon.com as the author; it claims no endorsement, and
+the seller's product and brand names are not used.
+
 ### CharMorph "Vitruvian" — CC0 — `assets/characters/vitruvian/`
 
 The rigged human. Baked out of a [VitruvianGodot](https://github.com/ibrews/VitruvianGodot)
