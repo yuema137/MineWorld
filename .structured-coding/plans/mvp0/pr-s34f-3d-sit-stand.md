@@ -208,7 +208,7 @@ not fit it. Rejected for that reason (I-34f-7).
   **Correction 2026-12-29 (#1058):** the stool's `SitIdle` is 635–731 of 13_03 played there and back (`there_and_back`),
   no longer the closest pair inside 580–895: that pair's poses differ by 25.7° at the head, which jumped at each round.
   Every frame is still a recorded one (I-34f-7). The chair's loop has the same fault (9.7°) and no stretch of its take
-  is still enough; what to do there is the operator's question.
+  is still enough; §16 says what is done there.
 - **Conversion.** `stand_from_bvh.py` becomes one script, `clip_from_bvh.py`, that applies the same steps
   (A-23) to named frame ranges and writes named actions; `stand_lib.glb` is re-made by it byte-equivalent,
   as its regression. Output: `assets/characters/sit_lib.glb` (chair and stool actions), imported through
@@ -414,7 +414,7 @@ frame through `semantic_core`. The expected values come from the real clients, n
 | I-34f-4 | **Generic.** No world, place, key or furnishing name in code or in the tool. Every number comes from world data, the furnishings catalogue, the depiction file or the tolerance file |
 | I-34f-5 | **Seated contact holds at rest.** With the recorded `SitIdle`, G-13 (±20 mm) still holds on every body; the pose sheet's P-4 is re-rendered from the recording and its new numbers are recorded, not tuned |
 | I-34f-6 | **No server change** (I-S34-8). Nothing in `systems/`, `contracts/`, `kernel/`, `server/` changes |
-| I-34f-7 | **Fit, never author** (**amended 2026-11-29**, operator ruling "都按你的推荐", relayed by the coordinator; §15). Every frame of sitting, seated and standing comes from a recorded take. **Fitting may adjust pelvis height, foot placement along the floor, and foot IK; it never authors motion.** Concretely, code may only (a) offset the pelvis vertically to the seat height, (b) scale the take's own root path to the seat's depth, (c) keep planted feet on the floor with `DEP-144`'s IK, and (d) move a planted foot's IK target forward along the floor by the distance computed from the seat fit and the body's own leg geometry (§5.2 item 4). No bone rotation is keyed, searched or solved in code beyond `DEP-144`'s IK. `_sit_clip()` is deleted. (Before the amendment: "Code may only (a) …, (b) …, and (c) …".) **Amended 2026-12-05 (operator approved 2026-12-05): the clip builder may align a take's rest to the standing library's measured rest for bones where the two rests disagree (the clavicles); no motion is authored.** (Applied as F1 of §15 session 13: `clip_from_bvh.py`'s `rest_align`, §15 session 14.) |
+| I-34f-7 | **Fit, never author** (**amended 2026-11-29**, operator ruling "都按你的推荐", relayed by the coordinator; §15). Every frame of sitting, seated and standing comes from a recorded take. **Fitting may adjust pelvis height, foot placement along the floor, and foot IK; it never authors motion.** Concretely, code may only (a) offset the pelvis vertically to the seat height, (b) scale the take's own root path to the seat's depth, (c) keep planted feet on the floor with `DEP-144`'s IK, and (d) move a planted foot's IK target forward along the floor by the distance computed from the seat fit and the body's own leg geometry (§5.2 item 4). No bone rotation is keyed, searched or solved in code beyond `DEP-144`'s IK. `_sit_clip()` is deleted. (Before the amendment: "Code may only (a) …, (b) …, and (c) …".) **Amended 2026-12-05 (operator approved 2026-12-05): the clip builder may align a take's rest to the standing library's measured rest for bones where the two rests disagree (the clavicles); no motion is authored.** (Applied as F1 of §15 session 13: `clip_from_bvh.py`'s `rest_align`, §15 session 14.) **Amended 2026-12-29 (operator approved 2026-12-29, item 39): the clip builder may spread the step a loop makes where it starts over across that loop, where the clip's spec asks for it and up to the angle the spec names (§16).** |
 | I-34f-8 | **Anatomically possible.** Every frame of every sitting clip, on every body, after the fit, lies inside the cited joint ranges (§5.3) |
 | I-34f-9 | **Licence travels with the clip.** CMU's notice and acknowledgement, the takes and the changes ship beside `sit_lib.glb`; the clip is not relicensed beyond what the operator rules in the `DEP-` record |
 
@@ -3308,3 +3308,45 @@ at its cause.** Owner: Claude (Opus 5.5), resuming on `f8d76047`. Logs and scrip
 - **Ready for item 4**, alone (decision (d)): `_scratch/s34f/s14/run_item4.sh` (`CAST_PRIORITY=1`; the three worlds with
   `--slice-seat-clips=groups`, then the variant seeds 1 and 2). No item-4 run in this session. No server, contract,
   System or `clients/shared/sitting/` change. Remote CI: not consulted.
+
+## 16. A loop that ends as it starts (item 39, #1058)
+
+`DESIGN FROZEN (operator approved 2026-12-29, item 39)`
+
+The operator's words: "全部同意", and "我看了 [the progress page] 方向基本都同意，但是要注意generic
+不要hardcode". The item, as shown there: the recording of sitting on a chair may have the difference of about 6° between
+its last and its first frame spread over the whole stretch, for this stretch only, and the licence notice says that it was
+changed.
+
+**The fault.** `SitIdle` of the chair's set starts over about every half second. Its two closest poses differ by 5.75° at
+the head joint alone and by 9.7° at the drawn head, all in one frame. 45 stretches of the take were tried; none is still enough
+to be played there and back, as the stool's is.
+
+**What changes in earlier rulings.** "Every frame of sitting comes from a recorded take" and "a take is never edited" (I-34f-7,
+§5.1): a spec may now ask for this one correction. No other edit of a recording becomes possible.
+
+**The mechanism, for any clip.** An action of a clip spec (`tools/blender/clips/<name>.json`) may name `spread_step_deg`:
+
+| Field | Type and unit | Default | Meaning |
+| --- | --- | --- | --- |
+| `spread_step_deg` | number, degrees, above 0 and below 180 | absent: nothing is spread | the largest turn of one joint that may be spread over this loop |
+
+It stands only beside `loop: true` and not beside `there_and_back`, which already ends as it starts. For every joint the
+builder takes the turn and the shift that lead from the last frame's pose to the first's, and gives frame *i* of *n* the share
+*(i − 1)/(n − 1)* of it. The first frame stays as recorded, because the client reads a seat's reach there. A joint whose step is
+larger than the named angle stops the build. The builder knows no clip, take or seat by name.
+
+The chair's `SitIdle` asks for 6.0: what the operator approved, and what it needs (5.75°).
+
+**Consequences.** `sit_chair_lib.glb` is built again. The sitting gates and the zones are measured again on it, with no bound
+changed. `KNOWN_DEG` of `head_lag_check.gd` goes, so the check holds the chair to the same limit as everything else.
+`LICENSE.cmu-mocap.txt`, `DEP-166` and `docs/HUMANOID_PROFILE.md` say what was changed. No save, contract or client code changes.
+
+**Acceptance.**
+1. The method is tested on a made-up joint track that belongs to no clip of the library, with other step angles and lengths: the
+   track ends as it starts, the first frame is unchanged, and no frame moves by more than the step. A step above the named angle,
+   and a spec that asks for it wrongly, are refused.
+2. Every committed library whose spec asks for a closed loop ends as it starts, found by reading the specs, not by naming clips.
+3. The builder is run with a spec of another name on the other take, and does the same.
+4. `head_lag_check` passes on chair and stool at 60 and 144 frames per second without an exemption, and fails on the old clip.
+5. The sitting gates pass on every body, with the bounds of today.
