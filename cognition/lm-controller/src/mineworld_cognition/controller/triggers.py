@@ -136,16 +136,24 @@ def felt_of(situation: Situation) -> Felt:
     return Felt(pairs=pairs, asleep=situation.asleep_since is not None)
 
 
-def feeling_due(now: Felt, last: Felt | None) -> str | None:
+def feeling_due(now: Felt, last: Felt | None, *, tell_before: bool = False) -> str | None:
     """The line a `feeling` trigger carries, or `None` (S35 N-e, `pr-s35-ne-presentation.md` §4.7). Pure.
 
     The first observation only sets the baseline. While I sleep nothing is asked. On waking I am told so once.
-    Otherwise I am told each need word that changed since the previous observation, and nothing else."""
+    Otherwise I am told each need word that changed since the previous observation, and nothing else.
+    `tell_before` (`[controller] feeling_change`, `pr-fn-felt-needs.md` D-FN-5) adds the word of the previous
+    observation, so that a feeling that eases does not read like one that grows. A feeling that was not
+    disclosed then has no word before."""
     if last is None or now.asleep:
         return None
     if last.asleep:
         return "I notice that I am awake again."
-    changed = [f"{need}: {word}" for need, word in now.pairs if (need, word) not in last.pairs]
+    before = dict(last.pairs) if tell_before else {}
+    changed = [
+        f"{need}: {word} (before: {before[need]})" if need in before else f"{need}: {word}"
+        for need, word in now.pairs
+        if (need, word) not in last.pairs
+    ]
     if not changed:
         return None
     return "I notice how I feel: " + "; ".join(changed) + "."
@@ -417,6 +425,13 @@ class Pending:
     def held(self) -> tuple[Waiting, ...]:
         """Everything that waits, in order: what a lockstep seat saves between steps."""
         return tuple(self._waiting)
+
+    def wait_on(self) -> None:
+        """No turn is given now: the lines that wait are judged when theirs comes (`Waiting.waited`)."""
+        self._waiting = [
+            each._replace(waited=True) if each.trigger.kind == "spoken_to" else each
+            for each in self._waiting
+        ]
 
     def restore(self, waiting: Sequence[Waiting]) -> None:
         """What `held` said, in a new process."""

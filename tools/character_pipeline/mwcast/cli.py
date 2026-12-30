@@ -22,6 +22,7 @@ from mwcast import (
     arm_record,
     compare,
     feet,
+    feet_record,
     ground,
     identifiers,
     mask,
@@ -224,7 +225,17 @@ def build_parser() -> argparse.ArgumentParser:
             subparser.add_argument("--scene", choices=("course", "street"), default="course")
             subparser.add_argument("--no-ik", action="store_true", help="foot grounding off (the mutation)")
             subparser.add_argument(
-                "--record-only", action="store_true", help="print and record the verdict; exit 0 (not a gate)"
+                "--record-only",
+                action="store_true",
+                help="print the verdict and what changed against feet_record.json; exit 0 (not a gate)",
+            )
+            subparser.add_argument(
+                "--note", type=Path, default=None, metavar="FILE", help="append who got worse, as one line"
+            )
+            subparser.add_argument(
+                "--write-record",
+                action="store_true",
+                help="write down fewer known faults, or a new body's (feet_record.json); never more",
             )
             subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
             subparser.add_argument("--tolerances", type=Path, default=None, help="a pack's tightening file")
@@ -771,25 +782,44 @@ def _feet(args: argparse.Namespace) -> int:
             print("feet: give a feet.json or --run OUT", file=sys.stderr)
             return 2
         verdict = feet.judge(report, tolerances)
+        scene = feet_record.key(report)
+        counts = feet_record.measured(verdict)
+        whole = args.run is not None and not args.only
+        if args.write_record:
+            if scene is None or args.tolerances is not None:
+                raise feet.FeetError(
+                    "--write-record: only a run with the grounding on and the project's bounds"
+                )
+            feet_record.write(scene, counts, whole)
+        recorded = feet_record.load().get(scene or "", {})
+        worse, better = feet_record.compare(counts, recorded, whole)
     except (feet.FeetError, pose_sheet.PoseSheetError, ToleranceError) as exc:
         print(f"feet: {exc}", file=sys.stderr)
         return 1
-    status = "PASS" if verdict.passed else "FAIL"
+    passed = verdict.frames > 0 and not worse and not better
+    status = ("PASS" if verdict.passed else "PASS, with the known faults") if passed else "FAIL"
     lines = [
         verdict.table(),
         *(f"listed, not judged: {line}" for line in verdict.unreached[:50]),
         *(failure.line() for failure in verdict.failures[:200]),
+        *(hop.line() for hop in sorted(verdict.hops, key=lambda hop: -hop.frames)[:50]),
         verdict.split(),
+        *(f"FAIL worse than recorded: {line}" for line in worse),
+        *(f"FAIL better than recorded, write it down (--write-record): {line}" for line in better),
         f"feet: {status}; {verdict.frames} frames, {len(verdict.failures)} failing foot-frames, "
+        f"{len(verdict.hops)} hops, "
         f"{len(verdict.unreached)} unreached; tolerances {tolerances.sha256[:12]}",
     ]
     print("\n".join(lines))
     if args.run is not None:
         (Path(args.run) / "verdict.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if args.note is not None and worse:
+        with args.note.open("a", encoding="utf-8", newline="\n") as notes:
+            notes.write(f"3D feet, {scene}, not a gate: {'; '.join(worse)}\n")
     if args.record_only:
         print("feet: recorded, not judged (--record-only)")
         return 0
-    return 0 if verdict.passed else 1
+    return 0 if passed else 1
 
 
 def _contact(args: argparse.Namespace) -> int:
