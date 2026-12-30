@@ -496,8 +496,8 @@ async fn refusals_have_words_and_a_stale_notice_is_still_shown() {
 // ── #926: a publisher reads the board's limit and their own posts, in both clients ────────────────────
 
 /// Hana posts twelve times on `news.street` (96 notices in any 24 hours), once with the longest text there is,
-/// then opens the board in each client. The limit is the configured one and the posts the world's; every line
-/// stays inside the view. Vera, who may publish on nothing, is told neither.
+/// then opens the board in each client. The limit is the configured one and the posts the world's; the
+/// board stays inside the view. Vera, who may publish on nothing, is told neither.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
 async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
@@ -575,14 +575,372 @@ async fn a_publisher_reads_the_limit_and_their_own_posts_on_the_board() {
     assert_eq!(told[0].2, told[1].2, "both clients say the same");
 }
 
-/// The open board lies inside the view's width, however long its lines are.
-fn board_fits(client: &str, lines: &[String]) {
-    let boxed = tagged(lines, "BOARD_BOX ").pop().expect("the open board");
-    let edge = |key: &str| boxed[key].as_f64().expect("pixels");
+// ── #1021: a publisher writes a text notice from the board, in both clients ───────────────────────────
+
+/// Nearly the longest text the pack takes, so that the board has to wrap it.
+fn posted() -> String {
+    "Lost: one blue umbrella. ".repeat(11)
+}
+
+/// Typed on real keys: it holds walk keys (a, s, d) and letters that open menus (e, n, i).
+const ONE_MORE: &str = "found an umbrella inside";
+
+/// Hana, who has posted three of her four notices, writes from the board: too long, too short a time, a good
+/// one, and one too many. Each refusal is the server's, in its own words, and leaves her text to edit. Vera,
+/// subscribed to the topic, then reads the good one on her own board and has nothing to press.
+fn writing() -> Value {
+    let write = |text: Option<&str>, minutes: &str| {
+        let mut step = json!({ "board": "write", "topic": "news.street", "minutes": minutes });
+        if let Some(text) = text {
+            step["text"] = json!(text);
+        }
+        step
+    };
+    json!([
+        { "sleep": 1 },
+        { "board": "open" },
+        write(Some(&too_long()), "60"),
+        write(Some(&posted()), "5"),
+        write(None, "60"),
+        { "board": "write", "topic": "news.street", "text": ONE_MORE, "minutes": "60", "keys": true },
+        write(None, "60"),
+        { "board": "open" },
+        { "open": "self" },
+        { "sleep": 1 },
+        { "hud": true }
+    ])
+}
+
+/// One byte more than the pack takes.
+fn too_long() -> String {
+    "x".repeat(281)
+}
+
+/// A world in which Hana has already posted three notices on `news.street`.
+async fn three_posts(variant: &Variant, save: &SaveDir) -> World {
+    let world = World::start(&owned(&hosted(&variant.path(), save)), None).await;
+    let mut hana = Client::connect(world.address).await;
+    let (me, _) = hana.join("hana").await;
+    hana.observation().await;
+    for n in 0..3 {
+        hana.submit_accepted(json!({
+            "actor": me, "action_type": "publish-notice", "target": null,
+            "payload": { "action_type": "publish-notice", "payload": {
+                "topic": "news.street", "body": { "text": format!("Notice {n}.") }, "valid_for": 3600 } },
+            "actor_location": null
+        }))
+        .await;
+    }
+    hana.leave().await;
+    seat_released(&world).await;
+    world
+}
+
+/// What `writing` must have done, read from the client's reports.
+fn wrote(client: &str, lines: &[String]) {
+    let held: Vec<String> = tagged(lines, "NOTICE ")
+        .iter()
+        .map(|n| n["opened_with"].as_str().expect("text").to_owned())
+        .collect();
+    assert_eq!(
+        held,
+        ["", &too_long(), &posted(), "", ONE_MORE],
+        "{client}: a refused text comes back to be edited, an accepted one does not"
+    );
+    for step in 2..=6 {
+        assert_eq!(
+            step_done(lines, step)["sent"],
+            1,
+            "{client}: step {step} is sent"
+        );
+    }
+    assert_eq!(
+        tagged(lines, "TYPED "),
+        [json!({ "text": ONE_MORE, "minutes": "60", "moved_mm": 0, "open": false })],
+        "{client}: both questions take the keyboard, and typing walks nobody"
+    );
+    let said: Vec<String> = tagged(lines, "TOAST ")
+        .iter()
+        .filter_map(|t| t["text"].as_str().map(str::to_owned))
+        .collect();
+    for (code, times) in [
+        ("body-too-large", 1),
+        ("validity-out-of-range", 1),
+        ("over-daily-limit", 2),
+    ] {
+        let words = english(&format!("reason.{code}"));
+        assert_eq!(
+            said.iter().filter(|t| t.contains(&words)).count(),
+            times,
+            "{client}: {code} in the server's words: {said:?}"
+        );
+    }
+    let menus = tagged(lines, "MENU ");
+    let menu = menus.last().expect("her menu opens after the board closed");
     assert!(
-        edge("left") >= 0.0 && edge("right") > edge("left") && edge("right") <= edge("view"),
+        menu["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .any(|e| e["action_type"] == "publish-notice" && e["kind"] == "board"),
+        "{client}: her menu points to the board: {menu}"
+    );
+    // #1082: she may put something up for sale and walk somewhere, both offered before anything is chosen.
+    for entry in menu["entries"].as_array().expect("entries") {
+        let label = entry["label"].as_str().expect("a label");
+        assert!(
+            !label.replace("  ·  ", "").contains("  "),
+            "{client}: a gap in {label:?}"
+        );
+    }
+    let place = hud(lines)["place"].as_str().expect("a place").to_owned();
+    assert!(
+        place.contains("Brightwork Studio"),
+        "{client}: the place has the name Market Town gave it: {place:?}"
+    );
+}
+
+/// The reader's board holds the good notice, Hana's newest on the topic, and none of the refused, and offers her
+/// no button.
+fn read(client: &str, lines: &[String]) {
+    let last = tagged(lines, "BOARD ").pop().expect("a BOARD report");
+    let texts: Vec<&str> = last["notices"]
+        .as_array()
+        .expect("notices")
+        .iter()
+        .filter_map(|n| n["lines"][0].as_str())
+        .collect();
+    assert_eq!(texts, [posted().as_str()], "{client}: {last}");
+    assert_eq!(last["publishing"], json!([]), "{client}: nothing to press");
+    board_fits(client, lines);
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_publisher_writes_a_notice_from_the_2d_board() {
+    let variant = Variant::crown("trade-1021-2d");
+    let save = SaveDir::new("trade-1021-2d");
+    let mut world = three_posts(&variant, &save).await;
+    let steps = writing();
+    let (status, lines) = play(world.address, "hana", "trade-1021-2d-hana", &steps, &[]).await;
+    assert!(status.success(), "the drive ends cleanly");
+    wrote("2D", &lines);
+    seat_released(&world).await;
+    let look = json!([{ "sleep": 1 }, { "board": "open" }, { "sleep": 1 }]);
+    let (status, lines) = play(world.address, "visitor", "trade-1021-2d-vera", &look, &[]).await;
+    assert!(status.success(), "the drive ends cleanly");
+    read("2D", &lines);
+    world.kill();
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_publisher_writes_a_notice_from_the_3d_board() {
+    let variant = Variant::crown("trade-1021-3d");
+    let save = SaveDir::new("trade-1021-3d");
+    let mut world = three_posts(&variant, &save).await;
+    let steps = writing();
+    let (status, lines) = godot3d::play(world.address, "hana", "trade-1021-3d-hana", &steps, &[]);
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    wrote("3D", &lines);
+    seat_released(&world).await;
+    let look = json!([{ "sleep": 1 }, { "board": "open" }, { "sleep": 1 }]);
+    let (status, lines) = godot3d::play(world.address, "visitor", "trade-1021-3d-vera", &look, &[]);
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    read("3D", &lines);
+    world.kill();
+}
+
+// ── #1045: somebody who follows nothing sees which topics exist, and follows one ─────────────────────
+
+/// Clicks on the open board: follow `news.street`, then stop.
+fn following() -> Value {
+    json!([
+        { "sleep": 1 },
+        { "board": "open" },
+        { "board": "follow", "topic": "news.street" },
+        { "board": "follow", "topic": "news.street" }
+    ])
+}
+
+/// The visitor follows nothing; Hana has posted three notices on `news.street`, of which a board shows her newest.
+async fn follower_of_nothing(name: &str) -> (Variant, SaveDir, World) {
+    let variant = Variant::crown(name);
+    edit(
+        &variant.dir.join("people/visitor.yaml"),
+        "[news.street, prices.street]",
+        "[]",
+    );
+    let save = SaveDir::new(name);
+    let world = three_posts(&variant, &save).await;
+    (variant, save, world)
+}
+
+/// What `following` must have done, read from the client's reports.
+fn followed(client: &str, lines: &[String]) {
+    let boards = tagged(lines, "BOARD ");
+    let seen = |board: &Value| {
+        let topics: Vec<(String, bool, usize)> = board["following"]
+            .as_array()
+            .expect("the topics")
+            .iter()
+            .map(|t| {
+                (
+                    t["topic"].as_str().expect("a topic").to_owned(),
+                    t["followed"].as_bool().expect("a bool"),
+                    t["buttons"].as_array().expect("buttons").len(),
+                )
+            })
+            .collect();
+        (topics, board["notices"].as_array().expect("notices").len())
+    };
+    let state = |news: bool, notices: usize| {
+        (
+            vec![
+                ("news.street".to_owned(), news, 1),
+                ("prices.street".to_owned(), false, 1),
+            ],
+            notices,
+        )
+    };
+    let mut told: Vec<_> = boards.iter().map(seen).collect();
+    told.dedup();
+    assert_eq!(
+        told,
+        [state(false, 0), state(true, 1), state(false, 0)],
+        "{client}: both topics are named at first, then her newest notice is there, then gone"
+    );
+    let asked: Vec<Value> = godot3d::interactions(lines)
+        .iter()
+        .map(|(line, _)| line["request"]["payload"].clone())
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            json!({ "action_type": "subscribe", "payload": { "topic": "news.street" } }),
+            json!({ "action_type": "unsubscribe", "payload": { "topic": "news.street" } }),
+        ],
+        "{client}: a request holds only the topic"
+    );
+    for step in 2..=3 {
+        assert_eq!(step_done(lines, step)["sent"], 1, "{client}: step {step}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_topic_is_followed_and_left_from_the_2d_board() {
+    let (_variant, _save, mut world) = follower_of_nothing("trade-1045-2d").await;
+    let steps = following();
+    let (status, lines) = play(world.address, "visitor", "trade-1045-2d-vera", &steps, &[]).await;
+    assert!(status.success(), "the drive ends cleanly");
+    followed("2D", &lines);
+    world.kill();
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_topic_is_followed_and_left_from_the_3d_board() {
+    let (_variant, _save, mut world) = follower_of_nothing("trade-1045-3d").await;
+    let steps = following();
+    let (status, lines) =
+        godot3d::play(world.address, "visitor", "trade-1045-3d-vera", &steps, &[]);
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    followed("3D", &lines);
+    world.kill();
+}
+
+/// The open board lies inside the view, however long it is, and each of its lines and buttons can be reached.
+/// Returns whether it had to scroll.
+fn board_fits(client: &str, lines: &[String]) -> bool {
+    let boxed = tagged(lines, "BOARD_BOX ").pop().expect("the open board");
+    let number = |value: &Value| value.as_f64().expect("pixels");
+    let within = |from: &str, to: &str, view: usize| {
+        number(&boxed[from]) >= 0.0
+            && number(&boxed[to]) > number(&boxed[from])
+            && number(&boxed[to]) <= number(&boxed["view"][view])
+    };
+    assert!(
+        within("left", "right", 0) && within("top", "bottom", 1),
         "{client}: the board leaves the view: {boxed}"
     );
+    assert!(boxed["lines"].as_u64() > Some(1), "{client}: {boxed}");
+    assert_eq!(
+        boxed["lines"], boxed["reached"],
+        "{client}: a line of the board cannot be reached: {boxed}"
+    );
+    number(&boxed["content"]) > number(&boxed["bottom"]) - number(&boxed["top"])
+}
+
+// ── #1048: a board taller than the view scrolls, in both clients ─────────────────────────────────────
+
+/// Twelve topics, each with a long notice of Hana's. Her board holds twelve publishing parts and Vera's twelve
+/// notices: both are taller than the view, stay inside it and scroll to each line and button.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn a_board_taller_than_the_view_scrolls_to_every_line() {
+    let variant = Variant::crown("trade-1048");
+    let topics: Vec<String> = ('a'..='l').map(|c| format!("news.{c}")).collect();
+    let declared: String = topics
+        .iter()
+        .map(|t| {
+            format!(
+                "  {t}:\n    body: text\n    publishers: [hana]\n    \
+                 valid_for: {{ min: 1h, max: 7d }}\n    per_day: 4\n"
+            )
+        })
+        .collect();
+    std::fs::write(
+        variant.dir.join("configure/notices.yaml"),
+        format!("topics:\n{declared}"),
+    )
+    .expect("written");
+    edit(
+        &variant.dir.join("people/visitor.yaml"),
+        "[news.street, prices.street]",
+        &format!("[{}]", topics.join(", ")),
+    );
+    let save = SaveDir::new("trade-1048");
+    let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
+    let mut hana = Client::connect(world.address).await;
+    let (me, _) = hana.join("hana").await;
+    hana.observation().await;
+    for topic in &topics {
+        hana.submit_accepted(json!({
+            "actor": me, "action_type": "publish-notice", "target": null,
+            "payload": { "action_type": "publish-notice", "payload": {
+                "topic": topic, "body": { "text": posted() }, "valid_for": 3600 } },
+            "actor_location": null
+        }))
+        .await;
+    }
+    hana.leave().await;
+    let steps = json!([{ "sleep": 1 }, { "board": "open" }]);
+    for seat in ["hana", "visitor"] {
+        seat_released(&world).await;
+        let name = format!("trade-1048-2d-{seat}");
+        let (status, lines) = play(world.address, seat, &name, &steps, &[]).await;
+        assert!(status.success(), "2D, {seat}: the drive ends cleanly");
+        assert!(board_fits("2D", &lines), "2D, {seat}: it had to scroll");
+        seat_released(&world).await;
+        let name = format!("trade-1048-3d-{seat}");
+        let (status, lines) = godot3d::play(world.address, seat, &name, &steps, &[]);
+        assert!(
+            status.success() && godot3d::passed(&lines),
+            "3D, {seat}: the probe passes"
+        );
+        assert!(board_fits("3D", &lines), "3D, {seat}: it had to scroll");
+    }
+    world.kill();
 }
 
 /// What the last `BOARD` report says of the topics the seat may publish on.
@@ -620,4 +978,122 @@ async fn a_world_without_economy_shows_no_trade() {
             .all(|t| t["rows"] == json!([])),
         "no trade rows"
     );
+}
+
+// ── a ballot: the entries say what is chosen ─────────────────────────────────────────────────────────
+
+/// Two rules anybody may ask a vote on: one not in force yet, and one in force that has no title.
+const RULES: &str = "provisions:
+  late-fines:
+    title: Fines for being late
+    electorate: { tag: commuter }
+    proposers: { tag: commuter }
+    quorum: 1
+    pass_permille: 501
+    voting_minutes: 480
+  quiet-hours:
+    in_force: true
+    electorate: { tag: commuter }
+    proposers: { tag: commuter }
+    quorum: 1
+    pass_permille: 501
+    voting_minutes: 480
+";
+
+/// Market Town with those rules. Hana is a commuter.
+fn with_rules(name: &str) -> Variant {
+    let variant = Variant::usd(name);
+    let world = variant.dir.join("world.yaml");
+    edit(&world, "  - home\n\n", "  - home\n  - governance\n\n");
+    edit(&world, "  - needs\n\n", "  - needs\n  - governance\n\n");
+    std::fs::write(variant.dir.join("configure/governance.yaml"), RULES).expect("written");
+    variant
+}
+
+/// Hana asks for a vote on both rules, then votes no on the first.
+fn voting() -> Value {
+    json!([
+        { "open": "self" },
+        { "choose": { "action_type": "propose", "payload": { "provision": "late-fines" } } },
+        { "open": "self" },
+        { "choose": { "action_type": "propose", "payload": { "provision": "quiet-hours" } } },
+        { "open": "self" },
+        { "choose": { "action_type": "vote", "payload": { "ballot": 1, "choice": "no" } } },
+        { "sleep": 1 }
+    ])
+}
+
+/// What `voting` must have shown and sent, read from the client's reports.
+fn voted(client: &str, lines: &[String]) {
+    let menus = tagged(lines, "MENU ");
+    let labels = |menu: &Value, action: &str| -> Vec<String> {
+        menu["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .filter(|entry| entry["action_type"] == action)
+            .map(|entry| entry["label"].as_str().expect("a label").to_owned())
+            .collect()
+    };
+    assert_eq!(
+        labels(&menus[0], "propose"),
+        [
+            "Propose a vote: \"Fines for being late\" should come into force",
+            "Propose a vote: \"quiet hours\" should be repealed",
+        ],
+        "{client}"
+    );
+    let both_open = menus
+        .iter()
+        .map(|menu| labels(menu, "vote"))
+        .find(|votes| votes.len() == 4)
+        .unwrap_or_else(|| panic!("{client}: no menu lists both ballots"));
+    assert_eq!(
+        both_open,
+        [
+            "Vote yes: \"Fines for being late\" should come into force",
+            "Vote no: \"Fines for being late\" should not come into force",
+            "Vote yes: \"quiet hours\" should be repealed",
+            "Vote no: \"quiet hours\" should stay in force",
+        ],
+        "{client}"
+    );
+    let sent = godot3d::interactions(lines);
+    let (vote, _) = sent.last().expect("a vote");
+    let asked = &vote["request"]["payload"]["payload"];
+    assert_eq!(
+        (asked["ballot"].as_f64(), &asked["choice"]),
+        (Some(1.0), &json!("no")),
+        "{client}: the entry that reads no sends no"
+    );
+    let answer = tagged(lines, "RESULT ")
+        .into_iter()
+        .find(|result| result["token"] == vote["token"])
+        .expect("the vote is answered");
+    assert!(
+        answer["result"].get("accepted").is_some(),
+        "{client}: the world takes the vote: {answer}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_trade -- --ignored"]
+async fn yes_and_no_to_a_ballot_can_be_told_apart_in_2d_and_3d() {
+    let variant = with_rules("vote-words");
+    let steps = voting();
+    let save = SaveDir::new("vote-words-2d");
+    let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
+    let (status, lines) = play(world.address, "hana", "vote-words-2d-hana", &steps, &[]).await;
+    world.kill();
+    assert!(status.success(), "the drive ends cleanly");
+    voted("2D", &lines);
+    let save = SaveDir::new("vote-words-3d");
+    let mut world = World::start(&owned(&hosted(&variant.path(), &save)), None).await;
+    let (status, lines) = godot3d::play(world.address, "hana", "vote-words-3d-hana", &steps, &[]);
+    world.kill();
+    assert!(
+        status.success() && godot3d::passed(&lines),
+        "the probe passes"
+    );
+    voted("3D", &lines);
 }

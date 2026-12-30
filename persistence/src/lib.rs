@@ -41,6 +41,7 @@
 
 pub mod backend;
 pub mod block;
+mod difference;
 pub mod error;
 pub mod format;
 pub mod host;

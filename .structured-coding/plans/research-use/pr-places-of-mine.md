@@ -122,7 +122,7 @@ fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<U
 ```
 
 - `action` is null for a use that is no act.
-- Presence declares `place-uses` (`owning::<PlaceUses>()`), as `movement` declares `ways`. That says who owns the record. (Corrected on 2026-12-26: the filter below never looks at it, so nothing would drop an undeclared one.)
+- Presence declares `place-uses` (`owning::<PlaceUses>()`), as `movement` declares `ways`. That says who owns the record. (Corrected on 2026-12-26: the filter below never looks at it, so nothing would drop an undeclared one. Corrected on 2026-12-28: it is no longer declared, because a declaration is part of a save's composition and refused every save written before; see the correction in `ARC-417`.)
 - **A disabled pack disappears.** An own place, and a use without an action, pass the filter that `disclosed` uses today: the component's owner is enabled. A use with an action passes the filter of the offers: an enabled system provides it.
 - By `PlaceId`, then in the order of composition. At most 8 places and 4 uses each; what is over is left out; today's packs name at most four places. A place without a use is not listed.
 

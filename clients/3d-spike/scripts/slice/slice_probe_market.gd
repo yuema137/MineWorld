@@ -14,18 +14,23 @@
 ## {"open": "self"}                    press B; the menu must be yours
 ## {"open": "<entity id>"}             aim at the person's head (stepping aside if someone is in the
 ##                                     way), press Tab; the menu must be theirs
-## {"choose": {selector}}              action_type, about, target -- or {"walk": true}: walk the body
+## {"choose": {selector}}              action_type, about, target, payload (the fields it must hold) -- or {"walk": true}: walk the body
 ##                                     straight toward the menu's person until 1.2 m short (13b's
 ##                                     APPROACH_M, a destination, not a range; D-16d-11)
 ## {"choose": {selector}, "input": "<text>"}  (PR 16e) a composed entry: the talk line it opens is
-##                                     typed into and sent with Enter (16g1's line)
+##                                     typed into and sent with Enter (16g1's line); with "keys": true
+##                                     on real keys, each `d` (a walk key) held for 1 s (#1082)
 ## {"walk_near": "<object or person id>"}     (PR 16e) walk the body until NEAR_M short of it
+##   [, "jog": true]                   with the run key held
+## {"hold_into_doorway": {"tag": t, "seconds": s}}  (#857) hold W into the doorway to a place tagged t
+##                                     and sample every frame (`doorway_probe.gd`)
 ## {"open_object": "<object id>"}       (PR 16e) aim the reticle at the drawn object (it must meet it),
 ##                                     then press B: the slice has no menu of its own for an object,
 ##                                     so the next choice is made among your menu's entries about
 ##                                     it -- the offers 2D's object menu lists (13d)
 ## {"gate": true}                      O-4: with a menu open, W and the mouse do nothing; Esc closes the
 ##                                     menu, and only the next Esc opens the settings menu
+## {"apart": true}                    fails when an open panel covers another (#1074)
 ## {"press_disabled": true}            O-6: press every entry the menu lists disabled
 ## {"say": "<text>", "to": "<id>"}     PR 16g1: aim at the person, press E, type the text into the talk
 ##   [, "turn_deg": d]                 line and press Enter; with turn_deg the body turns that far
@@ -34,6 +39,8 @@
 ## {"typing_gate": "<id>"}             AC-3DS-3: E opens the line; typing "wasd e" with W held walks
 ##                                     nowhere and sends nothing; Esc closes it sending nothing; E opens
 ##                                     it again; Esc
+## {"inspect": "<id>"} / {"inspect": "self"}  (#1074) aim at the person ("any": the first one drawn; "self": aim
+##                                     at nobody new) and hold the inspect key from then on; "" lets it go
 ## {"sleep": seconds} / {"report": true} / {"shoot": "<name>"} (a frame under --frames)
 ## ```
 ##
@@ -174,7 +181,7 @@ func _print_identity(link: SliceLink) -> void:
 			for p in link.layout.passages.get(obs.place(), []):
 				var to := String(p.get("to", ""))
 				var drawn := ""
-				if link.layout.doors.has(to):
+				if link.layout.doors.get(to, -1) >= 0:
 					drawn = str(SliceDoors.rows[link.layout.doors[to]][2])
 				doors.append({"to": to, "text": link.door_text(to, drawn)})
 			print("DOOR_LABELS ", JSON.stringify({"place": obs.place(),
@@ -228,7 +235,11 @@ func _wire(link: SliceLink, menu: SliceOfferMenu) -> void:
 			print("BOARD ", JSON.stringify({"notices": rows.map(func(r: Dictionary) -> Dictionary:
 				return {"id": r["id"], "topic": r["topic"], "publisher": r["publisher"], "lines": Array(r["lines"])}),
 				"publishing": slice.board_panel.publishing.map(func(r: Dictionary) -> Dictionary:
-				return {"topic": r["topic"], "lines": Array(r["lines"])}),
+				return {"topic": r["topic"], "lines": Array(r["lines"]),
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
+				"following": slice.board_panel.following.map(func(r: Dictionary) -> Dictionary:
+				return {"topic": r["topic"], "followed": r["followed"], "title": r["title"],
+					"buttons": r["buttons"].map(func(b: Dictionary) -> String: return b["label"])}),
 				"badge": badge, "t_ms": Time.get_ticks_msec()})))
 
 
@@ -271,13 +282,22 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("open_object"):
 		return await _open_object(String(step["open_object"]), link, menu)
 	if step.has("walk_near"):
-		return await _walk_near(String(step["walk_near"]), link)
+		if not step.get("jog", false):
+			return await _walk_near(String(step["walk_near"]), link)
+		Input.action_press("jog")
+		var walked := await _walk_near(String(step["walk_near"]), link)
+		Input.action_release("jog")
+		return walked
+	if step.has("hold_into_doorway"):
+		var into: Dictionary = step["hold_into_doorway"]
+		return await DoorwayProbe.new().hold(link, player, _walk_to, String(into["tag"]), float(into["seconds"]))
 	if step.has("choose"):
 		if step.get("optional", false) and menu.is_open() \
 				and not menu.entries.any(func(e: Dictionary) -> bool: return _matches(e, step["choose"])):
 			menu.close()
 			return ""
-		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")))
+		return await _choose(i, step["choose"], link, menu, String(step.get("input", "")),
+			step.get("keys", false))
 	if step.has("await"):
 		return await _await_component(step["await"], link)
 	if step.has("advance"):
@@ -300,13 +320,23 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	if step.has("trade"):
 		return await _trade(i, step, link, menu)
 	if step.has("board"):
+		if String(step["board"]) in ["write", "draft"]:
+			return await _write(i, step, link)
+		if String(step["board"]) == "follow":
+			return await _follow(i, step, link)
 		await _press(KEY_N)
 		await _hold(0.3)
-		_print_board_box()
+		await _print_board_box()
 		return ""
+	if step.has("apart"):
+		return await _apart()
+	if step.has("inspect"):
+		return await _inspect(String(step["inspect"]), link)
 	if step.has("hud"):
 		var shown: Dictionary = slice.price_boards.report() if slice.price_boards != null else {}
-		print("HUD ", JSON.stringify({"money": slice._hud_money.text if slice._hud_money != null else "",
+		print("HUD ", JSON.stringify({"place": slice._hud_place.text if slice._hud_place != null else "",
+			"looking": slice._hud_looking.text if slice._hud_looking != null else "",
+			"money": slice._hud_money.text if slice._hud_money != null else "",
 			"badge": slice._hud_badge.text if slice._hud_badge != null else "", "tags": shown.get("tags", []),
 			"boards": shown.get("boards", []), "t_ms": Time.get_ticks_msec()}))
 		return ""
@@ -322,12 +352,15 @@ func _step(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> S
 	return "unknown step %s" % JSON.stringify(step)
 
 
-## Reports where the open board is drawn and how large the view is.
+## Reports where the open board is drawn, how large the view is, and how many of its lines can be reached.
 func _print_board_box() -> void:
 	if slice.board_panel.is_open():
 		var box: Rect2 = slice.board_panel.box_rect()
-		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x,
-			"view": get_viewport().get_visible_rect().size.x}))
+		var view := get_viewport().get_visible_rect().size
+		var seen: Dictionary = await slice.board_panel.scroll.scrolled_into_sight()
+		print("BOARD_BOX ", JSON.stringify({"left": box.position.x, "right": box.end.x, "top": box.position.y,
+			"bottom": box.end.y, "view": [view.x, view.y], "content": slice.board_panel.scroll.content.size.y,
+			"lines": seen["lines"], "reached": seen["reached"]}))
 
 
 ## The trade steps (S31-e §5.12), 13b's format: the panel opens with B or Tab; a press goes through
@@ -385,6 +418,80 @@ func _trade(i: int, step: Dictionary, link: SliceLink, menu: SliceOfferMenu) -> 
 	return "unknown trade step %s" % JSON.stringify(step)
 
 
+## Writes a notice from the open board through the button and the typed line, as a player does (#1021): the same
+## step as the 2D client's. Prints `NOTICE {opened_with, t_ms}`: the text the line held when it opened.
+func _write(i: int, step: Dictionary, link: SliceLink) -> String:
+	var line: MineWorldLineInput = slice.talk_line.line
+	var r: int = slice.board_panel.publishing.find_custom(func(row: Dictionary) -> bool: return row["topic"] == step["topic"])
+	slice.board_panel.press(r, 0)
+	if not line.is_open():
+		return "the board asks for no text on %s" % step["topic"]
+	print("NOTICE ", JSON.stringify({"opened_with": line.typed(), "t_ms": Time.get_ticks_msec()}))
+	var sent_before := _requests.size()
+	if String(step["board"]) == "draft":
+		line._line.text = String(step["text"])
+		return ""
+	if step.get("keys", false):
+		await _type_with_keys(line, String(step["text"]), String(step["minutes"]))
+	else:
+		line.type_and_send(String(step.get("text", line.typed())))
+		line.type_and_send(String(step["minutes"]))
+	if _requests.size() == sent_before:
+		return "nothing was sent"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Clicks the button of `step.topic` on the open board with the mouse, through the engine's input (#1045): the
+## same step as the 2D client's.
+func _follow(i: int, step: Dictionary, link: SliceLink) -> String:
+	var button := slice.board_panel.follow_button(String(step["topic"]))
+	if button == null:
+		return "the board has no button for %s" % step["topic"]
+	var sent_before := _requests.size()
+	await slice.board_panel.scroll.click(button)
+	if _requests.size() == sent_before:
+		return "the click sent nothing"
+	var token: String = _requests[_requests.size() - 1]["token"]
+	if not await _until(func() -> bool: return _answered(link, token), STEP_LIMIT_S):
+		return "the world did not answer %s within %d s" % [token, STEP_LIMIT_S]
+	var seen := _observations
+	await _until(func() -> bool: return _observations >= seen + 2, FOLLOW_S)
+	print("STEP_DONE ", JSON.stringify({"step": i, "sent": _requests.size() - sent_before}))
+	return ""
+
+
+## Both questions of a notice on a real keyboard: every letter a key down and up through the engine's input, a `d`
+## (a walk key) held for a second, Enter after each. Prints `TYPED {text, minutes, moved_mm, open}`: what the line
+## held before each Enter, how far the body went, and whether the line is still open after the second.
+func _type_with_keys(line: MineWorldLineInput, text: String, minutes: String) -> void:
+	var at := player.global_position
+	await _keyboard(text)
+	var first := line.typed()
+	await _press(KEY_ENTER)
+	await _keyboard(minutes)
+	var second := line.typed()
+	await _press(KEY_ENTER)
+	print("TYPED ", JSON.stringify({"text": first, "minutes": second,
+		"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0), "open": line.is_open()}))
+
+
+func _keyboard(said: String) -> void:
+	for letter in said:
+		var code := OS.find_keycode_from_string(letter.to_upper())
+		_type_key(code, letter, true)
+		await _frames(1)
+		if letter == "d":
+			await _hold(1.0)
+		_type_key(code, letter, false)
+		await _frames(1)
+
+
 ## A key press and its release, through the engine's input, as a keyboard sends them.
 func _press(keycode: Key) -> void:
 	for pressed in [true, false]:
@@ -415,6 +522,37 @@ func _open(who: String, link: SliceLink, menu: SliceOfferMenu) -> String:
 		return "Tab on %s opened no menu" % who
 	if menu.subject != who:
 		return "Tab on %s opened the menu of %s" % [who, menu.subject]
+	return ""
+
+
+## #1074: no open panel covers another, a few frames after the last change. Prints `APART {open}`: how many are open.
+func _apart() -> String:
+	await _frames(6)
+	var open: Array = [slice.offer_menu, slice.trade_panel, slice.board_panel, slice._inspect].reduce(
+		func(all: Array, panel: Node) -> Array: return all + panel.boxes(), []).filter(
+		func(box: SliceHudPanel) -> bool: return box.is_visible_in_tree())
+	for i in open.size():
+		for j in i:
+			if open[i].get_global_rect().intersects(open[j].get_global_rect()):
+				return "a panel at %s covers one at %s" % [open[i].get_global_rect(), open[j].get_global_rect()]
+	print("APART ", JSON.stringify({"open": open.size()}))
+	return ""
+
+
+## #1074: aims at the person `who` ("self": as the body looks now) and holds the inspect key; "" releases it.
+func _inspect(who: String, link: SliceLink) -> String:
+	if who == "":
+		Input.action_release("inspect")
+		return ""
+	if who == "any":
+		if not await _until(func() -> bool: return not link.figures.is_empty(), STEP_LIMIT_S):
+			return "nobody is drawn"
+		who = link.figures.keys()[0]
+	if who != "self" and not await _clear_aim(link, who):
+		return "the ray never meets %s (it meets %s)" % [who, link.facing_person()]
+	Input.action_press("inspect")
+	if not await _until(func() -> bool: return not slice._inspect.shown.is_empty(), 5.0):
+		return "the inspect key showed nothing about %s" % who
 	return ""
 
 
@@ -481,7 +619,8 @@ static func _flat_distance(a: Vector3, b: Vector3) -> float:
 ## Resolves a selector against the built entries by their data, presses that entry, and waits until
 ## the world has answered what it sent and the panels have had time to follow. After `open_object`,
 ## only the entries about that object are candidates. `input`: the words typed for a composed entry.
-func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu, input := "") -> String:
+func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu, input := "",
+		keys := false) -> String:
 	if not menu.is_open():
 		return "no menu is open"
 	var sent_before := _requests.size()
@@ -513,7 +652,7 @@ func _choose(i: int, selector: Dictionary, link: SliceLink, menu: SliceOfferMenu
 			# and sent with Enter, as a player does.
 			if line == null or not await _until(func() -> bool: return line.is_open(), 5.0):
 				return "choosing %s opened no talk line" % JSON.stringify(selector)
-			var typed := await _type_line(line, line.target, input)
+			var typed := await _type_line(line, line.target, input, keys)
 			if typed["failure"] != "":
 				return typed["failure"]
 			token = typed["token"]
@@ -536,7 +675,10 @@ static func _matches(entry: Dictionary, selector: Dictionary) -> bool:
 		return false
 	if selector.has("target") and entry["target"] != selector["target"]:
 		return false
-	return true
+	# Offers of one type may differ in their payload alone, as the choices of a ballot do.
+	var wanted: Dictionary = selector.get("payload", {})
+	return wanted.is_empty() or (entry["affordance"].get("payload") as Dictionary).merged(wanted, true) \
+		== entry["affordance"].get("payload")
 
 
 ## Walks the body straight toward `who` until APPROACH_M short, on the real controller; the server
@@ -640,9 +782,17 @@ func _say_step(i: int, step: Dictionary, link: SliceLink) -> String:
 ## saying a line the client holds the typed one (`ARC-393`), so this waits until the client itself lets it
 ## go, which it does at the world's word and at no time of the probe's. A line that is let go unsent is a
 ## failure.
-func _type_line(line: SliceTalkLine, who: String, said: String) -> Dictionary:
+func _type_line(line: SliceTalkLine, who: String, said: String, keys := false) -> Dictionary:
 	line.last_token = ""
-	line.line.type_and_send(said)
+	if keys:
+		var at := player.global_position
+		await _keyboard(said)
+		var typed := line.line.typed()
+		await _press(KEY_ENTER)
+		print("TYPED ", JSON.stringify({"text": typed, "open": line.is_open(),
+			"moved_mm": roundi(at.distance_to(player.global_position) * 1000.0)}))
+	else:
+		line.line.type_and_send(said)
 	var held := line.held.waiting(who)
 	if held and not await _until(func() -> bool: return not line.held.waiting(who), STEP_LIMIT_S):
 		return {"failure": "the client still holds the line for %s after %d s" % [who, STEP_LIMIT_S]}

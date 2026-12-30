@@ -148,7 +148,7 @@ static func _forecourt(g: Node3D, facade_x: float, axis_z: float, towers_forward
 	var length := X_MIN - facade_x
 	var cx := (X_MIN + facade_x) * 0.5
 	Build.box(g, Vector3(cx, WALK_Y - 0.09, axis_z), Vector3(length, 0.18, SOUTH_FACE - NORTH_FACE),
-		SlicePalette.setts(), 0.0, true)
+		SlicePalette.setts(), 0.0, true, Build.LAYER_WORLD)
 	# the dropped kerb across the carriageway's end, with the street's hidden 21-degree ramp
 	Build.box(g, Vector3(X_MIN + 0.14, KERB_H - 0.11, axis_z), Vector3(0.28, 0.30, HALF_ROAD * 2.0),
 		SlicePalette.kerbstone())

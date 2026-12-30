@@ -92,6 +92,9 @@ msgstr "已作为 {seat} 入座"
 msgid "link.disconnected"
 msgstr "已断开：{reason}"
 
+msgid "link.disconnected.more"
+msgstr "{said}  ·  {more}"
+
 msgid "link.server_closed"
 msgstr "服务器关闭了连接：{reason}"
 
