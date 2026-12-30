@@ -4,7 +4,7 @@
 
 The operator's words, in this order: "全部同意" (all agreed), and "我看了 [the progress page] 方向基本都同意，但是要注意generic 不要hardcode"
 (I have read it and agree with the directions, but mind: generic, do not hardcode). So the design is approved as recommended, on
-one condition: **generic, nothing hardcoded**. §6.1 says how this design meets it. Nothing is implemented yet.
+one condition: **generic, nothing hardcoded**. §6.1 says how this design meets it. Progress is recorded in §11.
 
 **Earlier rulings this changes:** the first two rows of §9, both technical lines of `shared-knowledge.md` (frozen 2026-12-24): a
 text filed by a pack may have 215 bytes instead of 200, and `governance-configured` is a second for-the-record kind.
@@ -501,6 +501,30 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
 - **Scope.** The `LessonProvider` and its gate; `docs/MODULE_SPEC.md`, the generated reference, the pack's `README.md`; the
   acceptance test. **No change under `cognition/`.** If one is needed, stop and report.
 - **Validation.** T-18, T-21, §10, and the mutants of the whole table on the final head.
+
+### Evidence (kept current)
+
+| Commit | Implementation | Validation | Logic review |
+| --- | --- | --- | --- |
+| C1 | [x] | [x] `systems/archive/tests/filing.rs`, `section.rs`, `cost.rs`: PASS. Filing costs 4.3 ms (limit 20) | [ ] |
+| C2 | [x] | [x] `lookup.rs`: PASS. A look-up costs 0.26 ms (limit 5). T-22 in one process there, and with a killed server in `tools/cli/tests/look_up.rs` | [ ] |
+| C3 | [x] | [x] `town.rs`, `systems/installed/tests/filers.rs`: PASS | [ ] |
+| C4 | [ ] waits for the change of `Employment` that `employment` version 5 begins with | [ ] | [ ] |
+| C5 | [ ] memory, reference and specification are done; the run of §10 needs C4 | [ ] T-18 and T-21 PASS; §10 not run | [ ] |
+
+27 planted mistakes, the mutants of §8 that C1 to C3 own and three more, are each caught by a named test. They run again on the final head.
+`rule` looks things up by itself, because it takes complete offers it does not know: 43 times in a day of two residents in one room. That is
+noise, as the direction says, and reports count it apart.
+
+**Open: the size.** C1 and C2 have about 2,280 lines of code without comments, and the limit below is 1,300. The estimate was too low,
+mostly for the configuration's refusals, the shelf and the wordings. Below, C3's hours then move to a follow-up. Not decided yet.
+
+**Bounded corrections, inside the frozen contract**
+- A filing's statement is either current or withdrawn: one enum (`Filed`) instead of a flag beside optional fields.
+- A title part may be words the author wrote (`TitlePart::Quoted`), so that shortening never touches the fixed words.
+- `looking-up` is a component beside the Process, so that whether somebody is busy is read without searching the Processes.
+- The memory row's key is the collection, the heading and the entry's number, since numbers are given within a heading.
+- Leaving is judged by `person-entered-place` alone. Presence states it for another Place only, so a second look at the Place was dead code.
 
 **Size:** about 1,300 lines of code and 1,600 of tests. If C1 and C2 alone pass 1,300, C3's hours move to a follow-up, as SK §12
 allows.
