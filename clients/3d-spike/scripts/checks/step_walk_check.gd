@@ -11,6 +11,7 @@ extends SceneTree
 ## 1. for how long a foot is in the ground, per step;
 ## 2. for how long both feet are off it, per step, and how many separate hops that is;
 ##    and how high the lower foot then is (printed only). Also that the foot that stands does not slide on level ground;
+##    The same of the player, who walks by the keys, back and forward again (`_player_case`);
 ## 3. after the body was put beside a step, whether both feet are drawn off the ground when those of a person who walked
 ##    there are not (`_put_case`): the leap is not a step of the feet;
 ## 4. for how long both feet are off a slope, up and backward down (`_ramp_case`): a slope is not a step.
@@ -70,8 +71,10 @@ func _run() -> void:
 	await _put_case(stage)
 	for deg: float in RAMPS_DEG:
 		await _ramp_case(stage, h, deg)
-	print("step_walk_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	stage.queue_free()
+	await process_frame
+	await _player_case()
+	print("step_walk_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
@@ -116,9 +119,7 @@ func _walk_case(h: Human, back: bool) -> void:
 	h.backward = back
 	h.set_gait(pace)
 	var dt := root.get_process_delta_time()
-	var slid := 0.0
-	var stood := 0.0
-	var last := {}
+	var slide := {"way": 0.0, "time": 0.0}
 	var sum := {}
 	for way: String in ["up", "down", "level"]:
 		sum[way] = {"in": 0.0, "off": 0.0, "none": 0.0, "hops": 0, "high": [], "run": 0, "longest": 0}
@@ -129,10 +130,7 @@ func _walk_case(h: Human, back: bool) -> void:
 		await process_frame
 		var seen := _seen
 		var near := _near(z)
-		if near == "level" and seen["at"].has("side") and last.get("side", "") == seen["at"]["side"]:
-			slid += Vector3(seen["at"]["p"] - last["p"]).length()
-			stood += dt
-		last = seen["at"]
+		_stand(slide, seen["at"] if near == "level" else {}, dt)
 		if near != "":
 			sum[near]["in"] += dt if seen["in"] else 0.0
 			sum[near]["off"] += dt if seen["off"] else 0.0
@@ -145,10 +143,7 @@ func _walk_case(h: Human, back: bool) -> void:
 		was_off = seen["off"]
 	h.backward = false
 	h.set_gait(0.0)
-	var slides := slid / maxf(stood, dt)
-	print("WALK %s, level: the foot that stands slides at %.2f m/s" % ["backward" if back else "forward", slides])
-	_check(stood > 0.0 and slides <= MOST_SLIDE_MPS, "%s: the foot that stands slides at more than %.1f m/s" % [
-		"backward" if back else "forward", MOST_SLIDE_MPS])
+	_judge_slide("WALK %s, level" % ("backward" if back else "forward"), slide)
 	print("WALK %s, level: a foot in the ground for %.0f ms, both feet off it for %.0f ms, no foot on it for %.0f ms in 2 m" % [
 		"backward" if back else "forward", sum["level"]["in"] * 1000.0, sum["level"]["off"] * 1000.0,
 		sum["level"]["none"] * 1000.0])
@@ -167,6 +162,63 @@ func _walk_case(h: Human, back: bool) -> void:
 			MOST_IN_S * 1000.0])
 		_check(sum[way]["off"] / STEPS <= MOST_OFF_S, "%s: both feet are off it for longer than %.0f ms a step" % [what,
 			MOST_OFF_S * 1000.0])
+
+
+## Adds what the standing foot moved over the ground from being set down to being lifted: `at` is the foot that stands now
+## ([method _look]), {} when none is asked about.
+func _stand(slide: Dictionary, at: Dictionary, dt: float) -> void:
+	if at.has("side") and slide.get("side", "") == at["side"]:
+		slide["for"] += dt
+	else:
+		if slide.has("side"):
+			slide["way"] += Vector3(slide["last"] - slide["from"]).length()
+			slide["time"] += slide["for"]
+		slide.erase("side")
+		if at.has("side"):
+			slide["side"] = at["side"]
+			slide["from"] = at["p"]
+			slide["for"] = 0.0
+	if at.has("side"):
+		slide["last"] = at["p"]
+
+
+func _judge_slide(what: String, slide: Dictionary) -> void:
+	_stand(slide, {}, 0.0)
+	var mps := float(slide["way"]) / maxf(slide["time"], 0.001)
+	print("%s: the foot that stands slides at %.2f m/s, over %.1f s" % [what, mps, slide["time"]])
+	_check(slide["time"] >= 0.5 and mps <= MOST_SLIDE_MPS, "%s: the foot that stands slides at more than %.1f m/s, or none stood" % [
+		what, MOST_SLIDE_MPS])
+
+
+## The player's own body on level ground, by its keys: back, then forward again (`Player` sets which way the walk plays).
+func _player_case() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	Build.box(stage, Vector3(0.0, -0.05, -8.0), Vector3(8.0, 0.1, 14.0), StandardMaterial3D.new(), 0.0, true, Build.LAYER_WORLD)
+	var player := Player.new()
+	player.look_enabled = false
+	player.scripted_look = true
+	player.position = Vector3(0.0, 0.0, -6.0)
+	stage.add_child(player)
+	player.set_camera(CameraRig.Mode.THIRD_REAR)
+	player.rotation.y = PI
+	for i in 30:
+		await physics_frame
+	player.body.body.skeleton.skeleton_updated.connect(_look.bind(player.body.body))
+	for key: String in ["move_back", "move_forward"]:
+		var slide := {"way": 0.0, "time": 0.0}
+		var from := player.global_position.z
+		var t := 0.0
+		Input.action_press(key)
+		while t < 3.0:
+			await process_frame
+			t += root.get_process_delta_time()
+			# not in the first second, while it gathers speed
+			_stand(slide, _seen["at"] if t > 1.0 else {}, root.get_process_delta_time())
+		Input.action_release(key)
+		_check((player.global_position.z - from) * (-1.0 if key == "move_back" else 1.0) > 2.0, "the player did not walk by %s" % key)
+		_judge_slide("WALK the player, %s" % key, slide)
+	stage.queue_free()
 
 
 ## "up" or "down" near a step, "level" on the 2 m before the first one, "" elsewhere.
