@@ -1,0 +1,3 @@
+parameters:
+  - { deduction_enabled: false }
+  - { while: lateness-fines, deduction_enabled: true, per_late_minute: 5, cap_per_shift: 300 }

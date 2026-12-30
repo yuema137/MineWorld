@@ -1,0 +1,10 @@
+# Every seat on `drive`. The defaults, with this town's word for a food shop (`store`) beside the usual two.
+# `make-room` added 2026-12-27, before any run (RUN-LIST.md, end of section 2).
+# `pick-up` added 2026-12-29, before any run: the build holds #1047, whose default has it in this place.
+models:
+  drive:
+    parameters:
+      choice:
+        serves:
+          food: [eat, drink, { pick-up: { nourishes: true } }, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery, store] } }]
+default: drive

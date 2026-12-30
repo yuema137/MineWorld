@@ -1,0 +1,5 @@
+# exp-v2 MT-1 variant: the joining words of zh_Hans, which no pack of this world supplies (see mt1_variant.py).
+format: 1
+locale: zh_Hans
+words: { list: "、", and: "和", join: "，", more: "……", pair: "：", "yes": 是, "no": 否 }
+labels: {}

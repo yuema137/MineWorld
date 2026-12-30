@@ -1,0 +1,61 @@
+name: free-hunger
+on:
+  push:
+    branches: ["free-hunger/**"]
+permissions:
+  contents: read
+jobs:
+  program:
+    name: one program for all towns
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: CARGO_INCREMENTAL=0 cargo build --release --locked -p mineworld-cli --bin mineworld
+      - run: mkdir program && cp target/release/mineworld program/ && cd program && sha256sum mineworld | tee program.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: program, path: program, retention-days: 14 }
+  tests:
+    name: the tests that go first
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: cargo test --locked -p mineworld-drive
+      - run: cargo test --locked -p mineworld-consumption --test needs_felt_hunger
+      - run: cargo test --locked -p mineworld-cli --test drive_cadence
+  towns:
+    name: towns ${{ matrix.job.n }}
+    needs: program
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          - { n: 01, towns: "e0-l140:101 e0-l140:102 e0-l140:103 e0-l140:104" }
+          - { n: 02, towns: "e0-l140:105 e300-l140:101 e300-l140:102 e300-l140:103" }
+          - { n: 03, towns: "e300-l140:104 e300-l140:105 e300-l140:900 e300-l140:106" }
+          - { n: 04, towns: "e300-l140:107 e300-l140:108 e300-l140:109 e300-l140:110" }
+          - { n: 05, towns: "e300-l140:111 e300-l70:101 e300-l70:102 e300-l70:103" }
+          - { n: 06, towns: "e300-l70:104 e300-l70:105 e300-l280:101 e300-l280:102" }
+          - { n: 07, towns: "e300-l280:103 e300-l280:104 e300-l280:105 e200-l140:101" }
+          - { n: 08, towns: "e200-l140:102 e200-l140:103 e200-l140:104 e200-l140:105" }
+          - { n: 09, towns: "e400-l140:101 e400-l140:102 e400-l140:103 e400-l140:104" }
+          - { n: 10, towns: "e400-l140:105 e200-l70:101 e200-l70:102 e200-l70:103" }
+          - { n: 11, towns: "e200-l70:104 e200-l70:105 e200-l280:101 e200-l280:102" }
+          - { n: 12, towns: "e200-l280:103 e200-l280:104 e200-l280:105 e400-l70:101" }
+          - { n: 13, towns: "e400-l70:102 e400-l70:103 e400-l70:104 e400-l70:105" }
+          - { n: 14, towns: "e400-l280:101 e400-l280:102 e400-l280:103 e400-l280:104" }
+          - { n: 15, towns: "e400-l280:105" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: program, path: program }
+      - run: bash free-hunger/run.sh ${{ matrix.job.towns }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "towns-${{ matrix.job.n }}", path: out, retention-days: 14 }

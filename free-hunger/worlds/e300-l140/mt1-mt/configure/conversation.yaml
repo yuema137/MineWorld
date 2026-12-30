@@ -1,0 +1,2 @@
+parameters:
+  - { longest_minutes: 53, part_after_length: true }
