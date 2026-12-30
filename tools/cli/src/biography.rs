@@ -297,8 +297,11 @@ mod tests {
         Provenance, SystemId, Visibility, WorldTime,
     };
 
+    use serde::{Deserialize, Serialize};
+
     use super::{EntityId, counterparts};
 
+    #[derive(Serialize, Deserialize)]
     struct Witnessed;
 
     impl Event for Witnessed {
