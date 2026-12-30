@@ -217,10 +217,13 @@ pub fn section_fact(json: &str) -> Emission {
     )
 }
 
-/// The section's refusal at load, worded.
+/// The section's refusal at load, worded: while it is decoded, or when it is resolved.
 pub fn section_refusal(json: &str) -> String {
     let section: Section<MotivationSystem> =
-        Section::deserialize(&mut serde_json::Deserializer::from_str(json)).expect("decodes");
+        match Section::deserialize(&mut serde_json::Deserializer::from_str(json)) {
+            Ok(section) => section,
+            Err(refused) => return refused.to_string(),
+        };
     format!(
         "{:?}",
         interactions::resolve(&section, &serde_json::from_str("[]").expect("classes"))

@@ -246,5 +246,8 @@ fn a_margin_that_reaches_the_mark_below_is_refused() {
     let words = section_refusal(
         r#"{ "parameters": [ { "felt_margin": 25 }, { "actor": "ed", "felt_margin": 500 } ] }"#,
     );
-    assert!(words.contains("felt_margin"), "{words}");
+    assert!(
+        words.contains("'felt_margin'") && words.contains("may not be scoped"),
+        "{words}"
+    );
 }
