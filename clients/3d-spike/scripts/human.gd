@@ -104,6 +104,8 @@ var _posture: Posture
 var _ground: GroundContact
 ## Each planted foot on its own ground (`foot_grounding.gd`, PR S36-P4); null when [member foot_grounding] was off.
 var _feet: FootGrounding
+## The body goes where its back is. Set before [method set_gait] by who moves it.
+var backward := false
 ## The standing arms clear the body (`arm_clearance.gd`, PR S26-ac): null for a body with no baked table (the town
 ## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
 var _arms: ArmClearance
@@ -129,6 +131,17 @@ var _body := Body.TOWN
 ## (`build_character`, step-26 §4.5).
 var _walk_mps := WALK_CLIP_MPS
 var _jog_mps := JOG_CLIP_MPS
+
+## How long a hand takes to a place it holds on to, or back, seconds. Healthy adults reach for a glass, at a speed of their
+## own choosing, in 1.01 s (SD 0.22; the 16 younger ones; PeerJ, 2023, table 2, https://pmc.ncbi.nlm.nih.gov/articles/PMC10740664/).
+@export var hand_raise_s := 1.0
+## Where the reference body's hand is going, 1 at the strap and 0 off it. It takes [member hand_raise_s] for the whole way, whatever the
+## speed does meanwhile: with the speed's own share it was back at the strap within three frames of a stop (#1020).
+var _grip_goal := 1.0
+## How many times faster than a real walk the body is played: the hand is too.
+var _grip_lapse := 1.0
+## How far along its way the hand is; `Posture.grip_weight` starts and ends it gently.
+var _gripped := 1.0
 
 ## Blinking. The rig has no lid bones, so the lids close through the body
 ## mesh's `Blink` shape key (CharMorph's L3 Eyes_Closed, baked by
@@ -816,6 +829,8 @@ func _move_share() -> float:
 ## the body every frame passes less than 1, so the one blends into the other and never switches in one frame (#1016).
 ##
 ## `ground_mps` is the body's own speed over the ground, where the legs' `speed_mps` only follows it; below 0 they are one.
+##
+## Going [member backward], the clips play backward: played forward, the foot that stands would slide at twice the speed.
 func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := -1.0) -> void:
 	if _tree == null:
 		return
@@ -845,7 +860,7 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := 
 	if want > _walk_mps or blend > want:
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
-	_tree.set("parameters/move/Rate/scale", rate)
+	_tree.set("parameters/move/Rate/scale", -rate if backward else rate)
 	# the joints of a time-lapse turn as many times faster as it is played: so do the limits that only stop pops
 	var lapse := clampf(rate, 1.0, maxf(time_scale, 1.0))
 	if _arms:
@@ -860,16 +875,18 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := 
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
 		if _body == Body.REFERENCE:
-			# lets go of the strap as she sets off; see Posture.grip_weight
-			_posture.grip_weight = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
+			# lets go of the strap as she sets off; see [member _grip_goal]
+			_grip_goal = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
+			_grip_lapse = lapse
 
 
-## The animation has written this frame's pose: a leg or arm limit waiting for a new gait's first pose starts from it.
+## The animation has written this frame's pose: an arm limit waiting for a new gait's first pose starts from it.
 func _on_animated() -> void:
 	if _arms:
 		_arms.animated()
-	if _feet:
-		_feet.animated()
+	if _posture and _body == Body.REFERENCE:
+		_gripped = move_toward(_gripped, _grip_goal, get_process_delta_time() * _grip_lapse / hand_raise_s)
+		_posture.grip_weight = smoothstep(0.0, 1.0, _gripped)
 
 
 ## World position of a foot. Used by `--drive` to measure foot sliding directly

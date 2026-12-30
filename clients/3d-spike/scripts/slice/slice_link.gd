@@ -468,7 +468,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 	if _reconcile:
 		_reconcile = false
 		if typeof(me) == TYPE_DICTIONARY and player != null:
-			_put_body(place, me)
+			_put_body(place, me, obs.acted_through())
 			_say("placed where the world says you are", "link.placed", {}, false,
 				"%s %s" % [place, JSON.stringify(me)])
 	elif typeof(me) == TYPE_DICTIONARY and player != null and not player_seat.holds():
@@ -870,8 +870,9 @@ func _stands_at(at: Vector3) -> Vector3:
 
 
 ## Put the body where the world holds it, and take that as correction's baseline: on the first view, and after standing
-## up, when the drawn body and the server's `at` differ on purpose (SD-34f-5).
-func _put_body(place: String, local: Variant) -> void:
+## up, when the drawn body and the server's `at` differ on purpose (SD-34f-5). `acted` is what the observation that says so
+## reflects.
+func _put_body(place: String, local: Variant, acted: Variant = null) -> void:
 	player.global_position = _stands_at(on_drawn_ground(to_scene(place, local))) + Vector3(0, 0.02, 0)
 	player.velocity = Vector3.ZERO
 	player.end_glide()
@@ -881,7 +882,7 @@ func _put_body(place: String, local: Variant) -> void:
 	# any placed yaw over REPORT_TURN sent one spurious `move` whenever a physics frame ran before the first
 	# deliberate report.
 	_last_yaw = player.rotation.y
-	correction.adopted(_mm(local), place)
+	correction.adopted(_mm(local), place, acted)
 
 
 ## Draw the body where the newest observation holds it, now: the next one may be a tenth of a second off, and by then a
@@ -890,7 +891,7 @@ func _put_body(place: String, local: Variant) -> void:
 func adopt_server_position() -> void:
 	var held: Variant = client.latest.self_location().get("local")
 	if client.latest.place() == here and layout.is_drawn(here) and typeof(held) == TYPE_DICTIONARY:
-		_put_body(here, held)
+		_put_body(here, held, client.latest.acted_through())
 	else:
 		_reconcile = true
 
@@ -898,7 +899,7 @@ func adopt_server_position() -> void:
 ## The drawn body stays where it is, although the world holds it elsewhere on purpose: correction starts again from the
 ## world's position, and the next `move` reports the drawn one.
 func keep_drawn_position() -> void:
-	correction.adopted(_mm(client.latest.self_location().get("local")), here)
+	correction.adopted(_mm(client.latest.self_location().get("local")), here, client.latest.acted_through())
 
 
 ## E: ask for words for whoever the camera is looking at (PR 16g1 D-3DS-1). The

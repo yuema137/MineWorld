@@ -16,6 +16,7 @@ from memory_fixtures import (
     DAY,
     DEV,
     PARK,
+    entered,
     named,
     names_of_everyone,
     seat_view,
@@ -169,8 +170,10 @@ def _talks() -> list[PerceivedEvent]:
             20, 3 * DAY + t, CAROL, ALICE, "I lost my umbrella near here, that's the gist.", CAFE
         ),
         spoke(30, 6 * DAY + t, CAROL, ALICE, "Umbrella weather, foo.", CAFE),  # E4, as E5's time
-        spoke(31, 6 * DAY + t, CAROL, ALICE, "Umbrellas everywhere.", PARK),  # E5: no whole term
-        spoke(32, 6 * DAY + t, CAROL, ALICE, "An umbrella!", PARK),  # E5 (one term)
+        entered(31, 6 * DAY + t, ALICE, CAFE, PARK),
+        spoke(32, 6 * DAY + t, CAROL, ALICE, "Umbrellas everywhere.", PARK),  # E5: no whole term
+        spoke(33, 6 * DAY + t, CAROL, ALICE, "An umbrella!", PARK),  # E5 (one term)
+        entered(34, 6 * DAY + t + 60, ALICE, PARK, CAFE),  # E6
         *(spoke(40 + d, d * DAY + t, CAROL, ALICE, "Nice day.", CAFE) for d in range(8, 20)),
     ]
 
@@ -188,10 +191,10 @@ def test_a_counterpart_in_the_query_brings_their_episodes_first() -> None:
 
 def test_words_find_older_episodes_ranked_by_terms_then_recency_then_first_id() -> None:
     # AP4-7 (c): "umbrella" and "rain" match episode [#10] twice; then, by recency, the two episodes of
-    # day 7 at the same hour — ties broken by first id, [#30] before [#31-32] — then [#20].
+    # day 7 at the same hour — ties broken by first id, [#30] before [#31-33] — then [#20].
     with _store(_talks()) as store:
         section = retrieve(store, RecallQuery(at=20 * DAY, words="Umbrella? Rain!"))
-    assert _l1(section) == ["[#10]", "[#30]", "[#31-32]", "[#20]"]
+    assert _l1(section) == ["[#10]", "[#30]", "[#31-33]", "[#20]"]
 
 
 @pytest.mark.parametrize("words", ['umbrella" OR "x', "NEAR(a b)", "gist:foo", "*", "-x"])
@@ -203,7 +206,7 @@ def test_hostile_words_are_matched_as_literal_terms(words: str) -> None:
     # recency ranks); `near`, not the NEAR operator; `gist` and `foo`, not a column filter; none for `*`
     # and `-x`.
     expected = {
-        'umbrella" OR "x': ["[#30]", "[#31-32]", "[#20]", "[#10]"],
+        'umbrella" OR "x': ["[#30]", "[#31-33]", "[#20]", "[#10]"],
         "NEAR(a b)": ["[#20]"],
         "gist:foo": ["[#30]", "[#20]"],
         "*": [],

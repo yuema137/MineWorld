@@ -58,7 +58,9 @@ pub fn decide(
     observation: &Observation<Value>,
 ) -> Option<ActionRequest> {
     let me = observation.observer();
-    match choose(&parameters.choice, seed, me, &View::of(observation))? {
+    let choice = &parameters.choice;
+    let view = View::of(observation, choice.takes_company_from);
+    match choose(choice, seed, me, &view)? {
         Act::Offered { act, target, item } => {
             let taken = observation.affordances().iter().find(|offer| {
                 offer.is_available()

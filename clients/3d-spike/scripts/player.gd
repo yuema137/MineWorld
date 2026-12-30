@@ -312,6 +312,8 @@ func _physics_process(delta: float) -> void:
 
 	# The same mannequin the NPCs use, walking at the speed the body is
 	# actually moving.
+	if ground_speed > FootGrounding.STANDING_MPS:  # who stops goes on in the direction they went
+		body.body.backward = velocity.dot(transform.basis.z) > 0.01
 	body.step(delta, _speed_smooth, float(maxi(1, time_scale)), ground_speed)
 
 	# Cameras last: the body transform is final for this tick, and the

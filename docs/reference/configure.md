@@ -104,21 +104,51 @@ One licence identifier: one of the SPDX licence list, such as MIT, or LicenseRef
 Read when `world.yaml` lists `movement` under `configure:`.
 Read by the `movement` system (package `mineworld-movement`), which a world enables in `systems:`.
 
-`configure/movement.yaml` (`ARC-61`): the world's default walking speed.
+`configure/movement.yaml` (`ARC-61`): how a world walks. Every key is optional.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `walking_speed_mm_s` | [WalkingSpeed](#configure-movement-walkingspeed) | yes | — | — | How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000. |
+| `fastest_to_walking_permille` | [FastestToWalking](#configure-movement-fastesttowalking) | no | `2250` | — | The fastest pace a person's own steps (`move`) may keep, in thousandths of their walking speed, 1000 … 10000. |
+| `reach_seconds` | [ReachSeconds](#configure-movement-reachseconds) | no | `4` | — | For how many world seconds at that pace steps may arrive at once, beyond one step, 1 … 60. |
+| `waits_max` | [WaitsMax](#configure-movement-waitsmax) | no | `20` | — | How many strides in a row a walk may wait for others before it ends `stalled`, 10 … 600. |
+| `walking_speed_mm_s` | [WalkingSpeed](#configure-movement-walkingspeed) | no | `1340` | — | How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000. |
 
 Any other key is refused with `unknown field`, naming the key.
 
 Example:
 
 ```yaml
+fastest_to_walking_permille: 2250
+reach_seconds: 4
+waits_max: 20
 walking_speed_mm_s: 1340
 ```
 
 ### Types used above
+
+<a id="configure-movement-fastesttowalking"></a>
+
+#### `FastestToWalking`
+
+In thousandths of the walking speed.
+
+**Type:** whole number. **Bounds:** 1000 to 10000.
+
+<a id="configure-movement-reachseconds"></a>
+
+#### `ReachSeconds`
+
+In world seconds.
+
+**Type:** whole number. **Bounds:** 1 to 60.
+
+<a id="configure-movement-waitsmax"></a>
+
+#### `WaitsMax`
+
+In strides in a row.
+
+**Type:** whole number. **Bounds:** 10 to 600.
 
 <a id="configure-movement-walkingspeed"></a>
 
@@ -240,6 +270,37 @@ While a happening of kind `during` runs, the shop at `shop` multiplies its price
 Which side of an amount a currency's symbol is written on.
 
 **Type:** one of `before`, `after`.
+
+<a id="configure-bodies"></a>
+
+## `configure/bodies.yaml`
+
+Read when `world.yaml` lists `bodies` under `configure:`.
+Read by the `bodies` system (package `mineworld-bodies`), which a world enables in `systems:`.
+
+`configure/bodies.yaml` (`ARC-61`): how people get out of each other's way. Every key is optional.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `make_room_wait_s` | [MakeRoomWait](#configure-bodies-makeroomwait) | no | `1` | — | How long a walker stands while somebody makes room for them, in world seconds, 0 … 5. With 0 the walker goes in the same second. A world whose people walk slowly may state more. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+make_room_wait_s: 1
+```
+
+### Types used above
+
+<a id="configure-bodies-makeroomwait"></a>
+
+#### `MakeRoomWait`
+
+World seconds.
+
+**Type:** whole number. **Bounds:** 0 to 5.
 
 <a id="configure-calendar"></a>
 
