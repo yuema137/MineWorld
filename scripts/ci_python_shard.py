@@ -57,6 +57,7 @@ LM_FILE_SECONDS: dict[str, float] = {
     "test_controller_resilience.py": 120.0,
     "test_home_transparency.py": 105.0,
     "test_lockstep_scheduled.py": 100.0,
+    "test_answer_while_speaking_run.py": 98.0,  # 65 s on Linux in run 52654770933; not yet timed on Windows
     "test_home_isolation.py": 90.0,
     "test_controller_unconfirmed_leave.py": 86.0,
     "test_keep_reasons_lives.py": 78.0,
