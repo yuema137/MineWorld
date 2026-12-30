@@ -27,7 +27,7 @@ const RECORDS: &str = "collections:\n  harbour-books:\n    title: Harbour books\
     results: 10\n    headings:\n      rules: { title: Rules, files: [governance.provisions] }\n      votes: { \
     title: Votes, files: [governance.ballots] }\n      hours: { title: Hours, files: [economy.shop-hours] }\n";
 
-/// `quiet` is in force from the start, `fines` has no title. Quorum one.
+/// `quiet` is in force from the start, `tolls` has no title. Quorum one.
 const PROVISIONS: &str = "provisions:\n  curfew:\n    title: No boats after dark\n    quorum: 1\n    \
     pass_permille: 501\n    voting_minutes: 60\n  quiet:\n    title: Quiet on the quay\n    in_force: true\n    \
     quorum: 1\n    pass_permille: 501\n    voting_minutes: 60\n  tolls:\n    quorum: 1\n    pass_permille: 501\n    \

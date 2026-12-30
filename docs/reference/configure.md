@@ -1205,3 +1205,75 @@ The daily hours within which a letter is put in a mailbox, `"HH:MM..HH:MM"`: fro
 | `per_day` | whole number | no | `null` | 0 to 65535 | The most letters one sender may post in any 24 hours, 1 to 96; default 20. |
 | `post_hours` | [PostHours](#configure-messages-posthours) | no | `null` | — | The daily hours a letter is put in a mailbox; default `"10:00..16:00"`. |
 | `postage` | [Postage](#configure-messages-postage) | no | `null` | — | The postage; default 0. |
+
+<a id="configure-archive"></a>
+
+## `configure/archive.yaml`
+
+Read when `world.yaml` lists `archive` under `configure:`.
+Read by the `archive` system (package `mineworld-archive`), which a world enables in `systems:`.
+
+`configure/archive.yaml` as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `collections` | mapping: each key is text, each value is [RawCollection](#configure-archive-rawcollection) | yes | — | — | The world's collections, 1 to 16, each keyed by its id, in the order they are offered. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+collections:
+  town-records:
+    headings:
+      ballots:
+        files:
+          - governance.ballots
+        title: Ballots
+      rules:
+        files:
+          - governance.provisions
+        title: Rules
+    kept_at:
+      - cafe
+    title: Town records
+```
+
+### Types used above
+
+<a id="configure-archive-entitykey"></a>
+
+#### `EntityKey`
+
+An authoring key: the name of a file in people/, places/, items/ or organizations/ without .yaml. 1 to 64 lowercase letters, digits, - and _, not starting or ending with - or _.
+
+**Type:** text. **Bounds:** 1 to 64 characters; matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`.
+
+<a id="configure-archive-rawcollection"></a>
+
+#### `RawCollection`
+
+One collection of records as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `headings` | mapping: each key is text, each value is [RawHeading](#configure-archive-rawheading) | yes | — | — | Its headings, 1 to 8, each keyed by its id, in the order they are offered. |
+| `keep_entries` | whole number | no | `1000` | 1 to 5000 | The most entries kept under one heading. Beyond it the one filed longest ago leaves. |
+| `keep_versions` | whole number | no | `8` | 1 to 8 | The most versions kept of one entry, the current one included. |
+| `kept_at` | list of [EntityKey](#configure-archive-entitykey) | yes | — | — | The Places it is kept at, 1 to 8. It can be looked up there and nowhere else. |
+| `reading_words_per_minute` | whole number | no | `238` | 50 to 1000 | How many words a minute are read. The default is silent reading of English prose by adults. |
+| `results` | whole number | no | `5` | 1 to 10 | The most entries read in one look-up: the ones filed last. |
+| `search_minutes` | whole number | no | `2` | 0 to 60 | World minutes a person spends finding the papers, before reading. |
+| `title` | text | yes | — | — | What people call it, 1 to 40 bytes. Two collections at one Place may not share a title. |
+
+<a id="configure-archive-rawheading"></a>
+
+#### `RawHeading`
+
+One heading as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `files` | list of text | yes | — | — | The topics it lists, at least one, such as governance.ballots. A topic stands once in a collection. |
+| `title` | text | yes | — | — | What people call it, 1 to 40 bytes, unlike the collection's other headings. |

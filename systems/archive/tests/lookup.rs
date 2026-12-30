@@ -334,7 +334,7 @@ fn the_longest_text_keeps_its_end_and_the_title_gives_way() {
     let mate = island.mate;
     let marks: String = (0..9).map(|n| format!("{{{n}}} ")).collect();
     let text = format!("{marks}{}", "e".repeat(215 - marks.len()));
-    let title = "A title of exactly sixty-two bytes, as long as one may be: yes!";
+    let title = "A title of exactly sixty-two bytes, as long as one may be: yes";
     let mut said = statement(
         vec![mineworld_archive_filing::TitlePart::Quoted(title.into())],
         &text,
