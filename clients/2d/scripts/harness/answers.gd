@@ -13,6 +13,9 @@ extends Node
 ## the settings, or replaced at once, and the player goes to somebody through a message's "walk to" button: nothing is sat
 ## on at its end. Left alone, a click on the seat does end in the sit.
 ##
+## `--drive=refused-walk`: a place is clicked and, before the answer, a seat out of reach. The first walk is refused; the
+## one to the seat is walked and does end in the sit.
+##
 ## The stub's record of the requests is the oracle. The client says what it told the player as `TOAST` lines.
 
 const ANSWER_S := 5.0
@@ -79,6 +82,16 @@ func other_walk() -> void:
 		await _answered(before, "the walk to them")
 		await drive._seconds(SETTLED_S)
 	app._on_sit_clicked(SEAT)
+	await drive._seconds(SETTLED_S)
+
+
+func refused_walk() -> void:
+	var before := _answers
+	app.walker.walk_to(app.walker.body_place, app.walker.accepted_plan + Vector2(1.0, 0.0))
+	drive._check(await drive._until(func() -> bool: return app.walker._token != "", ANSWER_S), "the walk is asked for", "")
+	drive._check(_answers == before, "the seat is clicked before the answer", "")
+	app._on_sit_clicked(SEAT)
+	await _answered(before, "the first walk")
 	await drive._seconds(SETTLED_S)
 
 

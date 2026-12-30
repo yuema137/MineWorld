@@ -49,6 +49,7 @@ func _run() -> void:
 	root.add_child(_menu)
 	await _entries()
 	await _vote()
+	await _same_line()
 	await _typed_line()
 	print("menu_keys_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	_menu.intents.free()
@@ -99,6 +100,30 @@ func _vote() -> void:
 	_menu.close()
 
 
+## Nine seats too far away are one line; seats in reach are a line each. The menu's report keeps every offer.
+func _same_line() -> void:
+	var far := range(9).map(func(i: int) -> String: return "far %d" % i)
+	_open(far + ["a"])
+	await process_frame
+	_check(_lines() == 2 and _menu.entries.size() == 10, "nine seats too far away are one line: %d lines, %d entries"
+		% [_lines(), _menu.entries.size()])
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_chose(["act-a"], "and the next arrow key reaches the act below them")
+	_open(["near 1", "near 2", "a"])
+	await process_frame
+	_check(_lines() == 3, "seats in reach are a line each: %d lines" % _lines())
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_chose(["act-near 2"], "and the second is another seat than the first")
+	_menu.close()
+
+
+func _lines() -> int:
+	return _menu._list.get_children().filter(func(line: Node) -> bool:
+		return line is Button and not line.is_queued_for_deletion()).size()
+
+
 func _typed_line() -> void:
 	var line := MineWorldLineInput.new()
 	root.add_child(line)
@@ -134,7 +159,8 @@ func _seen(acts: Array, words: int) -> MineWorldObservation:
 		"entities": [{"id": ME, "entity_type": "person", "location": here, "tags": [], "components": []}],
 		"relations": [], "events": [], "affordances": acts.map(func(act: String) -> Dictionary:
 			return {"action_type": "act-" + act.get_slice(" ", 0), "target": null,
-				"payload": {"choice": act.get_slice(" ", 1)} if " " in act else {}, "available": false,
+				"payload": {"choice": act.get_slice(" ", 1)} if " " in act else {},
+				"available": " " in act and not act.begins_with("far "),
 				"unavailable_reason": "reason-%d" % words})})
 
 

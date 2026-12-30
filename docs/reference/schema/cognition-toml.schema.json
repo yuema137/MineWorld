@@ -255,6 +255,14 @@
       "additionalProperties": false,
       "description": "The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 \u00a75.13).",
       "properties": {
+        "acts_after_words": {
+          "description": "The kinds of act that take the person out of the conversation, such as setting out. Chosen beside words, one waits until the words are settled; and what was held for an earlier line is stale after it. A list given here replaces the default whole. A world with a pack of its own names that pack's acts here. A kind that is malformed or named twice is refused at start; one that the world never offered is listed at the end.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Acts After Words",
+          "type": "array"
+        },
         "answer_tokens": {
           "default": 256,
           "description": "The most tokens the model may write in one answer, from 128 to 2048. A longer answer is cut and asked again. An answer with words, an act and several citations needs more than the default: 512 is enough.",
@@ -299,6 +307,12 @@
           "title": "Feeling",
           "type": "boolean"
         },
+        "feeling_change": {
+          "default": false,
+          "description": "Whether the line that tells a changed feeling also says what it was before (`ARC-401`), as in `Hunger: hungry (before: famished)`: the word at the seat's previous observation. A feeling that was not shown then has none. `false`, the default, tells the new word alone and keeps the request byte for byte.",
+          "title": "Feeling Change",
+          "type": "boolean"
+        },
         "greet_cooldown_s": {
           "default": 1800,
           "description": "World seconds before the same person may trigger a greeting again, from 0 to 86400.",
@@ -313,6 +327,14 @@
           "maximum": 600,
           "minimum": 1,
           "title": "Handback S",
+          "type": "integer"
+        },
+        "held_act_minutes": {
+          "default": 10,
+          "description": "World minutes after the end of the person's own line within which an act that had to wait for that end is still done, from 1 to 120; later it lapses, and the person is told so. It matters after a lost connection. In a lockstep run the first step after the line counts, however late. The default is ours, not measured.",
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Held Act Minutes",
           "type": "integer"
         },
         "horizon_minutes": {
@@ -427,6 +449,22 @@
       "additionalProperties": false,
       "description": "The same keys as `[controller]`, each optional: a `[seat_overrides.<key>.controller]` table.",
       "properties": {
+        "acts_after_words": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` acts_after_words for this seat.",
+          "title": "Acts After Words"
+        },
         "answer_tokens": {
           "anyOf": [
             {
@@ -485,6 +523,19 @@
           "description": "Overrides `[controller]` decision_log_mib for this seat.",
           "title": "Decision Log Mib"
         },
+        "feeling_change": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` feeling_change for this seat.",
+          "title": "Feeling Change"
+        },
         "greet_cooldown_s": {
           "anyOf": [
             {
@@ -514,6 +565,21 @@
           "default": null,
           "description": "Overrides `[controller]` handback_s for this seat.",
           "title": "Handback S"
+        },
+        "held_act_minutes": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` held_act_minutes for this seat.",
+          "title": "Held Act Minutes"
         },
         "horizon_minutes": {
           "anyOf": [
