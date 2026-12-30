@@ -19,8 +19,8 @@ C2 are folded in"), with C1, C2 and N1–N5 and mutants M-s9 … M-s12 folded in
 | Q-LTs-6 | A: `sleep` v3 and section schema 3, journal rows identical (the N2 precedent) |
 | Q-LTs-7 | A: an invited night counts as `slept_as_guest` (reported); `slept_away` keeps its gate for uninvited nights |
 
-**Revision r3 is in §12 (2026-12-24).** Its R3-1 and R3-2 are proposed and not approved; until they are ruled on, r2 is
-the frozen text. R3-3 to R3-5 were agreed by the coordinator.
+**Revision r3 is in §12 (2026-12-24), revision r4 in §10a (2026-12-26).** The operator approved R3-1 (19a), R3-2 (19b) and r4
+(19c) on 2026-12-29; what they replace of r2 is named in each. R3-3 to R3-5 were agreed by the coordinator.
 
 **Implementation base:** `origin/main` at the PR's start, **after LDL has merged** (parent §6, Q-LT-14), recorded
 in the handoff.
@@ -565,12 +565,15 @@ P-10 then tests that the rule is on and enforced, not people's behaviour.
 
 ---
 
-## 10a. Revision r4 (2026-12-26): the invitation stands in view of both. DRAFT, not approved
+## 10a. Revision r4 (2026-12-26): the invitation stands in view of both
 
-**Status.** DRAFT, second version, after the red-team review of the first (2026-12-26). It adds a record that people
-see and text that a language model reads, so it is a change of contract after the freeze and needs the operator's
-approval (19c). No code before that. r2 above stays the frozen text; r3 is §12, which arrives with #977. **Until r4 is
-merged no world and no run sets `own_home_only`.**
+`DESIGN FROZEN (operator approved 2026-12-29, item 19c)`
+
+**Approved by / evidence.** The operator, 2026-12-29: "全部同意", then of the page that holds the question, as recommended:
+"方向基本都同意，但是要注意generic 不要hardcode" ("I agree with nearly all of the direction, but mind that it is generic, do not
+hardcode"). §10a.11 checks the condition. #977 and #980 are merged, so `sleep` becomes version 5 (§10a.5), §10a.10 applies, and
+the code lands in the common window for changes that end older saves. **Until its code is merged no world and no run sets
+`own_home_only`.**
 
 **Source.** The red-team review of #977, F5. For `group-activity` the operator ruled on 2026-12-22 that whoever
 invites sees whom, to what, until when, and whether they declined, and that a repeated `invite` stays accepted and
@@ -647,9 +650,8 @@ each host:
   asked before the function returns early for somebody asleep or nowhere. The instant itself is never shown. (#977
   corrects this for the guest's entries with or without r4; r4 adds the host's.)
 - **Controllers.** `rule` and `motivated` still never ask by chance, and `drive` does not know the action.
-- **Version.** If the operator approves before #977 merges, the code goes into #977: `sleep` stays at version 4, and old
-  saves are refused once. If it comes later, `sleep` becomes version 5, which costs:
-  - older saves of worlds with `sleep` refused a second time, and a second merge day between two comparisons;
+- **Version.** #977 merged first with version 4, so `sleep` becomes version 5, which costs:
+  - older saves of worlds with `sleep` refused a second time; shared with the other changes of the window;
   - `tools/cli/tests/fixtures/visitor-in-flats/market-town` recorded again, and `client_3d_undrawn` run by hand;
   - "is v4 here" in `sleep_home.rs` and the pinned version in `interactions.rs` changed;
   - a new fixture and test: a save of version 4 is refused by name and left unchanged.
@@ -701,13 +703,13 @@ invitation, and the test `nobody_asks_or_is_asked_asleep`.
 | the 2D row and the agent's two lists: day and time shown; the lists left out when empty, and paged | `clock` for `day_time`; an entry removed |
 | real binary: after SIGKILL host and guest still see it | none of its own |
 
-### 10a.9 The question for the operator (19c)
+### 10a.9 The operator's answer (19c)
 
-| # | Question | Recommended |
+| # | Question | Ruling, 2026-12-29 |
 | --- | --- | --- |
-| Q-LTs-8 | Do host and guest both see that an invitation to stay stands, and until when? As for ordinary invitations, the host may still ask again. | Yes |
+| Q-LTs-8 | Do host and guest both see that an invitation to stay stands, and until when? As for ordinary invitations, the host may still ask again. | Yes, as recommended |
 
-### 10a.10 Only once #980 is merged: the invited guest reads where they can sleep
+### 10a.10 The invited guest reads where they can sleep (#980, merged 2026-12-29)
 #980 (`ARC-417`) tells a person, wherever they are, what they can do at places that are theirs: "The Flats (my home; I
 can sleep there)". A guest who is away reads nothing of the kind about the host's home, because no pack names it as
 theirs. `sleep` owns the invitation, so it answers `own_places` with the place of each entry that stands
@@ -715,11 +717,17 @@ theirs. `sleep` owns the invitation, so it answers `own_places` with the place o
 the rule that judges the request. The sentence names neither the host nor the end; both are in the guest's record
 (§10a.2). It goes at `until`, which is already the guest's occasion (§10a.5). Nobody else is told. Tests, in a town with
 `own_home_only`: a guest in the street reads it a second before `until` and not at it; a stranger never does. Mutant: an
-ended entry still named. Without #980 this section is void, and the rest of r4 does not need it.
+ended entry still named.
 
-Whichever of #977 and #980 lands second replaces `allowed(...)` in `sleep`'s `uses` with `may_sleep_at(...).is_ok()`, with
-or without r4, and adds a town with `own_home_only` to #980's agreement test. In such a town somebody without a home, as
-Wes is, no longer reads that he can sleep at The Flats: there he cannot.
+`sleep`'s `uses` already judges by `may_sleep_at(...).is_ok()` on main, so it needs no other change.
+
+### 10a.11 Generic, nothing hardcoded
+- **Names.** No world, place or person is named in the code. A home is what `home` says it is; the tag of a place one sleeps in is
+  the pack's own word (`SLEEPING_TAG`), which any world may give a place; the bed is `may_sleep_at`'s answer; the reader of the controller asks for a `wording` and names no component.
+- **Numbers.** r4 adds none. The end of an invitation is the world's `morning_minute` (`sleep`'s section, minutes after
+  midnight, by class of person), as in r2.
+- **Proof.** The tests of §10a.8 run in a town made up for them, with names of its own, a home that is not called one, and
+  `morning_minute` 540 for one host and 430 for the other. Mutant: 420 (07:00, Market Town's value) written into the code.
 
 ---
 
@@ -749,7 +757,7 @@ Wes is, no longer reads that he can sleep at The Flats: there he cannot.
 | clippy `-D warnings`, all targets, on sleep, both controllers, installed-systems and the CLI | PASS |
 | Mutants | 19 of 19 caught: M-s1 to M-s12 (without M-s6b), M-s16, and four for §3.1 rule 4, R3-4 and R3-5; M-s6b see §11.2 |
 | Linux, Windows | NOT RUN locally |
-| M-s13, M-s14, M-s15 | NOT APPLICABLE until R3-1 is approved |
+| M-s13, M-s14, M-s15 | NOT RUN: R3-1 was approved after this run (2026-12-29) |
 
 - 2026-12-26, after the red-team review of #977, same base, again with #974's repair applied locally:
 
@@ -811,22 +819,29 @@ Wes is, no longer reads that he can sleep at The Flats: there he cannot.
 
 ---
 
-## 12. Revision r3 (2026-12-24): R3-1 and R3-2 PROPOSED, not approved
+## 12. Revision r3 (2026-12-24)
 
-**Status.** r2 above stays the frozen text. R3-1 and R3-2 are with the operator. Until they are ruled on, the code
-follows r2: a refused bed is `PermissionDenied`, made in one function (`place::may_sleep_at`), so R3-1 can be added in
-one commit. R3-3, R3-4 and R3-5 were agreed by the coordinator on 2026-12-24 and are in force; the last two are bounded
+`DESIGN FROZEN (operator approved 2026-12-29, items 19a and 19b)`
+
+**Approved by / evidence.** The operator, 2026-12-29: "全部同意", then of the page that holds both questions, as recommended:
+"方向基本都同意，但是要注意generic 不要hardcode". R3-1 is 19a, R3-2 is 19b. Neither changes a save: the refusal is no part of one,
+and a collapse is counted from the journal as it is. So their code lands before r4's and does not wait for the window.
+**Generic:** the code `not-my-home` and both sentences name no world, place or person; the refusal is made where the rule is
+judged (`place::may_sleep_at`), so any `residential` place of any world gives it; no number is added. The proof is a test in a
+town of its own names whose homes are tagged like any other.
+
+**Status.** R3-3, R3-4 and R3-5 were agreed by the coordinator on 2026-12-24 and are in force; the last two are bounded
 completions of §3.2 that use its existing refusals. Base audited: `origin/main @ 83d5da726`. LDL (the order's
 condition) is merged.
 
 **The rule does not change.** Who may sleep where is §3.1's table, word for word; so are the invitation (§3.2), the
 default "off" (Q-LTs-1) and every answer of §9.
 
-### 12.1 What needs a ruling
+### 12.1 What the operator ruled
 
 **R3-1. The person who is refused reads why.** r2 refuses with `PermissionDenied`. A player then reads "not allowed",
 which is also what they read in the park. A language-model person reads nothing: `sleep` is only missing from what
-they may do, and I-s-6 forbids changing that. Proposed, and only for the refusal this rule adds:
+they may do, and I-s-6 forbids changing that. Ruled, and only for the refusal this rule adds:
 
 | Reader | What changes | What they read |
 | --- | --- | --- |
@@ -844,8 +859,8 @@ they may do, and I-s-6 forbids changing that. Proposed, and only for the refusal
 **R3-2. A collapse is not refused.** Since PS-1 a person can fall asleep where they stand, and the operator ruled then
 that this ignores place rules, `own_home_only` by name (Q-PS-6). §9 says that uninvited sleep away from home is "0 by
 construction". That is true of sleep somebody chooses, not of `how: overcome`. S3 therefore asserts the sleeper's own
-home for chosen sleeps and counts the others. How gate P-10 counts a collapse in a stranger's home is the parent's
-question (LT-f). Recommended: report it by itself, outside the 2 %.
+home for chosen sleeps and counts the others. Ruled: gate P-10 counts the nights a
+person chose (a `fell-asleep` without `how: overcome`) against the 2 %; a collapse in a stranger's home is reported by itself, outside it (parent §7.5).
 
 **R3-3. The generated town does not switch the rule on by itself.** Its generator copies Market Town's `sleep` section,
 where the rule is off. r2 leaves Larkfield's configuration to LT-d, which nobody has begun. Recommended: a small pull
