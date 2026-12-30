@@ -130,8 +130,8 @@ static func _close(arrays: Array, kept: Array, at: Transform3D, hole: AABB) -> v
 	var bodies: Array[PackedVector2Array] = []
 	var cavities: Array[PackedVector2Array] = []
 	for line in _outlines(points, index, at, top):
-		# a clockwise front face leaves the body on one side of its line, so bodies run one way round and cavities the other
-		(cavities if Geometry2D.is_polygon_clockwise(line) else bodies).append(line)
+		# front faces are clockwise, so along a body's outline the body lies to the right, and a cavity's runs the other way
+		(bodies if Geometry2D.is_polygon_clockwise(line) else cavities).append(line)
 	var over := PackedVector2Array([Vector2(hole.position.x, hole.position.z), Vector2(hole.end.x, hole.position.z),
 		Vector2(hole.end.x, hole.end.z), Vector2(hole.position.x, hole.end.z)])
 	var back := at.affine_inverse()
