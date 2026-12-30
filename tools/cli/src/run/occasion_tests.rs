@@ -145,6 +145,10 @@ impl SeatModel for Restless {
         })
     }
 
+    fn lines_counted(&self) -> usize {
+        0
+    }
+
     fn busiest_draw(&self) -> PerHour {
         PerHour::ZERO
     }
@@ -496,6 +500,10 @@ impl SeatModel for Talker {
         let payload = serde_json::to_vec(&Talk::new(line)).expect("a line encodes");
         let record = ActionRecord::new::<Talk>(payload);
         Some(ActionRequest::new(seen.observer(), record).with_target(to))
+    }
+
+    fn lines_counted(&self) -> usize {
+        0
     }
 
     fn busiest_draw(&self) -> PerHour {

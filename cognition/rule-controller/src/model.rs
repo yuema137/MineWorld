@@ -3,9 +3,9 @@
 //!
 //! Zero-sized. Each consult builds `PacedRuleController::new(seed, pace)` from the host's [`Consult`],
 //! with this seat's commute policy and the host's stride cadence, and asks it — the controller is
-//! a few words and one short tag list (the needs policy's `shop_tags`), so building it costs little. Its parameters are five blocks, `commute`
-//! (`ARC-282`, `pr-le-leave-early.md` §0.4), `boss` (`ARC-287`), `needs` (`ARC-286`), `pricing` (`ARC-117`)
-//! and `governance` (`ARC-380`), every field
+//! a few words and one short tag list (the needs policy's `shop_tags`), so building it costs little. Its parameters are six blocks, `commute`
+//! (`ARC-282`, `pr-le-leave-early.md` §0.4), `boss` (`ARC-287`), `needs` (`ARC-286`), `pricing` (`ARC-117`),
+//! `governance` (`ARC-380`) and `conversation` (`ARC-423`), every field
 //! defaulted: with no decision list every seat is this model with the default policies, and in a world
 //! with no punctual part, no manager and no `needs`/`sleep` they are inert, so every byte of such a
 //! world is what it was before.
@@ -24,6 +24,7 @@ use crate::commute::Commute;
 use crate::governance::GovernancePolicy;
 use crate::needs::NeedsPolicy;
 use crate::price::Pricing;
+use crate::words::RuleConversation;
 
 /// The paced rule controller, `rule` in `decisions.yaml`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -46,10 +47,21 @@ pub struct RuleParameters {
     // governance digests (`run`'s header) and prints as before.
     #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
     pub governance: GovernancePolicy,
+    /// What the seat says and how often it answers (`ARC-423`).
+    // Left out when it is the default, as `governance` is.
+    #[serde(skip_serializing_if = "RuleConversation::is_default")]
+    pub conversation: RuleConversation,
 }
 
 /// The keys of the block.
-const KEYS: &[&str] = &["commute", "boss", "needs", "pricing", "governance"];
+const KEYS: &[&str] = &[
+    "commute",
+    "boss",
+    "needs",
+    "pricing",
+    "governance",
+    "conversation",
+];
 
 impl ModelParameters for RuleParameters {
     fn decode<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -83,6 +95,7 @@ impl<'de> Visitor<'de> for Fields {
                 "needs" => parameters.needs = map.next_value()?,
                 "pricing" => parameters.pricing = map.next_value()?,
                 "governance" => parameters.governance = map.next_value()?,
+                "conversation" => parameters.conversation = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
             seen.push(key);
@@ -100,6 +113,7 @@ impl Rule {
             .needing(parameters.needs.clone())
             .pricing(parameters.pricing.clone())
             .voting(parameters.governance.clone())
+            .saying(parameters.conversation.clone())
     }
 }
 
@@ -123,5 +137,9 @@ impl DecisionModel for Rule {
         fact: &EventEnvelope,
     ) -> Option<mineworld_contracts::WorldTime> {
         crate::read::addresses(observer, fact)
+    }
+
+    fn lines_counted(&self, parameters: &RuleParameters) -> usize {
+        parameters.conversation.words().lines_counted()
     }
 }
