@@ -137,3 +137,52 @@ configured default, else 1 340 mm/s), in `ARC-333` rank order. `walk-step` is no
 offered; nobody paces a walk. `walking` discloses `speed_mm_s`. Option (a) was rejected because the
 time scale would multiply the on-screen speed; that consequence is now accepted (operator R-1, Q-RP-1),
 and playable worlds default to scale 1. Movement still never reads the scale.
+
+### Amendment 3, 2026-12-29: a person planned round is a round body, not a square
+
+**Why.** A plan goes round the person who stopped the walker, the people near by and those who sit. Each was a
+square with 560 mm to every side of the centre (two radii, the gap and the planner's margin), 792 mm at the
+corner. The resolver keeps two people 510 mm apart, centre to centre, in every direction. In Market Town's café
+the corners of the person at a window stool and the chair behind them overlapped, so a walker between the
+stools was told that no way leads out, planned through the person instead, was stopped, and ended `stalled`
+after eight new plans (#920, #943). In 8 of the 27 stalled walks of seeds 1, 7 and 42 there was a way a body
+fits through.
+
+**Rule** (changes step-11 SD-N9's "whose disc grown by `2R + GAP + PLAN_MARGIN` becomes one more box", and
+S34-b's box for a seated person):
+
+- A person to go round is the disc of their clearance, covered by two boxes: one reaches the clearance along x
+  and the clearance ÷ √2, rounded up, along y; the other the reverse. Every point of the disc lies in one of
+  them, so no leg of the route comes nearer than the clearance. The farthest corner is 1.23 times the clearance
+  out.
+- The clearance is `2R + GAP` (510 mm), the resolver's own distance (SD-B6 step 2), without the planner's margin.
+  Solids, objects and the floor's edge keep the margin.
+- What is tried, and in which order (everybody near by; those who sit and the stopper; the stopper), stays as it is.
+
+**How close people come.** A route still never leads two bodies into contact, but it passes closer than before:
+at the nearest 510 mm between centres, which is 10 mm between two bodies, where it was 60 mm. The resolver has
+allowed the 10 mm since step 11. The route is that near only beside the person, along 722 mm; where it turns, it
+is up to 625 mm from the centre.
+
+**Option declined: a wider way first, and 510 mm only where there is none.** Tried with the margin's 560 mm and with
+760 mm, at which two drawn bodies mostly pass clear. Walks that ended `stalled` in the same eight runs of 30 days: 25
+with 510 mm alone, 32 and 19 with the wider way first; with the trial repair of how people choose seats 37 against 113
+and 124. The planner only decides how wide a route goes round people who stand there when it is planned, and three in
+four contacts of drawn bodies are somebody being moved aside while the walker already goes through (#1203); with the
+old square there are 98 contacts a day in one town, with 510 mm 96. So the wider way gives nothing here that pays for a
+second search, and the simpler rule stands.
+
+**Still shut.** The two boxes reach farther than the disc between their arms, so a gap that a body fits through can stay
+shut. One such place is known: the seats at (3160, 2144) and (3648, 3060) of Market Town's café are 1,037 mm apart,
+two people need 1,020 there, and the boxes overlap. Of the walks that still ended `stalled` with a free end, a round
+body had a way in 3 of 4, and in 15 of 20 with the trial repair of the seats, all of them there (red team,
+2026-12-29). More boxes would not solve this in general; moving the table does (#943).
+
+**Not changed.** A walk whose end is where somebody already is still ends `stalled` (#1106).
+
+**Version.** `BodiesSystem` 14: routes change, and so the facts of every world where people walk round each other; a
+save of version 13 is refused by name.
+
+**Evidence.** `systems/bodies/src/route.rs` `a_way_out_past_a_round_body_is_found_where_a_square_shuts_it`;
+`systems/bodies/tests/route.rs`, whose oracle measures the true distance to the person and bounds how much floor
+the planner may count as taken.
