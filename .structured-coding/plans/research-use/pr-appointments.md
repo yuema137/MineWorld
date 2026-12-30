@@ -1,8 +1,14 @@
 # PR AP: a person comes to an appointment by their own alarm and what they perceive
 
-**Lifecycle:** `DRAFT r4` (2026-12-24): r2 took in the red team's five corrections; r3 added D7, a night alarm for the first
-plan elsewhere; r4 corrects its cause and makes it a separate choice (Q5). Not frozen, and nothing here is approved. The
-operator's questions are in §9.
+**Lifecycle:** `DESIGN FROZEN (operator approved 2026-12-29, item 8)`, relayed by the coordinator. The operator's words, in this order:
+"全部同意" ("agree to all"), and, about the page that asks these questions with their recommendations, "方向基本都同意，但是要注意generic 不要hardcode"
+("I agree with practically all the directions, but take care that it is generic, do not hardcode"). Every question below is therefore answered as
+recommended, under one condition: no name of a person, place or world in the code, and every number that a world could want different is a named
+setting with a default, a unit and a source. Scope, invariants and acceptance are frozen; progress and evidence stay writable.
+**Earlier rulings changed:** the wake spread of 2026-11-30 (`pr-s35-nc-controllers.md`, amendment W) is cut short by D7 for a person whose first plan elsewhere
+begins earlier. **D7 is approved on a condition:** it is merged only if AC-AP-14 holds, and otherwise goes back to the operator.
+**r5 (2026-12-29):** the minute that makes a sleep of a `motivated` person a night's sleep is a setting (D7); AC-AP-15 proves the rules in a world of its own;
+the meeting with item 16 (#951) is stated. r2 took in the red team's five corrections; r3 added D7; r4 corrected its cause and made it a choice of its own.
 **Base:** `origin/main` at `dc0273b48`. **Branch:** `docs/plan-appointments` (this note; no code).
 **Carries out:** audit rows L-6, L-15 and L-19 of `audit-emergence.md` (Q-EM-3, approved in principle).
 **Depends on:** #905 (what a sleeping person perceives), which is a draft. See §7.
@@ -169,7 +175,8 @@ applied at bedtime only. D7, if it is approved, widens it for the night.
 - **`drive` (#871) uses zero,** because its facts must not depend on a pace. It does not go to work before MT-4, which owns
   when it leaves.
 - **Too little time for a sleep means no sleep.** Today a result below the shortest sleep (15 minutes) is raised to it, so
-  the alarm of a nap just before leaving can fall after the time to leave, and rung 0 repairs that. From now on, when less
+  the alarm of a nap just before leaving can fall after the time to leave, and rung 0 repairs that. The shortest sleep is always the one of the person's
+  own `sleep-terms` record, never a number of the controller. From now on, when less
   than the shortest sleep remains until that alarm, `sleep_minutes_until` gives none, and neither `rule` nor `motivated`
   lies down.
 - **A shift after another part of the day is covered.** `next_part` in `commute.rs` returns the disclosed shift even when
@@ -218,9 +225,12 @@ AC-AP-14 measures that.
   of that part. The second case is somebody at a tiredness of 1,000 who goes to bed before their night and sleeps to the
   next morning.
 - **A night's sleep, for `motivated`:** it has no night hours and no wake spread; its two-process thresholds say when a
-  sleep begins and ends. A night's sleep is one whose length by that model covers the minute at which its curve
-  `sleep_from` is lowest (the first such minute; 03:00 with the default curve). No setting is added. Somebody who goes to
-  bed after that minute sleeps as today.
+  sleep begins and ends. A night's sleep is one that covers the minute `night_holds`, a new setting of `motivated` (a time of day, default 03:00). The
+  default is the minute at which its default curve `sleep_from` is lowest. It is a setting of its own and not read from the curve, because with
+  item 16 (#951) a `three-process` world does not read that curve. Somebody who goes to bed after that minute sleeps as today.
+- **With item 16 (#951)** both controllers go to bed by the tiredness the world discloses, and a sleep outside `rule`'s night lasts `usual_sleep_minutes`. D5
+  and D7 stay the same: they set the latest instant of the alarm, whatever length the sleep would otherwise have. Neither waits for the other; the one built
+  second runs the acceptance of both.
 - **`wake_for_commute: false` turns D7 off too.** The setting then means "whether the alarm is set for what the person has
   to leave for next". `motivated` has no such setting and always sets the alarm, as today.
 - **When it rings.** At night the alarm for a part of the day is set one decision period before the instant from which the
@@ -275,7 +285,7 @@ earlier. If it is built, the first two rows are measured again with it.
 
 ## 7. Order of work
 
-1. **After #905.** Without it a sleeper is still consulted by what happens around them. Removing `upcoming` first would
+1. **After #905** (approved the same day, item 9). Without it a sleeper is still consulted by what happens around them. Removing `upcoming` first would
 leave waking to chance noise, and the count in AC-AP-2 could not reach its value. #905's own measure sets aside three
 kinds of consult while asleep (`complaint`, `spoken_to`, `upcoming`); this PR takes `upcoming` off that list.
 2. **After #871 (MT-2) if it is close to main,** so that recordings are made once. If this PR lands first, #871 passes
@@ -313,6 +323,7 @@ Acceptance:
 | AC-AP-7 | An `until` that gives less than the shortest or more than the longest sleep is refused by the world, not changed by the seat. One that is not `HH:MM` is asked again |
 | AC-AP-8 | The hint gives the shortest and longest sleep of the place, and other numbers in a world with other bounds |
 | AC-AP-9 | A tired `rule` or `motivated` person with 14 minutes left until the alarm would ring does not lie down; with 15 they do, and leave in time |
+| AC-AP-15 | A small world of the test's own, no bundled one, with its own people and places, a shift at 04:10, other `sleep-terms` (30 to 600 minutes) and another decision period: AC-AP-3, AC-AP-4, AC-AP-8, AC-AP-9 (with 29 and 30 minutes) and AC-AP-10 hold there |
 | AC-AP-10 | The alarm set at bedtime is leave-by less one pace, rounded down to whole minutes. The test reads the alarm's instant and uses a commute with `margin_minutes: 0` and `slack: 0`: the default lead keeps at least 5 minutes in hand and would hide an error of a pace of 5 minutes or less |
 
 Only with a yes to Q5. "Before and after" means without and with C1b, everything else equal:
@@ -321,7 +332,7 @@ Only with a yes to Q5. "Before and after" means without and with C1b, everything
 | --- | --- |
 | AC-AP-11 | Hours slept per night and tiredness on waking of each person, before and after: Market Town, 30 days, seeds 1, 7 and 42, for `rule` and for `motivated`; and a late sleeper, whose night begins at 01:00 and who has a plan elsewhere at 05:30 every day. The table is in the PR. Anybody whose average over any seven days is under 6 hours is named to the operator before the merge; the late sleeper is expected to be one |
 | AC-AP-12 | In the same runs nobody is asleep at the instant from which they would set out for a plan elsewhere (the start of the part, or with #934 the start plus their delay), except in these cases, each counted under its own name: they collapsed (0 in the default towns); a part at the place of sleep hid the plan (D7, known limit); they were woken and lay down again; it was not a night's sleep (D7); with #934, the cap of a part shorter than four hours. A journey in none of them is a failure |
-| AC-AP-13 | The alarm for a plan rings one decision period before its start; with #934, before its start plus the delay that the setting out itself uses. A part at the place of sleep sets no alarm. A sleep that is not a night's sleep ignores a part that is not punctual. With a plan at 07:00 and a shift at 11:00 the alarm is for the plan. `rule` at 1,000 in bed at 20:00 is woken for a plan at 07:00. `wake_for_commute: false` sets no alarm of either kind |
+| AC-AP-13 | The alarm for a plan rings one decision period before its start; with #934, before its start plus the delay that the setting out itself uses. A part at the place of sleep sets no alarm. A sleep that is not a night's sleep ignores a part that is not punctual. With a plan at 07:00 and a shift at 11:00 the alarm is for the plan. `night_holds: "11:00"` makes the day's sleep of a `motivated` night worker the one with the alarm for a plan. `rule` at 1,000 in bed at 20:00 is woken for a plan at 07:00. `wake_for_commute: false` sets no alarm of either kind |
 | AC-AP-14 | AC-S35-8 on seeds 1, 7 and 42, before and after, both in the PR. Its bounds are unchanged: eating distance at most 350 per mille, 7.0 to 9.5 hours of sleep. If it fails, C1b is not merged and goes back to the operator |
 
 Mutants that a test must catch: rung 0 restored; the alarm set at leave-by itself (zero paces) for a controller with a
@@ -344,7 +355,10 @@ Left out:
 - Appointments other than shifts and punctual agenda parts, such as an accepted group activity. They come through the same
   plan line once their owner discloses them as Commitments.
 
-## 9. Questions for the operator
+## 9. Questions for the operator, answered
+
+**Answered 2026-12-29 as recommended (items 8a to 8e of the page): Q1 yes; Q2 yes; Q3 yes; Q4 not now, so it is not built; Q5 yes, if the measurement of AC-AP-14
+holds.**
 
 | | Question | Recommendation |
 | --- | --- | --- |
@@ -361,4 +375,5 @@ Left out:
 | Measurement (`shifts.py`) | [x] | [x] run over the 15 sessions; output committed; every number of §3 and §4 is in it | [x] red team: output reproduced; five corrections taken in (r2) |
 | Measurement for D7 (`asleep_journeys.py`) | [x] | [x] run over the two logs; output committed | [x] red team: script and output read, not run again |
 | r3 and r4: D7, AC-AP-11 to AC-AP-14, Q3, Q5 | N/A: text | the order of decisions was read in `paced.rs` and `model.rs`; no run with D7 exists | [x] red team: r3 not passed, six changes; r4 PASS, its words for Q3 and Q5 taken in |
+| r5: answers, `night_holds`, AC-AP-15 | [x] | N/A: text | [ ] red team |
 | C1 to C4, C1b | [ ] | [ ] | [ ] |
