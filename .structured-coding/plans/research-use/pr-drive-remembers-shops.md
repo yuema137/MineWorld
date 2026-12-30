@@ -279,6 +279,8 @@ None of this can be used before the decisions on the memory's size limit and on 
 | Revision 3: N1 to N3, the sentence and Q-DS-3 in §9 | [x] §§4.3, 4.6, 6, 7, 9 |
 | Operator's rulings Q-DS-1 to Q-DS-3 | [x] 2026-12-29, item 28 |
 | Freeze | [x] 2026-12-29, revision 4 |
+| Found while building, 2026-12-29 | A look is also stated to people inside when the shop opens and when its sign's goods time comes. Without it somebody waiting inside an empty shop would never learn that nothing came, and would count as not knowing. The first look is one second after the world begins, when everybody is in place |
+| Left as designed | `make-room` still counts every open shop as one that could feed the person, also one of the set |
 
 ## 11. Generic: the condition of the approval, point by point
 
