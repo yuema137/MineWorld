@@ -367,6 +367,10 @@ pub enum Violation {
     UnknownStopper,
     /// Reaches `to` exactly, but names what stopped them.
     StopperWithoutStop(EntityId),
+    /// Reaches `to` exactly, but makes the person wait.
+    WaitWithoutStop,
+    /// Stops 1 000 mm short and makes the person wait until now.
+    WaitUntilNow,
     /// Stops 1 000 mm short, naming `stopper`, and displaces `other` 100 mm along +x: every rule kept.
     Obey { stopper: EntityId, other: PersonId },
 }
@@ -490,6 +494,12 @@ impl ArrivalResolver for Rogue {
                 so_far.stopped_at(with_x(to, to_x - 1_000), Some(EntityId::from_raw(999)))
             }
             Violation::StopperWithoutStop(stopper) => so_far.stopped_at(to, Some(stopper)),
+            Violation::WaitWithoutStop => {
+                so_far.waiting(WorldTime::from_seconds(world.at().seconds() + 1))
+            }
+            Violation::WaitUntilNow => so_far
+                .stopped_at(with_x(to, to_x - 1_000), None)
+                .waiting(world.at()),
             Violation::Obey { stopper, other } => {
                 let here = now_at(world, other);
                 let x = x_of(here).expect("local");

@@ -84,8 +84,9 @@ impl System for PresenceSystem {
     /// [`StoppedShort`](crate::StoppedShort) (`ARC-39`). Version 2 no longer provided `arrive` and
     /// stated [`PersonEnteredPlace`] (`ARC-26`). A save written by an older version is refused by name
     /// rather than resumed into a world that answers differently (`ARC-25`). The declaration below is
-    /// unchanged by version 3: this pack never states `stopped-short` itself.
-    const VERSION: SystemVersion = SystemVersion::new(3);
+    /// unchanged by version 3: this pack never states `stopped-short` itself. Version 4: a resolver may say
+    /// until when it lets a person wait, and `stopped-short` (schema 2) passes it on (`ARC-427`).
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     /// Owns where people are, and provides **no action**: who may move a person is another system's
     /// decision (`DECISIONS.md` `ARC-26`). A world places its people by genesis (`ARC-15`) and lets
