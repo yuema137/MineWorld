@@ -23,6 +23,7 @@ passages:
     there: { x: 8400, y: 400 }
 
 body:
+  occupancy: 2   # for the free run only: somebody has to find a full place
   floor: { min: { x: 0, y: 0 }, max: { x: 6000, y: 4600 } }
   solids:
     - { min: { x: 0, y: 0 }, max: { x: 6000, y: 600 }, height: 1050 }   # the counter, 1.05 m (VISUAL_SLICE §3)

@@ -1,6 +1,7 @@
 """A stand-in for the model, on this machine only: no key, no money.   standin.py PORT_FILE WORLD LAST_DAY_WITH_MEALS
 It answers by the request's own schema and page, drawn from the request's bytes, so the same page gets the same answer. It eats only near 08:00, 13:00 and
-19:00 and stops for good after LAST_DAY_WITH_MEALS: first usual meal times form, then hunger has to come back by itself. It says nothing about people."""
+19:00 and stops for good after LAST_DAY_WITH_MEALS: first usual meal times form, then hunger has to come back by itself. It says nothing about people.
+It goes to bed without a word, gives each act a reason that names what the act is about, and sometimes takes leave of the one it talks with."""
 import hashlib, json, random, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +21,17 @@ def foods(world):
 
 
 FOOD, LAST = "|".join(sorted(map(re.escape, foods(Path(sys.argv[2]))), key=len, reverse=True)), int(sys.argv[3])
+
+
+def why(a, offers, r):
+    """A reason of its own for each act, naming its thing, person or place: beside another act it is seen to be wrong."""
+    if a["act"] == "sleep": return r.choice(["it is late and I am tired", "I want to be rested tomorrow"])
+    if a["act"] == "go": return f"I want to {r.choice(['look in at', 'spend a while at'])} {a['place']}"
+    w = offers.get(a["offer"], "")
+    if m := re.match(r"(eat|drink) one (.+)", w): return f"it is time for a meal and I like {m[2]}"
+    if m := re.match(r"buy one (.+?) for ", w): return f"I want {m[1]} for my next meal"
+    if m := re.match(r"give one (.+) to (.+)", w): return f"I think {m[2]} can use the {m[1]}"
+    return "I have made up my mind about this vote" if w.startswith("vote ") else "it is what I meant to do today"
 
 
 def answer(body):
@@ -42,11 +54,15 @@ def answer(body):
         elif give and talk and k < .1: a["act"], a["offer"] = "attempt", r.choice(give)
         elif places and "go" in acts and k > .6: a["act"], a["place"] = "go", r.choice(places)
         else: a["act"] = "nothing"
+    talk = talk and a.get("act") != "sleep"
     if "talk" in p: a["talk"] = "say" if talk else "none"
     elif talk and a["act"] == "nothing" and "say" in acts: a["act"] = "say"
     else: talk = False
-    if talk: a["to"], a["words"] = near, "Good night." if night else r.choice(["Good to see you here.", "How is your day?"])
-    if "why" in p and a["act"] != "nothing": a["why"] = "it is what I meant to do today"
+    ends = [w.split(" with ", 1)[1].strip() for _, w in offers if w.startswith("end-conversation with ")]
+    leave = "end" in p.get("talk", {}).get("enum", ()) and ends and a.get("act") != "sleep" and r.random() < .15
+    if leave: a["talk"], a["to"], a["words"] = "end", r.choice(ends), r.choice(["Goodbye.", ""])
+    elif talk: a["to"], a["words"] = near, "Good night." if night else r.choice(["Good to see you here.", "How is your day?"])
+    if "why" in p and a["act"] != "nothing": a["why"] = why(a, dict(offers), r)
     if a.get("offer") and "amount" in p: a["amount"] = 1
     return a
 
