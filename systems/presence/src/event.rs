@@ -2,7 +2,7 @@
 
 use mineworld_contracts::{
     EntityId, EntityType, Event, EventSchemaVersion, EventTypeId, LifecycleState, Location,
-    PersonId, PlaceId, Rejection, SystemId, Visibility,
+    PersonId, PlaceId, Rejection, SystemId, Visibility, WorldTime,
 };
 use mineworld_kernel::{Emission, SystemIdentity, WorldRead};
 use serde::{Deserialize, Serialize};
@@ -123,7 +123,7 @@ pub fn arrival(
 ///      arrived { person, reached }
 ///      arrived { other, location }               for each person moved, in the resolution's order;
 ///                                                participants [other, person] (ARC-330 R4)
-///      stopped-short { person, wanted: to, reached, by }        when reached ≠ to
+///      stopped-short { person, wanted: to, reached, by, waits_until }        when reached ≠ to
 /// ```
 ///
 /// Every fact is stated by the calling system in one list, so each is caused by the same request
@@ -156,6 +156,7 @@ pub fn arrivals(
             wanted: to,
             reached,
             by: resolution.stopped_by(),
+            waits_until: resolution.waits_until(),
         }));
     }
     Ok(facts)
@@ -251,19 +252,23 @@ impl PersonEnteredPlace {
 /// declare it — and this pack reduces it into nothing: the position is the [`Arrived`] beside it.
 /// It exists for biographies, controllers and clients.
 ///
-/// `by` is what the person stopped at, when the resolver that stopped them could name it.
+/// `by` is what the person stopped at, when the resolver that stopped them could name it. `waits_until` is there
+/// when they stopped for somebody else's sake, and says until when they wait (`ARC-427`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoppedShort {
     person: PersonId,
     wanted: Location,
     reached: Location,
     by: Option<EntityId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    waits_until: Option<WorldTime>,
 }
 
 impl Event for StoppedShort {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("stopped-short");
     const OWNER: SystemId = PresenceSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    // 2: `waits_until` (ARC-427).
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl StoppedShort {
@@ -285,6 +290,11 @@ impl StoppedShort {
     /// What they stopped at, when it could be named.
     pub const fn by(&self) -> Option<EntityId> {
         self.by
+    }
+
+    /// Until when they wait, when they stopped for somebody else's sake.
+    pub const fn waits_until(&self) -> Option<WorldTime> {
+        self.waits_until
     }
 }
 

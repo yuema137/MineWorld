@@ -30,6 +30,7 @@ use crate::footprint::{Footprint, Placed};
 use crate::geometry::{
     GAP, LATTICE, NUDGED_MAX, PERSON_RADIUS, Point, Room, TOLERANCE, distance2, segment_clear_of,
 };
+use crate::pace::{Second, Way};
 use crate::resolve::Here;
 use crate::route::Starts;
 
@@ -93,14 +94,67 @@ const MAKE_ROOM_MAX: usize = 2;
 /// corridor full of other sleepers), [`Aside::make_room`] lets the person take the nearest point that
 /// only up to [`MAKE_ROOM_MAX`] idle neighbours stand too near, each of whom then steps aside by the
 /// same rule, with the person already there.
+///
+/// For a walker who waits for the room (`ARC-427`), a way aside that keeps clear of where they wait and of the
+/// ways already gone in this second is preferred, and a point in the stride another walker is waiting to take
+/// is no point at all: when only that stands against it, the answer is [`GiveWay::KeptOff`].
 pub(crate) fn give_way(
     here: &Here,
+    me: usize,
     others: &[Point],
     yields: &[bool],
     objects: &[Footprint],
-    start: Point,
+    target: Point,
+) -> GiveWay {
+    let start = here.standing[me].1;
+    let second = here.second.as_ref().filter(|second| second.wait > 0);
+    if let Some(steps) = steps_aside(here, me, second, others, yields, objects, target) {
+        return GiveWay::Steps(steps);
+    }
+    let unkept = second
+        .filter(|second| !second.kept.is_empty())
+        .map(|second| Second {
+            kept: Vec::new(),
+            ..second.clone()
+        });
+    let possible = unkept.is_some_and(|second| {
+        steps_aside(here, me, Some(&second), others, yields, objects, target).is_some()
+    });
+    match in_the_way(start, target, others) {
+        Some(index) if possible => GiveWay::KeptOff(index),
+        _ => GiveWay::No,
+    }
+}
+
+/// What [`give_way`] answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum GiveWay {
+    /// These people step aside, to these points.
+    Steps(Vec<(usize, Point)>),
+    /// They could, but only into the stride another walker is waiting to take; this one is the nearest.
+    KeptOff(usize),
+    /// They cannot.
+    No,
+}
+
+/// Who of `positions` is in the way of a stride: the nearest to the walker, then the lowest index.
+fn in_the_way(start: Point, target: Point, positions: &[Point]) -> Option<usize> {
+    (0..positions.len())
+        .filter(|index| !segment_clear_of(start, target, positions[*index], APART))
+        .min_by_key(|index| (along(start, target, positions[*index]), *index))
+}
+
+/// [`give_way`]'s people and their points, under the rules of `second` when the walker waits.
+fn steps_aside(
+    here: &Here,
+    me: usize,
+    second: Option<&Second>,
+    others: &[Point],
+    yields: &[bool],
+    objects: &[Footprint],
     target: Point,
 ) -> Option<Vec<(usize, Point)>> {
+    let start = here.standing[me].1;
     let placed: Vec<Placed> = here.objects.iter().map(|(_, placed)| *placed).collect();
     let aside = Aside {
         room: &here.room,
@@ -109,14 +163,18 @@ pub(crate) fn give_way(
         objects,
         start,
         target,
+        waits: second.map(|second| (second, second.ways[me])),
     };
     let mut now = others.to_vec();
+    // The others' ways of this second, in `others`' order: the walker is not one of them.
+    let mut ways: Vec<Way> = second.map_or_else(Vec::new, |second| {
+        let mut ways = second.ways.clone();
+        ways.remove(me);
+        ways
+    });
     let mut moved: Vec<(usize, Point)> = Vec::new();
     loop {
-        let in_the_way = (0..now.len())
-            .filter(|index| !segment_clear_of(start, target, now[*index], APART))
-            .min_by_key(|index| (along(start, target, now[*index]), *index));
-        let Some(index) = in_the_way else {
+        let Some(index) = in_the_way(start, target, &now) else {
             return (!moved.is_empty() && here.room.passable(start, target, &now)).then_some(moved);
         };
         if moved.len() >= GIVE_WAY_PEOPLE
@@ -125,22 +183,25 @@ pub(crate) fn give_way(
         {
             return None;
         }
-        let steps = match aside.spot(index, &now) {
+        let steps = match aside.spot(index, &now, &ways) {
             Some(to) => vec![(index, to)],
-            None => aside.make_room(index, &now, yields, &moved)?,
+            None => aside.make_room(index, &now, &ways, yields, &moved)?,
         };
         if moved.len() + steps.len() > GIVE_WAY_PEOPLE {
             return None;
         }
         for (person, to) in steps {
             now[person] = to;
+            if let Some(way) = ways.get_mut(person) {
+                way.to = to;
+            }
             moved.push((person, to));
         }
     }
 }
 
 /// Two radii and a gap: how far apart two people stand, and how far a person keeps from a corridor.
-const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
+pub(crate) const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
 
 /// One stride's give-way rule: where a person may step aside to, out of the corridor from `start` to
 /// `target`.
@@ -151,9 +212,26 @@ struct Aside<'a> {
     objects: &'a [Footprint],
     start: Point,
     target: Point,
+    /// The second in which the walker waits for the room, and where they stand in it; [`None`] when they go in
+    /// the same second.
+    waits: Option<(&'a Second, Way)>,
 }
 
 impl Aside<'_> {
+    /// Whether person `who`, going to `p`, keeps clear of the waiting walker and of every way already gone in
+    /// this second. Always, when the walker does not wait.
+    fn clear_way(&self, who: usize, p: Point, ways: &[Way]) -> bool {
+        self.waits.is_none_or(|(_, walker)| {
+            let mine = Way { to: p, ..ways[who] };
+            mine.clear_of(&walker)
+                && ways
+                    .iter()
+                    .enumerate()
+                    .filter(|(other, way)| *other != who && way.moves())
+                    .all(|(_, way)| mine.clear_of(way))
+        })
+    }
+
     /// Whether a person standing at `from` may step aside to `p`, everybody else aside: within
     /// [`GIVE_WAY_MAX`], a radius inside the floor and from every solid, out of the corridor, a radius
     /// clear of every object, reached by a segment that meets no solid, and a point the moved person can
@@ -163,6 +241,7 @@ impl Aside<'_> {
         distance2(p, from) <= reach * reach
             && self.room.free_at(p, &[self.start])
             && segment_clear_of(self.start, self.target, p, APART)
+            && self.waits.is_none_or(|(second, _)| second.keeps_off(p))
             && self
                 .objects
                 .iter()
@@ -173,8 +252,10 @@ impl Aside<'_> {
 
     /// R2's point for person `who` of `positions`: the nearest point [`Aside::allows`] that is also
     /// two radii and a gap from everyone else in `positions` — [`THRESHOLD_CLEAR`] from every doorway
-    /// when such a point exists — or [`None`].
-    fn spot(&self, who: usize, positions: &[Point]) -> Option<Point> {
+    /// when such a point exists — or [`None`]. Of each kind, one with a clear way there first
+    /// ([`Aside::clear_way`]): off every doorway comes before a clear way, so nobody ends up in a doorway to
+    /// spare a walker one second.
+    fn spot(&self, who: usize, positions: &[Point], ways: &[Way]) -> Option<Point> {
         let from = positions[who];
         let reach = i64::from(GIVE_WAY_MAX.value());
         let everyone: Vec<Point> = positions
@@ -184,10 +265,18 @@ impl Aside<'_> {
             .map(|(_, at)| *at)
             .collect();
         let free = |p: Point| self.allows(from, p) && self.room.free_at(p, &everyone);
-        nearest_free_within(self.room, from, reach, &|p| {
-            free(p) && off_the_threshold(p, self.doors)
-        })
-        .or_else(|| nearest_free_within(self.room, from, reach, &free))
+        let nearest = |off: bool, clear: bool| {
+            nearest_free_within(self.room, from, reach, &|p| {
+                (!off || off_the_threshold(p, self.doors))
+                    && (!clear || self.clear_way(who, p, ways))
+                    && free(p)
+            })
+        };
+        let kinds = [(true, true), (true, false), (false, true), (false, false)];
+        kinds
+            .into_iter()
+            .filter(|(_, clear)| !clear || self.waits.is_some())
+            .find_map(|(off, clear)| nearest(off, clear))
     }
 
     /// F-Ni-4: room for person `who`, who has no [`Aside::spot`]. The nearest point (E3 order from where
@@ -200,19 +289,39 @@ impl Aside<'_> {
     /// Terminates without cycles: a neighbour steps aside only by [`Aside::spot`], never by making room
     /// in turn (one generation), and a person already moved in this give-way is never a neighbour, so
     /// nobody moves twice in one resolution.
+    ///
+    /// A point with a clear way there comes first ([`Aside::clear_way`]).
     fn make_room(
         &self,
         who: usize,
         positions: &[Point],
+        ways: &[Way],
         yields: &[bool],
         moved: &[(usize, Point)],
+    ) -> Option<Vec<(usize, Point)>> {
+        self.waits
+            .is_some()
+            .then(|| self.room_from_neighbours(who, positions, ways, yields, moved, true))
+            .flatten()
+            .or_else(|| self.room_from_neighbours(who, positions, ways, yields, moved, false))
+    }
+
+    /// [`Aside::make_room`], among the points with a clear way there only when `clear`.
+    fn room_from_neighbours(
+        &self,
+        who: usize,
+        positions: &[Point],
+        ways: &[Way],
+        yields: &[bool],
+        moved: &[(usize, Point)],
+        clear: bool,
     ) -> Option<Vec<(usize, Point)>> {
         let from = positions[who];
         let reach = i64::from(GIVE_WAY_MAX.value());
         let apart2 = i64::from(APART) * i64::from(APART);
         let found = std::cell::RefCell::new(None);
         nearest_free_within(self.room, from, reach, &|p| {
-            if !self.allows(from, p) {
+            if clear && !self.clear_way(who, p, ways) || !self.allows(from, p) {
                 return false;
             }
             let near: Vec<usize> = (0..positions.len())
@@ -227,12 +336,19 @@ impl Aside<'_> {
             }
             let mut after = positions.to_vec();
             after[who] = p;
+            let mut gone = ways.to_vec();
+            if let Some(way) = gone.get_mut(who) {
+                way.to = p;
+            }
             let mut steps = vec![(who, p)];
             for n in near {
-                let Some(to) = self.spot(n, &after) else {
+                let Some(to) = self.spot(n, &after, &gone) else {
                     return false;
                 };
                 after[n] = to;
+                if let Some(way) = gone.get_mut(n) {
+                    way.to = to;
+                }
                 steps.push((n, to));
             }
             *found.borrow_mut() = Some(steps);
