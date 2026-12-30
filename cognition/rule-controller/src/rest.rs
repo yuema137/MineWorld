@@ -64,9 +64,10 @@ pub const LOOSE_OBJECTS: &str = "loose-objects";
 /// Posture's own refusal of a free seat in reach with something in the straight way to it, by its slug.
 pub const WAY_BLOCKED: &str = "way-blocked";
 
-/// How near a sit point a thing must lie for nobody to stand there: a person's radius (250 mm) and the
-/// 10 mm gap, the clearance posture's sit points keep from furniture (`ARC-147`).
-const STANDING_ROOM: i64 = 260;
+/// How near a sit point a thing must lie for nobody to stand there, millimetres: bodies' `PERSON_RADIUS` and `GAP`,
+/// the clearance posture's sit points keep from furniture (`ARC-147`). Bodies links a market pack, which this
+/// controller may not (`ARC-35` check 2); `systems/posture/tests/resting.rs` holds the two equal.
+pub const STANDING_ROOM: i64 = 260;
 
 /// Where this band could act: how often the person sits, or sets off for a free seat, an *initiative*
 /// (`ARC-392`): an even chance per 900 s consult, read as a rate. A literal, set once and never derived from

@@ -169,3 +169,10 @@ fn a_chair_no_walk_ends_at_moves_the_person_once_at_most() {
     assert_eq!(hour.seat, None);
     assert!(hour.moved <= 1, "walks there once, then stands: {hour:?}");
 }
+
+/// The rest rule's standing room is bodies' own: a person's radius and the gap kept from furniture.
+#[test]
+fn the_standing_room_a_resident_looks_for_is_bodies_own() {
+    let own = mineworld_bodies::PERSON_RADIUS.value() + mineworld_bodies::GAP.value();
+    assert_eq!(rest::STANDING_ROOM, i64::from(own));
+}
