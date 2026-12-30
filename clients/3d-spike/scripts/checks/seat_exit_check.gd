@@ -16,9 +16,12 @@ extends SceneTree
 ##    sit point, within NEAR_M.
 ## 2. Up, no vertex of the trunk or the legs is in the seat from then on: under its top between its outermost parts, or in
 ##    its backrest, further than when they stood on the sit point before they sat: where the world has them is not the way's
-##    affair (long feet reach 17 mm under a chair whose point lies 0.5 m beside it), and is said. `IN` lines say how many
-##    frames there are before.
+##    affair (long feet reach 17 mm under a chair whose point lies 0.5 m beside it), and is said, up to STOOD_M. `IN` lines
+##    say how many frames there are before.
 ## 3. The hips go no further than HIPS_M in one frame.
+##
+## On the first seat judged, the first body as a resident also gets up and walks off in the same moment, away from the seat:
+## in view, and out of view through a door. Rules 2 and 3 hold there too.
 ##
 ## Prints `[FAIL] …` lines and `seat_exit_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -34,6 +37,11 @@ const AROUND_M := 0.42
 const FLOOR_M := 0.02
 ## In the seat is deeper than this.
 const DEEP_M := 0.01
+## Whoever merely stands on the sit point is in the seat by no more than this: 17 mm was measured. More is a point drawn in
+## the seat, or a body in its backrest.
+const STOOD_M := 0.025
+## How far off the sit point somebody walks who walks off at once; a door this far is walked into (`SliceFigures.DOOR_WALK`).
+const WALK_OFF_M := 2.2
 const SLICE_M := 0.03
 const WHO := "check-person"
 ## The reference figure, the longest legs, a skirt and a rucksack: every body goes the same way, and four times ten seats twice
@@ -41,6 +49,7 @@ const WHO := "check-person"
 const BODIES: PackedStringArray = ["town-figure", "nils-aaltonen", "hana-sato", "vera-lindgren"]
 
 var _fails := 0
+var _walked_off := false
 
 
 ## Answers the seat as the link does.
@@ -88,6 +97,22 @@ class Resident:
 
 	func rise() -> void:
 		figures.unseat(WHO)
+
+	## Gets up and walks away from the seat in the same moment; `through_door`: out of view, into a door on that side.
+	func rise_and_walk(through_door: bool) -> void:
+		var away: Vector3 = seat["point"] - seat["at"]
+		away = Vector3(away.x, 0.0, away.z).normalized()
+		var to: Vector3 = seat["point"] + away * WALK_OFF_M
+		rise()
+		if not through_door:
+			figures._goal[WHO] = {"at": to, "yaw": npc.rotation.y, "speed": Player.WALK_SPEED, "changed": 0.0}
+			return
+		var rows := SliceDoors.rows
+		SliceDoors.rows = [[to, atan2(-away.x, -away.z), "check-door", ""]]
+		figures.layout = SliceLayout.new()
+		figures.layout.doors = {"check-room": 0}
+		figures._leave(WHO)
+		SliceDoors.rows = rows
 
 	func free_all() -> void:
 		figures.queue_free()
@@ -270,17 +295,45 @@ func _case(stage: Node3D, seat: Dictionary, spec: Array, as_player: bool) -> boo
 		var stood := await _depth_in(it.body(), seat)
 		if stood > 0.0:
 			print("STANDS %s: %.0f mm in the seat on the sit point itself" % [who, stood * 1000.0])
+		if stood > STOOD_M:
+			_fail("%s: %.0f mm in the seat on the sit point itself, more than %.0f" % [who, stood * 1000.0, STOOD_M * 1000.0])
 		it.sit()
 		await _watch(it, who + ", sitting down", seat, true, stood)
 		await it.body().seat_settled_pose()
 		it.rise()
 		await _watch(it, who + ", getting up", seat, false, stood)
+		if not as_player and not _walked_off:
+			_walked_off = true
+			for through_door: bool in [false, true]:
+				await _walk_off(stage, seat, spec, who, through_door, stood)
 	it.free_all()
 	await process_frame
 	return not by_clip
 
 
-func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: float) -> void:
+func _walk_off(stage: Node3D, seat: Dictionary, spec: Array, who: String, through_door: bool, stood: float) -> void:
+	var it := Resident.new(stage, spec[1], seat)
+	await it.body().premeasure([seat["height"]])
+	it.sit()
+	for i in 600:
+		if it.body().is_sitting() and not it.body().seat.measuring:
+			break
+		await process_frame
+	await it.body().seat_settled_pose()
+	it.rise_and_walk(through_door)
+	var how := "through a door" if through_door else "in view"
+	if through_door and it.figures.going(WHO) == null:
+		_fail("%s: is not on the way to the door" % who)
+	await _watch(it, "%s, walking off at once %s" % [who, how], seat, false, stood, true)
+	var gone := Vector2(it.npc.global_position.x - seat["point"].x, it.npc.global_position.z - seat["point"].z).length()
+	if gone < NEAR_M:
+		_fail("%s, %s: has not walked off after %.1f s" % [who, how, FRAMES / 60.0])
+	it.free_all()
+	await process_frame
+
+
+## `walks`: it is on its way elsewhere, so only the seat and the hips are judged, not where it stands.
+func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: float, walks := false) -> void:
 	var body: Human = it.body()
 	var hips := body.skeleton.find_bone("Hips")
 	# the pose begins to change when the seat has the body
@@ -294,7 +347,8 @@ func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: floa
 	var last := Vector3.INF
 	var off := INF
 	var clear := roundi(CLEAR_S * 60.0)
-	for i in FRAMES:
+	# sitting down, nothing is judged after `clear` but the hips, which are over the seat then
+	for i in clear + 1 if down else FRAMES:
 		var deep := await _depth_in(body, seat)
 		var into := deep > (stood + DEEP_M if stood > 0.0 else 0.0)
 		var now := (body.skeleton.global_transform * body.skeleton.get_bone_global_pose(hips)).origin
@@ -313,7 +367,7 @@ func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: floa
 		what, before, CLEAR_S, after, off * 1000.0, step * 1000.0])
 	if after > 0:
 		_fail("%s: stands in the seat %d frames after %.1f s" % [what, after, CLEAR_S])
-	if off > (NEAR_M * 2.0 if down else NEAR_M):
+	if not walks and off > (NEAR_M * 2.0 if down else NEAR_M):
 		_fail("%s: %.0f mm from %s after %.1f s" % [what, off * 1000.0, "the seat" if down else "the sit point", CLEAR_S])
 	if step > HIPS_M:
 		_fail("%s: the hips go %.0f mm in one frame" % [what, step * 1000.0])

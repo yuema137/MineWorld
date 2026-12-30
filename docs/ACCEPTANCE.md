@@ -211,7 +211,7 @@ hip the clips would bend past AAOS's 120°. There the body goes between the sit 
 takes to change, straight through what stands between (#1221). The set a seat takes is chosen per body,
 from the body's own reach on each take (SD-34f-2's rule, restored 2026-12-01): on a 0.45 m seat elin-berg and
 greta-novak take the stool set and hana-sato the chair set, and none of the three reaches the floor from the set it
-takes, so all three are placed in one frame there; the 0.689 m seat is cut for all 22 bodies, none reaching the floor
+takes, so no clip is played for any of the three there; the 0.689 m seat is cut for all 22 bodies, none reaching the floor
 from the stool set there. The server still offers such seats (it knows no bodies) — S34-g. The no-clipping gate over
 the clips (`--sit-points` item 4, D-s6-1's strict reading) passes on Social Café, Market Town, Lakeside and the
 generated variant's two seeds at 60 and 240 frames/s (PR S34-f §15 session 14); it is not in CI yet only because

@@ -58,7 +58,7 @@ func heights() -> Array:
 
 ## How far the pelvis sits behind the sit point's `at` along the point's facing, metres (S34-f SD-34f-4): positive
 ## for a bench or a stool whose seat is behind the point, negative for a chair in front of it (Q-S34c-2), where
-## sitting down would slide through the chair's back, so the seat is taken at once (`cut`, Q-S34f-1).
+## sitting down would slide through the chair's back, so no clip is played (`cut`, Q-S34f-1, #1221).
 static func depth_of(pose: Dictionary) -> float:
 	var yaw := deg_to_rad(float(pose["facing"]) / 1000.0)
 	var d: Vector2 = pose["at"] - pose["pelvis"]
@@ -73,7 +73,8 @@ static func side_of(pose: Dictionary) -> float:
 
 
 ## The depth the recorded slide is played over (S34-f SD-34f-4, I-34f-7 (b)), or 0 where it cannot carry the body
-## from the point onto the seat, so the seat is `cut` (taken at once, Q-S34f-1; D-s6-2): the pelvis not behind the
+## from the point onto the seat, so the seat is `cut` (no clip is played, the body goes there as its pose
+## changes: Q-S34f-1, D-s6-2, #1221): the pelvis not behind the
 ## point ([method depth_of] <= 0), or off the point's facing line by more than the takes' own sideways travel
 ## ([method side_travel]). The fit only scales the take's root path along the facing (I-34f-7 (b)); a pelvis to the
 ## side of the point (a chair approached from its side) would be reached by a sideways jump no take records.
