@@ -96,6 +96,6 @@ are recorded once in the window, by the lane that leads it.
 | Id | Step | Implementation | Validation | Review |
 | --- | --- | --- | --- | --- |
 | C1 | `mineworld-bodies-facts` | [x] draft #1227 | [ ] | [ ] |
-| C2 | `sleep` hears it; `shoved`; words; `ARC-283` note | [x] draft #1227 | [ ] | [ ] |
+| C2 | `sleep` hears it; `shoved`; words; `ARC-283` note | [x] draft #1227 | [x] `endings` in a town of its own, `own_will`, `motivated`, clippy PASS (2026-12-30); planted faults to be run | [ ] |
 | C3 | the catalog's entry (AC-SA-6), in the PR built second of this one and #905 | [ ] | [ ] | [ ] |
 | C4 | baselines and stored saves | N/A here: the save window records them once | | |
