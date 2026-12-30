@@ -26,7 +26,7 @@ const EVERY_M := 0.05
 const NEAR_M := 0.8
 ## Off the ground: the foot course's own bound for a standing foot (`floor.float.planted`), metres.
 const OFF_M := 0.010
-## The foot that stands moves over the ground by at most this, m/s: 0.4 to 0.5 today, forward and backward. A clip that is
+## The foot that stands moves over the ground by at most this, m/s: 0.1 to 0.2 today, forward and backward. A clip that is
 ## played the wrong way round slides it at twice the walking pace, and the grounding takes the other foot for the standing one.
 const MOST_SLIDE_MPS := 1.0
 const PUTS := 18
