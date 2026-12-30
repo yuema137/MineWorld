@@ -40,7 +40,8 @@ extends Node
 
 const DATA := "res://assets/characters/foot_grounding.json"
 const KEYS := ["ray_up_m", "ray_down_m", "max_step_m", "max_foot_tilt_deg", "planted_drift_share",
-	"influence_per_s", "step_rise_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
+	"influence_per_s", "step_rise_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m",
+	"step_deep_m", "leap_m"]
 const SIDES := ["left", "right"]
 ## Hips nearer than this to where they belong are there.
 const EASED_M := 0.0002
@@ -64,13 +65,10 @@ var _ground_was := INF
 var _ease_mps := 0.0
 ## Whether a foot came to ground that is not the slope it was on, since the hips were last eased.
 var _stepped := false
-## A body that goes this much further in a frame than its own speed carries it (twice over) was put there, metres.
-const LEAP_M := 0.05
+## Whether the body was put where it is and no ray has been cast there yet: ground found then is no step it took.
+var _placed := true
 ## Rounding: ground this little higher is the same ground.
 const AHEAD_MIN_M := 0.001
-## A swinging foot this deep in the ground is in a step, metres, beyond what a slope between the two feet puts it there
-## ([method _in_step]): both feet would leave a slope if the swinging one were raised (#1020).
-const STEP_DEEP_M := 0.06
 
 static var _tunables: Dictionary = {}
 
@@ -335,11 +333,16 @@ func find_ground() -> void:
 				f["hit"] = true
 				f["y"] = top
 				f["n"] = n_sum.normalized()
+		_stepped = _stepped or (was == null) != (f["at"] == null)
 		if was != null and f["at"] != null:
 			var off: Vector3 = to_floor.basis * ((f["at"] as Vector3) - (was as Vector3))
 			_stepped = _stepped or absf(off.dot(was_n)) > AHEAD_MIN_M
 		f["hits"] = hits
 		f["ahead"] = ahead
+	if _placed:
+		_ground_was = INF
+		_stepped = false
+	_placed = false
 	_cast_at = human.global_position
 	_set_grounds()
 
@@ -377,7 +380,7 @@ func _go(delta: float) -> void:
 	var up := human.global_transform.basis.y.normalized()
 	var went := human.global_position - _root_was
 	went -= up * went.dot(up)
-	_leapt = _root_was != Vector3.INF and went.length() > 2.0 * body_speed * delta + LEAP_M
+	_leapt = _root_was != Vector3.INF and went.length() > 2.0 * body_speed * delta + float(tunables()["leap_m"])
 	if _leapt:
 		_heading = Vector3.ZERO
 	elif _root_was != Vector3.INF and delta > 0.0 and went.length() / delta > STANDING_MPS:
@@ -391,12 +394,12 @@ func _go(delta: float) -> void:
 ## is does not change.
 func _ease_step() -> void:
 	var t := tunables()
-	if not (feet["left"]["hit"] and feet["right"]["hit"]) or reference_floor or step_s > 0.0 or seat_share > 0.0:
+	if reference_floor or step_s > 0.0 or seat_share > 0.0:
 		_no_step()
 		return
 	var dt := get_process_delta_time()
 	var ground := (human.global_transform * Vector3(0.0, minf(contact.ground_left, contact.ground_right), 0.0)).y
-	var jump := ground - _ground_was if _ground_was != INF else 0.0
+	var jump := (ground - _ground_was) / human.global_transform.basis.y.length() if _ground_was != INF else 0.0
 	_ground_was = ground
 	if _stepped:
 		contact.ease = clampf(contact.ease - jump, -float(t["max_step_m"]), t["max_step_m"])
@@ -411,6 +414,7 @@ func _no_step() -> void:
 	contact.ease = 0.0
 	_ease_mps = 0.0
 	_ground_was = INF
+	_placed = true
 
 
 ## The steps each ray point is coming to: what lies under it `look_s` further on in the body's direction, if that is
@@ -454,14 +458,14 @@ func _need_ahead(side: String) -> float:
 	return need
 
 
-## Whether the foot was drawn in a step: deeper than STEP_DEEP_M under its ground, once the rise is taken off that the
+## Whether the foot was drawn in a step: deeper than `step_deep_m` under its ground, once the rise is taken off that the
 ## slope it is over has between the two feet. A step's top is level, so there is nothing to take off there.
 func _in_step(side: String) -> bool:
 	var f: Dictionary = feet[side]
 	var n: Vector3 = f["n"]
 	var apart := _middle(side) - _middle("right" if side == "left" else "left")
 	var rise := -(n.x * apart.x + n.z * apart.z) / maxf(n.y, 0.1)
-	return f["need"] - maxf(rise, 0.0) > STEP_DEEP_M
+	return f["need"] - maxf(rise, 0.0) > float(tunables()["step_deep_m"])
 
 
 func _middle(side: String) -> Vector3:
@@ -532,6 +536,8 @@ func _on_settled() -> void:
 	var to_world := human.global_transform
 	var up_w := (to_world.basis * Vector3.UP).normalized()
 	var fwd_w := (to_world.basis * Vector3.BACK).normalized()
+	# the raise is measured in the body's own frame, which is drawn larger or smaller for a taller or shorter person
+	var tall := to_world.basis.y.length()
 	var max_tilt := deg_to_rad(t["max_foot_tilt_deg"])
 	var sk_world := skeleton.global_transform
 	for side: String in SIDES:
@@ -542,7 +548,7 @@ func _on_settled() -> void:
 		var knee := sk_world * skeleton.get_bone_global_pose(b[1]).origin
 		var foot_pose := skeleton.get_bone_global_pose(b[2])
 		# where the foot belongs: the hips' way to a step's height is not the foot's
-		var ankle := sk_world * foot_pose.origin - up_w * contact.ease
+		var ankle := sk_world * foot_pose.origin - up_w * contact.ease * tall
 		_pre_basis[side] = foot_pose.basis
 		# the turn that takes the vertical to the ground's normal, capped; the foot keeps its animated roll on top
 		var n: Vector3 = f["n"]
@@ -601,13 +607,24 @@ func _on_settled() -> void:
 		if absf(contact.ease) > EASED_M:
 			share = f["influence"]
 			(_ik[side] as SkeletonModifier3D).influence = 1.0
-		(_target[side] as Node3D).global_position = ankle + up_w * raise * share + fwd_w * advance
+		(_target[side] as Node3D).global_position = ankle + (up_w * raise * share + fwd_w * advance) * tall
+		if contact.ease > EASED_M:
+			(_target[side] as Node3D).global_position = _within_reach((_target[side] as Node3D).global_position, hip,
+				(knee - hip).length() + (sk_world * foot_pose.origin - knee).length(), up_w)
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose
 		var line := ankle - hip
 		var along := hip + line * clampf((knee - hip).dot(line) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
 		var bend := knee - along
 		var dir := (bend + fwd_w * POLE_FORWARD_M).normalized()
 		(_pole[side] as Node3D).global_position = knee + dir * 0.5
+
+
+## `to`, or the point above it that a leg of length `leg` reaches from `hip`: while the hips are still above where they
+## belong, a foot waits above its place. The IK alone would draw it towards the body, into the step beside it.
+static func _within_reach(to: Vector3, hip: Vector3, leg: float, up: Vector3) -> Vector3:
+	var down := (hip - to).dot(up)
+	var aside := (hip - to - up * down).length()
+	return to + up * maxf(down - sqrt(maxf(leg * leg - aside * aside, 0.0)), 0.0)
 
 
 ## The legs as the clip has them, before the IK.

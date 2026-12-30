@@ -42,6 +42,16 @@
       "reason": "The fastest knee of 79 male sprinters at 9.9 m/s, 1,397 degrees/s; their mean is 1,185 (Frontiers in Sports and Active Living 1:37, 2019, table 1, https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2019.00037/full). A leg whose ground changes at once (a step's edge) goes to its new pose no faster than that, or than the clip turns the joint in the same frame; joint_speed_check.gd holds every joint to the same number. So the clip is never held back: the limit that stood here before (720 degrees/s, twice a walking knee) held a jogging leg back and let it go in one frame (#1020).",
       "status": "cited"
     },
+    "step_deep_m": {
+      "value": 0.06,
+      "reason": "A swinging foot deeper in the ground than this, beyond what the slope under it explains, is in a step and is raised out of it. Half the 0.12 m step that step_walk_check.gd walks; the slopes it walks (up to 14 degrees) stay under it (#1020).",
+      "status": "measured"
+    },
+    "leap_m": {
+      "value": 0.05,
+      "reason": "A body that goes this much further in a frame than twice its own speed carries it was put there and did not walk. Above the rounding of a walk, below a step of a foot; step_walk_check.gd puts a body beside a step (#1020).",
+      "status": "measured"
+    },
     "max_planted_lower_m": {
       "value": 0.013,
       "reason": "A planted foot that floats is lowered onto the ground by at most this much. In normal walking the swinging foot clears the floor by about 13 mm at its lowest (minimum toe clearance; D. A. Winter, Physical Therapy 72(1):45-53, 1992, the source of floor.float.planted), so a foot higher than that is swinging, not standing, however slowly its contact point drifts (a rolling toe-off passes G-8's drift rule). Added in S36-P4 commit 4 (the course run: a lift-off pulled 45 mm down and 11 mm into the floor).",

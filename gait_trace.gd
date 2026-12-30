@@ -253,17 +253,19 @@ func _measure_step(h: Human, sink: float) -> void:
 	var drawn := h._ground.points_by_side()
 	for side: String in FootGrounding.SIDES:
 		var deep := false
+		var most := -1.0
 		for p: Vector3 in drawn[side]:
 			var at := h._ground.floor_node.global_transform * p
 			if at.z > _edge + sink:
 				_over += 1
+				most = maxf(most, STEP_M - at.y)
 				deep = deep or STEP_M - at.y > sink
 		_in_step[side] = float(_in_step[side]) + root.get_process_delta_time() if deep else 0.0
 		if _edge < INF:
 			var fg: FootGrounding = h._feet
 			var x: Dictionary = fg.feet[side]
-			print("TR %s %d %s deep %.0f ease %.0f lift %.0f y %.0f/%.0f raise %.0f need %.0f inf %.2f %s%s behind %.0f body %.2f gait %.2f" % [
-				h.name, Engine.get_process_frames(), side[0], float(_in_step[side]) * 1000, h._ground.ease * 1000, h._ground.last_lift * 1000, h._ground.ground_left * 1000,
+			print("TR %s %d %s in %.1f deep %.0f ease %.0f lift %.0f y %.0f/%.0f raise %.0f need %.0f inf %.2f %s%s behind %.0f body %.2f gait %.2f" % [
+				h.name, Engine.get_process_frames(), side[0], most * 1000, float(_in_step[side]) * 1000, h._ground.ease * 1000, h._ground.last_lift * 1000, h._ground.ground_left * 1000,
 				h._ground.ground_right * 1000, x["raise"] * 1000, x["need"] * 1000, x["influence"], "P" if x["planted"] else "-", "M" if x.get("meets", false) else "-",
 				rad_to_deg(fg.behind[side]), fg.body_speed, fg.gait_speed])
 		_longest = maxf(_longest, _in_step[side])

@@ -251,6 +251,8 @@ to its default. A **welcomed** connection whose socket ends without `leave` leav
 server's hold (`welcome.hold_seconds`, wall seconds; `mineworld server --hold`, default 30; `0` means no
 hold, and a dropped seat returns to its default at once). When the hold ends the seat returns to its
 default. During a hold the world goes on — every other Person acts — and the held Person stands.
+A held Person, like the Person of a connected player who stands still, can be moved aside by somebody passing
+(`ARC-330`).
 
 A connection granted a seat but **never welcomed** gives the seat back as `leave` does: it returns to its
 default at once, and nothing is held, because no `resume` reached anybody. Never welcomed means the server

@@ -45,6 +45,8 @@ const MOST_OFF_S := 0.100
 ## A person's hips never go up or down faster than a jumper's, m/s (`mwcast/feet.py` JOLT_MPS has the source). In one frame
 ## a step of 0.12 m is 7 m/s at 60 frames a second.
 const HIPS_MOST_MPS := 3.0
+## Somebody the clips were not made for: the grounding knows no body's height.
+const SMALL_M := 1.30
 ## The world's walking pace (`movement`).
 const PACE_MPS := 1.34
 
@@ -72,6 +74,11 @@ func _run() -> void:
 	var h := _person(stage)
 	for back: bool in [false, true]:
 		await _walk_case(h, back)
+	h.queue_free()
+	h = _person(stage, SMALL_M)
+	await _walk_case(h, false)
+	h.queue_free()
+	h = _person(stage)
 	await _put_case(stage)
 	for deg: float in RAMPS_DEG:
 		await _ramp_case(stage, h, deg)
@@ -82,8 +89,8 @@ func _run() -> void:
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
-func _person(stage: Node3D) -> Human:
-	var h := Human.build(Human.CANONICAL_HEIGHT, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE,
+func _person(stage: Node3D, tall_m := Human.CANONICAL_HEIGHT) -> Human:
+	var h := Human.build(tall_m, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE,
 		Color.WHITE, Color.WHITE, Human.Body.REFERENCE)
 	h.blink_hold = 0.0
 	stage.add_child(h)
@@ -114,7 +121,9 @@ func _ground(z: float) -> float:
 
 ## Walks over every step, or backwards over them.
 func _walk_case(h: Human, back: bool) -> void:
-	var pace := PACE_MPS
+	# a shorter person takes shorter steps
+	var pace := PACE_MPS * h.scale.y
+	var who := "%s%s" % ["" if is_equal_approx(h.scale.y, 1.0) else "%.2f m tall, " % (h.scale.y * Human.CANONICAL_HEIGHT), "backward" if back else "forward"]
 	var z := -3.0
 	h.rotation.y = PI if back else 0.0
 	h.global_position = Vector3(0.0, 0.0, z)
@@ -150,25 +159,25 @@ func _walk_case(h: Human, back: bool) -> void:
 		hips = seen["hips"]
 	h.backward = false
 	h.set_gait(0.0)
-	_judge_slide("WALK %s, level" % ("backward" if back else "forward"), slide)
+	_judge_slide("WALK %s, level" % (who), slide)
 	print("WALK %s, level: a foot in the ground for %.0f ms, both feet off it for %.0f ms, no foot on it for %.0f ms in 2 m" % [
-		"backward" if back else "forward", sum["level"]["in"] * 1000.0, sum["level"]["off"] * 1000.0,
+		who, sum["level"]["in"] * 1000.0, sum["level"]["off"] * 1000.0,
 		sum["level"]["none"] * 1000.0])
 	for way: String in ["up", "down"]:
 		print("WALK %s, %s: a foot in the ground for %.0f ms a step, both feet off it for %.0f ms a step, no foot on it for %.0f ms a step, %d hops at %d steps" % [
-			"backward" if back else "forward", way, sum[way]["in"] / STEPS * 1000.0, sum[way]["off"] / STEPS * 1000.0,
+			who, way, sum[way]["in"] / STEPS * 1000.0, sum[way]["off"] / STEPS * 1000.0,
 			sum[way]["none"] / STEPS * 1000.0, sum[way]["hops"], STEPS])
-		print("HIPS %s, %s: %.0f mm in a frame at most, %.2f m/s; on level ground %.2f m/s" % ["backward" if back else "forward", way,
+		print("HIPS %s, %s: %.0f mm in a frame at most, %.2f m/s; on level ground %.2f m/s" % [who, way,
 			sum[way]["hips"] * 1000.0, sum[way]["hips"] / dt, sum["level"]["hips"] / dt])
 		_check(sum[way]["hips"] / dt <= HIPS_MOST_MPS, "%s, %s: the hips go %.1f m/s, faster than a person's" % [
-			"backward" if back else "forward", way, sum[way]["hips"] / dt])
+			who, way, sum[way]["hips"] / dt])
 		var high: Array = sum[way]["high"]
 		high.sort()
 		if not high.is_empty():
 			print("HIGH %s, %s: in %d frames with both feet off it, the lower foot is %.0f mm up (median), %.0f mm (95th percentile), %.0f mm at most; %d frames over 20 mm; at most %d in a row" % [
-				"backward" if back else "forward", way, high.size(), high[high.size() / 2], high[int(0.95 * (high.size() - 1))],
+				who, way, high.size(), high[high.size() / 2], high[int(0.95 * (high.size() - 1))],
 				high[-1], high.filter(func(mm: float) -> bool: return mm > 20.0).size(), sum[way]["longest"]])
-		var what := "%s, %s" % ["backward" if back else "forward", way]
+		var what := "%s, %s" % [who, way]
 		_check(sum[way]["in"] / STEPS <= MOST_IN_S, "%s: a foot is in the ground for longer than %.0f ms a step" % [what,
 			MOST_IN_S * 1000.0])
 		_check(sum[way]["off"] / STEPS <= MOST_OFF_S, "%s: both feet are off it for longer than %.0f ms a step" % [what,
