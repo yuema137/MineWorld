@@ -6,6 +6,7 @@
 //! ```text
 //! ana_is_overcome_once_at_the_predicted_minute_of_night_two   T-5, T-6, M-5, M-7, M-8
 //! a_voice_wakes_her_and_the_watch_waits_out_the_refractory   T-5, M-6, M-12, AC-AA-15 (`ARC-414`)
+//! whoever_is_carried_off_wakes_though_they_could_do_nothing   AC-AA-15 (`ARC-414`)
 //! a_normal_sleeper_is_never_overcome_in_seven_days            T-5
 //! a_linear_world_starts_no_watch                              I-PS1-1
 //! ```
@@ -13,13 +14,21 @@
 #[path = "needs_world/mod.rs"]
 mod support;
 
-use mineworld_contracts::{ActionResult, EntityType, PersonId, Rejection, WorldTime};
+use mineworld_contracts::{
+    Action, ActionIntent, ActionResult, ActionTypeId, EntityType, Location, PersonId, PlaceId,
+    Rejection, SystemId, WorldTime,
+};
 use mineworld_conversation::{ConversationSystem, Talk, Utterance};
+use mineworld_kernel::{
+    Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, WorldView,
+};
 use mineworld_movement::{Destination, WalkTo};
 use mineworld_needs::watch::{OvercomeWatch, predict, watching};
 use mineworld_needs::{Needs, interactions};
 use mineworld_needs_facts::OvercomeBySleep;
+use mineworld_presence::{Arrived, PresenceSystem, StoppedShort, arrivals};
 use mineworld_sleep::{AlarmSet, Asleep, FellAsleep, How, Woke, WokeReason};
+use serde::{Deserialize, Serialize};
 use support::{HOUR, Kind, Town, accepted, facts_of};
 
 /// 07:00 on day 0.
@@ -226,6 +235,74 @@ fn a_voice_wakes_her_and_the_watch_waits_out_the_refractory() {
     ] {
         assert!(count <= bound, "{count} > {bound}");
     }
+}
+
+/// A pack of this test's own: one person carries another somewhere else, as a shove moves them half a metre.
+struct Stretcher;
+
+impl SystemIdentity for Stretcher {
+    const ID: SystemId = SystemId::from_static("stretcher");
+}
+
+#[derive(Serialize, Deserialize)]
+struct Carry {
+    whom: PersonId,
+    to: PlaceId,
+}
+
+impl Action for Carry {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("carry");
+    const OWNER: SystemId = Stretcher::ID;
+}
+
+impl System for Stretcher {
+    const VERSION: SystemVersion = SystemVersion::new(1);
+
+    fn declaration(&self) -> SystemDeclaration {
+        SystemDeclaration::of::<Self>()
+            .depending_on([PresenceSystem::ID])
+            .providing::<Carry>()
+            .emitting::<Arrived>()
+            .emitting::<StoppedShort>()
+    }
+
+    fn resolve(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        intent: &ActionIntent,
+    ) -> Result<Vec<Emission>, KernelError> {
+        let payload = intent.payload().payload_for::<Carry>().expect("a carry");
+        let carry: Carry = serde_json::from_slice(payload).expect("it decodes");
+        Ok(arrivals(&world.read(), carry.whom, Location::in_place(carry.to)).expect("admitted"))
+    }
+}
+
+/// AC-AA-15: what somebody overcome by sleep is refused is their own acts. Another person's reaches them, and wakes them.
+#[test]
+fn whoever_is_carried_off_wakes_though_they_could_do_nothing() {
+    let mut assembled = support::assemble(Kind::Overcome, true);
+    assembled.world.install(Stretcher).expect("installs");
+    let mut town =
+        Town::from_assembled_at(Kind::Overcome, assembled, WorldTime::from_seconds(WAKING));
+    let (ana, ben) = (town.id("ana"), town.id("ben"));
+    // Ben slept the night before, so he is awake when ana is overcome.
+    town.pass_to(WorldTime::from_seconds(23 * HOUR));
+    assert!(accepted(&town.sleep("ben", 480)));
+    town.pass_to(at_minute(fips_overcome_minute() + 3));
+    assert!(town.world.read().component::<Asleep>(ana).is_some());
+    let place = |town: &Town, key| PlaceId::new(town.id(key), EntityType::Place).expect("a place");
+    let carry = Carry {
+        whom: PersonId::new(ana, EntityType::Person).expect("a person"),
+        to: place(&town, "flat"),
+    };
+    let (own, _) = town.submit(ana, support::record(&carry));
+    assert_eq!(own, ActionResult::Rejected(overcome_now()));
+    let (carried, _) = town.submit(ben, support::record(&carry));
+    assert!(accepted(&carried), "{carried:?}");
+    let woke = anas::<Woke>(&town);
+    assert_eq!(woke.len(), 1);
+    assert_eq!(woke[0].1.reason(), WokeReason::Acted);
+    assert!(town.world.read().component::<Asleep>(ana).is_none());
 }
 
 /// T-5: ben, asleep 23:00–07:00 every night at home, is never overcome in seven days.
