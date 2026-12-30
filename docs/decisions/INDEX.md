@@ -237,8 +237,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-415](ARC-415.md) | A fact told to me in its owner's words makes me think, once, and only as news |
 | [ARC-416](ARC-416.md) | A home is slept in by the people who live there and by those they ask to stay |
 | [ARC-417](ARC-417.md) | Packs say what a person can do at the places that are their own, and that person is told wherever they are |
-| [ARC-425](ARC-425.md) | Controllers read "ready for bed" from the sleepiness a body discloses, and hold no level of their own for it |
 | [ARC-420](ARC-420.md) | An act that the world refuses because I am speaking waits for the end of my line |
+| [ARC-425](ARC-425.md) | Controllers read "ready for bed" from the sleepiness a body discloses, and hold no level of their own for it |
 
 ## DEP — Dependencies, and building our own instead
 
