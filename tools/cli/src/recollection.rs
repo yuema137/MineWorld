@@ -98,14 +98,17 @@ pub fn recollection(args: RecollectionArgs) -> Result<(), String> {
         let mut asked = text
             .lines()
             .map(|line| line.split_once(' ').expect("key seconds"))
-            .map(|(key, at)| (key.to_owned(), at.parse::<i64>().expect("seconds")))
-            .peekable();
+            .map(|(key, at)| (key.to_owned(), at.parse::<i64>().expect("seconds"), false))
+            .collect::<Vec<_>>();
         let ids = loaded.ids();
         let perception = PackPerception::new(composed.providers, composed.wordings);
         replay_until(&backend, composed.world, at, |world| {
             let now = world.now();
-            while let Some((key, wanted)) = asked.next_if(|(_, wanted)| *wanted <= now.seconds()) {
-                let person = ids[&EntityKey::new(&key).expect("a key")];
+            // Every state of the second asked for; when there is none, the first one after it.
+            asked.retain(|(_, wanted, printed)| !(*printed && *wanted < now.seconds()));
+            for (key, wanted, printed) in asked.iter_mut().take_while(|(_, wanted, _)| *wanted <= now.seconds()) {
+                *printed = true;
+                let person = ids[&EntityKey::new(key.as_str()).expect("a key")];
                 let context = PerceptionContext::new(world, person, now, &[]);
                 let seen = perception.observe(&context);
                 println!("{}", json!({ "person": key, "wanted": wanted, "at": now.seconds(), "observation": seen }));
