@@ -3,11 +3,12 @@
 
 mod support;
 
-use mineworld_contracts::{EntityId, EventEnvelope};
+use mineworld_contracts::{EntityId, EntityType, EventEnvelope, PersonId};
 use mineworld_kernel::World;
+use mineworld_movement::{Destination, WalkTo};
 use mineworld_presence::audience::{Whereabouts, admits};
 use mineworld_sleep::AlarmSet;
-use support::{Kind, Town, accepted, facts_of};
+use support::{Kind, Town, accepted, facts_of, record};
 
 /// `flat-and-park` where only travellers go on perceiving while asleep, and talk does not wake.
 const TRAVELLERS_PERCEIVE: &str = r#"{
@@ -79,6 +80,11 @@ fn a_line_to_the_sleeper_is_learned_and_what_others_say_is_not() {
         let mut town = Town::new(kind);
         assert!(accepted(&town.sleep("ana", 60).0));
         town.walk("cy", if wakes { "flat" } else { "dorm" });
+        let ben = PersonId::new(town.person("ben"), EntityType::Person).expect("a person");
+        let to_ben = WalkTo::new(Destination::Person(ben));
+        let (result, _) = town.submit(town.person("cy"), None, record(&to_ben));
+        assert!(accepted(&result), "{result:?}");
+        town.pass(20);
         let (result, between) = town.talk("cy", "ben");
         assert!(accepted(&result), "{result:?}");
         assert!(!has(&learned(&town, "ana"), &between, "spoke"));
@@ -86,7 +92,10 @@ fn a_line_to_the_sleeper_is_learned_and_what_others_say_is_not() {
         assert!(accepted(&result), "{result:?}");
         assert!(has(&learned(&town, "ana"), &to_her, "spoke"), "{kind:?}");
         assert_eq!(town.asleep("ana").is_none(), wakes, "{kind:?}");
-        let (_, after) = town.talk("cy", "ben");
+        // Her own line has to end before cy speaks again.
+        town.pass(20);
+        let (result, after) = town.talk("cy", "ben");
+        assert!(accepted(&result), "{result:?}");
         assert_eq!(
             has(&learned(&town, "ana"), &after, "spoke"),
             wakes,
@@ -164,7 +173,7 @@ fn the_seed_from_the_world_equals_the_fold_of_the_facts_at_every_step() {
             |town, _| drop(town.pass(1_800)),
             |town, _| drop(town.wake("ben")),
             |town, _| drop(town.sleep("cy", 15)),
-            |town, _| drop(town.walk("ben", "street")),
+            |town, bed| drop(town.walk("ben", if bed == "flat" { "street" } else { "hall" })),
             |town, _| drop(town.pass(7_200)),
         ];
         for step in steps {
