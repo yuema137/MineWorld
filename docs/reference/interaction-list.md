@@ -333,7 +333,10 @@ Example:
 
 ```yaml
 parameters:
-  - longest_minutes: 840
+  - gets_up_by:
+      - walk-to
+      - move
+      - talk
 rules:
   - action: sleep
     effect: permit
@@ -359,12 +362,23 @@ A parameter entry may name `actor`, `place`.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
+| `gets_up_by` | [GetsUpBy](#configure-sleep-block-getsupby) | no | `["walk-to","move","talk"]` | no entry twice | The kinds of act that somebody asleep by choice may make, and that get them up; every other act waits until they wake. A list written here replaces the default. A sleeper wakes when they set out, speak or are somewhere else, so an act that says nothing and moves nobody would be done asleep: it belongs on no list. |
 | `longest_minutes` | whole number | no | `840` | 60 to 840 | The most minutes one may ask to sleep: an upper bound, not a norm. |
 | `morning_minute` | whole number | no | `420` | 0 to 1439 | The morning a sleeper is offered to sleep until, as a minute of the day (0 is midnight, 420 is 07:00): the first such instant more than `shortest_minutes` ahead. |
 | `own_home_only` | true or false | no | `false` | — | Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does. |
 | `perceives_while_asleep` | true or false | no | `false` | — | Whether a sleeper goes on learning what happens around them, as somebody awake there would. Decided when they fall asleep, for that whole sleep. What happens to them or is addressed to them they always learn. |
 | `shortest_minutes` | whole number | no | `15` | 15 to 120 | The fewest minutes one may ask to sleep: a nap. |
 | `woken_by_talk` | true or false | no | `true` | — | Whether being spoken to wakes a sleeper. |
+
+### Types used above
+
+<a id="configure-sleep-block-getsupby"></a>
+
+#### `GetsUpBy`
+
+The kinds of act that get a sleeper up. A world's list replaces the default.
+
+**Type:** list of text.
 
 **Reference lists** a section may `extends`: `default`.
 

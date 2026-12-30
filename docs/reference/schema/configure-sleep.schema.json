@@ -7,7 +7,11 @@
     {
       "parameters": [
         {
-          "longest_minutes": 840
+          "gets_up_by": [
+            "walk-to",
+            "move",
+            "talk"
+          ]
         }
       ],
       "rules": [
@@ -104,6 +108,16 @@
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
+          },
+          "gets_up_by": {
+            "$ref": "#/$defs/GetsUpBy",
+            "default": [
+              "walk-to",
+              "move",
+              "talk"
+            ],
+            "description": "The kinds of act that somebody asleep by choice may make, and that get them up; every other act waits until they wake. A list written here replaces the default. A sleeper wakes when they set out, speak or are somewhere else, so an act that says nothing and moves nobody would be done asleep: it belongs on no list.",
+            "uniqueItems": true
           },
           "longest_minutes": {
             "default": 840,
@@ -228,6 +242,16 @@
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
+                },
+                "gets_up_by": {
+                  "$ref": "#/$defs/GetsUpBy",
+                  "default": [
+                    "walk-to",
+                    "move",
+                    "talk"
+                  ],
+                  "description": "The kinds of act that somebody asleep by choice may make, and that get them up; every other act waits until they wake. A list written here replaces the default. A sleeper wakes when they set out, speak or are somewhere else, so an act that says nothing and moves nobody would be done asleep: it belongs on no list.",
+                  "uniqueItems": true
                 },
                 "longest_minutes": {
                   "default": 840,
