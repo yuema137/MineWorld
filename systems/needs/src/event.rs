@@ -1,5 +1,5 @@
-//! The facts this pack records: both at genesis only, both reduced by it alone. Neither has a public
-//! constructor: only this pack states them. Schema 2 (`ARC-370`).
+//! The facts this pack records: all at genesis only, all reduced by it alone. None has a public
+//! constructor: only this pack states them. The first two have schema 2 (`ARC-370`).
 
 use mineworld_contracts::{Event, EventSchemaVersion, EventTypeId, ItemId, PersonId, SystemId};
 use mineworld_kernel::SystemIdentity;
@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::component::Nourishment;
 use crate::system::NeedsSystem;
+use crate::usual_meals::UsualTime;
 
 /// A person's hunger at genesis, in the form their file wrote it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,5 +92,35 @@ impl NourishmentAssigned {
     /// What one does.
     pub const fn nourishment(&self) -> &Nourishment {
         &self.nourishment
+    }
+}
+
+/// `person` begins with these usual meal times, which no meal of this world taught them: from the file a run
+/// was given (`ARC-401` item 8, `src/given_meals.rs`). Nobody's perception (`SystemInternal`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsualMealsGiven {
+    person: PersonId,
+    times: Vec<UsualTime>,
+}
+
+impl Event for UsualMealsGiven {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("usual-meals-given");
+    const OWNER: SystemId = NeedsSystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl UsualMealsGiven {
+    pub(crate) const fn new(person: PersonId, times: Vec<UsualTime>) -> Self {
+        Self { person, times }
+    }
+
+    /// Whose.
+    pub const fn person(&self) -> PersonId {
+        self.person
+    }
+
+    /// The times and their strengths; empty for somebody without a habit.
+    pub fn times(&self) -> &[UsualTime] {
+        &self.times
     }
 }

@@ -46,10 +46,12 @@ pub struct LastWay {
     waits: Option<Waits>,
 }
 
-/// A walker who waits: until when, and to where the stride goes that they wait for.
+/// A walker who waits: on which walk, told by when it began, until when, and to where the stride goes that they
+/// wait for. A walk begun since is another one: it waits for nobody, and nobody keeps out of the old one's stride.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Waits {
+    walk: WorldTime,
     until: WorldTime,
     wants: (i32, i32),
 }
@@ -115,13 +117,19 @@ pub(crate) fn heard_stopped_short(
         return Ok(());
     };
     let person = stopped.person().entity_id();
-    let Some(way) = world.read().component::<LastWay>(person).copied() else {
+    let (Some(way), Some(walk)) = (
+        world.read().component::<LastWay>(person).copied(),
+        world
+            .read()
+            .component::<Walking>(person)
+            .map(Walking::started),
+    ) else {
         return Ok(());
     };
     world.insert(
         person,
         LastWay {
-            waits: Some(Waits { until, wants }),
+            waits: Some(Waits { walk, until, wants }),
             ..way
         },
     )?;
@@ -226,18 +234,17 @@ impl Second {
                 .filter(|way| way.place == place)
         };
         let waits = |person: EntityId| {
+            let walk = world.component::<Walking>(person)?.started();
             last(person)
                 .and_then(|way| way.waits)
+                .filter(|waits| waits.walk == walk)
                 .filter(|waits| waits.until > now)
         };
         let wait = make_room_wait(world).seconds();
         Some(Self {
             now,
             wait,
-            // A walk begun since the walker was last held is another walk: it waits for nobody yet.
-            held: waits(walker)
-                .filter(|_| last(walker).is_some_and(|way| walk.started() < way.at))
-                .map(|waits| waits.until),
+            held: waits(walker).map(|waits| waits.until),
             ways: standing
                 .iter()
                 .map(|(person, at)| Way {
@@ -252,7 +259,6 @@ impl Second {
                 .iter()
                 .enumerate()
                 .filter(|(_, (person, _))| wait > 0 && *person != walker)
-                .filter(|(_, (person, _))| world.component::<Walking>(*person).is_some())
                 .filter_map(|(by, (person, at))| {
                     waits(*person).map(|waits| Kept {
                         by,

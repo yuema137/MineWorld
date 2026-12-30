@@ -54,11 +54,12 @@ use mineworld_contracts::{
 use mineworld_kernel::WorldRead;
 use serde_json::Value;
 
+use crate::own_state::OwnLine;
 use crate::uses::{OwnPlace, Use};
 
 /// What a System Pack says about itself, so that perception can put it in an observation.
 ///
-/// Four questions, all of which only the owning pack can answer, and none of which this crate
+/// Five questions, all of which only the owning pack can answer, and none of which this crate
 /// could answer without learning what another pack's vocabulary means:
 ///
 /// ```text
@@ -66,6 +67,7 @@ use crate::uses::{OwnPlace, Use};
 /// discloses   which of my components may this observer know about that subject
 /// own_places  which places do I know to be this person's own
 /// uses        what can this person do at that place
+/// own_state   what is so about this person, in a sentence they are told themself
 /// ```
 ///
 /// Each has a default returning nothing, because most packs answer one or two of them and a pack that
@@ -149,6 +151,16 @@ pub trait PerceptionProvider {
     /// as the place decides: the person's own state (tired, busy) belongs to the offer, not here.
     fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
         let _ = (world, person, place);
+        Vec::new()
+    }
+
+    /// What this pack tells `person` about their own state, in the pack's own words (`DECISIONS.md` `ARC-421`):
+    /// what they carry, what money they have, what they are doing by this pack.
+    ///
+    /// A sentence states what is so. It reminds of nothing, advises nothing, and tells nothing the person could not
+    /// know. It may be about other people ([`OwnLine::about`]).
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
+        let _ = (world, person);
         Vec::new()
     }
 }
