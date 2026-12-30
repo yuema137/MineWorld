@@ -10,7 +10,7 @@
 
 mod support;
 
-use mineworld_contracts::EventEnvelope;
+use mineworld_contracts::{EventEnvelope, Location};
 use mineworld_movement::{Destination, WalkTo};
 use support::{Layout, Town, accepted, at, record, sit, types};
 
@@ -148,4 +148,24 @@ fn a_sitter_who_blocks_the_only_way_still_lets_the_walk_begin() {
     );
     assert_eq!(town.location("gus"), seated_at, "gus was not moved");
     assert!(town.posture("gus").is_some(), "gus is still seated");
+}
+
+/// "Stay where you are" (`walk-to` one's own place, without a point) asked by a seated person: like any walk it stands
+/// them up, and it ends a world second later without a stride, with the walls and solids of `bodies` in force.
+#[test]
+fn a_seated_person_told_to_stay_stands_up_and_takes_no_stride() {
+    let mut town = Town::begin(
+        &layout("cafe", CAFE_SHAPED, CAFE_PEOPLE),
+        "seated-routing-stay",
+    );
+    let (result, _) = town.submit(10, "alice", sit("bench.1"));
+    assert!(accepted(&result), "{result:?}");
+    let (cafe, seated_at) = (town.place("cafe"), town.location("alice"));
+    let stay = record(&WalkTo::new(Destination::Place(Location::in_place(cafe))));
+    let (result, facts) = town.submit(100, "alice", stay);
+    assert!(accepted(&result), "{result:?}");
+    assert_eq!(types(&facts), ["walk-started", "stood-up"]);
+    assert_eq!(town.posture("alice"), None);
+    assert_eq!(types(&town.advance(101)), ["walk-ended"]);
+    assert_eq!(town.location("alice"), seated_at);
 }
