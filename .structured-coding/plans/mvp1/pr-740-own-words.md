@@ -7,10 +7,13 @@
   generic, do not hardcode).
 - **What follows from the second sentence:** every sentence is a setting of the decision list, with today's English as default.
   The rule knows parts of a day and lines heard, and no word of any world.
-- **Earlier rulings it changes:** the wording of `docs/MVP.md` A-5, which then holds for the hosted `--agent` only; Q-MC-3 and
-  invariant I-MC2-5 of [`pr-mc2-drive-conversation.md`](../research-use/pr-mc2-drive-conversation.md), "`rule` bytes and goldens unchanged". `AC-15` is kept.
+- **Earlier rulings it changes:** the wording of `docs/MVP.md` A-5, which then holds for the hosted `--agent` only; Q-MC-3 of
+  [`mt-conversation.md`](../research-use/mt-conversation.md), "keep `rule` byte-identical (echo included) as the declared baseline", with what rests on it: the two
+  sentences in [`pr-mt2-drive-occasions.md`](../research-use/pr-mt2-drive-occasions.md) and invariant I-MC2-5 of [`pr-mc2-drive-conversation.md`](../research-use/pr-mc2-drive-conversation.md).
+  Kept from Q-MC-3: `rule` stays out of mixed arms with language models, and the rule controller stays the reference for `AC-15`.
 
-**Lifecycle:** `DESIGN FROZEN`, revision 1 (2026-12-29). Nothing is implemented. The red team has not read it yet.
+**Lifecycle:** `DESIGN FROZEN`, revision 2 (2026-12-29). Nothing is implemented. The red team read revision 1 and asked for corrections: a short memory, the
+rulings of MC and MT-2, a seventh test, the chance to answer as a setting, and the price of silence. They are in.
 
 **Issue:** #740. **Owner:** `cognition/rule-controller` (`act.rs`), used by `rule` and `motivated`.
 
@@ -40,20 +43,25 @@ A resident tells their own day, one thing for each line they are told, and then 
 - **An answer that cannot be filled is left out and the next moves up.** Without a next part the second line gets the closing sentence.
   Without an agenda, as in a world without `schedule`, the first line gets it, and every remembered line counts.
 - **Whether I answer at all** stays as it is: only a line that became answerable in this consult, only where the world offers
-  `talk`, and by chance (`rule`: 75 in 100; `motivated`: its scored yes or no). A line that by chance got no answer still counts, so a sentence can be skipped. That is
+  `talk`, and by chance (`rule`: `answers_percent` below; `motivated`: its scored yes or no). A line that by chance got no answer still counts, so a sentence can be skipped. That is
   accepted: to know what was really said would need a record of one's own lines (`said`, MC-2), which refuses older saves.
 - **Nothing is quoted.** No word of a line that was heard enters an answer, so nothing can nest and no echo can start.
-- **Two residents** who answer every line reach the closing sentence and stop. The chain is at most seven lines after a greeting: three answers
-  each, and one that stays unanswered.
-- `history` keeps at most 32 lines and forgets old ones. Somebody who talked with many others in between may tell the
-  same thing again. That is accepted.
+- **Two residents** who answer every line reach the closing sentence and stop. With n tells that is at most 2n + 1 lines, the greeting included: seven for
+  three. This holds while no new part begins in either day; a new part starts a new count.
+- **The count needs a memory longer than the list of tells.** A world sets how many lines somebody remembers (conversation's `remembered`, 1 to 64, default 32,
+  also per class of listener). With as many tells as remembered lines the count would never pass the last one, and two residents
+  would repeat a sentence to each other. So the host, which knows both, refuses such a pair when it loads: `remembered` must be larger than the number of
+  tells for everybody driven by `rule` or `motivated`. The refusal names the person or class and both numbers.
+- **Lines of others can still push the count back.** Somebody who talks with several people in a world with a short memory may tell the same
+  thing again. It is accepted: they have forgotten that they told it. Such an exchange ends by chance, as every exchange does today, and the longest one is measured.
 
 ## Settings
 
-New block `conversation` in the parameters of `rule` and of `motivated` (`decisions.yaml`), the same type for both:
+New block `conversation` in the parameters of `rule` and of `motivated` (`decisions.yaml`). The sentences are the same type for both; `answers_percent` belongs to `rule`, because `motivated` decides by its scores:
 
 ```yaml
 conversation:
+  answers_percent: 75                        # 0 to 100, `rule` only; default 75
   greetings: ["Good morning.", "…"]          # 1 to 32 sentences; default: today's six
   tells:                                     # 0 to 8, in this order; default: the three above
     - "My day says {label}, until {until}."
@@ -65,8 +73,9 @@ conversation:
   `Utterance` is refused when the list is read, with the sentence and the reason. The longest filling is the longest label `AgendaLabel` allows.
 - **How many tells there are is the length of the list,** not a number in the code. An empty list means a resident never answers.
 - Times are `HH:MM` on the world's clock.
-- A label is the author's free word ("work", "meet", "wander"), so the default sentences put it where any word fits. A world may write its own, in
-  any language.
+- **`answers_percent`** is the constant `ANSWERS` of today, with its reason: below 100, so that an exchange can end and people get on with their day.
+- A label is the author's word ("work", "meet", "wander"), so the default sentences put it where any word fits. A world may write its own
+  sentences in any language. The label itself stays a short name of `a-z`, `0-9` and `-`, whatever the sentence around it.
 - The six greetings are a constant in the code today (`GREETINGS`). They move into the setting, because they are the same kind of thing. The draw that
   chooses among them stays, so with the default nobody greets differently.
 - A list that states no `conversation` block keeps the digest it has today, as `governance` does.
@@ -94,13 +103,17 @@ conversation:
 - Residents say less, so knowing each other grows more slowly through talk.
 - A town without a model no longer passes on what somebody said. That was an accident of the wording, but experiments that used `rule` as a carrier of news cannot be compared
   with new ones. The findings that name it get a dated note.
-- A player who speaks to the same resident a fourth time within one part of the day gets no answer.
+- **Silence lasts.** Greetings are lines too and go on. After three lines a colleague says nothing more to you for the rest of the shift, whether you are a player, a resident
+  or somebody with a language model. Under the ruling on being ignored (not one word in a whole conversation) a later conversation in the same shift would count
+  as ignored, although the person has merely nothing new to tell. This build does not change that ruling. It counts these conversations, and the number goes to the operator.
 - Recorded runs with `rule` or `motivated` change and are recorded again. No System gets a new version, so saves still open; a run continued across the change goes on with the new
   answers.
 
 ## Tests
 
-Several tests find an answer by its quotation: `reply_consults.rs`, `hosted_replies.rs`, `run_restart.rs`, `social_composition.rs`, `agenda_tests.rs`, `paced_tests.rs`. They have to find
+Several tests find an answer by its quotation: `reply_consults.rs`, `hosted_replies.rs`, `run_restart.rs`, `social_composition.rs`, `agenda_tests.rs`, `paced_tests.rs`. A seventh, `tools/launch/tests/launcher/living.rs`,
+says up to four lines and takes any answer; the fourth would never get one, so by chance it would fail in 1 of 64 runs instead of 1 of 256. It speaks to a second
+resident instead of a fourth time to the first. The others have to find
 it by who speaks to whom and when, and by the sentences of the setting. What each asserts stays as strict: an answer comes at the line's end, once, and also after a restart.
 
 | Test | Fault it must catch |
@@ -110,20 +123,21 @@ it by who speaks to whom and when, and by the sentences of the setting. What eac
 | a new part of the day begins: the first tell again, with the new label | `since` ignored |
 | no next part, no agenda, no `schedule` in the world | a sentence with an empty place |
 | no 12 characters in a row from a heard line in any answer, over 30 days of a bundled town | quoting |
-| two residents with chance set aside: the chain ends after at most seven lines | an endless exchange |
+| two residents with `answers_percent: 100`: the exchange ends after at most 2n + 1 lines, for n = 3 and n = 1 | an endless exchange |
+| `remembered: 2` with three tells is refused by name, also when only one class of listener has it; with one tell it loads and the exchange ends | the count that never passes the last tell |
 | stopped at every line and continued: the same history | hidden memory |
 | `--agent` still says both conversations (`ac15_one_alice.rs`, unchanged) | the wrong controller changed |
-| **nothing hardcoded:** a small world made for the test, not a bundled one, with other names and labels, two tells and one greeting in another language: exactly these sentences are said, and the third line gets no answer | any sentence, or the number three, in the code |
+| **nothing hardcoded:** a small world made for the test, not a bundled one, with other names and labels, two tells and one greeting in another language, `answers_percent: 100`: exactly these sentences are said, and the third line gets no answer | any sentence, the number three, or 75, in the code |
 | unknown name in braces, empty sentence, one that is too long: refused by name | a fault only seen while running |
 
 **Measured before and after, 8 seeds of 30 days in two bundled towns:** lines a day, answers that contain a quotation (402 of 443 before, 0 after), longest
-exchange, and how many pairs know each other after 30 days. Reported, without a target, except the 0.
+exchange, how many pairs know each other after 30 days, and in how many conversations somebody spoke and got not one word back. Reported, without a target, except the 0.
 
 ## Execution contract
 
 - **Base:** `main`, a fresh branch. The base commit is recorded here at the first commit. It does not wait for the save window, because no save breaks.
-- **Paths:** `cognition/rule-controller`, `cognition/motivated`, the tests named above, recorded runs, `docs/MVP.md` A-5, `docs/MODULE_SPEC.md` §5.1, `docs/reference/decisions.md`
-  with its schema, a new decision record, a dated note in MC-2 and in the experiment findings. No System, no kernel, no client.
+- **Paths:** `cognition/rule-controller`, `cognition/motivated`, the tests named above, recorded runs, the place where the host reads the decision list beside the world (for the refusal), `docs/MVP.md` A-5, `docs/MODULE_SPEC.md` §5.1, `docs/reference/decisions.md`
+  with its schema, a new decision record, dated notes in `mt-conversation.md`, MT-2, MC-2 and the experiment findings. No System, no kernel, no client.
 - **Commits:** (1) the setting with its refusals, greetings moved, nothing said differently; (2) the tells in `rule` and `motivated`; (3) the tests that looked for quotations;
   (4) the test of the other world, measurements, records. Each with its tests.
 - **Stop and ask** when a System or a save would have to change, when `AC-15` cannot stay as it is, or when a bundled town falls silent for a whole day.
