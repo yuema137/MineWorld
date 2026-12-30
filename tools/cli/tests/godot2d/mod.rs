@@ -657,6 +657,8 @@ pub struct StubWorld {
     pub hang_up_on: Option<usize>,
     /// Answer every request of this action type `rejected too_far_away`.
     pub too_far_for: Option<&'static str>,
+    /// Answer this submit (1-based) `rejected too_far_away`, whatever it asks for.
+    pub too_far_at: Option<usize>,
     /// Per frame (by its `seq`): component records added to the place's, and the observation's
     /// `events` — a world that moves and unlists things on a schedule (PR 13d).
     pub frames: Option<FrameSchedule>,
@@ -761,7 +763,8 @@ async fn serve(
                             return true;
                         }
                         acted = Some(n);
-                        let too_far = world.too_far_for.is_some_and(|kind| frame["request"]["action_type"] == kind);
+                        let too_far = world.too_far_at == Some(n)
+                            || world.too_far_for.is_some_and(|kind| frame["request"]["action_type"] == kind);
                         let result = if too_far {
                             json!({ "rejected": "too_far_away" })
                         } else {

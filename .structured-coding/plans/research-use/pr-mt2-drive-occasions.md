@@ -210,7 +210,8 @@ mineworld run … --pace 900 --lattice on --save D.sqlite
 
 ### 2.4 Non-goals
 
-- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`).
+- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`). *Note 2026-12-29 (operator, item 51,
+  #888): except by [`pr-line-while-busy.md`](pr-line-while-busy.md). No parameter changes.*
 - No `commitment` or `novelty` motive (MT-4, MT-5). `drive` in MT-2 does **not** go to work: a Market Town `drive`
   arm shows no shift hours, and says so.
 - No conversation policy in `drive` (no `talk` reply rule, no content): MC-2. MT-2's company acts are gatherings
