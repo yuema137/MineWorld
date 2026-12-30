@@ -1292,6 +1292,14 @@ msgstr ""
 msgid "reason.place-full"
 msgstr ""
 
+#. you cannot go that fast
+msgid "reason.too-fast"
+msgstr ""
+
+#. say where in the place you want to stand
+msgid "reason.no-point"
+msgstr ""
+
 #. malformed frame
 msgid "reason.malformed_frame"
 msgstr ""

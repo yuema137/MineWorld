@@ -190,7 +190,7 @@ show it would not fix talk time. Talk time also needs the reply latency to stop 
 | ARC-67 item 4 / QTW-13 | Hosted consult cadence in wall seconds, because "walking is embodied" | **The rationale is reversed; the rule stays.** Once strides are the world's and chances are rates, the hosted lattice may stay in wall seconds: it only changes granularity |
 | step-19 §4.2 option D | "Embodied actions take world durations divided by the scale": rejected | **Stays rejected.** RP-a does not divide by the scale. It does the opposite: a world duration that the scale *does* speed up on screen. What R-1 reverses is ARC-75's rejection of option (a) |
 | ARC-75 option (a), item 2 ("no stride, no Process, no world duration"), item 3, item 7 ("cadence belongs to the sender"), limitation 1 | A walk takes no calendar time; strides are embodied requests | **Reversed** (D-RP-1 … D-RP-4) |
-| ARC-26 L-1 | `move` is a bound per request, not a speed | **Unchanged** for `move` (Q-RP-2) |
+| ARC-26 L-1 | `move` is a bound per request, not a speed | **Unchanged** for `move` (Q-RP-2). *Note 2026-12-29: `ARC-431` (item 47) carries out Q-RP-2 (C) and bounds the speed* |
 | ARC-281 | `ways` are lengths, never durations, because the duration is the sender's | **Amended**: movement now discloses the walker's speed, from which a duration follows (D-RP-6) |
 | ARC-341 | `--stride` sets `run`'s stride cadence; the seat cap is `stride − 1` | **Amended**: no stride rounds for walking; `--stride` becomes `--step`, the lockstep external seats' step period (D-RP-5) |
 | ARC-27 note (one reply per window) and Q-MA3b-1 | Answer window = pace | **Amended** by RP-b1 (D-RP-8, D-RP-9) |
@@ -237,7 +237,7 @@ change how fast a character walks" is the part withdrawn. The part that the scal
 animation physics stays.
 
 **What is not reversed.** Option D of step-19 (world durations divided by the scale) stays rejected: it would read the
-scale in a rule. `move` stays a per-request bound (ARC-26 L-1, Q-RP-2). Calendar time, the host journal, pause and live
+scale in a rule. `move` stays a per-request bound (ARC-26 L-1, Q-RP-2; bounded in speed since 2026-12-29, `ARC-431`). Calendar time, the host journal, pause and live
 rescaling (ARC-67, ARC-69) are unchanged. QTW-13's rule (the hosted lattice in wall seconds) stays, because after RP-b1 a
 lattice period only changes granularity.
 

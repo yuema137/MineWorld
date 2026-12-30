@@ -108,6 +108,8 @@ Read by the `movement` system (package `mineworld-movement`), which a world enab
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
+| `fastest_to_walking_permille` | [FastestToWalking](#configure-movement-fastesttowalking) | no | `2250` | — | The fastest pace a person's own steps (`move`) may keep, in thousandths of their walking speed, 1000 … 10000. |
+| `reach_seconds` | [ReachSeconds](#configure-movement-reachseconds) | no | `4` | — | For how many world seconds at that pace steps may arrive at once, beyond one step, 1 … 60. |
 | `waits_max` | [WaitsMax](#configure-movement-waitsmax) | no | `20` | — | How many strides in a row a walk may wait for others before it ends `stalled`, 10 … 600. |
 | `walking_speed_mm_s` | [WalkingSpeed](#configure-movement-walkingspeed) | no | `1340` | — | How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000. |
 
@@ -116,17 +118,35 @@ Any other key is refused with `unknown field`, naming the key.
 Example:
 
 ```yaml
+fastest_to_walking_permille: 2250
+reach_seconds: 4
 waits_max: 20
 walking_speed_mm_s: 1340
 ```
 
 ### Types used above
 
+<a id="configure-movement-fastesttowalking"></a>
+
+#### `FastestToWalking`
+
+In thousandths of the walking speed.
+
+**Type:** whole number. **Bounds:** 1000 to 10000.
+
+<a id="configure-movement-reachseconds"></a>
+
+#### `ReachSeconds`
+
+In world seconds.
+
+**Type:** whole number. **Bounds:** 1 to 60.
+
 <a id="configure-movement-waitsmax"></a>
 
 #### `WaitsMax`
 
-Strides in a row; a stride is one world second.
+In strides in a row.
 
 **Type:** whole number. **Bounds:** 10 to 600.
 

@@ -6,6 +6,7 @@ which.
 ```text
 owns        Passages          which places a place opens onto, and where the doorway is
             Walking, Gait     a walk in progress; a person's own walking speed
+            Reach             how far a person's own steps may still carry them now
 provides    move              a stride within a place, or through a doorway into the next
             walk-to           go somewhere: the world plans the route and walks it
 emits       passage-opened    the genesis fact that gives places their passages
@@ -19,7 +20,9 @@ depends on  presence          which owns where people are
 
 The server decides every move, against where the world says the person is. Within a place a move
 may carry a person at most **2 m** (`MAX_STRIDE`); into another place only through a doorway, within
-2 m of it on both sides. Anything else is refused `too_far_away`. A client walks its own body and
+2 m of it on both sides. Anything else is refused `too_far_away`. Nobody's steps keep up more than 2.25 times
+their walking speed unless `configure/movement.yaml` says otherwise: beyond it a move is refused
+`too-fast` (`ARC-431`). A client walks its own body and
 reports `move` before it has gone 2 m since its last accepted position.
 
 This pack decides; presence records. Disabling it removes `move` and changes nothing else.

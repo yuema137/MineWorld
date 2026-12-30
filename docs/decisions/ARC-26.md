@@ -97,3 +97,7 @@ calendar time and starts no `Process`; each stride is one request, at most `WALK
 checked by the same rule as `move` and stated through presence's `arrivals()`. Travel between places
 that do not adjoin by a passage chain remains the later travel system's, a `Process` in calendar time.
 `move` is unchanged and still one stride: a walker's own `move` ends their walk.
+
+**Note, 2026-12-29 (item 47, `ARC-431`): the first limitation is lifted.** How far a person's own steps carry them in a time is bounded now, in
+world seconds and by their own walking speed; `MAX_STRIDE` stays the bound of one request. A step also may no longer drop a
+point it could have named.

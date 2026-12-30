@@ -23,7 +23,7 @@ pub struct MakeRoomWait(u32);
 
 impl MakeRoomWait {
     /// The longest a world may state: 5 s, less than the fewest waits a walk may be allowed
-    /// (movement's `WaitsMax::FEWEST`; held by a test), so that no such wait ends a walk by itself.
+    /// (movement's `WaitsMax::LEAST`; held by a test), so that no such wait ends a walk by itself.
     pub const LONGEST: u32 = 5;
 
     /// What a world that states nothing has: one second. Somebody makes room by going at most

@@ -37,6 +37,7 @@ use crate::codec;
 use crate::component::Walking;
 use crate::event::{Ended, walk_ended};
 use crate::gait::walking_speed;
+use crate::reach;
 use crate::system::{MovementSystem, arrived, reachable, turned_away};
 use crate::walk::{self, Step};
 
@@ -110,7 +111,7 @@ pub(crate) fn wake(
     tick: &Process,
 ) -> Result<Vec<Emission>, KernelError> {
     let now = world.at();
-    let (walker, facts, walking) = {
+    let (walker, here, facts, walking) = {
         let read = world.read();
         let Some((walker, walking)) = next_walker(&read, now) else {
             let surplus = ticks(&read).count() > walkers(&read);
@@ -120,12 +121,16 @@ pub(crate) fn wake(
         match walk::presence(&read, walker) {
             Some(here) => {
                 let (facts, walking) = stride(&read, person, &here, &walking, now)?;
-                (walker, facts, walking)
+                (walker, Some((person, here)), facts, walking)
             }
             // A walker with no presence cannot stride: the walk is dropped, as it could not go on.
-            None => (walker, Vec::new(), None),
+            None => (walker, None, Vec::new(), None),
         }
     };
+    // A stride costs what a `move` of the same length costs, so that changing between the two gains nothing (`ARC-431`).
+    if let Some((person, here)) = here {
+        reach::charge(world, person, &here, &facts)?;
+    }
     match walking {
         Some(walking) => {
             world.insert(walker, walking)?;

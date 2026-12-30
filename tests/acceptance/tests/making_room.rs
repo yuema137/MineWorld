@@ -1,16 +1,17 @@
 //! A world of its own states how long its walkers wait for room and how often in a row (`ARC-427`), read off the disk
-//! and walked in, with the packs a server runs.
+//! and walked in, with the packs a server runs. So it does how fast their own steps may carry them (`ARC-431`).
 //!
 //! ```text
 //! Fjellstua   one room, 9 × 6 m. Gudrun walks at 600 mm/s from her `gait:`, everybody else at the world's 900.
-//!             A walker waits 2 s for room and gives up after 12 waits in a row; the packs' defaults are 1 and 20
+//!             A walker waits 2 s for room and gives up after 12 waits in a row; the packs' defaults are 1 and 20.
+//!             Nobody's own steps go faster than 1.5 times their walk, for 2 s at once; the defaults are 2.25 and 4
 //! ```
 
 use std::path::PathBuf;
 
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityKey, EntityType,
-    Event, EventEnvelope, LocalPosition, Location, Millimetres, PlaceId, WorldTime,
+    Event, EventEnvelope, LocalPosition, Location, Millimetres, PlaceId, Rejection, WorldTime,
 };
 use mineworld_kernel::World;
 use mineworld_movement::{Destination, Ended, Move, WalkEnded, WalkTo};
@@ -26,7 +27,8 @@ struct Fjellstua {
 }
 
 const WAITS: &str = "make_room_wait_s: 2\n";
-const WALKS: &str = "walking_speed_mm_s: 900\nwaits_max: 12\n";
+const WALKS: &str =
+    "walking_speed_mm_s: 900\nwaits_max: 12\nfastest_to_walking_permille: 1500\nreach_seconds: 2\n";
 
 impl Fjellstua {
     fn new(id: &str) -> Self {
@@ -118,6 +120,22 @@ impl Begun {
     }
 
     fn ask<A: Action + Serialize>(&mut self, who: EntityId, action: &A) {
+        let answered = self.answer(who, action);
+        assert!(
+            matches!(answered, ActionResult::Accepted { .. }),
+            "{answered:?}"
+        );
+    }
+
+    /// The code of the System that refuses `action`.
+    fn refused<A: Action + Serialize>(&mut self, who: EntityId, action: &A) -> String {
+        match self.answer(who, action) {
+            ActionResult::Rejected(Rejection::System { code, .. }) => code.as_str().to_owned(),
+            other => panic!("not refused by a System: {other:?}"),
+        }
+    }
+
+    fn answer<A: Action + Serialize>(&mut self, who: EntityId, action: &A) -> ActionResult {
         self.requests += 1;
         let payload = serde_json::to_vec(action).expect("encodes");
         let now = self.world.now();
@@ -128,11 +146,7 @@ impl Begun {
             now,
         );
         let answered = self.world.dispatch(&intent, now).expect("answers");
-        assert!(
-            matches!(answered.result(), ActionResult::Accepted { .. }),
-            "{:?}",
-            answered.result()
-        );
+        answered.result().clone()
     }
 
     fn walk(&mut self, who: EntityId, to: Location) {
@@ -373,6 +387,44 @@ fn the_same_file_still_states_the_speed() {
     assert_eq!(world.point(ingrid), (1_900, 5_000));
 }
 
+/// Steered step by step, Ingrid gets 2 000 + 2 × 900 × 1.5 = 4 700 mm in one instant and 1 350 mm more a second later; Gudrun,
+/// who walks at 600, gets 2 000 + 2 × 900 = 3 800 and 900. One millimetre more is refused, and they stand.
+#[test]
+fn own_steps_carry_somebody_as_far_as_this_world_says() {
+    let mut world = Fjellstua::new("fjellstua-pace").begin();
+    for (who, y, whole, second) in [
+        (world.ingrid, 5_000, [2_000, 2_000, 700], 1_350),
+        (world.gudrun, 3_000, [1_000, 1_000, 1_800], 900),
+    ] {
+        // Clear of Halvor, who stands at (4 000, 3 000).
+        let mut x = 1_000;
+        let y = if who == world.gudrun {
+            let aside = world.at(1_000, 1_000);
+            world.ask(who, &Move::new(aside));
+            for _ in 0..5 {
+                world.second();
+            }
+            1_000
+        } else {
+            y
+        };
+        for step in whole {
+            x += step;
+            let to = world.at(x, y);
+            world.ask(who, &Move::new(to));
+        }
+        let beyond = world.at(x + 1, y);
+        assert_eq!(world.refused(who, &Move::new(beyond)), "too-fast");
+        assert_eq!(world.point(who), (x, y));
+        world.second();
+        let beyond = world.at(x + second + 1, y);
+        assert_eq!(world.refused(who, &Move::new(beyond)), "too-fast");
+        let to = world.at(x + second, y);
+        world.ask(who, &Move::new(to));
+        assert_eq!(world.point(who), (x + second, y));
+    }
+}
+
 /// A value out of bounds is refused where it is written, with the bounds; so is a key nobody knows.
 #[test]
 fn a_value_out_of_bounds_is_refused_by_name() {
@@ -390,6 +442,12 @@ fn a_value_out_of_bounds_is_refused_by_name() {
         ),
         ("configure/movement.yaml", "waits_max: 9\n", "10 … 600"),
         ("configure/movement.yaml", "waits_max: 601\n", "10 … 600"),
+        (
+            "configure/movement.yaml",
+            "fastest_to_walking_permille: 900\n",
+            "1000 … 10000",
+        ),
+        ("configure/movement.yaml", "reach_seconds: 61\n", "1 … 60"),
     ] {
         let world = Fjellstua::new("fjellstua-refused");
         world.write(file, text);

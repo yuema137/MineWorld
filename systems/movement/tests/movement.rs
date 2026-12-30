@@ -418,6 +418,9 @@ fn jog(reports_at: impl Fn(i32, i32) -> bool) -> (u32, u32, Town) {
     let mut last_accepted = 0;
     for sample in 1..=SAMPLES {
         let body = sample * PER_SAMPLE;
+        if sample % 10 == 0 {
+            town.tick();
+        }
         if !reports_at(sample, last_accepted) {
             continue;
         }

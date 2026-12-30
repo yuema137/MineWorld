@@ -99,6 +99,8 @@ struct Run {
 
 /// Times one walk and says whether it reached Rapier.
 fn walk(yard: &mut Yard, who: &'static str, to: Xy, run: &mut Run, r: u64) {
+    // A request a second: all in one instant are more than anybody's reach (`ARC-431`).
+    yard.tick();
     let target = yard.at("room", to);
     let id = PersonId::new(yard.people[who], EntityType::Person).expect("a person");
     let outcome = explain(&yard.world.read(), id, target).expect("a shaped place");

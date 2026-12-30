@@ -13,13 +13,13 @@
 - **One field is added to a record that exists:** a person can read their own fastest pace beside their own speed (§3.3). Without it the promise that the 3D
   jog goes on working would hold only in a world with the default.
 
-Nothing is implemented yet.
+Implemented on `feat/864-own-pace` (2026-12-30), stacked on #1203's build; not landed.
 
 **Issues:** #864 and #1141; #864 was filed under Q-RP-2 (C) of [`pr-research-parity.md`](pr-research-parity.md), ruled 2026-12-13 as "(A) now, (C) as a filed follow-up".
 **Owner:** `systems/movement`. **Audit base:** `origin/main @ b28b263d8`. **Date:** 2026-12-29.
 **Binding:** `ENGINEERING_RULES.md` §§4, 7 to 9, 23; `ARC-26` (L-1), `ARC-391`, `ARC-97`; `server/PROTOCOL.md` §6.2.
 **Revision:** 5 (2026-12-29): `ARC-391` item 6 named as changed, the person's own fastest pace disclosed (§3.3), reasons for the bounds. Revision 4 brought the freeze header, the settings' bounds and the execution contract; revision 3 followed two reviews.
-**Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 and `ARC-391` item 6 get a dated note, and so does QP-14 of [`step-11-bodies.md`](../mvp0/step-11-bodies.md) (§3.2).
+**Lands:** in the one save window after the last paid run (§5). **Decision record:** `ARC-431`; `ARC-26` L-1 and `ARC-391` item 6 get a dated note, and so does QP-14 of [`step-11-bodies.md`](../mvp0/step-11-bodies.md) (§3.2).
 
 ---
 
@@ -200,7 +200,7 @@ saves are refused once.
 
 ## 8. Execution contract
 
-- **Base:** `main`, a fresh branch, after the build of #1203, which adds another setting to `configure/movement.yaml`. The base commit is recorded here at the first commit.
+- **Base:** `main`, a fresh branch, after the build of #1203, which adds another setting to `configure/movement.yaml`. The base commit is `8fe574118`, the head of #1203's build when this began.
 - **Paths:** `systems/movement` and its tests; `scenarios.rs` of `systems/bodies` (§3.2); `server/PROTOCOL.md` §6.2; the words for `too-fast` and `no-point`
   in both languages; the disclosed `gait` and its two readers (`commute.rs`, `player.gd` with `slice_link.gd`); `clients/protocol/ADOPTION.md`; `docs/MODULE_SPEC.md` and `docs/reference` (`configure.md`,
   `schema/configure-movement.schema.json`) for the settings, `worldpack/tests/configuration.rs` and `tools/cli/tests/configure.rs`; the decision record and the dated notes in `ARC-26`, `ARC-391`, `pr-research-parity.md` and step 11; recorded histories and saves. No kernel, no rule in a client.

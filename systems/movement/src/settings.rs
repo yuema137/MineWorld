@@ -4,6 +4,7 @@
 //! ```text
 //! walking_speed_mm_s   how fast a person without a `gait:` walks (`gait.rs`, `ARC-391`)
 //! waits_max            how many strides in a row a walk may wait (`walk.rs`, `ARC-333` R2)
+//! fastest_to_walking_permille, reach_seconds   how fast a person's own steps may carry them (`reach.rs`, `ARC-431`)
 //! ```
 
 use mineworld_authoring::{ConfigurationContext, PackConfiguration, Seeding};
@@ -17,76 +18,107 @@ use crate::codec;
 use crate::gait::{WALKING_SPEED, WalkingSpeed};
 use crate::system::MovementSystem;
 
-/// How many strides in a row a walk may spend **waiting** before it ends `stalled` (`DECISIONS.md` `ARC-333`
-/// R2): strides stopped by a walker whose walk ranks higher, and strides held while somebody makes room.
-/// Such a stride is neither a stall nor a re-plan. A stride is one world second (`ARC-391`), so this
-/// is also seconds. Deserializing is validating: a value outside [`WaitsMax::FEWEST`] … [`WaitsMax::MOST`]
-/// is refused, naming the bounds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(try_from = "u32", into = "u32")]
-pub struct WaitsMax(u32);
+/// A whole number a world may state, between bounds: deserializing is validating, and a value out of bounds is refused,
+/// naming them.
+macro_rules! bounded {
+    ($(#[$about:meta])* $name:ident, $least:literal ..= $most:literal, default $default:literal, $what:literal, $unit:literal) => {
+        $(#[$about])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+        #[serde(try_from = "u32", into = "u32")]
+        pub struct $name(u32);
 
-impl WaitsMax {
-    /// The fewest a world may state: 10, more than any one wait for room can last, so that no such wait
-    /// ends a walk by itself.
-    pub const FEWEST: u32 = 10;
+        impl $name {
+            /// The least a world may state.
+            pub const LEAST: u32 = $least;
+            /// The most.
+            pub const MOST: u32 = $most;
+            /// What a world that states nothing has.
+            pub const DEFAULT: Self = Self($default);
 
-    /// The most: 600, ten minutes.
-    pub const MOST: u32 = 600;
+            /// The value, if it lies within the bounds.
+            pub const fn new(value: u32) -> Option<Self> {
+                if value >= Self::LEAST && value <= Self::MOST {
+                    Some(Self(value))
+                } else {
+                    None
+                }
+            }
 
-    /// What a world that states nothing has: 20, long enough for a queue of four or five people to clear a
-    /// single-file door (a doorway passage takes one to two strides a person), short enough that a true
-    /// deadlock still ends the walk (`ARC-333` R2).
-    pub const DEFAULT: Self = Self(20);
+            /// The number.
+            pub const fn value(self) -> u32 {
+                self.0
+            }
 
-    /// A limit, if it lies in [`Self::FEWEST`] … [`Self::MOST`].
-    pub const fn new(strides: u32) -> Option<Self> {
-        if strides >= Self::FEWEST && strides <= Self::MOST {
-            Some(Self(strides))
-        } else {
-            None
+            const fn default_value() -> Self {
+                Self::DEFAULT
+            }
         }
-    }
 
-    /// The number of strides.
-    pub const fn strides(self) -> u32 {
-        self.0
+        impl TryFrom<u32> for $name {
+            type Error = String;
+
+            fn try_from(value: u32) -> Result<Self, Self::Error> {
+                Self::new(value).ok_or_else(|| {
+                    format!(concat!($what, " {} … {} ", $unit, ", not {}"), Self::LEAST, Self::MOST, value)
+                })
+            }
+        }
+
+        impl From<$name> for u32 {
+            fn from(value: $name) -> Self {
+                value.0
+            }
+        }
+
+        impl schemars::JsonSchema for $name {
+            fn schema_name() -> std::borrow::Cow<'static, str> {
+                stringify!($name).into()
+            }
+
+            fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+                schemars::json_schema!({
+                    "type": "integer",
+                    "minimum": Self::LEAST,
+                    "maximum": Self::MOST,
+                    "description": concat!("In ", $unit, ".")
+                })
+            }
+        }
+    };
+}
+
+bounded! {
+    /// How many strides in a row a walk may spend **waiting** before it ends `stalled` (`DECISIONS.md` `ARC-333`
+    /// R2): strides stopped by a walker whose walk ranks higher, and strides held while somebody makes room.
+    /// Such a stride is neither a stall nor a re-plan. A stride is one world second (`ARC-391`), so this
+    /// is also seconds. At least 10, more than any one wait for room can last, so that no such wait ends a walk
+    /// by itself; at most 600, ten minutes. Without a value 20: long enough for a queue of four or five people to
+    /// clear a single-file door (a doorway passage takes one to two strides a person), short enough that a true
+    /// deadlock still ends the walk.
+    WaitsMax, 10 ..= 600, default 20, "a walk may wait", "strides in a row"
+}
+
+bounded! {
+    /// The fastest pace a person's own steps may keep, in thousandths of their walking speed (`ARC-431`). At least
+    /// 1 000: below it `walk-to` would be faster than what `move` allows. At most 10 000, which is 13.4 m a second at the
+    /// default speed, more than the fastest sprinters reach (about 12.4 m a second). Without a value 2 250: just above the jog
+    /// of the 3D client, 2 138; it says nothing about how fast people can run.
+    FastestToWalking, 1_000 ..= 10_000, default 2_250, "the fastest pace is", "thousandths of the walking speed"
+}
+
+impl FastestToWalking {
+    /// The pace for somebody who walks at `speed`, in millimetres a world second.
+    pub(crate) const fn of(self, speed: WalkingSpeed) -> u32 {
+        // At most 10 000 × 2 000.
+        self.0 * speed.mm_per_second() / 1_000
     }
 }
 
-impl TryFrom<u32> for WaitsMax {
-    type Error = String;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or_else(|| {
-            format!(
-                "a walk may wait {} … {} strides in a row, not {value}",
-                Self::FEWEST,
-                Self::MOST
-            )
-        })
-    }
-}
-
-impl From<WaitsMax> for u32 {
-    fn from(waits: WaitsMax) -> Self {
-        waits.0
-    }
-}
-
-impl schemars::JsonSchema for WaitsMax {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "WaitsMax".into()
-    }
-
-    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({
-            "type": "integer",
-            "minimum": Self::FEWEST,
-            "maximum": Self::MOST,
-            "description": "Strides in a row; a stride is one world second."
-        })
-    }
+bounded! {
+    /// For how many world seconds at the fastest pace a person's steps may arrive at once, beyond one step
+    /// (`ARC-431`): what reports held up on a slow line need. At least 1, since a walk strides once a second; at most 60,
+    /// since more than a minute is no limit. Without a value 4: at x12 a hold-up of half a second is not refused.
+    ReachSeconds, 1 ..= 60, default 4, "a reach lasts", "world seconds"
 }
 
 /// `configure/movement.yaml` (`ARC-61`): how a world walks. Every key is optional.
@@ -94,49 +126,53 @@ impl schemars::JsonSchema for WaitsMax {
 /// ```yaml
 /// walking_speed_mm_s: 1340   # 300 … 2000
 /// waits_max: 20              # 10 … 600
+/// fastest_to_walking_permille: 2250   # 1000 … 10000
+/// reach_seconds: 4           # 1 … 60
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(example = serde_json::json!({ "walking_speed_mm_s": 1340, "waits_max": 20 }))]
+#[schemars(example = serde_json::json!({ "walking_speed_mm_s": 1340, "waits_max": 20,
+    "fastest_to_walking_permille": 2250, "reach_seconds": 4 }))]
 pub struct MovementConfiguration {
     /// How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000.
     #[serde(default = "default_walking_speed")]
     walking_speed_mm_s: WalkingSpeed,
     /// How many strides in a row a walk may wait for others before it ends `stalled`, 10 … 600.
-    #[serde(default = "default_waits_max")]
+    #[serde(default = "WaitsMax::default_value")]
     waits_max: WaitsMax,
+    /// The fastest pace a person's own steps (`move`) may keep, in thousandths of their walking speed, 1000 … 10000.
+    #[serde(default = "FastestToWalking::default_value")]
+    fastest_to_walking_permille: FastestToWalking,
+    /// For how many world seconds at that pace steps may arrive at once, beyond one step, 1 … 60.
+    #[serde(default = "ReachSeconds::default_value")]
+    reach_seconds: ReachSeconds,
 }
 
 fn default_walking_speed() -> WalkingSpeed {
     WALKING_SPEED
 }
 
-fn default_waits_max() -> WaitsMax {
-    WaitsMax::DEFAULT
-}
-
 /// How the world walks, from its configuration (genesis; SystemInternal, about nobody — `ARC-61` item 8):
 /// every value, stated or default. Reduced into the settings Process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MovementConfigured {
-    walking_speed_mm_s: WalkingSpeed,
-    waits_max: WaitsMax,
-}
+pub struct MovementConfigured(Settings);
 
 impl Event for MovementConfigured {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("movement-configured");
     const OWNER: SystemId = MovementSystem::ID;
-    // 2: `waits_max` (item 55).
+    // 2: `waits_max` (`ARC-427`), `fastest_to_walking_permille` and `reach_seconds` (`ARC-431`).
     const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl MovementConfigured {
-    /// The world walks at `walking_speed`, and a walk waits `waits_max` strides in a row at most.
-    pub const fn new(walking_speed: WalkingSpeed, waits_max: WaitsMax) -> Self {
-        Self {
-            walking_speed_mm_s: walking_speed,
-            waits_max,
-        }
+    /// The world walks as `configuration` says.
+    pub const fn new(configuration: MovementConfiguration) -> Self {
+        Self(Settings {
+            walking_speed_mm_s: configuration.walking_speed_mm_s,
+            waits_max: configuration.waits_max,
+            fastest_to_walking_permille: configuration.fastest_to_walking_permille,
+            reach_seconds: configuration.reach_seconds,
+        })
     }
 
     /// As a fact ready to record: SystemInternal, about nobody (`ARC-61` item 8).
@@ -146,10 +182,7 @@ impl MovementConfigured {
 
     /// What the settings Process holds for it.
     pub(crate) const fn settings(&self) -> Settings {
-        Settings {
-            walking_speed_mm_s: self.walking_speed_mm_s,
-            waits_max: self.waits_max,
-        }
+        self.0
     }
 }
 
@@ -168,12 +201,16 @@ impl ProcessKind for SettingsProcess {
 pub(crate) struct Settings {
     pub(crate) walking_speed_mm_s: WalkingSpeed,
     pub(crate) waits_max: WaitsMax,
+    pub(crate) fastest_to_walking_permille: FastestToWalking,
+    pub(crate) reach_seconds: ReachSeconds,
 }
 
 /// What a world that configures nothing has.
 const DEFAULTS: Settings = Settings {
     walking_speed_mm_s: WALKING_SPEED,
     waits_max: WaitsMax::DEFAULT,
+    fastest_to_walking_permille: FastestToWalking::DEFAULT,
+    reach_seconds: ReachSeconds::DEFAULT,
 };
 
 /// The world's settings Process, if its configuration started one.
@@ -202,9 +239,6 @@ impl PackConfiguration for MovementSystem {
         configuration: &MovementConfiguration,
         _: &ConfigurationContext<'_>,
     ) -> Result<Vec<Emission>, Rejection> {
-        Ok(vec![
-            MovementConfigured::new(configuration.walking_speed_mm_s, configuration.waits_max)
-                .emission(),
-        ])
+        Ok(vec![MovementConfigured::new(*configuration).emission()])
     }
 }

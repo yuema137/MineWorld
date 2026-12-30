@@ -22,7 +22,8 @@ use crate::clock::{self, StrideClock};
 use crate::codec;
 use crate::component::{Passage, Passages, Walking, Ways};
 use crate::event::{Ended, PassageOpened, WalkEnded, WalkStarted, walk_ended, walk_started};
-use crate::gait::{Gait, GaitDeclared, walking_speed};
+use crate::gait::{DisclosedGait, Gait, GaitDeclared, walking_speed};
+use crate::reach::{self, Reach};
 use crate::settings::{self, MovementConfigured, SettingsProcess};
 use crate::walk;
 
@@ -65,7 +66,8 @@ impl System for MovementSystem {
     /// Version 5: both at once — the stride clock asks the admission at a door crossing (`ARC-391`,
     /// `ARC-394`; `pr-lt-a-occupancy.md` §10, DEV-a-6).
     /// Version 6: a stride that waits for somebody is neither a stall nor a re-plan, and how long a walk may
-    /// wait is a setting (`ARC-427`; `walking` schema 4, `movement-configured` schema 2).
+    /// wait is a setting (`ARC-427`; `walking` schema 4, `movement-configured` schema 2). And how far a person's own
+    /// steps may carry them is kept and limited (`ARC-431`; `reach`).
     const VERSION: SystemVersion = SystemVersion::new(6);
 
     fn declaration(&self) -> SystemDeclaration {
@@ -75,6 +77,7 @@ impl System for MovementSystem {
             .owning::<Walking>()
             .owning::<Ways>()
             .owning::<Gait>()
+            .owning::<Reach>()
             .providing::<Move>()
             .providing::<WalkTo>()
             .emitting::<Arrived>()
@@ -95,6 +98,7 @@ impl System for MovementSystem {
         tables.component::<Passages>()?;
         tables.component::<Walking>()?;
         tables.component::<Gait>()?;
+        tables.component::<Reach>()?;
         // Declared only so that perception keeps the record (`owned_by_an_enabled_system`, the
         // item catalogue's precedent): no row is ever written; `ways` is computed at disclosure.
         tables.component::<Ways>()
@@ -109,7 +113,8 @@ impl System for MovementSystem {
     ///                the actor has a Presence            else PreconditionFailed (placement is genesis)
     /// move           presence's admission of the         else PreconditionFailed, or the
     ///                destination                              refusing pack's own code (ARC-394)
-    ///                reachable in one move               else TooFarAway (see `reachable`)
+    ///                reachable in one move               else TooFarAway or no-point (see `reachable`)
+    ///                within the actor's reach now        else too-fast (`reach.rs`)
     /// walk-to        presence admits a place destination else PreconditionFailed
     ///                walk::begin                         TooFarAway, PreconditionFailed, no-route
     /// ```
@@ -137,7 +142,8 @@ impl System for MovementSystem {
         admission(world, person, to)?;
         let from =
             walk::presence(world, person.entity_id()).ok_or(Rejection::PreconditionFailed)?;
-        reachable(world, &from, &to)
+        reachable(world, &from, &to)?;
+        reach::within(world, person.entity_id(), &from, &to)
     }
 
     /// Resolves an admitted request into the facts it causes.
@@ -191,6 +197,9 @@ impl System for MovementSystem {
 
         let requested: Move = codec::action_payload(intent.payload())?;
         let arrival = arrived(&read, person, requested.to())?;
+        if let Some(here) = &here {
+            reach::charge(world, person, here, &arrival)?;
+        }
         if let (Some(walking), Some(here)) = (walking, here) {
             facts.push(walk_ended(
                 person,
@@ -529,12 +538,12 @@ impl PerceptionProvider for MovementSystem {
                     })
                     .into_iter()
                     .collect();
-                // A person learns how fast they walk (`ARC-391`) and their own ways, not another's
+                // A person learns how fast they walk (`ARC-391`), how fast they may go (`ARC-431`) and their own ways, not another's
                 // (`ARC-281`).
                 if subject == observer {
                     records.push(ComponentRecord::new::<Gait>(
                         subject,
-                        codec::to_value(&Gait::new(walking_speed(world, subject))),
+                        codec::to_value(&DisclosedGait::of(world, subject)),
                     ));
                 }
                 if subject == observer
@@ -560,12 +569,17 @@ impl PerceptionProvider for MovementSystem {
 /// this function.
 ///
 /// ```text
-/// same place      a stride: `to` within MAX_STRIDE of `from`
+/// same place      a stride: `to` within MAX_STRIDE of `from`; `to` without a point while `from` has
+///                 one: no-point
 /// another place   through the passage from `from`'s place to `to`'s:
 ///                   none                    TooFarAway — not adjoining; that is travel
 ///                   doorway here known      `from` within MAX_STRIDE of it, else TooFarAway
-///                   doorway there known     `to` within MAX_STRIDE of it, else TooFarAway
+///                   doorway there known     `to` within MAX_STRIDE of it, else TooFarAway;
+///                                           without a point: no-point
 /// ```
+///
+/// A step never drops a point it could have kept (`ARC-431`): from no point any other is one step away, so
+/// two such steps would go any distance, and somebody without a point has no body to bump into.
 ///
 /// Where a position is not modelled — on either side of a request or a doorway — the evaluator's
 /// own degeneracy applies (`CORE_CONCEPTS.md` §6.3): the range becomes *same place*, so a semantic
@@ -578,6 +592,9 @@ pub(crate) fn reachable(
 ) -> Result<(), Rejection> {
     let stride = stride_requirement();
     if from.place() == to.place() {
+        if from.local().is_some() && to.local().is_none() {
+            return Err(no_point());
+        }
         return stride.evaluate(from, Some(to), true);
     }
     let passage = world
@@ -589,10 +606,24 @@ pub(crate) fn reachable(
         stride.evaluate(from, Some(&doorway), true)?;
     }
     if let Some(there) = passage.there() {
+        if to.local().is_none() {
+            return Err(no_point());
+        }
         let doorway = Location::in_place(to.place()).with_local(there);
         stride.evaluate(to, Some(&doorway), true)?;
     }
     Ok(())
+}
+
+/// Why a `move` is refused that names no point where it could: part of this pack's public vocabulary, never
+/// renamed.
+pub const NO_POINT: RejectionCode = RejectionCode::from_static("no-point");
+
+fn no_point() -> Rejection {
+    Rejection::System {
+        code: NO_POINT,
+        detail: Some("the move names a place and no point in it".to_owned()),
+    }
 }
 
 /// Whether this world holds a living place by that identity.

@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::MAX_STRIDE;
 use crate::codec;
+use crate::reach::fastest_pace;
 use crate::settings::settings;
 use crate::system::MovementSystem;
 
@@ -128,6 +129,36 @@ owned_component! {
     owner = MovementSystem,
     component_type = "gait",
     schema_version = 1,
+}
+
+/// What a person reads about their own pace: the `gait` record as disclosed. Computed when it is disclosed and never
+/// stored, so that neither the `gait:` section nor a save knows the second field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisclosedGait {
+    speed_mm_s: WalkingSpeed,
+    /// Absent in what an older world says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fastest_mm_s: Option<u32>,
+}
+
+impl DisclosedGait {
+    /// What `person` reads about themself in `world`.
+    pub(crate) fn of(world: &WorldRead<'_>, person: EntityId) -> Self {
+        Self {
+            speed_mm_s: walking_speed(world, person),
+            fastest_mm_s: Some(fastest_pace(world, person)),
+        }
+    }
+
+    /// How fast they walk.
+    pub const fn speed(&self) -> WalkingSpeed {
+        self.speed_mm_s
+    }
+
+    /// The fastest their own steps may carry them for long, in millimetres a world second (`ARC-431`).
+    pub const fn fastest_mm_s(&self) -> Option<u32> {
+        self.fastest_mm_s
+    }
 }
 
 /// A person's own walking speed, from their `gait:` section (genesis). Reduced into [`Gait`].
