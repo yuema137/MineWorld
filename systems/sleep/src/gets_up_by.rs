@@ -2,10 +2,11 @@
 
 use mineworld_contracts::ActionTypeId;
 use mineworld_sdk::interactions::ParameterBound;
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// The kinds of act that get a sleeper up. A world's list replaces the default.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GetsUpBy(#[schemars(with = "Vec<String>")] Vec<ActionTypeId>);
 
@@ -31,6 +32,21 @@ impl core::fmt::Display for GetsUpBy {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let kinds: Vec<&str> = self.0.iter().map(ActionTypeId::as_str).collect();
         write!(f, "[{}]", kinds.join(", "))
+    }
+}
+
+impl<'de> Deserialize<'de> for GetsUpBy {
+    /// The entry that no kind of act could be called is named, not only what is wrong with it.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::<String>::deserialize(deserializer)?
+            .into_iter()
+            .map(|entry| {
+                ActionTypeId::try_from(entry.as_str()).map_err(|fault| {
+                    D::Error::custom(format!("'gets_up_by' lists '{entry}': {fault}"))
+                })
+            })
+            .collect::<Result<_, _>>()
+            .map(Self)
     }
 }
 

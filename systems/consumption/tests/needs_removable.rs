@@ -15,8 +15,8 @@ fn script(town: &mut Town) {
     assert!(accepted(&town.sleep("ana", 480)));
     assert!(accepted(&town.sleep("ben", 600)));
     town.pass_to(hour(7));
-    assert!(accepted(&town.eat("ben", "apple")));
     assert!(accepted(&town.wake("ben")));
+    assert!(accepted(&town.eat("ben", "apple")));
     town.pass_to(hour(8));
     assert!(accepted(&town.eat("cy", "soup")));
     town.pass_to(hour(48));

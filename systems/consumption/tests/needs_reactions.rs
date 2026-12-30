@@ -5,6 +5,7 @@
 mod support;
 
 use mineworld_consumption::Drink;
+use mineworld_contracts::{ActionResult, Rejection};
 use mineworld_needs::Mode;
 use support::{Kind, Town, accepted, hour, record};
 
@@ -100,13 +101,21 @@ fn a_fact_that_changes_nothing_writes_nothing() {
 }
 
 #[test]
-fn eating_asleep_lowers_hunger_and_keeps_the_sleeper_asleep() {
+fn nobody_eats_asleep_and_their_hunger_goes_on() {
     let mut town = Town::new(Kind::FlatAndCafe);
     town.pass_to(hour(1));
     assert!(accepted(&town.sleep("ben", 600)));
     town.pass_to(hour(2));
-    // ben: 900 + 120 = 1 000 (clamped) at 01:00; asleep an hour: 1 000 + 30 → 1 000; apple 200 → 800.
+    // ben: 900 + 120 = 1 000 (clamped) at 01:00; asleep an hour: 1 000 + 30 → 1 000. Until `ARC-414` he ate and slept on.
+    let asleep = Rejection::System {
+        code: mineworld_sleep::ASLEEP,
+        detail: None,
+    };
+    assert_eq!(town.eat("ben", "apple"), ActionResult::Rejected(asleep));
+    assert_eq!(town.levels("ben").0, 1_000);
+    assert_eq!(town.needs("ben").expect("needs").mode(), Mode::Asleep);
+    // Awake he eats: apple 200 → 800.
+    assert!(accepted(&town.wake("ben")));
     assert!(accepted(&town.eat("ben", "apple")));
     assert_eq!(town.levels("ben").0, 800);
-    assert_eq!(town.needs("ben").expect("needs").mode(), Mode::Asleep);
 }
