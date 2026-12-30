@@ -6,20 +6,26 @@
 //! act's effects — inventory's `items-consumed` or `portion-used`, and whatever needs folds from
 //! them — stay at that act's instant; the Process records the activity's extent only.
 //!
+//! While it lasts the eater is told `I am drinking {0}.` ([`tasting`], `ARC-419`): the last thing they took, by the
+//! verb of that thing, since one meal can hold bread and coffee. It is never a fact and never a memory.
+//!
 //! Nobody else is told: `meal-ended` goes to the eater alone, and nothing about a meal is disclosed
 //! to others (`ARC-173`, Q-AD-4).
 
 use mineworld_contracts::{
-    Event, EventSchemaVersion, EventTypeId, ItemId, PersonId, ProcessId, ProcessTypeId,
-    SimDuration, SystemId, Visibility, WorldTime,
+    EntityId, Event, EventSchemaVersion, EventTypeId, ItemId, PersonId, ProcessId, ProcessTypeId,
+    SimDuration, SystemId, Visibility, WordingRef, WorldTime,
 };
 use mineworld_kernel::{
     Emission, KernelError, Process, ProcessKind, ProcessStart, SystemIdentity, WorldRead, WorldView,
 };
+use mineworld_presence::OwnLine;
+use mineworld_sdk::wording::words;
 use serde::{Deserialize, Serialize};
 
-use crate::action::EATEN;
+use crate::action::{DRUNK, Drink, EATEN, Eat};
 use crate::codec::{encode, state};
+use crate::offer::category;
 use crate::system::ConsumptionSystem;
 
 /// How long a meal lasts after something is eaten: twenty simulated minutes (Q-AD-3, a compiled
@@ -106,6 +112,19 @@ pub fn meal_of<'a>(world: &WorldRead<'a>, person: PersonId) -> Option<&'a Proces
     world.processes().find(|process| {
         *process.process_type() == MealProcess::PROCESS_TYPE && process.participants() == [who]
     })
+}
+
+/// What `person` is told they are eating or drinking now; none without a running meal.
+pub(crate) fn tasting(world: &WorldRead<'_>, person: EntityId) -> Option<OwnLine> {
+    let person = PersonId::new(person, world.entity(person)?.entity_type()).ok()?;
+    let meal: MealState = state(meal_of(world, person)?.state_for::<MealProcess>().ok()?)?;
+    let last = *meal.items().last()?;
+    let kind = WordingRef::Kind(last.entity_id().raw().to_string());
+    match category(world, last)? {
+        EATEN => words("I am eating {0}.", vec![kind]).map(OwnLine::act::<Eat>),
+        DRUNK => words("I am drinking {0}.", vec![kind]).map(OwnLine::act::<Drink>),
+        _ => None,
+    }
 }
 
 /// `person` eats or drinks `item`, of `category`, now: starts their meal, or adds to the one they

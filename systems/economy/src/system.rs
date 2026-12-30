@@ -14,7 +14,7 @@ use mineworld_kernel::{
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_messages_postage::PostageRequested;
-use mineworld_presence::{Offer, PerceptionProvider, PresenceSystem};
+use mineworld_presence::{Offer, OwnLine, PerceptionProvider, PresenceSystem};
 use mineworld_sdk::SystemPack;
 use serde_json::Value;
 
@@ -679,6 +679,21 @@ fn deduct(world: &WorldRead<'_>, due: &WageDeductionDue) -> Emission {
 }
 
 impl PerceptionProvider for EconomySystem {
+    /// What money a person has, as they are told it themself (`ARC-419`): theirs alone, whatever a shop, an
+    /// employer or a household has. Nothing for whoever has no [`Wallet`].
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
+        let is_person = world
+            .entity(person)
+            .is_some_and(|record| record.entity_type() == EntityType::Person);
+        world
+            .component::<Wallet>(person)
+            .filter(|_| is_person)
+            .and_then(|wallet| crate::wording::my_money(wallet.balance()))
+            .map(OwnLine::state::<Wallet>)
+            .into_iter()
+            .collect()
+    }
+
     /// One complete buy per ask to a person standing in a shop, or perceiving a person seller
     /// (`src/sale.rs`); and the seller actions, each incomplete, once (`src/listing.rs`).
     fn offers(
