@@ -141,8 +141,9 @@ and Social Café 4 693 → 4 585; Lakeside keeps its 4 319 and gains five facts 
 and 101 → 89 in Social Café. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`) on Linux x86-64, on the merge with main
 `df6277eb3` (#977 included). Nothing posture-related changed, so the posture-withheld independence check was not repeated.
 
-**Re-written 2026-12-29 (Market Town only; PR #1191, `ARC-43`'s note).** Only people are participants of a fact, so facts that named
-an organization or a thing among them have other bytes. Only the `history` line moved (11 517 facts, fingerprint `731b10b54db40da6` →
-`8aa01ac1ff7553b6`); every other line is unchanged, so no decision moved. Lakeside's and Social Café's files came out
-byte-identical. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`) on Linux x86-64, on the merge with main that holds
-#1105. Nothing posture-related changed, so the posture-withheld independence check was not repeated.
+**Re-written 2026-12-29 (Market Town and Social Café; PR #1187 with #1204, #1169; world data only).** The café's stools face
+its drinks ledge and the ledge is 250 mm deep, no longer 340, so people take other ways round them: facts Market Town 11 517 → 11 496, Social Café
+13 563 → 13 850; consults 3 920 → 3 873 and 4 585 → 4 740; `stopped-short` 49 → 52 and 89 → 90. Lakeside's file came out
+byte-identical. With the two `places/cafe.yaml` taken back and nothing else, the test passes against the files before. Written by
+the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`) on Linux x86-64. No code of posture changed, so the
+posture-withheld independence check was not repeated.

@@ -1,40 +1,40 @@
-day 1  revision 1530  facts 3912
-day 2  revision 2997  facts 7687
-day 3  revision 4509  facts 11517
-consults   3920
-requests   accept-invitation accepted 53
+day 1  revision 1530  facts 3923
+day 2  revision 2909  facts 7642
+day 3  revision 4383  facts 11496
+consults   3873
+requests   accept-invitation accepted 52
 requests   buy accepted 49
-requests   decline-invitation accepted 24
+requests   decline-invitation accepted 23
 requests   drink accepted 7
 requests   eat accepted 110
-requests   give accepted 116
-requests   invite accepted 84
+requests   give accepted 123
+requests   invite accepted 81
 requests   join-group-activity accepted 21
-requests   leave-group-activity accepted 26
-requests   shove accepted 48
-requests   sleep accepted 34
-requests   talk accepted 703
+requests   leave-group-activity accepted 27
+requests   shove accepted 40
+requests   sleep accepted 33
+requests   talk accepted 649
 requests   wake accepted 8
-requests   walk-to accepted 913
-requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 14
+requests   walk-to accepted 919
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 13
 facts      agenda-changed 129
-facts      alarm-set 34
+facts      alarm-set 33
 facts      appeared 12
-facts      arrived 6363
+facts      arrived 6382
 facts      became-acquainted 104
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-ended 176
-facts      conversation-started 176
+facts      conversation-ended 171
+facts      conversation-started 171
 facts      currency-declared 1
 facts      day-began 4
 facts      daylight-changed 18
 facts      economy-configured 1
-facts      fell-asleep 34
+facts      fell-asleep 33
 facts      funded 15
-facts      gave-way 390
-facts      group-activity-ended 53
-facts      group-activity-started 53
+facts      gave-way 412
+facts      group-activity-ended 52
+facts      group-activity-started 52
 facts      happening-announced 1
 facts      happening-began 1
 facts      happening-ended 1
@@ -42,17 +42,17 @@ facts      happening-withheld 1
 facts      happenings-configured 1
 facts      hired 3
 facts      housed 11
-facts      invitation-accepted 53
-facts      invitation-declined 24
-facts      invited 84
+facts      invitation-accepted 52
+facts      invitation-declined 23
+facts      invited 81
 facts      item-kind-declared 20
 facts      items-consumed 32
 facts      items-produced 26
-facts      items-transferred 165
+facts      items-transferred 172
 facts      joined-group-activity 21
-facts      left-group-activity 40
+facts      left-group-activity 39
 facts      listed 11
-facts      meal-ended 110
+facts      meal-ended 109
 facts      money-transferred 56
 facts      named 12
 facts      needs-assigned 12
@@ -61,7 +61,7 @@ facts      nourishment-assigned 10
 facts      object-placed 4
 facts      passage-opened 8
 facts      person-entered-place 309
-facts      person-shoved 48
+facts      person-shoved 40
 facts      persona-authored 9
 facts      place-named 9
 facts      place-shaped 9
@@ -75,27 +75,27 @@ facts      shift-started 9
 facts      shop-opened 3
 facts      sleep-interactions-configured 1
 facts      sold 49
-facts      spoke 703
+facts      spoke 649
 facts      stocked 39
-facts      stopped-short 49
+facts      stopped-short 52
 facts      wage-due 7
-facts      walk-ended 913
-facts      walk-started 913
+facts      walk-ended 919
+facts      walk-started 919
 facts      weather-changed 5
 facts      weather-configured 1
 facts      weather-day 4
-facts      woke 26
-activity   days 1-3  alice move 88 talk 59  bob move 93 talk 69  carol move 67 talk 62  dev move 89 talk 43  erin move 75 talk 70  felix move 84 talk 62  grace move 80 talk 102  hana move 78 talk 71  ivan move 86 talk 67  visitor move 87 talk 44  wanderer move 86 talk 54
+facts      woke 25
+activity   days 1-3  alice move 82 talk 44  bob move 95 talk 65  carol move 71 talk 64  dev move 87 talk 44  erin move 74 talk 58  felix move 83 talk 64  grace move 81 talk 107  hana move 79 talk 71  ivan move 93 talk 56  visitor move 89 talk 36  wanderer move 85 talk 40
 faults     0
-history    11517 facts, fingerprint 8aa01ac1ff7553b6 (FNV-1a 64, for reading; not evidence)
-occasions  alice: rule lattice every 900 s: lattice 288 told 60 changed 0 first 0 act-due 0 deferred 0 refused 1
-occasions  bob: rule lattice every 900 s: lattice 288 told 71 changed 0 first 0 act-due 0 deferred 0 refused 1
-occasions  carol: rule lattice every 900 s: lattice 288 told 65 changed 0 first 0 act-due 0 deferred 0 refused 2
-occasions  dev: rule lattice every 900 s: lattice 288 told 52 changed 0 first 0 act-due 0 deferred 0 refused 0
-occasions  erin: rule lattice every 900 s: lattice 288 told 81 changed 0 first 0 act-due 0 deferred 0 refused 3
-occasions  felix: rule lattice every 900 s: lattice 288 told 70 changed 0 first 0 act-due 0 deferred 0 refused 0
-occasions  grace: rule lattice every 900 s: lattice 288 told 112 changed 0 first 0 act-due 0 deferred 0 refused 3
+history    11496 facts, fingerprint 32a1ff3720753286 (FNV-1a 64, for reading; not evidence)
+occasions  alice: rule lattice every 900 s: lattice 288 told 42 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  bob: rule lattice every 900 s: lattice 288 told 68 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  carol: rule lattice every 900 s: lattice 288 told 69 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  dev: rule lattice every 900 s: lattice 288 told 54 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  erin: rule lattice every 900 s: lattice 288 told 68 changed 0 first 0 act-due 0 deferred 0 refused 5
+occasions  felix: rule lattice every 900 s: lattice 288 told 73 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  grace: rule lattice every 900 s: lattice 288 told 118 changed 0 first 0 act-due 0 deferred 0 refused 3
 occasions  hana: rule lattice every 900 s: lattice 288 told 83 changed 0 first 0 act-due 0 deferred 0 refused 0
-occasions  ivan: rule lattice every 900 s: lattice 288 told 69 changed 0 first 0 act-due 0 deferred 0 refused 1
-occasions  visitor: rule lattice every 900 s: lattice 288 told 53 changed 0 first 0 act-due 0 deferred 0 refused 0
-occasions  wanderer: rule lattice every 900 s: lattice 288 told 60 changed 0 first 0 act-due 0 deferred 0 refused 3
+occasions  ivan: rule lattice every 900 s: lattice 288 told 56 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  visitor: rule lattice every 900 s: lattice 288 told 50 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  wanderer: rule lattice every 900 s: lattice 288 told 42 changed 0 first 0 act-due 0 deferred 0 refused 2
