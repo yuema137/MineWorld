@@ -9,6 +9,7 @@ the rest of (3), and an interim rhythm:
 
 ```text
 reached  a walk a `go` of mine started has ended (3)                "I have arrived at <place>." / "I stopped walking at <place>."
+                                                                    or, told by the fact, "I got stuck on a walk. I am at <place>."
 agenda   a part of my own agenda has begun (3)                      "My day moves on: <label> at <place> until HH:MM."
 rhythm   INTERIM: every `think_every_minutes` without a consult     "Time has passed; it is now HH:MM."
 ```
@@ -42,6 +43,7 @@ from mineworld_cognition.config import ControllerConfig
 from mineworld_cognition.controller.prompt import DailyKind, Trigger
 from mineworld_cognition.controller.situation import Situation, clock
 from mineworld_cognition.controller.triggers import Pending
+from mineworld_cognition.controller.walk_end import WalkEnd
 
 PRECEDENCE: tuple[DailyKind, ...] = ("reached", "agenda", "rhythm")
 WALK_TO = ActionTypeId("walk-to")
@@ -74,16 +76,25 @@ def rhythm_due(now: int, last_consult_at: int | None, period_s: int) -> bool:
     return period_s > 0 and last_consult_at is not None and now - last_consult_at >= period_s
 
 
-def reached_line(place: str, here: EntityId | None, walk_to: EntityId) -> str:
-    """Where my walk ended, in my words: arrived at its destination, or stopped elsewhere. `place` is my place's
-    label in the prompt."""
+def reached_line(
+    place: str, here: EntityId | None, walk_to: EntityId, end: WalkEnd | None = None
+) -> str:
+    """Where my walk ended, in my words: as the world told me (`end`), else arrived at its destination, or stopped
+    elsewhere. `place` is my place's label in the prompt."""
+    told = WalkEnd.of(end, walk_to)
+    if told is not None:
+        return f"{told}. I am at {place}."
     if here == walk_to:
         return f"I have arrived at {place}."
     return f"I stopped walking at {place}."
 
 
 def due(
-    state: DailyState, situation: Situation, observation: Observation, config: ControllerConfig
+    state: DailyState,
+    situation: Situation,
+    observation: Observation,
+    config: ControllerConfig,
+    end: WalkEnd | None = None,
 ) -> tuple[DailyState, dict[DailyKind, str]]:
     """Every kind due at this observation, with its line, and the state with each marked. Pure."""
     now = situation.at
@@ -95,7 +106,7 @@ def due(
         if awake:
             here = observation.self_location
             lines["reached"] = reached_line(
-                situation.place, None if here is None else here.place.entity, state.walk_to
+                situation.place, None if here is None else here.place.entity, state.walk_to, end
             )
     part = situation.now_part
     if part is not None and part.since != state.part_since:
@@ -122,6 +133,7 @@ def offer(
     seat: EntityKey,
     event: EventId,
     received_at: float,
+    end: WalkEnd | None = None,
 ) -> DailyState:
     """At one observation: offers the first due kind, by `PRECEDENCE`, to the pending slot, and returns the state with
     every due one marked. A seat's first observation (`state` `None`, as for a state file written before LDL) sets the
@@ -136,7 +148,7 @@ def offer(
         )
     if not config.daily_life:
         return state
-    marked, lines = due(state, situation, observation, config)
+    marked, lines = due(state, situation, observation, config, end)
     chosen: DailyKind | None = next((kind for kind in PRECEDENCE if kind in lines), None)
     if chosen is not None:
         pending.offer(

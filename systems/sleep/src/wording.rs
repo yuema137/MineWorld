@@ -1,4 +1,4 @@
-//! How this pack words falling asleep and waking, for one observer (`docs/DECISIONS.md` `ARC-396`).
+//! How this pack words its facts and offers for one observer (`docs/DECISIONS.md` `ARC-396`).
 //!
 //! ```text
 //! fell-asleep   I fell asleep at {0}.  /  {0} fell asleep at {1}.
@@ -6,16 +6,22 @@
 //! alarm-set     I set an alarm for {0}.   (overcome by sleep, nobody set one: nothing to tell)
 //! woke          I woke after {0} of sleep.  /  {0} woke up.
 //!               asked: I got up after {0} of sleep.  addressed: Somebody spoke to me and I woke after {0} of sleep.
+//! invited-to-stay   I invited {0} to stay the night here, until {1}.
+//!                   {0} invited me to stay the night at {1}, until {2}.
+//! invite-to-stay    invite {0} to stay the night here
 //! ```
 //!
 //! `woke` with the reason `alarm` also ends the sleep of a person who was overcome and set none, and it does not say
 //! which it was. So no sentence says that an alarm rang.
 
-use mineworld_contracts::{EntityId, EntityRole, Event, EventEnvelope, Wording, WordingRef};
+use mineworld_contracts::{
+    Action, Affordance, EntityId, EntityRole, Event, EventEnvelope, Wording, WordingRef,
+};
 use mineworld_sdk::wording::{WordingSample, words};
 
+use crate::action::InviteToStay;
 use crate::codec;
-use crate::event::{AlarmSet, FellAsleep, How, Woke, WokeReason};
+use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 
 const fn named(id: EntityId, role: EntityRole) -> WordingRef {
     WordingRef::Entity { id, role }
@@ -33,6 +39,9 @@ pub(crate) fn fact(fact: &EventEnvelope, observer: EntityId) -> Option<Wording> 
     } else if *kind == Woke::EVENT_TYPE {
         let woke: Woke = codec::event_payload(fact.payload()).ok()?;
         woke_up(&woke, observer)
+    } else if *kind == InvitedToStay::EVENT_TYPE {
+        let invited: InvitedToStay = codec::event_payload(fact.payload()).ok()?;
+        invited_to_stay(&invited, observer)
     } else {
         None
     }
@@ -84,6 +93,42 @@ fn woke_up(woke: &Woke, observer: EntityId) -> Option<Wording> {
     words(text, vec![WordingRef::Duration(woke.slept())])
 }
 
+/// `invited-to-stay` for its host or its guest, the only two who perceive it.
+fn invited_to_stay(invited: &InvitedToStay, observer: EntityId) -> Option<Wording> {
+    let until = WordingRef::Instant(invited.until());
+    if observer == invited.host().entity_id() {
+        return words(
+            "I invited {0} to stay the night here, until {1}.",
+            vec![
+                named(invited.guest().entity_id(), EntityRole::Person),
+                until,
+            ],
+        );
+    }
+    words(
+        "{0} invited me to stay the night at {1}, until {2}.",
+        vec![
+            named(invited.host().entity_id(), EntityRole::Person),
+            WordingRef::Entity {
+                id: invited.place().entity_id(),
+                role: EntityRole::Place,
+            },
+            until,
+        ],
+    )
+}
+
+/// The offer to ask somebody to stay.
+pub(crate) fn offer(offer: &Affordance<serde_json::Value>) -> Option<Wording> {
+    if *offer.action_type() != InviteToStay::ACTION_TYPE {
+        return None;
+    }
+    words(
+        "invite {0} to stay the night here",
+        vec![named(offer.target()?, EntityRole::Person)],
+    )
+}
+
 /// Ada sleeps at home, chosen and overcome, and wakes for each reason, for the installed set's wording gate (I-FR-6).
 pub(crate) fn samples() -> Vec<WordingSample> {
     let mut samples = Vec::new();
@@ -109,7 +154,46 @@ pub(crate) fn samples() -> Vec<WordingSample> {
             told::<Woke>(&Woke::new(ada, 8 * 3_600, reason))
         }));
     }
+    samples.push(invitation());
     samples
+}
+
+/// Ada asks Ben to stay the night.
+fn invitation() -> WordingSample {
+    use mineworld_contracts::{EntityKey, EntityType, PersonId, PlaceId, Visibility, WorldTime};
+    use mineworld_sdk::wording::sample_fact;
+
+    let mut world = mineworld_kernel::World::new();
+    let mut entity = |key: &str, kind: EntityType| {
+        world
+            .create_entity(EntityKey::new(key).expect("a key"), kind)
+            .expect("an entity")
+    };
+    let (host, guest) = (
+        entity("ada", EntityType::Person),
+        entity("ben", EntityType::Person),
+    );
+    let place = entity("ash-flat", EntityType::Place);
+    let as_person = |id| PersonId::new(id, EntityType::Person).expect("a person");
+    let invited = InvitedToStay::new(
+        as_person(host),
+        as_person(guest),
+        PlaceId::new(place, EntityType::Place).expect("a place"),
+        WorldTime::from_seconds(31 * 3_600),
+    );
+    WordingSample {
+        fact: sample_fact::<InvitedToStay>(
+            codec::encode(&invited),
+            WorldTime::from_seconds(21 * 3_600),
+            Visibility::Participants,
+            vec![guest],
+            vec![host, guest],
+        ),
+        world,
+        actor: host,
+        other: guest,
+        perspectives_differ: true,
+    }
 }
 
 const fn seconds(at: i64) -> mineworld_contracts::WorldTime {

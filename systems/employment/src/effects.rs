@@ -6,7 +6,7 @@
 //!              passes, …" then "Now, …", also for a repeal
 //! no change    judged on the clauses, not on raw parameters: a new amount for a fine that is off changes nothing
 //! undescribed  what changes and no clause says: the warning thresholds and the window; the grace where lateness costs
-//!              nothing before or after, since it still decides who is recorded as late
+//!              nothing before or after, since it still decides who is recorded as late; how much a shift makes
 //! ```
 
 use std::cmp::Reverse;
@@ -121,6 +121,8 @@ fn undescribed(bound: &Bound) -> bool {
         deduction_enabled: _,
         per_late_minute: _,
         cap_per_shift: _,
+        // Compared by `output_changes`, for a job that makes goods.
+        produce_permille: _,
         // Where terms are posted: no rule for the staff.
         announce_topic: _,
     } = &bound.without;
@@ -135,6 +137,7 @@ fn undescribed(bound: &Bound) -> bool {
             with.final_at.max(with.warning_at),
         )
         || (*grace_minutes != with.grace_minutes && !grace_told)
+        || bound.output_changes()
 }
 
 /// The lines for `groups`, in order; [`None`] in place of one that cannot be built.
@@ -223,6 +226,10 @@ pub fn terms_wordings() -> Vec<(String, Wording)> {
             written.push((format!("ballot {name} {employees} passes"), passes(&group)));
             written.push((format!("ballot {name} {employees} stands"), stands(&group)));
         }
+    }
+    for (name, permille) in [("none", 0), ("half", 500), ("usual", 1_000)] {
+        let text = crate::terms::output_words(permille, "Short shifts", "staff.rules");
+        written.push((format!("notice output {name}"), words(text, Vec::new())));
     }
     written
         .into_iter()
@@ -316,6 +323,7 @@ mod tests {
             workplace: PlaceId::new(EntityId::from_raw(2), EntityType::Place).expect("a place"),
             manages: false,
             manager_decides: false,
+            produces: false,
             without: fine(now),
             with: fine(then),
         };
@@ -359,6 +367,32 @@ mod tests {
             ]
         );
         assert!(told.complete);
+    }
+
+    /// How much a shift makes is said to be undescribed, for a manager too, and only where the job makes goods.
+    #[test]
+    fn a_change_of_output_is_said_to_be_undescribed() {
+        use mineworld_contracts::PersonId;
+
+        let complete = |manages, produces| {
+            let bound = Bound {
+                person: PersonId::new(EntityId::from_raw(3), EntityType::Person).expect("a person"),
+                employer: OrganizationId::new(EntityId::from_raw(1), EntityType::Organization)
+                    .expect("an organization"),
+                workplace: PlaceId::new(EntityId::from_raw(2), EntityType::Place).expect("a place"),
+                manages,
+                manager_decides: false,
+                produces,
+                without: EmploymentParameters::default(),
+                with: EmploymentParameters {
+                    produce_permille: 500,
+                    ..Default::default()
+                },
+            };
+            described(&[bound], Change::Enact).complete
+        };
+        assert!(!complete(false, true) && !complete(true, true));
+        assert!(complete(false, false));
     }
 
     /// A line that cannot be built is not silently missing.

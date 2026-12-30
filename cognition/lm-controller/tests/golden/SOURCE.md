@@ -74,6 +74,13 @@ from the code before that change, and records the commit here.
   above; macOS, CPython 3.14 through `uv`. sha256:
   `448eec5a941bba83439cf6130310d281c2d257a0edf252210e0cc5840772a223`. Only `sections` digests and the three samples'
   texts moved; every point, trigger, pass and forced removal is unchanged.
+- **Whoever I know no name of has no line, 2026-12-29 (#995).** `People I know` leaves out a counterpart without a known
+  name; these streams have some on purpose (`STRANGERS`). Computed by this change's own code with the scratch writer
+  described above; macOS, CPython 3.14 through `uv`. sha256:
+  `193287cc8a3e7613dff29d206da7fdf4ddb9c47b52310f2d2e68481e07b6f07d`. Of the 227 `sections` digests 212 moved, and the
+  three samples' texts; every point, trigger, pass and forced removal is unchanged. All 45 600 sections behind the
+  digests were compared with those of the code before: 3 000 are the same, 19 000 lose their nameless lines and nothing
+  else, and 26 600 also gain lines of named people, who take the free places. No other line differs.
 
 # Parity evidence of PR S28-b: where `s28b_parity.json` comes from
 
@@ -148,3 +155,6 @@ keeps is a design change; it re-captures from the code before that change and re
   new place, and an episode's place follows those facts alone. All three arms and the samples of `s28a_renders.json`, the
   36 `views` and `DIGEST` moved, and the summary cassette was recorded again (162 summaries, before 153), each from this
   change's own code.
+  Joined with #995 (whoever I know no name of has no line), the arms and samples of `s28a_renders.json` were computed
+  once more from the joined code: 212 of the 227 `sections` digests and the three samples' texts moved against this
+  change alone, and nothing else. sha256: `421a34b75cb3927135175ae71b211238e89fccd8d7f156f17c67b6a3b9cba4fe`.

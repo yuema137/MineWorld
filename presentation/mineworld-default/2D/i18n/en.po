@@ -109,9 +109,6 @@ msgstr "door to {place}"
 msgid "ui.outside"
 msgstr "outside"
 
-msgid "ui.invite.prompt"
-msgstr "Invite {target} to (an activity, in your words):"
-
 msgid "ui.status.who"
 msgstr "{name}  ·  {place}"
 
@@ -212,10 +209,6 @@ msgstr "{name} ({symbol})"
 
 msgid "ui.row.sleep-terms"
 msgstr "You may sleep {shortest} to {longest} minutes at a time"
-
-# Suggestions while typing an activity kind: a suggestion, never a filter.
-msgid "suggest.invite-kind"
-msgstr "coffee, chat, walk"
 
 # A loose object the world names nowhere is called by its shape (PR 13d, ARC-342), and the aimed throw.
 msgid "ui.object.ball"
