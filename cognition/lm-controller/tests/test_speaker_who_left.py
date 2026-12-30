@@ -67,7 +67,9 @@ def test_who_spoke_is_named_although_they_are_gone_and_the_page_says_that_they_a
     assert _happened(_heard(), situation) == (
         "Erin Walsh said to me: <<<heard>>>I am off to eat.<<<end>>>\nErin Walsh is not here."
     )
-    assert _happened(_heard(None), situation).startswith("Someone said to me: ")
+    assert _happened(_heard(None), situation) == (
+        "Someone said to me: <<<heard>>>I am off to eat.<<<end>>>\nWhoever said it is not here."
+    )
     bob = Trigger(event=EventId("11"), kind="spoken_to", speaker=BOB, words="Hi.", name="Robert")
     assert _happened(bob, situation) == "Bob said to me: <<<heard>>>Hi.<<<end>>>"
 

@@ -35,6 +35,9 @@ from mineworld_cognition.memory.render import worded
 
 OWN_ACT = "an act whose doer knows of it"
 NOT_COUNTED = "worded for memory (`ARC-396`); the thoughts it would raise are not counted"
+MOVED = (
+    "worded so that it can be remembered; the thoughts it would raise are not counted yet (#1156)"
+)
 LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
     {
         ITEMS_TRANSFERRED: "getting an item is `received`'s",
@@ -42,6 +45,8 @@ LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
         "shift-started": "the day's plan tells it, and it is not on the approved list (2026-12-24)",
         "invited-to-stay": "the thoughts it would raise have not been counted yet",
         "acquaintance-authored": "it is how the world began, and `memory` says it as it stands now (`ARC-400`)",
+        "object-moved": MOVED,
+        "person-shoved": MOVED,
         "listed": OWN_ACT,
         "scheduled-change-passed-over": "nothing changed: the rule already was as the schedule wanted it",
         "price-set": OWN_ACT,

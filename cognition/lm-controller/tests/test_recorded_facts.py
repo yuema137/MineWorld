@@ -53,6 +53,8 @@ NOT_A_FACT = frozenset(
         "items-consumed",
         "message-not-sent",
         "message-undeliverable",
+        "object-moved",
+        "person-shoved",
         "portion-used",
         "weather-changed",
         "woke",
@@ -60,7 +62,7 @@ NOT_A_FACT = frozenset(
 )
 """Kinds the source names without reading a payload: a new day only makes a seller's notice due, `told.LEFT_OUT` names
 the start of a shift, a tie from before the world and an invitation to stay to leave them out, and the tie's kind also keeps
-it out of the recent events. The other eleven have a wording (`ARC-396`), which memory shows as it is, and
+it out of the recent events. The other thirteen have a wording (`ARC-396`), which memory shows as it is, and
 `told.LEFT_OUT` names them to leave them out."""
 
 
