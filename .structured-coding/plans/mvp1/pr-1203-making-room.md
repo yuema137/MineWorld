@@ -10,8 +10,8 @@
 - **Earlier rulings it changes, seven:** ARC-330 rule 2 with its note of 2026-12-06; step 11's SD-B7 with I-11; step 11's SD-B6;
   ARC-39; ARC-333 rule 1; ARC-333 rule 2; ARC-391 rule 3. The table "Rulings it changes" says how.
 
-**Lifecycle:** `DESIGN FROZEN`, revision 6 (2026-12-29). Nothing is implemented. Revision 5 passed the red team; revision 6 adds this
-header, the settings and the execution contract.
+**Lifecycle:** `DESIGN FROZEN`, revision 6 (2026-12-29). Nothing is implemented. Revision 5 passed the red team; revision 6 added this
+header, the settings and the execution contract and passed too, with three corrections. Revision 7 has them: a wait of 0, whom one second fits, the list of files.
 
 **Issue:** #1203. **Comes after:** #1105.
 
@@ -79,7 +79,8 @@ Kept as they are: coming in through a door (SD-B8 and ARC-39 item 3 (a)), no cro
 4. **How near:** never nearer than two person radii and the gap (`PERSON_RADIUS`, `GAP`: 510 mm today), or than they already are at the start of the second if that is less.
 5. **What is tested is what is drawn:** a person walks at their own speed and then stands. In that second each pair is one
    or two straight pieces of relative motion. Nobody's walk looks different and no client changes.
-6. Every result that `stride()` accepts goes through this test: clear, turned, swept, nudged, shortened, made room. A
+6. Every result that `stride()` accepts goes through this test: clear, turned, swept, nudged, shortened, made room. (One exception, only in a
+   world that states a wait of 0: see "Settings".) A
    shorter piece of a clear stride is clear of the room; a shorter piece of a swept one is swept again.
 7. **Standing still is the last resort, not a promise.** It is counted by cause.
 8. **Whoever steers step by step is not held by this rule; whoever says `walk-to` waits like everybody else.** This goes by
@@ -102,19 +103,24 @@ Declined: movement works it out from `arrived`. It would guess another system's 
 
 | Setting | Where | Default, unit, bounds | Source of the default |
 | --- | --- | --- | --- |
-| `make_room_wait_s` | `configure/bodies.yaml`, new, owned by `bodies` | 1 world second, 0 to 5 | Somebody makes room by going at most 1,200 mm (`GIVE_WAY_MAX`). At 1,340 mm/s (Weidmann 1993, `ARC-391`) that takes 0.9 s; strides are whole seconds |
+| `make_room_wait_s` | `configure/bodies.yaml`, new, owned by `bodies` | 1 world second, 0 to 5 | Somebody makes room by going at most 1,200 mm (`GIVE_WAY_MAX`). At the default walking speed of 1,340 mm/s (Weidmann 1993, `ARC-391`) that takes 0.9 s; strides are whole seconds |
 | `waits_max` | `configure/movement.yaml`, beside `walking_speed_mm_s` | 20 waiting strides in a row, 10 to 600 | `ARC-333` R2: a queue of four or five gets through a single door |
 
 - Both are named types that refuse a value out of bounds and name the bounds, like `WalkingSpeed`. A world that states nothing gets
-  the defaults, and a file may state one of `movement`'s two settings without the other. They reach the world as `movement`'s
+  the defaults. `walking_speed_mm_s` is a required key of `configure/movement.yaml` today; it becomes optional, so that a file may state one of
+  the two settings without the other. They reach the world as `movement`'s
   speed does: a genesis fact, then a settings process. So a saved world keeps the values it was made with.
-- `0` is the behaviour of today for making room and nudging: the walker goes in the same second. The rule for two strides
-  of their own (point 3) holds with every value.
+- **The setting does not follow anybody's `gait`.** One second fits somebody without a walk, whose step aside the 3D client draws in about a
+  second whatever their gait. A walker of lower rank who makes room is drawn at their own speed, and at 300 mm/s 1,200 mm take 4 s. A world
+  with slow people states more.
+- **`0` is the behaviour of today for making room and nudging:** the walker goes in the same second. The people who were moved for this very
+  stride are then left out of the test of point 6, or the stride would fail against the room it has just been given and the walker would
+  stand after all. Everybody else's way still counts, and the rule for two strides of their own (point 3) holds with every value.
 - With a value over 1 the walker stands until that many seconds have passed since room was made. Every one of these seconds counts as a
   wait. The bounds do not overlap (5 < 10), so no world can state a wait that by itself ends the walk, and neither pack has
   to read the other's setting.
 - **Not a setting here:** the stride of one world second is the step of the simulation (`ARC-391`). `PERSON_RADIUS`, `GAP`, `GIVE_WAY_MAX` and
-  `STALLS_MAX` are older constants which the route planner, the resolver and `shove` share. The new code uses them by name and writes no
+  `STALLS_MAX` are, like `REPLANS_MAX`, older constants which the route planner, the resolver and `shove` share. The new code uses them by name and writes no
   number of its own; making them a world's choice is a change to those rules and not part of this item.
 - The rule knows people, walks and strides. It names no person, place or world.
 
@@ -158,12 +164,16 @@ Declined: movement works it out from `arrived`. It would guess another system's 
 - **Proof that nothing is hardcoded:** one test in a small world made for it, not one of the bundled ones, with other names, people who walk
   at another speed, `make_room_wait_s: 2` and `waits_max: 12`. It checks how long the walker stands, and after how many waits a blocked walk
   ends. It fails if either value is written into the code. A value out of bounds is refused by name.
+- **A wait of 0:** in a world that states it, a walker for whom somebody makes room, and one who nudges somebody, take their stride in the same
+  second as today, and still yield to the way of a third person. It fails if the people just moved are not left out, and if everybody is.
 
 ## Execution contract
 
 - **Base:** `main` with #1105 merged; a fresh branch. The base commit is recorded here at the first commit.
 - **Paths:** `systems/bodies`, `systems/movement`, `systems/presence`, their tests, `docs/decisions` (a new record, and a note in each record
-  named above), `docs/MODULE_SPEC.md` for the two settings, step 11's plan, recorded histories and saves. No client, no kernel, no controller.
+  named above), `docs/MODULE_SPEC.md` and `docs/reference` for the two settings (`configure.md`, `schema/configure-movement.schema.json`, a new
+  `schema/configure-bodies.schema.json`), what registers and tests a file under `configure/` (`worldpack/tests/configuration.rs`,
+  `tools/cli/tests/configure.rs`), step 11's plan, recorded histories and saves. No client, no kernel, no controller.
 - **Commits:** (1) the settings with their refusals, defaults unchanged in effect; (2) "waits" in `Resolution` and `stopped-short`, and movement's
   count; (3) the walker waits, and the way aside stays clear of them; (4) two strides of their own; (5) the test of the other world,
   versions, histories. Each with its tests.
