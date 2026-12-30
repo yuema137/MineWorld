@@ -93,7 +93,7 @@ fn a_word_lasts_until_the_margin_below_the_threshold_where_it_began() {
         for (id, mark) in world.all {
             let scratch = Scratch::new(format!("motivation-eased-{number}-{id}-{mark}"));
             let start = i64::try_from(mark).expect("small") * if id == "company" { 1 } else { -1 };
-            let mut cafe = Cafe::begin(&scratch, setup(world.section, start));
+            let mut cafe = Cafe::begin_configured(&scratch, setup(world.section, start));
             // Talk brings company down; being alone brings solitude down.
             let talking = id == "company";
             if talking {
@@ -118,7 +118,7 @@ fn a_word_lasts_until_the_margin_below_the_threshold_where_it_began() {
 #[test]
 fn a_feeling_that_has_eased_begins_again_at_its_threshold() {
     let scratch = Scratch::new("motivation-eased-rising");
-    let mut cafe = Cafe::begin(&scratch, setup(WORLDS[1].section, 150));
+    let mut cafe = Cafe::begin_configured(&scratch, setup(WORLDS[1].section, 150));
     cafe.talk("ed", "ivy", t(0));
     let (eased, _, _) = first_change(&mut cafe, "company", true, 0, HOUR);
     assert_eq!(cafe.word("ed", "company"), "content");
@@ -130,7 +130,7 @@ fn a_feeling_that_has_eased_begins_again_at_its_threshold() {
 /// at each of `kills`.
 fn words(name: &str, kills: &[i64], until: i64) -> Vec<(i64, u64, String, Option<i64>)> {
     let scratch = Scratch::new(format!("motivation-eased-resume-{name}"));
-    let mut cafe = Cafe::begin(&scratch, setup(WORLDS[1].section, 150));
+    let mut cafe = Cafe::begin_configured(&scratch, setup(WORLDS[1].section, 150));
     let mut all = Vec::new();
     for now in 0..until {
         cafe.advance(t(now));
@@ -178,7 +178,7 @@ fn governed(name: &str, start: i64, after: &str) -> (String, String, u64, u64) {
         r#"{{ "parameters": [ {{ "motives": ["social"], "start": {start}, "felt_margin": 25 }},
             {{ "while": "quiet-hours", {after} }} ] }}"#
     );
-    let mut cafe = Cafe::begin(
+    let mut cafe = Cafe::begin_configured(
         &scratch,
         Setup {
             section: Some(section),
@@ -240,7 +240,7 @@ fn a_margin_that_reaches_the_mark_below_is_refused() {
     }
     let scratch = Scratch::new("motivation-eased-widest");
     let widest = r#""felt_margin": 39, "company_thresholds": [300, 340]"#;
-    let cafe = Cafe::begin(&scratch, setup(widest, 340));
+    let cafe = Cafe::begin_configured(&scratch, setup(widest, 340));
     assert_eq!(cafe.word("ed", "company"), "lonely");
     // Never for one person: the check above reads the base alone.
     let words = section_refusal(
