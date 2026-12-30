@@ -34,11 +34,20 @@ def _org(entity: EntityId) -> JsonValue:
     return {"entity": str(entity), "entity_type": "organization"}
 
 
+def _because_of(event: PerceivedEvent, cause: str) -> PerceivedEvent:
+    """`event` as a pack's reaction to the fact `cause`, which is how the kernel states it."""
+    return PerceivedEvent.model_validate(
+        {**event.model_dump(mode="json"), "caused_by": {"event": cause}}
+    )
+
+
 def _worded(event: PerceivedEvent, wording: JsonValue) -> PerceivedEvent:
     return PerceivedEvent.model_validate({**event.model_dump(mode="json"), "wording": wording})
 
 
 def bobs_fine() -> list[PerceivedEvent]:
+    """Three facts and no action: each is a reaction to the one before it, as the session recorded their causes. So
+    they are not one act, and the payment keeps a line of its own."""
     late = fact(
         2134,
         AT,
@@ -83,14 +92,14 @@ def bobs_fine() -> list[PerceivedEvent]:
     )
     return [
         _worded(
-            late,
+            _because_of(late, "2133"),
             {
                 "text": "I was {0} late for my shift at {1}.",
                 "refs": [{"duration": 1921}, {"entity": {"id": "4", "as": "place"}}],
             },
         ),
         _worded(
-            deduction,
+            _because_of(deduction, "2134"),
             {
                 "text": "My employer deducted {0} from my pay for being {1} late for my shift on {2}.",
                 "refs": [
@@ -102,7 +111,7 @@ def bobs_fine() -> list[PerceivedEvent]:
             },
         ),
         _worded(
-            transfer,
+            _because_of(transfer, "2135"),
             {"text": "I paid {0}.", "refs": [{"amount": {"value": 165, "unit": "money"}}]},
         ),
     ]
@@ -229,7 +238,8 @@ def test_a_remembered_staff_notice_keeps_its_cap() -> None:
         notice,
         {
             "text": 'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-            "started late by more than {2} costs {0} for each started minute, at most {1} a shift.",
+            "started more than {2} late costs {0} for each started minute after that, or for every minute of a missed "
+            "shift, at most {1} a shift.",
             "refs": [
                 {"amount": {"value": 5, "unit": "money"}},
                 {"amount": {"value": 300, "unit": "money"}},
@@ -244,7 +254,8 @@ def test_a_remembered_staff_notice_keeps_its_cap() -> None:
         text = retrieve(store, RecallQuery(at=49_201)).render()
     expected = (
         'Day 1 09:30: Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-        "started late by more than 5 minutes costs $0.05 for each started minute, at most $3.00 a shift."
+        "started more than 5 minutes late costs $0.05 for each started minute after that, or for every minute of a "
+        "missed shift, at most $3.00 a shift."
     )
     lines = [re.sub(r" \[#[0-9,#]+\]$", "", line) for line in text.splitlines()]
     assert expected in lines, text

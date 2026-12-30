@@ -30,9 +30,11 @@ use mineworld_contracts::{
     ActionRequest, ActionResult, ActionTypeId, EntityId, EntityKey, EventEnvelope, SimDuration,
     WorldTime,
 };
-use mineworld_decision::{Consult, SeatModel, Seed, reply_instant};
+use mineworld_decision::{
+    Consult, Lattice, Occasions, ScheduledEntry, SeatModel, Seed, occasion_instant,
+};
 use mineworld_rule_controller::RuleController;
-use mineworld_server::{HostedAnswer, HostedController, WireObservation};
+use mineworld_server::{HostedAnswer, HostedController, NEVER, WireObservation};
 
 use crate::scheduled::SeatSchedule;
 
@@ -149,6 +151,11 @@ impl HostedController for ReactiveSeat {
 /// end of a line said to it, and at least one world second after the fact (a reply consult, `ARC-392`,
 /// `ARC-393`). The lattice and the reply consults are the adapter's and model-independent (SD-DLa-13); a walk is
 /// movement's to stride (`ARC-391`).
+///
+/// A model consulted on what its Person perceives ([`Occasions::Perceived`], `ARC-398`) is asked one second
+/// after each fact its Person perceives, at each change with time alone that the server's slot holds for it, as
+/// each scheduled act's window opens, and once when it is bound; its lattice runs only if it asks for one.
+/// Unlike `run`, the server promises no exact instant: a consult missed between two ticks is skipped.
 pub struct PacedSeat {
     model: Arc<dyn SeatModel>,
     seed: Seed,
@@ -160,7 +167,8 @@ pub struct PacedSeat {
     /// had already moved past the due instant (the runtime observes at `due.max(now)`).
     last: Option<i64>,
     /// The instant of the last consult that asked the model to decide (lattice or reply): the next one's
-    /// `Consult::elapsed` runs from it, so consecutive windows tile time, across a rescale too (F-TWc-2).
+    /// `Consult::elapsed` runs from it, so consecutive windows tile time, across a rescale too (F-TWc-2), and across
+    /// a restart ([`PacedSeat::bound`]).
     last_decided: Option<i64>,
     /// Whether the consult about to be asked is a reply consult: set by [`HostedController::replying`], which the
     /// server's slot (the one owner of owed replies, red team N5) calls just before it, and spent by `decide`.
@@ -171,6 +179,10 @@ pub struct PacedSeat {
     /// The seat's scheduled acts, shared by every controller the seat's factory builds, so a rebinding never
     /// forgets what was submitted (`pr-scheduled-acts.md` §4.2, D-SA-1); `None` for a seat without acts.
     schedule: Option<SharedSchedule>,
+    /// The model is consulted on what its Person perceives.
+    perceived: bool,
+    /// It has a lattice; always, unless `perceived`.
+    lattice: bool,
     /// The act the band asked for at the last consult, submitted once the world considers it.
     fired: Option<usize>,
 }
@@ -200,7 +212,10 @@ impl PacedSeat {
     ) -> Self {
         let scale = i64::from(pacing.scale.get());
         let pace = i64::from(pacing.pace.get()) * scale;
+        let perceived = model.occasions() == Occasions::Perceived;
         Self {
+            perceived,
+            lattice: !perceived || model.lattice() == Lattice::On,
             model,
             seed: Seed::new(pacing.seed),
             // Seat k's offset is k wall seconds too, so seats stay spread across ticks at any scale.
@@ -224,6 +239,19 @@ impl PacedSeat {
         self
     }
 
+    /// Bound at `at` in a world that began at `genesis`; `joined`: a connection has driven the seat since the server
+    /// started. Past the beginning and with nobody joined, the server resumed the world at `at`. The first consult's
+    /// window then begins at `at` and not a whole period back: a line answered in the first life is not answered again in
+    /// the second (issue #889). A line still being said at `at` ends after it and stays answerable. A line that ended by
+    /// `at` and had not been considered is lost, at a normal stop too: the stop runs no last tick. Before the seat's
+    /// first lattice instant the window may be longer than a period; it holds only time that nobody has considered.
+    pub fn bound(mut self, genesis: WorldTime, at: WorldTime, joined: bool) -> Self {
+        if at > genesis && !joined {
+            self.last_decided = Some(at.seconds());
+        }
+        self
+    }
+
     /// The first `first + m·period` (m ≥ 0) strictly after `after`.
     fn next_on(&self, period: i64, after: i64) -> i64 {
         if after < self.first {
@@ -237,12 +265,22 @@ impl PacedSeat {
     fn on_lattice(&self, at: i64) -> bool {
         match self.last {
             None => at >= self.first,
+            Some(_) if !self.lattice => false,
             Some(last) => self.next_on(self.pace, last) <= at,
         }
     }
 
+    /// A Perceived seat's scheduled act due now, without asking its model.
+    fn act_due(&mut self, observation: &WireObservation) -> Option<ActionRequest> {
+        let schedule = self.schedule.as_ref().filter(|_| self.perceived)?;
+        let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
+        let (index, request) = schedule.band.due(observation, &schedule.submitted)?;
+        self.fired = Some(index);
+        Some(request)
+    }
+
     /// What the model is told at a deciding consult at `at`: the period, and the world time since the last
-    /// deciding consult — one period for the first after binding.
+    /// deciding consult — for the first after binding, one period, or less in a resumed world.
     fn asked<'a>(&self, at: i64, observation: &'a WireObservation) -> Consult<'a> {
         let elapsed = self.last_decided.map_or(self.pace, |last| at - last);
         Consult {
@@ -258,7 +296,20 @@ impl HostedController for PacedSeat {
     /// The first lattice instant `genesis + k + m·pace` strictly after `after`. A reply consult is the
     /// runtime's to hold (`heard`).
     fn next_consult(&self, after: WorldTime) -> WorldTime {
-        WorldTime::from_seconds(self.next_on(self.pace, after.seconds()))
+        // Without a lattice its first instant is still a consult: nothing has told it anything yet.
+        if self.lattice || self.last.is_none() {
+            return WorldTime::from_seconds(self.next_on(self.pace, after.seconds()));
+        }
+        let Some(schedule) = &self.schedule else {
+            return NEVER;
+        };
+        let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
+        let opens = schedule.band.acts().iter().map(ScheduledEntry::instant);
+        opens.filter(|at| *at > after).min().unwrap_or(NEVER)
+    }
+
+    fn notices_changes(&self) -> bool {
+        self.perceived
     }
 
     /// On the lattice, `decide`; at a reply consult the same, without the scheduled acts, which run on the
@@ -272,7 +323,7 @@ impl HostedController for PacedSeat {
         let decided = if lattice || reply {
             let asked = self.asked(at, observation);
             self.last_decided = Some(at);
-            match (&self.schedule, lattice) {
+            match (&self.schedule, lattice || self.perceived) {
                 (Some(schedule), true) => {
                     let schedule = schedule.lock().unwrap_or_else(PoisonError::into_inner);
                     let (decided, fired) =
@@ -285,7 +336,8 @@ impl HostedController for PacedSeat {
                 _ => self.model.decide(&asked),
             }
         } else {
-            None
+            // The window of a scheduled act opened, and nothing else called for the consult.
+            self.act_due(observation)
         };
         self.counting.consulted(decided)
     }
@@ -315,9 +367,9 @@ impl HostedController for PacedSeat {
     }
 
     /// A fact that addresses my Person asks for a reply consult, at the instant the model's reply rule names
-    /// (`mineworld_decision::reply_instant`: at the line's end, and at least one world second after it).
+    /// (`mineworld_decision::occasion_instant`: at the line's end, and at least one world second after it).
     fn heard(&mut self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
-        reply_instant(&*self.model, observer, fact)
+        occasion_instant(&*self.model, observer, fact)
     }
 
     fn replying(&mut self) {
@@ -561,6 +613,68 @@ mod tests {
             !publishes(seat.decide(&offered(1_008, true))),
             "a consult between lattice instants never runs the band"
         );
+    }
+
+    /// The windows of a seat's first `count` lattice consults from its binding at `at`, as `(consult, elapsed)`.
+    fn windows(seat: &mut PacedSeat, at: i64, count: usize) -> Vec<(i64, i64)> {
+        let mut pending = at;
+        (0..count)
+            .map(|_| {
+                pending = seat
+                    .next_consult(WorldTime::from_seconds(pending))
+                    .seconds();
+                let observation = alone(pending, false);
+                let window = seat.asked(pending, &observation).elapsed.seconds();
+                seat.decide(&observation);
+                (pending, window)
+            })
+            .collect()
+    }
+
+    /// Issue #889. Seat 2's lattice is 1 002, 1 007, … A new world's first window is one period, as ever. In a world
+    /// resumed at 1 009 it begins there, and later windows are what they are without the stop. The same holds in the first
+    /// seconds of a world, before the seat's first instant, also for a reply consult that comes before that instant.
+    #[test]
+    fn a_resumed_seats_first_window_begins_where_the_world_stood() {
+        let bound = |k, at, joined| {
+            let genesis = WorldTime::from_seconds(1_000);
+            paced(k, 5, 1).bound(genesis, WorldTime::from_seconds(at), joined)
+        };
+        let resumed = |k, at| bound(k, at, false);
+        assert_eq!(
+            windows(&mut bound(2, 999, false), 999, 3),
+            [(1_002, 5), (1_007, 5), (1_012, 5)],
+            "a new world, bound a second before it begins"
+        );
+        assert_eq!(
+            windows(&mut bound(2, 1_009, true), 1_009, 2),
+            [(1_012, 5), (1_017, 5)],
+            "somebody drove the seat and left: as ever"
+        );
+        assert_eq!(
+            windows(&mut resumed(2, 1_009), 1_009, 3),
+            [(1_012, 3), (1_017, 5), (1_022, 5)]
+        );
+        assert_eq!(
+            windows(&mut resumed(2, 1_007), 1_007, 2),
+            [(1_012, 5), (1_017, 5)],
+            "stopped at a lattice instant: a whole period"
+        );
+        assert_eq!(
+            windows(&mut resumed(9, 1_001), 1_001, 2),
+            [(1_009, 8), (1_014, 5)],
+            "before its first instant: all the time since the resume"
+        );
+        let mut early = resumed(9, 1_001);
+        let reply = alone(1_003, false);
+        assert_eq!(
+            early.asked(1_003, &reply).elapsed.seconds(),
+            2,
+            "a reply consult before that instant looks back to the resume, never ahead of itself"
+        );
+        early.replying();
+        early.decide(&reply);
+        assert_eq!(windows(&mut early, 1_003, 2), [(1_009, 6), (1_014, 5)]);
     }
 
     /// AC-TWc-12 (F-TWc-2, SD-TWc-5): a paced seat at 12× is rescaled to 24× and then to 6× between its lattice

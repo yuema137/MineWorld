@@ -25,7 +25,7 @@ use crate::event::{
     HappeningAnnounced, HappeningBegan, HappeningEnded, HappeningWithheld, HappeningsConfigured,
 };
 use crate::host::HappeningRef;
-use crate::kind::Audience;
+use crate::kind::{Audience, HappeningKindId, Title};
 use crate::pass::pass;
 use crate::process::{
     AlmanacProcess, AlmanacState, HappeningPhase, HappeningProcess, HappeningState,
@@ -45,6 +45,20 @@ impl SystemIdentity for HappeningsSystem {
 impl SystemPack for HappeningsSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::configures!();
+
+    /// A happening's news, beginning and end, the same for everybody (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        _observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, |happening| kind_title(world, happening.kind()))
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 impl PackConfiguration for HappeningsSystem {
@@ -162,6 +176,12 @@ fn configured_almanac(world: &WorldRead<'_>) -> Result<Option<Almanac>, KernelEr
             })
         })
         .transpose()
+}
+
+/// The configured title of `kind`, if the world is configured and the kind has one.
+fn kind_title(world: &WorldRead<'_>, kind: &HappeningKindId) -> Option<Title> {
+    let Almanac { state, .. } = configured_almanac(world).ok()??;
+    state.configured().kinds().get(kind)?.title().cloned()
 }
 
 /// The almanac as a reaction needs it.
@@ -396,16 +416,9 @@ impl PerceptionProvider for HappeningsSystem {
         if here != Some(subject) {
             return Vec::new();
         }
-        let Ok(Some(Almanac { state, .. })) = configured_almanac(world) else {
-            return Vec::new();
-        };
         let shown = |current: &HappeningState| ShownHappening {
             happening: current.happening().clone(),
-            title: state
-                .configured()
-                .kinds()
-                .get(current.happening().kind())
-                .and_then(|kind| kind.title().cloned()),
+            title: kind_title(world, current.happening().kind()),
             until: current.until(),
         };
         let mut running: Vec<ShownHappening> = Vec::new();

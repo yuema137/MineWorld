@@ -75,6 +75,7 @@ def view() -> Generator[SeatView]:
         ingest(seat, FACTS, FACTS[-1].id)
         with seat.transaction():
             names = NameBook.load(seat)
+            names.learn(BRAM, "Bram")  # without a name he has no line, and cites nothing (#995)
             for entity, name in THING_NAMES.items():
                 if entity != BOATHOUSE:
                     names.learn(entity, name)

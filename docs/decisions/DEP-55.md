@@ -20,3 +20,13 @@
 **Consequences.** The rig owns a 52-joint skeleton whose bone names G-5 checks; Meshy's rig is not a joint source in this PR.
 
 **Revisit** when S26-b2 measures a weight-transfer need, or when a rig source is shown to beat the fitted armature on the gates.
+
+---
+
+## DEP-55 note — `DEP-53` was never decided (2026-12-28, #705)
+
+`DEP-53` was reserved for the measured choice between heat weights and a transfer of the rig source's own weights. The
+comparison was planned for S26-b2, then moved into S32-p (step-32 §15.3, Q-S32p-7), whose log says: "RSWT (D-p-4): not
+evaluated. The pilot failed at the garment stage before weights could be judged" (`pr-s32p-wardrobe-pilot.md`). No later
+comparison was found. The cast keeps heat weights with the pipeline's fixes, because nothing was put in their place, not
+because they won. The id stays reserved for that measurement.

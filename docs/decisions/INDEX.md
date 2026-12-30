@@ -100,7 +100,9 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-90](ARC-90.md) | Creator documentation: a generated reference that cannot drift (reference part) |
 | [ARC-91](ARC-91.md) | Appearance is a perceivable trait of a Person, owned by the `appearance` System Pack |
 | [ARC-92](ARC-92.md) | The cast binding lives in the Presentation Pack; one resolution order; the fallback is the extras pool |
+| [ARC-93](ARC-93.md) | A character is data: one manifest per character, authored at true stature |
 | [ARC-94](ARC-94.md) | The per-character standard: literal gates with sources, a scorecard, and a failed-generation policy |
+| [ARC-95](ARC-95.md) | `ARC-22` amended: the default cast's range follows each person's brief, gated by the operator at casting |
 | [ARC-96](ARC-96.md) | Agent players are clients: `mineworld-agent`, a Python client of the public protocol, with MCP confined to one module of it |
 | [ARC-97](ARC-97.md) | Seat grants and a per-seat request budget: narrower credentials and a fair bound, both host state |
 | [ARC-98](ARC-98.md) | Shared controller memory is a cognition-side home of perceived envelopes, and perception is the only access right |
@@ -133,6 +135,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-126](ARC-126.md) | Person-generation backends and masks are data; the MineWorld backend is the default; a backend runs no code |
 | [ARC-128](ARC-128.md) | Runtime sampling for predeclared people admitted later |
 | [ARC-129](ARC-129.md) | Attribute localisation: label packs are presentation data, the server renders every offered locale, readers select |
+| [ARC-130](ARC-130.md) | Character sources: a character's mesh comes from a pluggable source, and the runtime never learns which |
+| [ARC-134](ARC-134.md) | One casting configuration per Presentation Pack, with one character source per cast |
 | [ARC-138](ARC-138.md) | Route B: a modular character is a Meshy base-layer body, a hidden `hm08` fitting template registered to it, and separately generated parts |
 | [ARC-140](ARC-140.md) | The runtime garment format: a neutral-rest mesh plus a `.mhclo`-style binding to the `hm08` template, fitted at load (format part) |
 | [ARC-141](ARC-141.md) | The S26 gates restated per assembled outfit, the wardrobe gates W-1…W-12 and the no-stock scan V-1 |
@@ -209,6 +213,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 | [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
+| [ARC-385](ARC-385.md) | Scheduled, ballot-free enact and repeal of Provisions; `provision-enacted` schema 2 |
+| [ARC-386](ARC-386.md) | `employment`'s `produce_permille`; `parameters!`'s opt-in `omitted at default` group |
 | [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
@@ -220,7 +226,17 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-395](ARC-395.md) | Sleep pressure as the three-process model; overcome by sleep; the `felt` disclosure |
 | [ARC-396](ARC-396.md) | The owning pack words its facts, offers and refusals for each observer; readers substitute references |
 | [ARC-397](ARC-397.md) | Psychological needs and urges are owned by `motivation`; traits modulate them through a declared binding |
+| [ARC-398](ARC-398.md) | A Person is consulted on E-4's three occasions; owners publish their next time-driven change on a host-only channel; `drive` decides from banded state with no clock |
+| [ARC-400](ARC-400.md) | A person file may state whom its person already knows; prior history, worded for its holder alone |
+| [ARC-401](ARC-401.md) | Hunger is felt around a person's own meal times and eases between them; the times are learned from their meals |
+| [ARC-402](ARC-402.md) | One decision may hold words and an act; each half is judged, sent and settled alone |
+| [ARC-404](ARC-404.md) | What a person says is recorded, not refused, when nothing supports it |
+| [ARC-405](ARC-405.md) | What a Person perceived is state of the Person: `recollection` keeps it, and the pack that owns a fact says what it teaches |
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
+| [ARC-412](ARC-412.md) | The pack whose rule changes words what a ballot would do; one clause says what lateness costs |
+| [ARC-415](ARC-415.md) | A fact told to me in its owner's words makes me think, once, and only as news |
+| [ARC-416](ARC-416.md) | A home is slept in by the people who live there and by those they ask to stay |
+| [ARC-417](ARC-417.md) | Packs say what a person can do at the places that are their own, and that person is told wherever they are |
 
 ## DEP — Dependencies, and building our own instead
 
@@ -293,6 +309,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [DEP-72](DEP-72.md) | MPFB2 / MakeHuman as a hidden fitting tool: the `hm08` template, the `mixamo` rig, `.mhclo` and MakeClothes; never the look, never shipped |
 | [DEP-73](DEP-73.md) | Garments at Vera's tier: Meshy image-to-3D of the garment on the wearer's clay figure, OpenAI references through `mineworld_gen`, Blender subtraction and MakeClothes binding |
 | [DEP-74](DEP-74.md) | Rejected as the wardrobe base or garment generator, with reasons: CharMorph, VRoid/VRM, Quaternius, Kenney, Synty, Character Creator, Ready Player Me, Hunyuan3D-Part, Garment3DGen, Meshy Auto Split |
+| [DEP-75](DEP-75.md) | The wardrobe's runtime is Godot's own: one skeleton, parts bound by bone name, no addon |
 | [DEP-77](DEP-77.md) | Lakeside's terrain: Godot's built-in `ArrayMesh` and `HeightMapShape3D`, not a terrain addon |
 | [DEP-78](DEP-78.md) | Lakeside's near water: the slice's own `water.gdshader`, extended |
 | [DEP-79](DEP-79.md) | Lakeside's woods: the spike's procedural card trees; at most four CC0 material sets |

@@ -1,6 +1,6 @@
 //! Every way creating, resuming, driving or verifying a persisted world can refuse.
 
-use mineworld_contracts::SystemId;
+use mineworld_contracts::{SystemId, WorldTime};
 use mineworld_kernel::{KernelError, SystemVersion};
 use thiserror::Error;
 
@@ -46,7 +46,7 @@ pub enum PersistError {
     /// The world being resumed is not composed as the saved one was: another system, another
     /// declaration, another enabled state, or another registration order.
     #[error(
-        "the save's composition differs at position {position}: saved {saved:?}, running {running:?}"
+        "the save's composition differs from this world's at position {position}: {difference}"
     )]
     CompositionDiffers {
         /// The registration position of the first difference.
@@ -55,6 +55,8 @@ pub enum PersistError {
         saved: Option<SystemId>,
         /// The system the running world has there.
         running: Option<SystemId>,
+        /// What differs, in words.
+        difference: String,
     },
 
     /// The save was written by a newer version of a system than the one running.
@@ -106,6 +108,22 @@ pub enum PersistError {
         revision: WorldRevision,
         /// The revisions the save does hold a snapshot at, in order.
         retained: Vec<WorldRevision>,
+    },
+
+    /// The world was asked for as it stood before it began.
+    #[error("the world had not begun at second {}", .at.seconds())]
+    NotBegun {
+        /// The instant asked for.
+        at: WorldTime,
+    },
+
+    /// The world was asked for as it stood after the last instant its save records.
+    #[error("the save ends at second {}, before second {}", .last.seconds(), .at.seconds())]
+    AfterTheEnd {
+        /// The instant asked for.
+        at: WorldTime,
+        /// The instant of the save's last revision.
+        last: WorldTime,
     },
 
     /// A commit failed after the world had applied the input, so the world in memory is ahead of

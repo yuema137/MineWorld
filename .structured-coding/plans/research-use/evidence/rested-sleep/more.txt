@@ -1,0 +1,19 @@
+1. Lying down (chosen), by S+C+U then
+  Larkfield: 262; under 8.38 47, 8.38 to 10 28, 10 to 11.38 46, 11.38 and over 141
+  Market Town: 96; under 8.38 44, 8.38 to 10 35, 10 to 11.38 7, 11.38 and over 10
+2. Recorded sleeps replayed with onset levels; a refused one is tried again only where the person really lay down again
+  Larkfield onset 8.38: 1.4 / 2.9 / 4.1 / 4.9 / 6.1 mean 4.0; over 10 h 0; lay down 273, refused 130, woke before the alarm 26
+  Larkfield onset 9: 1.4 / 3.0 / 4.2 / 4.9 / 7.0 mean 4.1; over 10 h 0; lay down 273, refused 124, woke before the alarm 32
+  Larkfield onset 10: 1.6 / 3.3 / 4.4 / 5.5 / 7.0 mean 4.3; over 10 h 0; lay down 273, refused 102, woke before the alarm 45
+  Larkfield onset 11: 1.6 / 3.3 / 4.4 / 5.7 / 7.0 mean 4.4; over 10 h 0; lay down 273, refused 77, woke before the alarm 66
+  Market Town onset 8.38: 1.4 / 2.8 / 3.4 / 4.9 / 6.7 mean 3.8; over 10 h 0; lay down 125, refused 32, woke before the alarm 34
+  Market Town onset 9: 1.4 / 2.8 / 4.0 / 5.3 / 7.7 mean 4.2; over 10 h 0; lay down 125, refused 17, woke before the alarm 47
+  Market Town onset 10: 1.4 / 2.8 / 4.0 / 5.4 / 7.7 mean 4.2; over 10 h 0; lay down 125, refused 12, woke before the alarm 48
+  Market Town onset 11: 1.4 / 2.8 / 4.2 / 5.4 / 7.7 mean 4.3; over 10 h 0; lay down 125, refused 8, woke before the alarm 51
+3. Collapses: hours to the alarm the world set (or to the end recorded) and hours until the body would wake
+  40 collapses; at 150 of 1000: 9.3 / 9.5 / 9.5 / 9.5 / 10.9; the body: 8.1 / 8.5 / 8.5 / 8.5 / 10.2; body earlier in 40; began at hour 0.4 / 2.6 / 2.6 / 2.6 / 3.4
+4. Bed at 23:00 after a normal day, woken by somebody at the hour given: can they fall asleep again (S+C+U)?
+  00:00 8.2 yes  01:00 8.3 yes  02:00 8.5 yes  03:00 9.1 yes  04:00 9.7 yes  05:00 10.4 no  06:00 11.0 no
+5. People who did not sleep at all in the first 24 hours
+  Larkfield: 27 of 60
+  Market Town: 40 of 55

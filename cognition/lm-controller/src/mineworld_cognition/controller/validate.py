@@ -6,9 +6,10 @@ A recall is `{"fact": "<a fact the answer states>", "quote": "<words>"}` (`pr-di
 replacing DM-20261128-4 A2''s `{"quote"}`): any other shape is `malformed_recall`, never repaired. The controller
 resolves the quote to the one citable shown line whose words contain it (or traces a line of mine back to its sources,
 §11.20) and checks the fact against that line and against the words said (C1 to C4, `memory/attribution.py`). A recall
-that passes is kept as that line's token (`[#N]` or `[#A-B]`). An answer with a recall that fails is `Unattributed`:
-the consult re-asks it once, or finishes it under §5 (`Unattributed.kept`). An act that says nothing is not judged by
-its citations (#881): it stands, without the recalls that fail. `forged_recall` is no longer raised; the reason stays so
+that passes is kept as that line's token (`[#N]` or `[#A-B]`). An act is never refused for its citations, with words or
+without (`pr-spoken-claims.md` §3.1, #881): it stands, without the recalls that fail, and `quoted` records each. Only a
+`fill`, which publishes a record, is `Unattributed` then: the consult re-asks it once, or finishes it under B2 §5
+(`Unattributed.kept`). What words may not hold is `controller/said.py`'s. `forged_recall` is no longer raised; the reason stays so
 that older decision logs parse.
 """
 
@@ -29,6 +30,8 @@ from mineworld_cognition.controller.choice import (
     SocialChoice,
 )
 from mineworld_cognition.controller.fill.base import Fillable
+from mineworld_cognition.controller.prompt import not_here
+from mineworld_cognition.controller.said import identifier_in, invented_name
 from mineworld_cognition.controller.situation import Offer, Situation
 from mineworld_cognition.memory.attribution import (
     DEFAULT_LOCALE,
@@ -204,19 +207,21 @@ def validate(
     *,
     heard: str = "",
     locale: str = DEFAULT_LOCALE,
+    names_in: str | None = None,
+    gone: str | None = None,
 ) -> Proposal | ContentFailure | Unattributed:
     """Applies §5.2.6's rules to one parsed answer, in table order for the chosen act. `fill` is checked by the
     listed filler it names (`fillables`); with none listed the parser has already refused it. Then the recalls are
     resolved and checked (B2 §3): `heard` is the words that triggered the answer (the trigger's), `locale` the seat's,
-    which selects the stop list. An answer whose recalls all hold is the proposal; one with a failing recall is
-    `Unattributed`, unless its act says nothing (`_says_nothing`): that act is the proposal, its failing recalls left
-    out of `recalls` and recorded in `quoted`."""
+    which selects the stop list. A failing recall is left out of `recalls` and recorded in `quoted`; only a `fill` is
+    `Unattributed` for it. `names_in` is everything the person was shown, for the name check; `None` leaves it off.
+    `gone` is the name of who spoke to me, when they are not here any more."""
     if choice.act == "fill":
         proposal = _fill(choice, fillables)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "say":
-        proposal = _say(choice, situation)
+        proposal = _say(choice, situation, gone)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "attempt":
@@ -224,7 +229,7 @@ def validate(
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "end":
-        proposal = _end(choice, situation)
+        proposal = _end(choice, situation, gone)
         if isinstance(proposal, ContentFailure):
             return proposal
     elif choice.act == "go":
@@ -243,23 +248,53 @@ def validate(
     delivered = proposal.delivered()
     spoken = None if delivered is None else value_words(delivered)
     judged = _attributed(proposal, claims, memory, _Reading(value_words(heard), spoken, locale))
-    if isinstance(judged, Unattributed) and _says_nothing(proposal):
-        return judged.checked
-    return judged
+    if isinstance(proposal, Fill):
+        return judged
+    if delivered is not None:
+        refused = _unsayable(delivered, situation, heard, names_in, locale)
+        if refused is not None:
+            return refused
+    return judged.checked if isinstance(judged, Unattributed) else judged
 
 
-def _says_nothing(proposal: Proposal) -> bool:
-    """Whether no other person hears or reads anything from this act, so that its citations judge nothing (#881). Never
-    a `fill`: a filler may publish something it declares no delivered text for (publish-notice)."""
-    return not isinstance(proposal, Fill) and proposal.delivered() is None
+def _unsayable(
+    words: str, situation: Situation, heard: str, names_in: str | None, locale: str
+) -> ContentFailure | None:
+    """The words hold an internal identifier, or the name of nobody the person was shown."""
+    identifier = identifier_in(words, situation, heard)
+    if identifier is not None:
+        return ContentFailure(
+            reason="leak", detail=f"the words contain the identifier {identifier}"
+        )
+    name = None if names_in is None else invented_name(words, names_in, locale)
+    if name is None:
+        return None
+    return ContentFailure(
+        reason="unknown_name",
+        detail=f'the words name "{name}", and nothing I was shown holds a person or a place of that name',
+    )
 
 
-def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
+def _nobody(
+    label: str | None, situation: Situation, gone: str | None, detail: str
+) -> ContentFailure:
+    """I did not say it, and why, as far as I can see it: who spoke to me is not here, or `label` is here and cannot be
+    talked to. Any other name is not repeated: I may have made it up. Whom to speak to next is mine to choose."""
+    if label is not None and label == gone:
+        detail = f"I did not say it: {not_here(label)}"
+    elif any(person.label == label for person in situation.present):
+        detail = f"I did not say it: {label} is here, but I cannot talk to them now"
+    return ContentFailure(reason="unknown_person", detail=detail)
+
+
+def _say(choice: SocialChoice, situation: Situation, gone: str | None) -> Say | ContentFailure:
     label = choice.to
     # CC-d §4.4: a person the world refuses `talk` only while a line is in flight (`talk_after`, the hosted seat) may
     # be answered; the line is held until the floor is free (`hold`), then built against the world's re-offer.
     if label is None or (label not in situation.talk_to and label not in situation.talk_after):
-        return ContentFailure(reason="unknown_person", detail="the person is not one I can talk to")
+        return _nobody(
+            label, situation, gone, "I did not say it: the person is not one I can talk to"
+        )
     entity = next((person.entity for person in situation.present if person.label == label), None)
     if entity is None:
         return ContentFailure(reason="unknown_person", detail="the person is not here")
@@ -271,14 +306,16 @@ def _say(choice: SocialChoice, situation: Situation) -> Say | ContentFailure:
     return Say(kind="say", to=entity, words=choice.words, recalls=())
 
 
-def _end(choice: SocialChoice, situation: Situation) -> End | ContentFailure:
+def _end(choice: SocialChoice, situation: Situation, gone: str | None) -> End | ContentFailure:
     """`end` names a person conversation offers me `end-conversation` with; its words may be empty (a wordless
     farewell), and otherwise are checked as `say`'s are."""
+    label = choice.to
+    if label is not None and label == gone and label not in situation.end_with:
+        return _nobody(label, situation, gone, "")
     if not situation.end_with:
         return ContentFailure(
             reason="unknown_offer", detail="ending a conversation is not offered now"
         )
-    label = choice.to
     if label is None or label not in situation.end_with:
         return ContentFailure(reason="unknown_person", detail="I am not talking with that person")
     entity = next((person.entity for person in situation.present if person.label == label), None)
@@ -313,10 +350,10 @@ def _attempt(choice: SocialChoice, situation: Situation) -> Attempt | ContentFai
 
 
 def _go(choice: SocialChoice, situation: Situation) -> Go | ContentFailure:
-    for place in situation.places:
-        if place.label == choice.place:
-            return Go(kind="go", place=place.entity, recalls=())
-    return ContentFailure(reason="unknown_place", detail="that place is not listed")
+    place = situation.place_called(choice.place)
+    if place is None:
+        return ContentFailure(reason="unknown_place", detail="that place is not listed")
+    return Go(kind="go", place=place.entity, recalls=())
 
 
 def _sleep(choice: SocialChoice, situation: Situation) -> Sleep | ContentFailure:
@@ -351,7 +388,7 @@ def _fill(choice: SocialChoice, fillables: tuple[Fillable, ...]) -> Fill | Conte
 
 
 class Unattributed(CognitionModel):
-    """An answer with a recall that fails C1 to C3, or words that fail C4 (B2 §4): the consult re-asks it once with
+    """A `fill` with a recall that fails C1 to C3, or a text that fails C4 (B2 §4): the consult re-asks it once with
     `failure`, or, when no re-ask is left or affordable, finishes it under §5 with `kept`."""
 
     failure: ContentFailure
@@ -516,7 +553,7 @@ def _check(number: int, claim: _Claim, memory: MemorySection, reading: _Reading)
         quoted = _quoted(claim, named, "fact_not_said")
         reason = f"{which}: your words do not say {', '.join(unsaid)}; cite only facts you state"
         return _Checked(quoted, (), frozenset(), ("fact_not_said", reason), unsafe=False)
-    tokens = tuple(line.citation.token() for line in supporting)
+    tokens = tuple(dict.fromkeys(line.citation.token() for line in supporting))
     outcome: QuoteOutcome = (
         "no_value" if not fact.values else "traced" if named.traced else "resolved"
     )
@@ -556,7 +593,7 @@ def _resolve(quote: str, memory: MemorySection) -> _Resolved:
     ruling 2026-11-30, §11.20); a trace that reaches none is `own_line`, and a quote no line holds is `no_line`."""
     found = memory.quoted(quote)
     if len(found) == 1:
-        return _Resolved(_lines(memory, found), traced=False, outcome="resolved", resolved=found[0])
+        return _Resolved(memory.holding(quote), traced=False, outcome="resolved", resolved=found[0])
     if found:
         return _Resolved((), traced=False, outcome="ambiguous")
     own = memory.own_lines_holding(quote)
@@ -569,9 +606,11 @@ def _resolve(quote: str, memory: MemorySection) -> _Resolved:
 
 
 def _lines(memory: MemorySection, tokens: tuple[str, ...]) -> tuple[SectionLine, ...]:
-    """The citable shown line of each token, in the tokens' order."""
-    by_token: dict[str, SectionLine] = {}
-    for line in memory.lines:
-        if citable(line):
-            by_token.setdefault(line.citation.token(), line)
-    return tuple(by_token[token] for token in tokens if token in by_token)
+    """The citable shown lines of each token, in the tokens' order: one fact may stand on the page twice, and the two
+    lines need not say the same (who bought it; what it cost)."""
+    return tuple(
+        line
+        for token in tokens
+        for line in memory.lines
+        if citable(line) and line.citation.token() == token
+    )

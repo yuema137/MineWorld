@@ -417,6 +417,71 @@ class ControllerConfig(ConfigModel):
             " `false` keeps the world's order. The draw is seeded, so a recording replays."
         ),
     )
+    open_choice: bool = Field(
+        default=False,
+        description=(
+            "Whether the rules say what exists and leave the choice to the person: with nobody to talk to they no longer"
+            " say to choose nothing, a line spoken to the seat leaves every act open, what it remembers need not come up"
+            " in its answer, `go` stands among the acts, and `Places I can walk to` leaves out the place it stands in"
+            " (#945). `false`, the default, keeps the request byte for byte."
+        ),
+    )
+    name_check: bool = Field(
+        default=True,
+        description=(
+            "Whether words that name a person or a place nothing shown to the seat names are asked again once and, named"
+            " again, not said; nobody speaks or acts instead. English only: a seat of another `locale` is not"
+            " checked. A wrong price, hour or rule is never refused."
+        ),
+    )
+    decision_log_mib: Annotated[int, Field(ge=1, le=1024)] = Field(
+        default=8,
+        description=(
+            "The size in MiB, from 1 to 1024, at which a seat's decision log starts a new file. Two files are kept and"
+            " the older is replaced, so a run whose log must be whole for the `claims` report needs it large enough."
+        ),
+    )
+    words_with_act: bool = Field(
+        default=False,
+        description=(
+            "Whether one answer may hold words and an act (`ARC-402`): the person speaks and does one thing, each"
+            " judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte."
+            " In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most"
+            " the requests one step allows, 5."
+        ),
+    )
+    answer_tokens: Annotated[int, Field(ge=128, le=2048)] = Field(
+        default=256,
+        description=(
+            "The most tokens the model may write in one answer, from 128 to 2048. A longer answer is cut and asked"
+            " again. An answer with words, an act and several citations needs more than the default: 512 is enough."
+        ),
+    )
+    notice_received: bool = Field(
+        default=False,
+        description=(
+            "Whether getting an item asks the model to think (the `received` trigger, `ARC-402`): once for each gain in"
+            " what the seat holds, however it came, and on waking for what came while asleep. `false`, the default, tells"
+            " nothing; the prompt says what the seat holds either way."
+        ),
+    )
+    keep_reasons: bool = Field(
+        default=False,
+        description=(
+            "Whether the person may say why they do something, and is shown it again later (`ARC-402`): when that walk"
+            " ends, beside an item they still hold, and beside the memory of the act. It stays in the seat's own memory."
+            " `false`, the default, asks for no reason and keeps the request byte for byte."
+        ),
+    )
+    notice_told: bool = Field(
+        default=False,
+        description=(
+            "Whether a fact told to the seat asks the model to think (the `told` trigger): a notice, a ballot, a rule"
+            " that changed, a wage or a fine, in the words of the pack that states it, and on waking for what came while"
+            " asleep. It joins a thought that waits already. `false`, the default, tells nothing; memory holds the fact"
+            " either way."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -460,15 +525,15 @@ class ControllerConfig(ConfigModel):
         ),
     )
     think_every_minutes: Annotated[int, Field(ge=0, le=240)] = Field(
-        default=60,
+        default=0,
         description=(
-            "INTERIM until the motivation pack, then off by default (operator, 2026-12-13: a fixed rhythm is too"
-            " rigid; people think when they perceive a change, when a felt state crosses a band, and when their own"
-            " activity ends or commitment comes). The period of the seat's thinking rhythm in world minutes: 0 is off,"
-            " else 15 to 240. An awake seat is consulted once this long has passed without a consult; any consult"
-            " restarts it, and each seat's first tick has a seeded phase. The default, 60, and the sweep 30/60/120"
-            " are the ruling on the emergence audit (2026-12-13, audit-emergence.md §7.1, Q-EM-1); the period is"
-            " reported with every run, and its effect is a measured finding."
+            "INTERIM; off by default since MT-2 (ARC-398; operator, 2026-12-13: a fixed rhythm is too rigid; people"
+            " think when they perceive a change, when a felt state crosses a band, and when their own activity ends"
+            " or commitment comes, and the host now shows the seat its Person at those instants). The period of the"
+            " seat's thinking rhythm in world minutes: 0 is off, else 15 to 240. An awake seat is consulted once this"
+            " long has passed without a consult; any consult restarts it, and each seat's first tick has a seeded"
+            " phase. A run that turns it on declares it: the sweep 30/60/120 is the ruling on the emergence audit"
+            " (2026-12-13, audit-emergence.md §7.1, Q-EM-1), and its effect is a measured finding."
         ),
     )
 
@@ -546,6 +611,30 @@ class ControllerOverrides(ConfigModel):
     )
     shuffle_people: bool | None = Field(
         default=None, description="Overrides `[controller]` shuffle_people for this seat."
+    )
+    open_choice: bool | None = Field(
+        default=None, description="Overrides `[controller]` open_choice for this seat."
+    )
+    name_check: bool | None = Field(
+        default=None, description="Overrides `[controller]` name_check for this seat."
+    )
+    decision_log_mib: Annotated[int, Field(ge=1, le=1024)] | None = Field(
+        default=None, description="Overrides `[controller]` decision_log_mib for this seat."
+    )
+    words_with_act: bool | None = Field(
+        default=None, description="Overrides `[controller]` words_with_act for this seat."
+    )
+    answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
+        default=None, description="Overrides `[controller]` answer_tokens for this seat."
+    )
+    notice_received: bool | None = Field(
+        default=None, description="Overrides `[controller]` notice_received for this seat."
+    )
+    keep_reasons: bool | None = Field(
+        default=None, description="Overrides `[controller]` keep_reasons for this seat."
+    )
+    notice_told: bool | None = Field(
+        default=None, description="Overrides `[controller]` notice_told for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."

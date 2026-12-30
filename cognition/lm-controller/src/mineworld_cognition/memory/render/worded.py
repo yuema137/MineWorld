@@ -5,7 +5,7 @@ references (`{0}`, `{1}`, …). The reader only substitutes them, from what this
 
 ```text
 entity    a name the seat has learned, else by its role: someone / somewhere / an item
-kind      the item kind's name (an item entity's name, from an `item-catalogue` it saw), else "an item"
+kind      the item kind's name, from an `item-catalogue` it saw now or before, else "an item"
 amount    value ÷ 10^scale after the unit's symbol, from the unit's disclosed record, else "an amount"
 instant   Day n HH:MM
 duration  whole minutes, rounded up ("33 minutes"), or hours and minutes
@@ -94,8 +94,7 @@ def _reference(
         case EntityRef():
             return _entity(reference, names)
         case KindRef():
-            kind = EntityId(reference.kind)
-            known = kinds.get(kind) or names.name(kind)
+            known = names.item(EntityId(reference.kind), kinds)
             return (known, False) if known is not None else (AN_ITEM, True)
         case AmountRef():
             return _amount(reference, names)
@@ -127,12 +126,13 @@ def read(wording: Wording, names: NameBook, kinds: Mapping[EntityId, str] | None
 
 def render_worded(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     """A worded fact's L0 record: the owner's sentence, read. Everything else — counterparts, salience, whether it
-    is mine, the base importance — is the generic renderer's, so a pack that starts wording a fact changes the
-    line and nothing else about the record (C3 review item)."""
-    from mineworld_cognition.memory.render import generic
+    is mine, the base importance — is what its renderer said before it was worded (the generic one's where it has
+    none), so a pack that starts wording a fact changes the line and nothing else about the record (C3 review
+    item)."""
+    from mineworld_cognition.memory.render import RENDERERS, generic
 
+    base = RENDERERS.get(fact.event_type, generic)(fact, me, names)
     if fact.wording is None:
-        return generic(fact, me, names)
-    base = generic(fact, me, names)
+        return base
     worded = read(fact.wording, names)
     return replace(base, gist=worded.text, fallback=worded.fallbacks > 0)

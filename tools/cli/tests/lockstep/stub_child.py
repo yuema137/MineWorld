@@ -8,7 +8,7 @@ the pack, the seed and this script, whatever the wall time:
     --mode talk         every --every-th step, `talk` to the first person the observation offers it to (if any)
     --mode twice        as talk, then an `invite` to coffee to the same person in the same step (two submits at one
                         instant; a second `talk` would be refused, since her line holds the floor, ARC-393)
-    --mode five         five submits in the first step that offers `talk` (the run refuses the fifth); --every is
+    --mode six          six submits in the first step that offers `talk` (the run refuses the sixth); --every is
                         not read: a fixed step would hit an offer only while the residents' behaviour happens to
                         bring someone into reach then (RP-b1 moved it, ARC-392)
     --mode impostor     as talk, but the request names the other person as its actor
@@ -147,12 +147,12 @@ def main() -> int:
                 answer = read()
                 if answer is None or answer.get("t") != "answer":
                     return 7
-        # `five` looks at every step: the run stops at its first submitting step, so any step that offers `talk`
+        # `six` looks at every step: the run stops at its first submitting step, so any step that offers `talk`
         # serves, and which steps do is the world's (residents' initiatives), not a property of this script.
-        if (mode == "five" or steps % arguments.every == 0) and mode in (
+        if (mode == "six" or steps % arguments.every == 0) and mode in (
             "talk",
             "twice",
-            "five",
+            "six",
             "impostor",
             "talk-then-fatal",
         ):
@@ -167,7 +167,7 @@ def main() -> int:
             times = {
                 "talk": 1,
                 "twice": 2,
-                "five": 5,
+                "six": 6,
                 "impostor": 1,
                 "talk-then-fatal": 1,
             }[mode]

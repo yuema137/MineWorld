@@ -1,4 +1,5 @@
-//! The actions this pack provides: sleep for a while, sleep until an instant, and get up.
+//! The actions this pack provides: sleep for a while, sleep until an instant, get up, and ask
+//! somebody to stay the night.
 
 use mineworld_contracts::{Action, ActionTypeId, SystemId, WorldTime};
 use mineworld_kernel::SystemIdentity;
@@ -66,5 +67,15 @@ pub struct Wake {}
 
 impl Action for Wake {
     const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("wake");
+    const OWNER: SystemId = SleepSystem::ID;
+}
+
+/// Ask the target to stay the night where one is: at one's own home, face to face (LT-s §3.2). It
+/// carries nothing; the world says until when. Only a world that sets `own_home_only` offers it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InviteToStay {}
+
+impl Action for InviteToStay {
+    const ACTION_TYPE: ActionTypeId = ActionTypeId::from_static("invite-to-stay");
     const OWNER: SystemId = SleepSystem::ID;
 }

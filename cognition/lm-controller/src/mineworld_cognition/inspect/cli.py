@@ -5,6 +5,8 @@
     mineworld-memory inspect HOME [--seat KEY] bytes [--decisions FILE] [--json]
     mineworld-memory inspect HOME --seat KEY recall --at T [--with E]… [--words TEXT] [--trace [--trace-all]]
                              [--decisions FILE] [--config FILE] [--perceived FILE] [--json]
+    mineworld-memory claims --perceived FILE… [--log FILE…] [--json]
+    mineworld-memory recollection --perceived FILE… --log FILE… [--json]
     mineworld-memory export HOME --seat KEY [--out FILE]
     mineworld-memory import HOME --world-instance ID FILE
 
@@ -19,11 +21,20 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityKey, EventId, WorldInstanceId
 
+from mineworld_cognition.controller.log import DecisionRecord
 from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.inspect import report
-from mineworld_cognition.inspect.inputs import InspectRefusal, read_inputs
+from mineworld_cognition.inspect.claims.report import claims
+from mineworld_cognition.inspect.inputs import (
+    InspectRefusal,
+    read_decision_log,
+    read_facts,
+    read_inputs,
+)
+from mineworld_cognition.inspect.recollected import recollection
 from mineworld_cognition.inspect.report import AccessReport, InspectReport, RecallReport
 from mineworld_cognition.inspect.requests import (
     AccessRequest,
@@ -129,6 +140,41 @@ def _inspect(arguments: argparse.Namespace) -> int:
     return 3 if _incoherent(found) else 0
 
 
+def _claims(arguments: argparse.Namespace) -> int:
+    """What people said beside what the world settles, from the files alone: no home, no server, no model."""
+    found = claims(*_session(arguments, "what the person said then is reported as `no_log`"))
+    write(found.model_dump_json() + "\n" if arguments.json else found.text())
+    return 0
+
+
+def _recollection(arguments: argparse.Namespace) -> int:
+    """How full "What I did and know" was, and whether decisions used it: from the files alone, as `claims`."""
+    found = recollection(*_session(arguments, "those decisions are not counted"))
+    write(found.model_dump_json() + "\n" if arguments.json else found.text())
+    return 0
+
+
+def _session(
+    arguments: argparse.Namespace, without: str
+) -> tuple[list[PerceivedEvent], list[DecisionRecord]]:
+    """The streams' facts and the logs' decisions, a log's older part before its newer one. An older part that lies
+    there and was not given is warned of; `without` says what that does to the report."""
+    streams: list[Path] = arguments.perceived
+    logs: list[Path] = sorted(arguments.logs or [], key=lambda path: path.suffix != ".1")
+    given = {path.resolve() for path in logs}
+    for path in logs:
+        older = path.with_name(f"{path.name}.1")
+        if older.exists() and older.resolve() not in given:
+            print(
+                f"warning: {older} holds this seat's older decisions and was not given: {without}, though it was logged",
+                file=sys.stderr,
+            )
+    return (
+        [fact for path in streams for fact in read_facts(path)],
+        [record for path in logs for record in read_decision_log(path)],
+    )
+
+
 def _export(arguments: argparse.Namespace) -> int:
     """Reads the home read-only, as `inspect` does; writes the export to `--out` or to stdout."""
     with MemoryHome.open_read_only(arguments.home) as home:
@@ -155,6 +201,28 @@ def _import(arguments: argparse.Namespace) -> int:
         seat = import_seat(home, data)
     print(f"imported seat {seat}", file=sys.stderr)
     return 0
+
+
+def _session_options(command: argparse.ArgumentParser, *, claims: bool) -> None:
+    """The files a report over a whole session reads. `claims` can do without a log."""
+    command.add_argument(
+        "--perceived",
+        type=Path,
+        action="append",
+        required=True,
+        metavar="FILE",
+        help="a person's `mineworld perceived --json` output (repeatable; one per person)",
+    )
+    command.add_argument(
+        "--log",
+        dest="logs",
+        required=not claims,
+        type=Path,
+        action="append",
+        metavar="FILE",
+        help="a seat's decision log (repeatable); a log over its bound leaves an older part, `<log>.1`, to give as well. Only one is kept: a log that passed its bound twice has lost its first days",
+    )
+    command.add_argument("--json", action="store_true", help="print the report as JSON")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -225,6 +293,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     for each in (access, views.choices["forgotten"], sizes, recall, stacked):
         each.add_argument("--json", action="store_true", help="print the report as JSON")
+    said = commands.add_parser(
+        "claims",
+        help="what people said: where each value came from, and whether the world's facts agree",
+    )
+    _session_options(said, claims=True)
+    said.set_defaults(run=_claims)
+    kept = commands.add_parser(
+        "recollection",
+        help='how full "What I did and know" was at each decision, and whether decisions cited it',
+    )
+    _session_options(kept, claims=False)
+    kept.set_defaults(run=_recollection)
     export = commands.add_parser(
         "export", help="write one seat as a seat export (reads the home only)"
     )

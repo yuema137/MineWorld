@@ -110,9 +110,11 @@ def _nothing(request: CompletionRequest) -> Completion:
     return completion(NOTHING)
 
 
-def _config(*, daily_life: bool = True) -> CognitionConfig:
+def _config(*, daily_life: bool = True, breaker: dict[str, int] | None = None) -> CognitionConfig:
+    """`breaker` gives the bundled breaker's parameters."""
     return CognitionConfig.model_validate(
         {
+            "breaker": {"policy": "failure-rate", "parameters": breaker or {}},
             "recording": {"mode": "scripted"},
             "tiers": {"social": "local"},
             "backends": {
@@ -136,11 +138,12 @@ def _runner(
     key: EntityKey = ALICE,
     policy: BudgetPolicy | None = None,
     daily_life: bool = True,
+    breaker: dict[str, int] | None = None,
 ) -> SeatRunner:
     budget = Budget.of(policy or BudgetPolicy(), MemoryLedger(), _WallClock())
     router = Router({"social": ModelGateway(backend, budget)}, budget)
     return SeatRunner(
-        _config(daily_life=daily_life),
+        _config(daily_life=daily_life, breaker=breaker),
         LmSeat(key=key, memory=None),
         router=router,
         connector=server,
@@ -946,7 +949,7 @@ def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keep
     # a refused consult on the next line shows the seat was still served and still hands back as before.
     from mineworld_cognition.controller import consult as consult_module
 
-    real = seat_module.consult  # pyright: ignore[reportPrivateImportUsage]
+    real = seat_module.decide  # pyright: ignore[reportPrivateImportUsage]
     calls: list[str] = []
 
     async def first_stale(input: object, deps: object) -> object:
@@ -955,7 +958,7 @@ def test_a_consult_whose_deadline_passes_before_its_first_call_is_stale_and_keep
             return consult_module._end("stale", "deadline", [])  # pyright: ignore[reportPrivateUsage]
         return await real(input, deps)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(seat_module, "consult", first_stale)
+    monkeypatch.setattr(seat_module, "decide", first_stale)
 
     async def scenario() -> list[str]:
         link = Link(welcome(resume=1, took_over="hosted"), observation(1))
@@ -1001,7 +1004,7 @@ def _scripted_outcomes(monkeypatch: pytest.MonkeyPatch, outcomes: list[str]) -> 
         cause = "deadline" if outcome == "stale" else None
         return consult_module._end(outcome, cause, [])  # pyright: ignore[reportPrivateUsage, reportArgumentType]
 
-    monkeypatch.setattr(seat_module, "consult", scripted)
+    monkeypatch.setattr(seat_module, "decide", scripted)
     return ran
 
 

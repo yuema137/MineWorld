@@ -5,10 +5,12 @@ extends SceneTree
 ##
 ##   ROWS <fixture> <locale> <json rows>
 ##
-## A person compares these lines with `tests/fixtures/observations/needs/rows.<locale>.txt`, which was
-## written by hand from the fixtures. The 3D probe prints the same lines for the same fixtures.
+## `tools/cli/tests/needs_rows_parity.rs` compares these lines with
+## `tests/fixtures/observations/needs/rows.<locale>.txt`, which was written by hand from the fixtures.
 ##
-##   godot --headless --path clients/2d --script res://scripts/harness/needs_rows.gd -- --fixtures=<dir>
+##   godot --headless --path clients/2d --script res://scripts/harness/needs_rows.gd -- --fixtures=<dir> --names=<a>,<b>
+##
+## The caller names the recordings, so that no client script holds a need's name (rule R7).
 ##
 ## It reads only what the panels read: the rows come from `readers.gd`, and no wording or threshold is
 ## written here.
@@ -16,19 +18,25 @@ extends SceneTree
 const Readers := preload("res://scripts/hud/readers.gd")
 const Words := preload("res://scripts/hud/words.gd")
 
-const FIXTURES := ["market-town-night", "commute-late", "commute-sleeper", "market-town-food-energy"]
 const LOCALES := ["en", "zh_Hans"]
 
 
 func _init() -> void:
 	var directory := ""
+	var names := PackedStringArray()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--fixtures="):
 			directory = argument.trim_prefix("--fixtures=")
+		elif argument.begins_with("--names="):
+			names = argument.trim_prefix("--names=").split(",", false)
+	if names.is_empty():
+		printerr("ROWS: no fixture named; --names=<fixture>,<fixture>")
+		quit(1)
+		return
 	var pack := ProjectSettings.globalize_path("res://").path_join("../../presentation/mineworld-default/2D")
 	for locale in LOCALES:
 		Words.load_pack(pack, locale)
-		for fixture in FIXTURES:
+		for fixture in names:
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join(fixture + ".json")))
 			if typeof(parsed) != TYPE_DICTIONARY:
 				printerr("ROWS %s: not an observation" % fixture)

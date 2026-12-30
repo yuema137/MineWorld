@@ -1,81 +1,95 @@
 [mineworld] run Social Café (social-cafe): seats alice, bob, carol, dev, erin, felix, grace, hana, ivan, visitor, wanderer; seed 7; to day 30; pace 900s; in memory
-day 1  revision -  facts 5111
-day 2  revision -  facts 9553
-day 3  revision -  facts 14100
-day 4  revision -  facts 18828
-day 5  revision -  facts 23376
-day 6  revision -  facts 28192
-day 7  revision -  facts 32870
-day 8  revision -  facts 37355
-day 9  revision -  facts 42102
-day 10  revision -  facts 46638
-day 11  revision -  facts 50965
-day 12  revision -  facts 55746
-day 13  revision -  facts 60297
-day 14  revision -  facts 64856
-day 15  revision -  facts 69560
-day 16  revision -  facts 74174
-day 17  revision -  facts 78748
-day 18  revision -  facts 83340
-day 19  revision -  facts 87882
-day 20  revision -  facts 92617
-day 21  revision -  facts 96999
-day 22  revision -  facts 101507
-day 23  revision -  facts 106093
-day 24  revision -  facts 110691
-day 25  revision -  facts 115477
-day 26  revision -  facts 119951
-day 27  revision -  facts 124563
-day 28  revision -  facts 129149
-day 29  revision -  facts 133597
-day 30  revision -  facts 138074
-consults   46041
-requests   accept-invitation accepted 1108
-requests   decline-invitation accepted 492
-requests   invite accepted 1703
+day 1  revision -  facts 4991
+day 2  revision -  facts 9497
+day 3  revision -  facts 14048
+day 4  revision -  facts 18814
+day 5  revision -  facts 23533
+day 6  revision -  facts 28289
+day 7  revision -  facts 33060
+day 8  revision -  facts 37739
+day 9  revision -  facts 42477
+day 10  revision -  facts 46806
+day 11  revision -  facts 51287
+day 12  revision -  facts 56051
+day 13  revision -  facts 60490
+day 14  revision -  facts 65063
+day 15  revision -  facts 69686
+day 16  revision -  facts 74210
+day 17  revision -  facts 78863
+day 18  revision -  facts 83388
+day 19  revision -  facts 87856
+day 20  revision -  facts 92410
+day 21  revision -  facts 96987
+day 22  revision -  facts 101556
+day 23  revision -  facts 106271
+day 24  revision -  facts 110925
+day 25  revision -  facts 115662
+day 26  revision -  facts 120275
+day 27  revision -  facts 124717
+day 28  revision -  facts 129385
+day 29  revision -  facts 133910
+day 30  revision -  facts 138383
+consults   45995
+requests   accept-invitation accepted 1131
+requests   decline-invitation accepted 455
+requests   invite accepted 1717
 requests   join-group-activity accepted 645
-requests   leave-group-activity accepted 602
-requests   shove accepted 1798
-requests   sit accepted 721
-requests   talk accepted 13319
-requests   walk-to accepted 13642
-requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 19
+requests   kick accepted 3
+requests   leave-group-activity accepted 626
+requests   shove accepted 1842
+requests   sit accepted 719
+requests   talk accepted 13307
+requests   throw accepted 2
+requests   walk-to accepted 13500
+requests   walk-to rejected System { code: RejectionCode("no-route"), detail: Some("no way leads there inside the place") } 18
 facts      agenda-changed 1182
 facts      appeared 12
-facts      arrived 66906
+facts      arrived 66835
 facts      became-acquainted 132
 facts      body-formed 4
 facts      calendar-configured 1
-facts      conversation-ended 3526
-facts      conversation-started 3526
+facts      conversation-ended 3589
+facts      conversation-started 3589
 facts      day-began 31
 facts      daylight-changed 180
-facts      gave-way 8124
-facts      group-activity-ended 1106
-facts      group-activity-started 1108
+facts      gave-way 8420
+facts      group-activity-ended 1129
+facts      group-activity-started 1131
 facts      housed 11
-facts      invitation-accepted 1108
-facts      invitation-declined 492
-facts      invited 1703
+facts      invitation-accepted 1131
+facts      invitation-declined 455
+facts      invited 1717
 facts      joined-group-activity 645
-facts      left-group-activity 782
+facts      left-group-activity 810
 facts      named 12
+facts      object-moved 5
 facts      object-placed 4
 facts      passage-opened 8
 facts      person-entered-place 2167
-facts      person-shoved 1798
+facts      person-shoved 1842
 facts      persona-authored 9
 facts      place-named 9
 facts      place-shaped 9
 facts      place-sit-points 3
-facts      relationship-changed 369
+facts      relationship-changed 380
 facts      routine-assigned 12
-facts      sat-down 721
-facts      spoke 13319
-facts      stood-up 721
-facts      stopped-short 1050
-facts      walk-ended 13642
-facts      walk-started 13642
-activity   days 1-30  alice move 1179 talk 1153  bob move 1456 talk 1198  carol move 1287 talk 1327  dev move 1211 talk 1179  erin move 1305 talk 1341  felix move 1174 talk 1215  grace move 1143 talk 1398  hana move 1223 talk 1078  ivan move 1229 talk 1188  visitor move 1165 talk 1316  wanderer move 1270 talk 926
+facts      sat-down 719
+facts      spoke 13307
+facts      stood-up 719
+facts      stopped-short 1174
+facts      walk-ended 13500
+facts      walk-started 13500
+activity   days 1-30  alice move 1189 talk 1128  bob move 1439 talk 1214  carol move 1279 talk 1198  dev move 1206 talk 1152  erin move 1291 talk 1331  felix move 1157 talk 1286  grace move 1123 talk 1485  hana move 1200 talk 1170  ivan move 1222 talk 1257  visitor move 1151 talk 1125  wanderer move 1243 talk 961
 faults     0
-history    138074 facts, fingerprint 5ea7f6e17e623200 (FNV-1a 64, for reading; not evidence)
+history    138383 facts, fingerprint b97f8b3f3630ef0f (FNV-1a 64, for reading; not evidence)
+occasions  alice: rule lattice every 900 s: lattice 2880 told 1229 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  bob: rule lattice every 900 s: lattice 2880 told 1310 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  carol: rule lattice every 900 s: lattice 2880 told 1317 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  dev: rule lattice every 900 s: lattice 2880 told 1284 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  erin: rule lattice every 900 s: lattice 2880 told 1445 changed 0 first 0 act-due 0 deferred 0 refused 4
+occasions  felix: rule lattice every 900 s: lattice 2880 told 1448 changed 0 first 0 act-due 0 deferred 0 refused 2
+occasions  grace: rule lattice every 900 s: lattice 2880 told 1614 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  hana: rule lattice every 900 s: lattice 2880 told 1285 changed 0 first 0 act-due 0 deferred 0 refused 0
+occasions  ivan: rule lattice every 900 s: lattice 2880 told 1410 changed 0 first 0 act-due 0 deferred 0 refused 3
+occasions  visitor: rule lattice every 900 s: lattice 2880 told 1305 changed 0 first 0 act-due 0 deferred 0 refused 1
+occasions  wanderer: rule lattice every 900 s: lattice 2880 told 1056 changed 0 first 0 act-due 0 deferred 0 refused 3

@@ -24,6 +24,7 @@ from typing import Any
 import pytest
 from memory_fixtures import seat_view
 from mineworld_sdk.wire.contract import Observation
+from mineworld_sdk.wire.ids import EntityId
 from scripted_seat import (
     OBSERVER,
     PLACE,
@@ -70,13 +71,14 @@ from mineworld_cognition.backend.model import BackendFailure, Completion, Comple
 from mineworld_cognition.config import build_router
 from mineworld_cognition.controller import lockstep_host
 from mineworld_cognition.controller.assignment import LmSeat
-from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.situation import Situation, learn_from
 from mineworld_cognition.gateway import Lockstep
 from mineworld_cognition.memory.names import NameBook
 
 STAFF_RULE = (
-    'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift started late by more '
-    "than 5 minutes costs $0.05 for each started minute, at most $3.00 a shift."
+    'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift started more than '
+    "5 minutes late costs $0.05 for each started minute after that, or for every minute of a missed shift, at most "
+    "$3.00 a shift."
 )
 WORDED_REFUSAL = {
     "text": "I cannot talk to {0} now",
@@ -105,7 +107,8 @@ def _standing_notice(event: str, at: int) -> dict[str, Any]:
         at,
         {
             "text": 'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-            "started late by more than {2} costs {0} for each started minute, at most {1} a shift.",
+            "started more than {2} late costs {0} for each started minute after that, or for every minute of a missed "
+            "shift, at most {1} a shift.",
             "refs": [
                 {"amount": {"value": 5, "unit": "money"}},
                 {"amount": {"value": 300, "unit": "money"}},
@@ -156,6 +159,25 @@ def _first_step(tmp_path: Path, *facts: dict[str, Any]) -> str:
     assert status == 0
     (asked,) = backend.requests
     return _remembered(asked.messages[1].text)
+
+
+def test_what_a_shop_calls_a_thing_is_still_known_after_its_catalogue_is_out_of_sight() -> None:
+    bread = EntityId("4000000040")
+    in_shop = _disclosing(4)
+    kinds = [{"item": {"entity": bread, "entity_type": "item"}, "name": "Bread"}]
+    in_shop["entities"][1]["components"].append(
+        {
+            "component_type": "item-catalogue",
+            "schema_version": 1,
+            "entity": PLACE,
+            "payload": {"kinds": kinds},
+        }
+    )
+    with seat_view() as store:
+        learn_from(Observation.model_validate(in_shop), NameBook.load(store))
+        later = NameBook.load(store)
+        learn_from(Observation.model_validate(_disclosing(60)), later)
+        assert later.kind(bread) == "Bread"
 
 
 def test_a_rule_in_force_at_genesis_is_remembered_with_its_amounts_on_the_first_step(
