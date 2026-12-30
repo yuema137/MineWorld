@@ -71,6 +71,16 @@ from mineworld_cognition.controller.consult import (
 from mineworld_cognition.controller.consult_inputs import prepare
 from mineworld_cognition.controller.daily import DailyState
 from mineworld_cognition.controller.deadline import NEVER, Expired, Expiry, before, send_locked
+from mineworld_cognition.controller.held_act import (
+    NOT_OPEN,
+    SOMETHING_ELSE,
+    TOO_LATE,
+    HeldAct,
+    HeldActRecord,
+    HeldActs,
+    Lapsed,
+    due,
+)
 from mineworld_cognition.controller.hold import (
     MovedOn,
     hold_until,
@@ -122,6 +132,7 @@ from mineworld_cognition.controller.triggers import (
     detect,
     feeling_due,
     felt_of,
+    line_until,
     person_of,
     upcoming_due,
 )
@@ -266,7 +277,7 @@ class SeatRunner:
             ),
             0,
         )
-        self._moved_on = MovedOn()
+        self._moved_on = MovedOn(self._controller.acts_after_words)
         """When the seat last set out or fell asleep (`hold.MovedOn`): what a held line is judged stale against."""
         self._reach = Reach()
         self._received: Received | None = None
@@ -283,6 +294,11 @@ class SeatRunner:
         """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
         self._felt: Felt | None = None
         """How I felt at the newest observation the `feeling` trigger compared (S35 N-e)."""
+        self._held_acts = HeldActs(self._held_act_over)
+        self._my_line: tuple[EventId, int | None] | None = None
+        """My newest line, and when it ends."""
+        self._absorbed = asyncio.Event()
+        """Set after each batch of facts: `_line_ends` waits on it."""
         self._submit_lock = asyncio.Lock()
         self._last_action: tuple[int, ActionId] | None = None
         self._acts = seat.scheduled
@@ -391,6 +407,7 @@ class SeatRunner:
                 self._reasons = ReasonKeeper.load(held.view)
             if self._controller.notice_told:
                 self._told = Told.load(held.view)
+            self._held_acts.load(held.view)
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
             # writes, so it runs under the home's write lock (pr-s28f F-S28f-1).
             async with held.lock:
@@ -466,6 +483,8 @@ class SeatRunner:
         tasks = [ingest, watch, consults]
         if self._band is not None:
             tasks.append(asyncio.create_task(self._scheduled(seat, self._band)))
+        if self._controller.words_with_act:
+            tasks.append(asyncio.create_task(self._do_held_acts(seat)))
         try:
             await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         except asyncio.CancelledError:
@@ -482,6 +501,8 @@ class SeatRunner:
                 raise error
         if consults.cancelled() or consults.result() is not True:
             return "ended"
+        # Somebody else acts for me now.
+        self._lapse_held_act(TOO_LATE)
         left = await seat.leave()
         self._give_back(left)
         self._retry_leave = left == "unconfirmed"
@@ -515,7 +536,8 @@ class SeatRunner:
                 # yields, and a remembered line is stored as text in what is known when it is absorbed (FR-1 B5).
                 await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)
-            self._note_lines(batch.events)
+            self._note_lines(batch.events, seat.observer)
+            self._absorbed.set()
             self._note_walk_end(fresh, seat.observer, store)
             if self._received is not None:
                 self._received.heard(fresh, seat.observer)
@@ -583,12 +605,14 @@ class SeatRunner:
         if accounted(store, self._stack) != store.content_size():
             raise HolderInvariantBroken(seat=self._key)
 
-    def _note_lines(self, events: tuple[PerceivedEvent, ...]) -> None:
+    def _note_lines(self, events: tuple[PerceivedEvent, ...], me: EntityId) -> None:
         for fact in events:
             if fact.event_type == SPOKE:
                 speaker = person_of(body_of(fact), "speaker")
                 if speaker is not None:
                     self._last_line[speaker] = fact.id
+                if speaker == me:
+                    self._my_line = (fact.id, line_until(body_of(fact)))
 
     def _note_walk_end(
         self, facts: tuple[PerceivedEvent, ...], me: EntityId, store: SeatView
@@ -614,6 +638,7 @@ class SeatRunner:
                 self._persist(seat)
             self._newest = seen
             self._observed.set()
+            self._moved_on.observed(seen.frame.observation)
             self._reach.observed(seen.frame.observation)
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
@@ -691,11 +716,13 @@ class SeatRunner:
         seat: ResumingSeat,
         why: tuple[Sending, ToldReasons] | None,
         request: ActionRequest,
+        consult: int | None = None,
     ) -> Answered | RefusedRequest:
         """One request, and its reason (`why`, with `keep_reasons`) kept when the world accepts it. The answer is waited for
         even when the consult is abandoned meanwhile: the world has the request, and what it does is still this person's
-        act. `notice_told` needs that as much, or my own act would be news to me."""
-        number: int | None = self._consult_count + 1
+        act. `notice_told` needs that as much, or my own act would be news to me. `consult`: the decision it is from, when that is not the one being
+        made."""
+        number: int | None = self._consult_count + 1 if consult is None else consult
 
         async def sent() -> Answered | RefusedRequest:
             answer = await seat.submit(request)
@@ -810,6 +837,8 @@ class SeatRunner:
                 continue
             index, request = fired
             outcome = await self._send_scheduled(seat, band, index, request, seen)
+            if outcome != "not_connected":
+                self._lapse_held_act(SOMETHING_ELSE)
             self._log.scheduled(self._scheduled_record(seat, band, index, seen, outcome))
 
     async def _send_scheduled(
@@ -862,6 +891,118 @@ class SeatRunner:
             answer=outcome,
         )
 
+    # ── An act that waits for the end of my own line (`held_act`) ─────────────────────────────────
+
+    async def _do_held_acts(self, seat: ResumingSeat) -> None:
+        seen: Seen | None = None
+        while True:
+            seen = await seat.changed(seen)
+            if seen.after(self._newest):
+                # As in `_hold`: `_watch` may wake after me, and an act held meanwhile is judged by what I know.
+                self._newest = seen
+            await self._do_held_act(seat, seen.frame.observation)
+
+    async def _do_held_act(self, seat: ResumingSeat, observation: Observation) -> None:
+        """At `observation`, sends the held act, or gives it up, or goes on waiting. No model is asked. It is taken out of
+        the memory home before it is sent: a stop between the two costs one act and never does it twice. The home may be
+        busy with another seat's memory pass, so the act is judged once more after it, by what I see then."""
+        held = self._held_acts.held
+        most_s = self._controller.held_act_minutes * 60
+        verdict = None if held is None else due(held, observation, most_s)
+        if held is None or verdict is None:
+            return
+        if isinstance(verdict, Lapsed):
+            return self._lapse_held_act(verdict.reason)
+        async with self._submit_lock:
+            if self._held_acts.held is not held:
+                return  # What I did while I waited for the lock has ended it.
+            self._held_acts.take()
+            try:
+                await self._write_held_act()
+            except asyncio.CancelledError:
+                self._hold_again(held)
+                raise
+            observation = self._observation()
+            verdict = due(held, observation, most_s)
+            if not isinstance(verdict, ActionRequest):
+                why = verdict.reason if isinstance(verdict, Lapsed) else NOT_OPEN
+                return self._held_acts.gave_up(held, why, observation.at)
+            purpose = None
+            if self._reasons is not None:
+                why, invented, recalls = held.why, held.invented, held.recalls
+                purpose = (Sending(verdict, why, invented, recalls, speech=False), ToldReasons())
+            try:
+                answer = await self._send_for(seat, purpose, verdict, held.consult)
+            except NotConnected:
+                return self._hold_again(held)  # nothing was sent
+            except AnswerLost:
+                return self._held_acts.sent(held, "lost", observation.at)
+            except asyncio.CancelledError:
+                # I stop, or the seat is handed back, before the world has answered. The log still says what became of it.
+                self._held_acts.sent(held, "lost", observation.at)
+                raise
+        if _accepted(answer):
+            self._held_acts.sent(held, logged_answer(answer), observation.at)
+            return
+        why = TOO_LATE
+        if isinstance(answer, Answered):
+            why = _read_refusal(self._store_or_raise(), answer)
+        self._held_acts.gave_up(held, why, observation.at, logged_answer(answer))
+
+    def _hold_act(self, act: HeldAct) -> None:
+        act = act.model_copy(update={"consult": self._consult_count + 1})
+        self._held_acts.hold(act, self._observation().at)
+        self._keep_held_act()
+
+    def _hold_again(self, act: HeldAct) -> None:
+        self._held_acts.held = act
+        self._keep_held_act()
+
+    def _lapse_held_act(self, reason: str) -> None:
+        if self._held_acts.held is not None:
+            self._held_acts.lapse(reason, self._here()[1])
+            self._keep_held_act()
+
+    def _keep_held_act(self) -> None:
+        self._work(self._write_held_act())
+
+    async def _write_held_act(self) -> None:
+        held = self._held
+        if held is None:
+            return
+        async with held.lock:
+            self._held_acts.write(held.view)
+
+    def _held_act_over(self, act: HeldAct, at: int, became: str, reason: str | None) -> None:
+        self._log.held_act(
+            HeldActRecord(
+                seat=str(self._key),
+                world_instance=self._store_or_raise().identity.world_instance,
+                consult=act.consult,
+                action_type=act.request.action_type,
+                at=at,
+                became=became,
+                reason=reason,
+            )
+        )
+
+    async def _line_ends(self, events: tuple[EventId, ...]) -> int | None:
+        """When the line ends that my request caused, by my own `spoke` among `events`. The answer to a request and the
+        facts it caused come by two ways, so the fact may still have to come."""
+        if not events:
+            return None
+        last = max(map(event_key, events))
+        expiry = Expiry.after(self._clock(), SCHEDULED_ANSWER_S)
+        while True:
+            line, cursor = self._my_line, self._store_or_raise().cursor()
+            if line is not None and line[0] in events:
+                return line[1]
+            if cursor is not None and event_key(cursor) >= last:
+                return None
+            self._absorbed.clear()
+            if isinstance(await before(expiry, self._clock, self._absorbed.wait), Expired):
+                return None
+
     # ── Walking (a `go` choice) ───────────────────────────────────────────────────────────────────
 
     async def _submit(
@@ -884,6 +1025,9 @@ class SeatRunner:
         self._last_action = (seat.connection, answer.action_id)
         cursor = None if self._store is None else self._store.cursor()
         self._moved_on.acted(request, _accepted(answer), cursor)
+        if _accepted(answer) and self._held_acts.held is not None:
+            self._held_acts.acted(request, self._observation().at)
+            self._keep_held_act()
         if self._told is not None and isinstance(answer.result, Accepted):
             # Here, for a request that outlived its thought too: what came of it is my own act, and no news.
             self._told.acted(answer.result.accepted.events)
@@ -958,6 +1102,7 @@ class SeatRunner:
         told = None
         if self._reasons is not None:
             told = self._reasons.told(NameBook.load(self._store_or_raise()))
+        self._unmet = (*self._unmet, *self._held_acts.told())
         prepared = prepare(
             seat=self._key,
             store=self._store_or_raise(),
@@ -1064,6 +1209,8 @@ class SeatRunner:
                 hold_until(proposal, trigger, self._observation()) is not None
             ),
             settle=settle,
+            line_ends=self._line_ends,
+            hold_act=self._hold_act,
             begun=self._pending.settling,
             sending=sending,
         )
@@ -1210,6 +1357,7 @@ class SeatRunner:
         return counters_from(self._records).model_copy(
             update=self._runner_counts
             | {"reply_out_of_reach": self._reach.count}
+            | {"never_offered": self._moved_on.never_offered}
             | {"told": {} if self._told is None else self._told.counters()}
             | self._pending.counts()
             | self._guard.counts()

@@ -13,12 +13,14 @@ from __future__ import annotations
 import ipaddress
 import re
 import tomllib
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Annotated, Literal, Self, cast
 from urllib.parse import urlsplit
 
 from mineworld_sdk.attributes import parse_locale
-from mineworld_sdk.wire.ids import JsonValue
+from mineworld_sdk.wire.ids import ActionTypeId, ActionTypeIdField, JsonValue
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -368,6 +370,23 @@ SeatLocale = Annotated[str, AfterValidator(parse_locale)]
 """A seat's locale, as a person types it and normalised (`zh-Hans` → `zh_Hans`; S30-k §5.1)."""
 
 
+@cache
+def default_acts_after_words() -> tuple[ActionTypeId, ...]:
+    """The `acts_after_words` of `controller/defaults.toml`: kinds that packs own are data here, never code."""
+    data = files("mineworld_cognition").joinpath("controller", "defaults.toml").read_bytes()
+    return tuple(tomllib.loads(data.decode())["controller"]["acts_after_words"])
+
+
+def _each_once(kinds: list[ActionTypeId]) -> list[ActionTypeId]:
+    twice = sorted({kind for kind in kinds if kinds.count(kind) > 1})
+    if twice:
+        raise ValueError(f"named more than once: {', '.join(twice)}")
+    return kinds
+
+
+ActKinds = Annotated[list[ActionTypeIdField], AfterValidator(_each_once)]
+
+
 class ControllerConfig(ConfigModel):
     """The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 §5.13)."""
 
@@ -448,6 +467,23 @@ class ControllerConfig(ConfigModel):
             " judged and settled alone. `false`, the default, keeps one act per answer and the request byte for byte."
             " In a lockstep run a seat with it needs `1 + 2 x attempts` of its `semantic` retry layer to be at most"
             " the requests one step allows, 5."
+        ),
+    )
+    acts_after_words: ActKinds = Field(
+        default_factory=lambda: list(default_acts_after_words()),
+        description=(
+            "The kinds of act that take the person out of the conversation, such as setting out. Chosen beside words, one"
+            " waits until the words are settled; and what was held for an earlier line is stale after it. A list given"
+            " here replaces the default whole. A world with a pack of its own names that pack's acts here. A kind that"
+            " is malformed or named twice is refused at start; one that the world never offered is listed at the end."
+        ),
+    )
+    held_act_minutes: Annotated[int, Field(ge=1, le=120)] = Field(
+        default=10,
+        description=(
+            "World minutes after the end of the person's own line within which an act that had to wait for that end is"
+            " still done, from 1 to 120; later it lapses, and the person is told so. It matters after a lost connection."
+            " In a lockstep run the first step after the line counts, however late. The default is ours, not measured."
         ),
     )
     answer_tokens: Annotated[int, Field(ge=128, le=2048)] = Field(
@@ -631,6 +667,12 @@ class ControllerOverrides(ConfigModel):
     )
     words_with_act: bool | None = Field(
         default=None, description="Overrides `[controller]` words_with_act for this seat."
+    )
+    acts_after_words: ActKinds | None = Field(
+        default=None, description="Overrides `[controller]` acts_after_words for this seat."
+    )
+    held_act_minutes: Annotated[int, Field(ge=1, le=120)] | None = Field(
+        default=None, description="Overrides `[controller]` held_act_minutes for this seat."
     )
     answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
         default=None, description="Overrides `[controller]` answer_tokens for this seat."
