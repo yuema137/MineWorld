@@ -136,6 +136,13 @@ models:
   serving it, `end-conversation` (farewell) before walking; walking away is a walk-out (MC-1 consequences).
 - **Length and frequency** follow from the two balances and competing motives (Mastroianni et al. 2021).
 
+> **Amendment, 2026-12-29 (operator, item 45b; #1134).** The bid of a line said to me also wins while I am content, if no
+> other motive is at or past its `act_from`, my wish for company is at least `choice.takes_company_from` (default: just above
+> its middle), and my regard for the speaker is not in the lowest of `partner.regard_bands`. `keep_margin_bands` does not
+> hold an answer back: it belongs to the conversation I am in. Who starts a talk does not change. Reasons, limits and tests:
+> [`pr-accepts-company.md`](pr-accepts-company.md) §9. The `cafe` and `park` in the list above are the bundled default of a
+> list that every world writes itself; no rule names them.
+
 ### D-MC2-2 · Content candidates (stage plan §6.1, without own experience)
 
 | Kind | Source in the speaker's Observation | Depth | Novel for this hearer unless |

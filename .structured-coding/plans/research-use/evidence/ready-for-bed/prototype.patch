@@ -1,0 +1,176 @@
+diff --git a/cognition/motivated/src/considerations.rs b/cognition/motivated/src/considerations.rs
+index 3680de6fd..c94a9eac9 100644
+--- a/cognition/motivated/src/considerations.rs
++++ b/cognition/motivated/src/considerations.rs
+@@ -190,7 +190,8 @@ fn needs_considerations(
+                 Some(Role::Home) => vec![pressure(
+                     context,
+                     settings,
+-                    i64::from(felt.tiredness) + i64::from(settings.homeward),
++                    felt,
++                    i64::from(settings.homeward),
+                 )],
+                 _ => Vec::new(),
+             }
+@@ -198,7 +199,7 @@ fn needs_considerations(
+         // Against the two-process threshold, as sleep reads it (SD-Nc3-2): raw tiredness rises all day, so read
+         // alone it cancels the evening's sociability (#686; operator ruling 2026-12-06).
+         Choice::Greet(_) | Choice::Approach(_) | Choice::Invite(_) | Choice::Wander => {
+-            let (_, pressing) = pressure(context, settings, i64::from(felt.tiredness));
++            let (_, pressing) = pressure(context, settings, felt, 0);
+             vec![(Consideration::Wakeful, 1_000 - pressing)]
+         }
+         _ => Vec::new(),
+@@ -206,9 +207,15 @@ fn needs_considerations(
+ }
+ 
+ /// `pressure` at `tiredness`: its margin over the upper threshold `sleep_from` at this minute of the day.
+-fn pressure(context: &Context<'_>, settings: &Settings, tiredness: i64) -> (Consideration, u32) {
++fn pressure(
++    context: &Context<'_>,
++    settings: &Settings,
++    felt: &Felt,
++    more: i64,
++) -> (Consideration, u32) {
+     let minute = context.now.rem_euclid(86_400) / 60;
+-    let margin = tiredness - i64::from(settings.curves.sleep_from.at(minute));
++    let level = i64::from(settings.curves.sleep_from.at(minute));
++    let margin = mineworld_rule_controller::needs::past_ready(felt, level) + more;
+     (Consideration::Pressure, settings.curves.pressure.at(margin))
+ }
+ 
+@@ -284,8 +291,11 @@ fn by_choice(
+         // `rested` × `tired`, which would count each twice (`pr-s35-nc3` SD-Nc3-2). `Sleep` is offered only
+         // with needs disclosed.
+         Choice::Sleep(_) => {
+-            let tiredness = context.felt.as_ref().map_or(0, |felt| felt.tiredness);
+-            vec![pressure(context, settings, i64::from(tiredness))]
++            context
++                .felt
++                .as_ref()
++                .map(|felt| vec![pressure(context, settings, felt, 0)])
++                .unwrap_or_default()
+         }
+         Choice::Greet(person) | Choice::Approach(person) | Choice::Invite(person) => {
+             let (familiarity, regard) = familiarity_regard(*person);
+diff --git a/cognition/motivated/src/options.rs b/cognition/motivated/src/options.rs
+index 4ef986726..f411dbfaa 100644
+--- a/cognition/motivated/src/options.rs
++++ b/cognition/motivated/src/options.rs
+@@ -282,8 +282,19 @@ fn sleep_for(
+         return None;
+     }
+     let minute = observation.at().seconds().rem_euclid(86_400) / 60;
+-    let until = two_process::minutes_to_wake(
+-        felt.tiredness,
++    if needs::settled(felt).is_some() {
++        if needs::past_ready(felt, 0) < 0 {
++            return None;
++        }
++        return needs::sleep_minutes_until(
++            observation,
++            felt,
++            true,
++            commute,
++            Some(needs::USUAL_SLEEP),
++        );
++    }
++    let until = two_process::minutes_to_wake(        felt.tiredness,
+         felt.rates.rest_per_hour,
+         minute,
+         &settings.curves.wake_at,
+diff --git a/cognition/rule-controller/src/needs.rs b/cognition/rule-controller/src/needs.rs
+index 3128e3e9b..aabfb6146 100644
+--- a/cognition/rule-controller/src/needs.rs
++++ b/cognition/rule-controller/src/needs.rs
+@@ -450,6 +450,35 @@ pub struct Felt {
+     /// Which model my hunger is in; unitless when not said (schema 1).
+     #[serde(default)]
+     pub hunger_model: FeltModel,
++    /// How sleepy I am: three-process and awake only.
++    #[serde(default)]
++    pub sleepiness: Option<FeltSleepiness>,
++}
++
++/// My sleepiness without having just woken.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
++pub struct FeltSleepiness {
++    /// KSS in tenths, inertia left out.
++    pub settled_kss_tenths: u16,
++}
++
++/// A usual night, in minutes.
++pub const USUAL_SLEEP: i64 = 480;
++
++/// My settled KSS, in a three-process world with the prototype on.
++pub fn settled(felt: &Felt) -> Option<i64> {
++    std::env::var_os("RB_PROTO")?;
++    felt.sleepiness.map(|it| i64::from(it.settled_kss_tenths))
++}
++
++/// Tiredness points past "ready for bed"; 0 or more is ready.
++pub fn past_ready(felt: &Felt, linear_level: i64) -> i64 {
++    match settled(felt) {
++        None => i64::from(felt.tiredness) - linear_level,
++        Some(kss) if kss >= 45 => (kss - 56) * 100 / 11,
++        Some(kss) if kss > 34 => -100 - (45 - kss) * 200 / 11,
++        Some(_) => -300,
++    }
+ }
+ 
+ /// The hunger model my `needs` record names (`ARC-370`), read by its slug.
+@@ -661,9 +690,19 @@ impl NeedsPolicy {
+         // Q-S35-OP1 (a): a sleep runs to the end of the night — the one I am in, or for the fully
+         // exhausted who go to bed before it, the next — so that nobody wakes rested at 03:00; then on
+         // by my wake offset, so a town does not wake all at once (operator ruling 2026-11-30).
+-        let until = (self.sleep_until == SleepUntil::NightEnd).then(|| {
++        let evening = {
++            let minute = now.rem_euclid(86_400) / 60;
++            let from = i64::from(self.night.from.minutes());
++            (minute - from).rem_euclid(DAY_MINUTES)
++                < (i64::from(self.night.until.minutes()) - from).rem_euclid(DAY_MINUTES)
++        };
++        let until = if settled(&felt).is_some() && !evening {
++            Some(USUAL_SLEEP)
++        } else {
++            (self.sleep_until == SleepUntil::NightEnd).then(|| {
+             self.minutes_to_night_end(now) + self.wake_offset(seed, observation.observer())
+-        });
++        })
++        };
+         let minutes =
+             sleep_minutes_until(observation, &felt, self.wake_for_commute, commute, until)?;
+         Some(request(observation.observer(), &Sleep::new(minutes)))
+@@ -674,6 +713,9 @@ impl NeedsPolicy {
+     fn bedtime(&self, observation: &Observation<Value>, felt: &Felt, seed: u64) -> bool {
+         let tired = felt.tiredness;
+         let night = self.in_night(seed, observation.observer(), observation.at().seconds());
++        if settled(felt).is_some() {
++            return available::<Sleep>(observation, None) && past_ready(felt, 0) >= 0;
++        }
+         available::<Sleep>(observation, None)
+             && (tired >= self.exhausted_from || (tired >= self.tired_from && night))
+     }
+diff --git a/systems/needs/src/disclose.rs b/systems/needs/src/disclose.rs
+index e1206559a..da24036e6 100644
+--- a/systems/needs/src/disclose.rs
++++ b/systems/needs/src/disclose.rs
+@@ -74,6 +74,7 @@ struct Words {
+ #[derive(Debug, Serialize)]
+ struct Sleepiness {
+     kss_tenths: u16,
++    settled_kss_tenths: u16,
+     word: SleepinessWord,
+ }
+ 
+@@ -207,6 +208,10 @@ fn view(
+         .map(three_process::disclosed_kss)
+         .map(|kss_tenths| Sleepiness {
+             kss_tenths,
++            settled_kss_tenths: needs
++                .overcome_kss_tenths(world.at(), found)
++                .and_then(|kss| u16::try_from(kss.clamp(10, 90)).ok())
++                .unwrap_or(10),
+             word: SleepinessWord::of(kss_tenths, found.sleepiness_thresholds.0),
+         });
+     Disclosed {
