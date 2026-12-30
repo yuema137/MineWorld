@@ -30,7 +30,8 @@ const ABREAST := 0.25
 const SAME_WAY := 0.8
 ## The air left between two neighbours, metres.
 const GAP := 0.01
-## The reaches are written to a tenth of a millimetre: half of one, so that two people who fit exactly both see it.
+## The reaches are written to a tenth of a millimetre: half of one, so that a pair that fits exactly does so wherever it
+## sits, and not by how the seats' places happen to round.
 const ROUNDED := 0.00005
 ## How far a body without a table reaches to the side, metres: the plain town figure.
 const PLAIN_HALF_WIDTH := 0.35
@@ -107,6 +108,11 @@ static func reach(h: Human, side: String, share: float) -> float:
 	return _between(h.seated_arms.arms[side]["reach"], share)
 
 
+## How far `other` is to the side of `of`, metres.
+static func _aside(of: Human, other: Human) -> float:
+	return absf((of.global_transform.orthonormalized().affine_inverse() * other.global_position).x)
+
+
 ## How far the arm on `side` should be brought in, 0..1: as little as leaves the two people [constant GAP] apart.
 func wanted(side: String) -> float:
 	var other := beside(human, side)
@@ -114,7 +120,8 @@ func wanted(side: String) -> float:
 		return 0.0
 	if human.seat.moving() or other.seat.moving():
 		return 1.0
-	var room := absf((human.global_transform.orthonormalized().affine_inverse() * other.global_position).x) - GAP + ROUNDED
+	# turned a little, each sees the other a little nearer or farther: both go by the nearer view
+	var room := minf(_aside(human, other), _aside(other, human)) - GAP + ROUNDED
 	var facing: String = "Right" if side == "Left" else "Left"
 	for k in 10:
 		if reach(human, side, k * 0.1) + reach(other, facing, k * 0.1) <= room:

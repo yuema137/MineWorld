@@ -9,6 +9,7 @@ extends SceneTree
 ## - alone, and beside a seat 1.6 m away or one that faces the other way, no arm moves;
 ## - with the next seat taken, the two arms between the two people come in, and only those;
 ## - they come in until the two reaches fit between the seats, or all the way, and no further;
+## - a made-up pair that fits exactly is brought in the same wherever it sits, and both the same if one is turned a little;
 ## - brought in all the way, the hand is where the table puts it on the thigh, and the elbow further in than recorded;
 ## - no arm changes faster than [member SeatedArms.TURN_DEG_PER_S], also while a neighbour sits down and gets up, and the
 ##   arm follows its own body's course while that body moves;
@@ -148,6 +149,7 @@ func _pair(right_id: String, left_id: String) -> void:
 		_fail("%s's Left arm is only brought in by %.2f while %s sits down beside" % [right_id, most, left_id])
 	await _wait(4.0)
 	_between_them(a, b)
+	_fits_exactly(a, b)
 
 	a.body.seated_arms.arms["Left"]["reach"] = _wider(a.body.seated_arms.arms["Left"]["reach"])
 	await _wait(4.0)
@@ -162,6 +164,36 @@ func _pair(right_id: String, left_id: String) -> void:
 	b.queue_free()
 	_last.clear()
 	await process_frame
+
+
+## Reaches of 300 mm each, 290 brought in, leave exactly the air between the seats at half way: so it is at every place and
+## turn of the bench. With one of the two turned a little to either side both still go equally far.
+func _fits_exactly(a: NPC, b: NPC) -> void:
+	var rows := [a.body.seated_arms.arms["Left"], b.body.seated_arms.arms["Right"]]
+	var kept := rows.map(func(row: Dictionary) -> PackedFloat32Array: return row["reach"])
+	var sat := [a.body.transform, b.body.transform]
+	for row: Dictionary in rows:
+		row["reach"] = PackedFloat32Array([APART * 0.5, APART * 0.5 - SeatedArms.GAP])
+	var odd := 0
+	var apart := 0
+	for turn in 24:
+		for far in 8:
+			var bench := Transform3D(Basis(Vector3.UP, turn * TAU / 24.0), Vector3(far * 5.3, 0.0, far * -3.1))
+			for degrees: float in [-2.0, 0.0, 2.0]:
+				a.body.global_transform = bench
+				b.body.global_transform = bench * Transform3D(Basis(Vector3.UP, deg_to_rad(degrees)), Vector3(APART, 0.0, 0.0))
+				var one := a.body.seated_arms.wanted("Left")
+				var two := b.body.seated_arms.wanted("Right")
+				apart += int(not is_equal_approx(one, two))
+				odd += int(degrees == 0.0 and not is_equal_approx(one, 0.5))
+	if odd > 0:
+		_fail("a pair that fits exactly at half way is brought in otherwise at %d of 192 places" % odd)
+	if apart > 0:
+		_fail("a pair of whom one is turned a little goes unequally far at %d of 576 places" % apart)
+	a.body.transform = sat[0]
+	b.body.transform = sat[1]
+	for i in rows.size():
+		rows[i]["reach"] = kept[i]
 
 
 ## A body so broad that the arm must come in all the way.
