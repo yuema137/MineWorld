@@ -53,6 +53,7 @@ def synthetic() -> Workspace:
                                                          "newcomers_resume", "newcomers_variants"],
                 [("mw-kernel", "kernel")]),
         package("mw-posture", "systems/posture", ["worlds"], [("mw-kernel", "kernel")]),
+        package("mw-worldpack", "worldpack", ["place_uses", "loading"], [("mw-contracts", "contracts")]),
     ]})
 
 
@@ -191,6 +192,10 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"full": False, "tests": {"client_2d"}, "godot": True, "absent": {"mw-cli"}}),
         ("B-1: an LM-only test file runs its Python area", ["tools/cli/tests/milestone_d.rs"], [],
          {"full": False, "tests": {"milestone_d"}, "python": {"cognition/lm-controller"}, "godot": False}),
+        ("#1037: a test file whose ignored test a Python file starts runs that file's area", ["worldpack/tests/place_uses.rs"],
+         [], {"full": False, "tests": {"place_uses"}, "python": {"tools/worldgen"}, "godot": False}),
+        ("#1037: another test file of the same crate does not", ["worldpack/tests/loading.rs"], [],
+         {"full": False, "tests": {"loading"}, "python": set()}),
         ("B-1: a test file only a nightly layer runs: full", ["tools/cli/tests/speech_both_ways.rs"], [],
          {"full": True}),
         ("#913: a test file on a nightly-only list: a reason, never a full run", ["tools/cli/tests/posture_life.rs"], [],
@@ -282,6 +287,17 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"seat3d": False}),
         ("seat3d: a .uid sidecar of a listed script runs it", ["clients/3d-spike/scripts/human_seat.gd.uid"], [],
          {"seat3d": True}),
+        ("seat3d (#1196): a changed chair model runs it",
+         ["clients/3d-spike/assets/models/painted_wooden_chair_01/painted_wooden_chair_01.gltf"], [], {"seat3d": True}),
+        ("seat3d (#1196): the loading of the models runs it", ["clients/3d-spike/scripts/props.gd"], [], {"seat3d": True}),
+        ("seat3d (#1196): how a model stands on the floor runs it", ["clients/3d-spike/scripts/slice/settle.gd"], [],
+         {"seat3d": True}),
+        ("seat3d (#1196): where a model is put and how it is turned runs it",
+         ["clients/3d-spike/scripts/slice/dressing.gd"], [], {"seat3d": True}),
+        ("seat3d (#1196): the boxes of the plain tables and benches run it", ["clients/3d-spike/scripts/build.gd"], [],
+         {"seat3d": True}),
+        ("seat3d (#1196): the figures that walk up, sit and rise run it", ["clients/3d-spike/scripts/slice/figures.gd"],
+         [], {"seat3d": True}),
         ("seat3d: a script whose name only starts like a listed one does not",
          ["clients/3d-spike/scripts/human.gd.bak"], [], {"seat3d": False}),
         ("#631: a member's pyproject.toml runs its area and clients/agent's confinement test",
@@ -411,6 +427,9 @@ SEAT3D_EXPECTED = {
     "clients/3d-spike/tools/fps_invariance.gd", "clients/3d-spike/tools/feet_course.gd",
     "tools/presentation/sit_point_variant.py", "tools/presentation/sit_point_depictions.py", "mineworld-slice",
     "scripts/ci_seat3d.py",
+    "clients/3d-spike/scripts/props.gd", "clients/3d-spike/scripts/slice/settle.gd", "clients/3d-spike/assets/models/",
+    "clients/3d-spike/scripts/slice/dressing.gd", "clients/3d-spike/scripts/build.gd",
+    "clients/3d-spike/scripts/slice/figures.gd",
 }
 
 

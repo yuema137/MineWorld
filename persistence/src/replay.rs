@@ -9,6 +9,7 @@ use mineworld_contracts::{EventEnvelope, WorldTime};
 use mineworld_kernel::{Advanced, Dispatched, InstalledSystemRecord, KernelError, World};
 
 use crate::backend::{FactRow, PersistenceBackend, StoredRevision};
+use crate::difference;
 use crate::error::PersistError;
 use crate::format::{Manifest, check_format, decode, decode_snapshot, encode, snapshot_json};
 use crate::input::{JournalEntry, Outcome, WorldInput, WorldRevision};
@@ -157,6 +158,7 @@ pub(crate) fn check_composition(
             position,
             saved: left.map(|record| record.declaration.system().clone()),
             running: right.map(|record| record.declaration.system().clone()),
+            difference: difference::between(left, right),
         });
     }
     Ok(())

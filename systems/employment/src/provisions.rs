@@ -168,7 +168,7 @@ pub(crate) fn react(
     }
     if *kind == ProvisionLifted::EVENT_TYPE {
         return Some(fold(world, event, |read, state, provision| {
-            let requests = crate::terms::lifted(read, &provision, &state.posted);
+            let requests = crate::terms::lifted(read, &provision, &state.in_force, &state.posted);
             state
                 .posted
                 .retain(|posted| posted.provision() != &provision);

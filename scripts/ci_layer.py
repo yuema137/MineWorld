@@ -86,7 +86,9 @@ LAYERS: dict[str, list[list[str]]] = {
     "core-archive": [["python3", "scripts/ci_archive.py", "build"]],
     "fast": [
         ["cargo", "fmt", "--all", "--check"],
+        ["python3", "scripts/check_doc_headings.py", "--self-test"],
         ["python3", "scripts/check_doc_headings.py"],
+        ["python3", "scripts/check_decision_ids.py", "--self-test"],
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/check_ci_pins.py"],
         ["python3", "scripts/check_scratch.py", "scan"],
@@ -116,6 +118,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # checker's own planted cases.
         ["python3", "scripts/check_client_rules.py", "--self-test"],
         ["python3", "scripts/check_client_rules.py", "--check-packs"],
+        # The plain scan of the client scripts, here too: a change to the checker alone runs only `fast` (#1103).
+        ["python3", "scripts/check_client_rules.py"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.
@@ -166,7 +170,9 @@ LAYERS: dict[str, list[list[str]]] = {
     # commands that read the audited docs set, plus the classifier's own self-test. Pure Python and the
     # standard library, run on the bare runner in `fast`'s place; no toolchain, no container.
     "docs": [
+        ["python3", "scripts/check_doc_headings.py", "--self-test"],
         ["python3", "scripts/check_doc_headings.py"],
+        ["python3", "scripts/check_decision_ids.py", "--self-test"],
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/ci_changes.py", "--self-test"],
     ],

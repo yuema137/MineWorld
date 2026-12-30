@@ -477,6 +477,9 @@ msgstr "{action}：被拒收（{code}）"
 msgid "ui.result.unknown"
 msgstr "{action}：结果未知 — 请查看世界（没有重新发送）"
 
+msgid "ui.result.not-sent"
+msgstr "{action}：没有发送 — 没有连接"
+
 msgid "panel.wallet"
 msgstr "钱"
 
@@ -494,6 +497,9 @@ msgstr "我在卖"
 
 msgid "ui.in-trade-panel"
 msgstr "{label} — 在旁边的面板里"
+
+msgid "ui.on-board"
+msgstr "{label} — 在公告板上"
 
 msgid "ui.row.holding"
 msgstr "{item} × {count}"
@@ -624,14 +630,53 @@ msgstr "{item} {price}（{basis} 次所见）"
 msgid "board.empty"
 msgstr "没有公告"
 
+msgid "board.publish.title"
+msgstr "{topic}  ·  你可以在此发布"
+
+msgid "board.publish.limit"
+msgstr "任意 24 小时内每人最多 {count} 条"
+
+msgid "board.publish.last"
+msgstr "你最近发布的时间：{times}"
+
+msgid "board.publish.none"
+msgstr "你还没有在此发布过"
+
+msgid "board.publish.text"
+msgstr "在 {topic} 发布的公告："
+
+msgid "board.publish.minutes"
+msgstr "公告保留多少分钟？（{least} 到 {most}）"
+
+msgid "board.publish.not-here"
+msgstr "这个客户端还不能写这种公告"
+
 msgid "board.badge"
 msgstr "{count} 条新公告"
+
+msgid "board.follow.title"
+msgstr "主题"
+
+msgid "board.follow.yes"
+msgstr "{topic}  ·  你已关注"
+
+msgid "board.follow.no"
+msgstr "{topic}  ·  你没有关注"
+
+msgid "board.follow"
+msgstr "关注"
+
+msgid "board.unfollow"
+msgstr "取消关注"
 
 msgid "action.move"
 msgstr "行走"
 
 msgid "action.walk-to"
 msgstr "走到{target}"
+
+msgid "action.walk-to.unnamed"
+msgstr "走到一个地方"
 
 msgid "action.walk-to.done"
 msgstr "你出发前往{target}"
@@ -739,14 +784,50 @@ msgstr "睡到早上"
 msgid "action.sleep-until.done"
 msgstr "你睡下了，直到早上"
 
+msgid "action.invite-to-stay"
+msgstr "留{target}过夜"
+
+msgid "action.invite-to-stay.done"
+msgstr "你留{target}过夜"
+
 msgid "action.penalize"
 msgstr "处罚{target}"
 
 msgid "action.vote"
 msgstr "投票"
 
+msgid "action.vote.yes"
+msgstr "投赞成票"
+
+msgid "action.vote.no"
+msgstr "投反对票"
+
+msgid "action.vote.yes.enact"
+msgstr "投赞成票：“{rule}”应当生效"
+
+msgid "action.vote.no.enact"
+msgstr "投反对票：“{rule}”不应生效"
+
+msgid "action.vote.yes.repeal"
+msgstr "投赞成票：“{rule}”应当废除"
+
+msgid "action.vote.no.repeal"
+msgstr "投反对票：“{rule}”应当保留"
+
+msgid "action.vote.done"
+msgstr "你投了票"
+
 msgid "action.propose"
 msgstr "提议表决"
+
+msgid "action.propose.enact"
+msgstr "提议表决：“{rule}”应当生效"
+
+msgid "action.propose.repeal"
+msgstr "提议表决：“{rule}”应当废除"
+
+msgid "action.propose.done"
+msgstr "你提议了表决"
 
 msgid "action.pick-up"
 msgstr "捡起{item}"
@@ -769,17 +850,26 @@ msgstr "你看了看价格"
 msgid "action.list-for-sale"
 msgstr "把{item}拿出来卖"
 
+msgid "action.list-for-sale.unnamed"
+msgstr "拿一样东西出来卖"
+
 msgid "action.list-for-sale.done"
 msgstr "你把它拿出来卖了"
 
 msgid "action.set-price"
 msgstr "改{item}的价钱"
 
+msgid "action.set-price.unnamed"
+msgstr "改一个价钱"
+
 msgid "action.set-price.done"
 msgstr "你改了价钱"
 
 msgid "action.withdraw"
 msgstr "不再卖{item}"
+
+msgid "action.withdraw.unnamed"
+msgstr "不再卖一样东西"
 
 msgid "action.withdraw.done"
 msgstr "你不再卖了"
@@ -809,22 +899,22 @@ msgid "action.withdraw-proposal.done"
 msgstr "你撤回了出价"
 
 msgid "action.publish-notice"
-msgstr "贴一张告示"
+msgstr "贴一张公告"
 
 msgid "action.publish-notice.done"
-msgstr "你贴了一张告示"
+msgstr "你贴了一张公告"
 
 msgid "action.subscribe"
-msgstr "订阅告示"
+msgstr "关注公告主题"
 
 msgid "action.subscribe.done"
-msgstr "你订阅了"
+msgstr "你关注了这个主题"
 
 msgid "action.unsubscribe"
-msgstr "取消订阅告示"
+msgstr "取消关注公告主题"
 
 msgid "action.unsubscribe.done"
-msgstr "你取消了订阅"
+msgstr "你取消了对这个主题的关注"
 
 msgid "action.send-message"
 msgstr "写一封信"
@@ -1051,6 +1141,12 @@ msgstr "{employer}：你上班迟到了 {minutes} 分钟。这是{level}（近�
 
 msgid "ui.notice.missed-shift"
 msgstr "{employer}：你缺勤了一个班次。这是{level}（近期第 {count} 次）。"
+
+msgid "ui.invite.prompt"
+msgstr "邀请{target}去（一项活动，用你自己的话）："
+
+msgid "suggest.invite-kind"
+msgstr "咖啡, 聊天, 散步"
 
 msgid "ui.prompt.sleep"
 msgstr "睡多少分钟？"

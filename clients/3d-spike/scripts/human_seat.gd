@@ -107,6 +107,8 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 	# Meanwhile a body about to sit down stands where the clip will start (the sit point, `depth_m` in front of the
 	# node); one to be placed seated at once is not drawn standing in the seat.
 	var entry := _bind_seat_cache()
+	if not _sitting and not measuring:
+		_stood_on = _ground_now()
 	# a stand asked for while this sit is still measuring cancels it ([method stand]), as another sit does: checked
 	# after every wait
 	var gen := _overtake()
@@ -160,6 +162,7 @@ func sit_on(surface_y: float, animate := false, depth_m := 0.0) -> float:
 		_seat_phase = "down"
 		_seat_left_move = false
 		h._play("%s_down" % _seat_set, false)
+		_fit_seat()   # at the clip's start in this very frame: the node is on the seat already
 	else:
 		# placed in one frame (a cut seat, a person first seen seated): the state machine's own `move` -> seated-loop
 		# transition cross-fades into the loop over `SEAT_XFADE_S`, as every other seat transition does, and the fit's
@@ -262,9 +265,22 @@ func seat_loop_start() -> bool:
 	return false
 
 
+## How high above the body's node the ground is that it stood on, or will stand on: a street's bench stands on a pavement
+## 14 cm above the place's floor. Standing, `GroundContact` lifts the hips by it; seated it does not, and the body fell by it
+## in the first frame of sitting down (#1121). It passes into the seat's height as the pose does ([method _fit_seat]).
+var _stood_on := 0.0
+
+
+func _ground_now() -> float:
+	if h._ground == null or not h._ground.active:
+		return 0.0
+	return GroundContact.lift_for(0.0, 0.0, h._ground.ground_left, h._ground.ground_right, 0.0)
+
+
 ## Stand again after sitting. `animate`: the recorded `StandUp` plays and the body follows the take's path out to
 ## `depth_m` in front of the node; at its end [signal seat_settled] reports where the body stands. Otherwise the
-## body stands at once on the node. While the sit is still being measured nobody has seen it sit: it stands at once,
+## body stands at once on the node. Asked for while the body is still going down, the sitting-down clip plays on to its
+## end first (the machine has no other way out of it) and the getting-up clip follows. While the sit is still being measured nobody has seen it sit: it stands at once,
 ## `depth_m` in front as if it had got up, and an `animate` caller hears that standing ended (a player once stayed held
 ## for good, waiting for it).
 func stand(animate := false, depth_m := 0.0) -> void:
@@ -277,8 +293,17 @@ func stand(animate := false, depth_m := 0.0) -> void:
 		return
 	if not _sitting:
 		return
+	if animate and _seat_phase == "down" and not _seat_left_move:
+		# the machine has not begun the clip: asked on, it would take its way through the seated loop. Nobody has seen
+		# the body go down
+		_leave_seat()
+		h._play(Human.MOVE_STATE, true)
+		h.seat_settled.emit("up", h.global_transform.basis * Vector3(0.0, 0.0, depth_m / maxf(h.scale.y, 0.01)))
+		return
 	if animate and h._tree != null and _seat_phase in ["idle", "down"] and not _seat_was_cut:
 		_seat_depth = depth_m / maxf(h.scale.y, 0.01)
+		if _seat_phase == "idle":
+			_stood_on = _ground_now()
 		_seat_phase = "up"
 		h._play("%s_up" % _seat_set, false)
 		return
@@ -718,7 +743,7 @@ func _leave_seat() -> void:
 		h._feet.seat_share = 0.0
 		h._feet.seat_advance_weight = 0.0
 	if h._posture:
-		h._posture.active = true
+		h._posture.resume()
 	_ground_feet(false)
 	if h._ground:
 		h._ground.active = true
@@ -817,6 +842,9 @@ func _fit_seat() -> void:
 		return
 	if state == "%s_down" % _seat_set:
 		_seat_left_move = true
+	# the transition whose clip is drawn: a stand asked for while the body goes down leaves the machine in the sitting-down
+	# clip to its end, and the getting-up path put the body into the seat by up to 47 cm in one frame (#1121)
+	var plays := "down" if _seat_phase == "up" and state == "%s_down" % _seat_set else _seat_phase
 	var hi := h.skeleton.find_bone("Hips")
 	var h_rest := h._rest_hips_y()
 	var h_seat: float = _seat_hips.get(_seat_set, h_rest)
@@ -830,7 +858,7 @@ func _fit_seat() -> void:
 	if (_seat_phase in ["down", "up"] or fading_in) and h_rest - h_seat > 1e-4:
 		blend = clampf((h_rest - h_now) / (h_rest - h_seat), 0.0, 1.0)
 	share = blend
-	var y_stand := -h._ground.sole_y if h._ground else 0.0
+	var y_stand := _stood_on + (-h._ground.sole_y if h._ground else 0.0)
 	# the grounded hips-over-seat holds only while the IK stands the feet on a drawn floor; else the take's own
 	if _seat_phase in ["down", "idle", "up"] and _seat_over_take > 0.0 and _seat_over_ik > 0.0:
 		var on := h.feet_on_floor()
@@ -847,25 +875,32 @@ func _fit_seat() -> void:
 	if h._feet:
 		h._feet.seat_share = blend
 		var w := 1.0
-		if _seat_phase == "down":
+		if plays == "down":
 			w = clampf(playback.get_current_play_position() / Human.SEAT_XFADE_S, 0.0, 1.0) \
 				if state == "%s_down" % _seat_set else 0.0
-		elif _seat_phase == "up" and state == "%s_up" % _seat_set:
+		elif plays == "up" and state == "%s_up" % _seat_set:
 			var left := playback.get_current_length() - playback.get_current_play_position()
 			w = clampf((left - Human.SEAT_XFADE_S) / Human.SEAT_XFADE_S, 0.0, 1.0)
 		h._feet.seat_advance_weight = w
 		# not where the legs reach the floor from neither set (D-s4-1, a `cut`): lowering the feet onto it there would
 		# pull the legs, and the pelvis with them, into the seat
 		h._feet.seat_feet_on_floor = bool(Human.SIT_FEET_ON_FLOOR.get(_seat_set, false)) and not seat_unreached(_seat_surface)
-	if _seat_phase in ["down", "up"] and _seat_depth > 0.0:
-		var clip := "SitDown" if _seat_phase == "down" else "StandUp"
+	if plays in ["down", "up"] and _seat_depth > 0.0:
+		var clip := "SitDown" if plays == "down" else "StandUp"
 		var path: Array = Human.sit_data(_seat_set).get("actions", {}).get(clip, {}).get("hips_path", [])
 		if path.size() >= 2:
-			var here := _path_at(path, playback.get_current_play_position())
-			var end: Array = path[0] if _seat_phase == "down" else path[path.size() - 1]
+			# the clip's own time: until the machine has entered the clip, its position is the standing or the seated
+			# loop's, and the body was drawn standing in the chair for one frame (#1121)
+			var in_clip := state == "%s_%s" % [_seat_set, plays]
+			var here := _path_at(path, playback.get_current_play_position() if in_clip else 0.0)
+			var end: Array = path[0] if plays == "down" else path[path.size() - 1]
 			var far := -float(end[2]) * h_rest   # the take's own forward distance at the far end, h.skeleton units
 			var k := _seat_depth / far if far > 1e-3 else 0.0
-			pos.x = here.x * h_rest
+			# the stool's take begins 66 mm beside the seat: the body goes there over the cross-fade, as its pose does
+			var entered := 1.0
+			if plays == "down":
+				entered = clampf(playback.get_current_play_position() / Human.SEAT_XFADE_S, 0.0, 1.0) if in_clip else 0.0
+			pos.x = here.x * h_rest * entered
 			pos.z = -here.y * h_rest * k
 	h._inst.position = pos
 	still_to_rise = (y_seat - pos.y) * h.scale.y

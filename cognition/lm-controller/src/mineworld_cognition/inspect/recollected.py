@@ -62,8 +62,9 @@ from mineworld_cognition.memory.records import StoreIdentity
 from mineworld_cognition.memory.retrieve import QUOTE_MIN_WORDS, holds, normal_words
 from mineworld_cognition.memory.scopes.interface import SectionLine
 
-VERSION = 1
-"""The reading's version. Two reports are comparable only with the same one."""
+VERSION = 2
+"""The reading's version. Two reports are comparable only with the same one. 2: the counts in a day's summary that ends
+in a quote are the memory's, not spoken words."""
 LOWER_BOUND = "lower bound"
 type Whose = Literal["my own act", "done to me", "about me", "seen or told"]
 _WHEN = re.compile(r"^Day \d+ \d\d:\d\d: ")
