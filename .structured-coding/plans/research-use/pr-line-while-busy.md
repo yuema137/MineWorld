@@ -1,0 +1,116 @@
+# PR plan: a line said while I am talking to somebody else can still be answered
+
+## DESIGN FROZEN (operator approved 2026-12-29, item 51)
+
+- **Approval, in the operator's words:** "全部同意" (all agreed), and on the progress page that holds item 51: "方向基本都同意，但是要注意generic
+  不要hardcode" (I agree with the direction of basically all of it, but mind that it is generic, do not hardcode).
+- **What follows from the second sentence:** nothing here is a number or a word of ours. How long a line stays open is the world's own silence gap.
+- **Earlier rulings it changes:** I-MC2-5 of [`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md) and the first non-goal of
+  [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md). Both got a dated note.
+
+**Lifecycle:** `DESIGN FROZEN`. Nothing is implemented. **Issue:** #888, with the audit and all counts.
+**Owners:** `systems/conversation` (what is told), `cognition/rule-controller` (`rule`, and the reading that `motivated` shares), `cognition/motivated`.
+**Binding:** `ENGINEERING_RULES.md` §23 (E-4), `ARC-27`, `ARC-392`, `ARC-393`, `ARC-417` (told and not declared).
+
+## The problem
+
+Ivan speaks to Wes while Wes is still talking to Alice. When Wes has finished, Ivan's line is lost: `rule` and `motivated` consider a line at one
+instant only, the end of that line, and at that instant Wes may not speak. In free runs of 30 days this happened to 24 to 127 lines, about 1 in 100 of
+all, and to more than 1 in 3 of those said while the listener was in an exchange with a third person.
+
+The controller keeps no memory (`ARC-27`), so it has to see that the line is still open. It cannot: a person perceives what they heard, not what they said.
+
+## What changes
+
+**1. The world tells each of the two about their running conversations.** `conversation` discloses `conversations` to a person about themself:
+
+```text
+[ { "with": PersonId, "until": WorldTime } ]     my conversations that still run, ascending by `with`;
+                                                 until: when the latest line of it ends, whoever says it
+```
+
+- The pack holds both facts already (`ConversationState`). A pair that is parted is not listed. With no running conversation there is no record.
+- **It is not declared and not stored** (as `place-uses`, `ARC-417`), so saves open. It is told to nobody else.
+- No name, no count, no judgement: not "you have not answered".
+
+**2. When a line can be answered.** One reading in `cognition/rule-controller/src/read.rs`, used by `rule` and by `motivated`, in place of `answerable_now`:
+
+| | |
+| --- | --- |
+| **open** | the newest line I heard from somebody whose conversation with me still runs, when its end is that conversation's `until`. So nobody has said anything after it |
+| **my last line's end** | the latest `until` of a running conversation in which the newest line I heard from the other ends at another instant: that latest line is my own |
+| **answerable from** | the later of today's instant (`answerable_from`: the end of the line, one second after it began at the earliest) and my last line's end |
+| **considered** | at the consult in whose window that instant lies: after the last consult, up to now. The world must offer `talk` to the speaker, as today |
+
+A line said to somebody who is free is considered at the same instant as today. A line stays open as long as the conversation runs, which is the world's
+`gap` of silence; no other limit is needed.
+
+**3. A person is asked when their own line ends.** `addresses` answers with the line's end for its speaker too. The host needs no change. §23 E-4 names the end of
+one's own activity as a moment to think.
+
+**4. The one who finished first is answered first.** The open lines are taken by the instant they ended, then by id. Today the lowest id is taken and the others are lost.
+
+**5. The yes or no belongs to the line, not to the instant.** The draw is made from the seed, the listener, the speaker and the instant the line began. So a line
+that got a "no" gets no second chance when it comes up again, after I answered somebody else. For `motivated` the line keeps its draw, and the threshold stays its scored one.
+When the first line gets a no, or has no answer, the next open one is looked at in the same consult.
+
+A line of which the instant was used for another act, such as eating, stays open. It is considered again only when the person says a line of their own while it is still
+open. That is a limit, and it is accepted.
+
+## What stays
+
+- `RuleController`, which `--agent` connects from outside, keeps its own memory of what it answered.
+- `drive` and seats with a language model decide as before. They receive the record, and no page shows it. The case with a model is #1189.
+- No act is refused or allowed otherwise. No fact, no process and no setting changes.
+
+## Generic
+
+- `conversation` owns what a conversation is; the reading knows two people and two instants. No name, no phrase, no number.
+- `gap`, speaking speed and reach are the world's own settings. The test world has other names and another `gap` than the default.
+- `drive` can read the same record when MC-2 is built. MC-2's `said` record, a list of my own lines, stays planned for another purpose: what I already told somebody. It
+  would solve this too, but it is stored and refuses older saves.
+
+## Compared
+
+| Way | Verdict |
+| --- | --- |
+| The controller remembers the line | no: it holds no state, so that a stopped run goes on the same (`ARC-27`) |
+| Consider every line of the last N seconds | no: it answers what it already answered or let pass, and N would be a number of ours |
+| Nobody may speak to somebody who is being spoken to | no: the loss moves to the third person |
+| Put "with me: until" on the history | no: it changes a declared component, and older saves are refused |
+| **Tell the running conversations** | **chosen** |
+
+## What it costs
+
+- One more consult for every line said by somebody with `rule` or `motivated`. At that consult their other choices come up too, as at any consult: the initiatives are rates over the time since the last one, so their number does not grow (`ARC-392`).
+- **All recorded histories of these two change**, also where no line was lost, because the draw of an answer is made otherwise. Runs before and after cannot be compared line by line. The recordings are made again.
+- **#740 changes the same recordings.** The two builds should reach `main` directly after each other, so that baselines are recorded once.
+
+## Tests
+
+| Test | Fault it must catch |
+| --- | --- |
+| `systems/conversation`: each of the two is told of their running conversation, with the end of the latest line, whoever said it; nobody else is; nothing once it ended or the pair parted | the record told of others; a parted pair listed; the start of the line in place of its end |
+| the two cases of #888, turned round: Bob's line ends while I still speak to Sue, and I consider it when I have finished; Bob's and Sue's lines end in the same second, and both are considered | today's code |
+| a line answered is not answered again; one that got a "no" gets none later, over 64 seeds, also after I spoke to somebody else | the draw made from the instant; an answered line taken as open |
+| the silence gap has passed, or the pair is parted: never considered | a line open for ever |
+| three wait: they are answered in the order in which their lines ended | the lowest id first |
+| a consult that comes while I speak, and one a second later: considered once, whatever the pace (60, 900, 1 s) | the window counted from the line's end alone |
+| the same history when the run is stopped at every line and continued | hidden memory |
+| `motivated`: the same cases | a second copy of the reading |
+| **nothing hardcoded:** a small world of its own, with other names, two people and a stranger, and a `gap` of 40 s in place of the default: a line 39 s old is open, one 41 s old is not | the default gap, or five minutes, in the code |
+| a save made before the change opens and goes on | the record declared |
+| the page of a seat with a language model is byte for byte the same | the record shown |
+
+**Counted before and after,** 30 days in the three bundled towns with the script of the audit: lines never considered, of all and of those said during an exchange
+with a third person; answers; the longest exchange. **Expected: the lines lost to the listener's own talking go to 0,** except where the speaker left or
+the conversation ended. If more than 1 in 20 of them stays lost, the build does not land before the reason is known. The other numbers are reported.
+
+## Execution contract
+
+- **Base:** `main`, after or together with #740. A fresh branch. The base commit is recorded here at the first commit.
+- **Paths:** `systems/conversation/src/{component,system}.rs` and tests; `cognition/rule-controller/src/{read,paced}.rs`; `cognition/motivated/src/model.rs`; their tests; `tools/cli/tests/reply_consults.rs`;
+  recorded histories; `docs/MODULE_SPEC.md` (the record); a new decision record; the module text in `paced.rs`, which says today that a line lies in exactly one window.
+- **Commits:** (1) the record, with nothing decided otherwise; (2) the reading, the own line's end, order and draw, in both models; (3) recordings, counts, documents. Each with its tests.
+- **Stop and ask** when a save would be refused, when a contract, the host or a client would have to change, or when an exchange no longer ends.
+- No model calls and no spending.
