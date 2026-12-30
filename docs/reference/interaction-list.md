@@ -241,6 +241,7 @@ A parameter entry may name `actor`, `target`, `place`.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `announce_topic` | [AnnounceTopic](#configure-employment-block-announcetopic) | no | `""` | — | The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`. |
+| `attendance` | [Attendance](#configure-employment-block-attendance) | no | `"engaged"` | — | Who is at work during a shift (`ARC-413`): `engaged`, whoever is at the workplace and takes part in what goes on there, so time asleep there is not worked and not paid; `place`, whoever is at the workplace. |
 | `cap_per_shift` | whole number | no | `600` | 0 to 1000000 | The most minor units deducted for one shift. |
 | `deduction_enabled` | true or false | no | `false` | — | Whether lateness costs the employee money. Off, it is a complaint only and no money moves. |
 | `final_at` | whole number | no | `3` | 1 to 20 | How many make one final; read as at least `warning_at`. |
@@ -259,6 +260,17 @@ A parameter entry may name `actor`, `target`, `place`.
 A notices topic id, such as staff.rules, or empty for none.
 
 **Type:** text.
+
+<a id="configure-employment-block-attendance"></a>
+
+#### `Attendance`
+
+What being at work takes. Which states keep a person from taking part is each such pack's to say (`mineworld_presence::ClosesPeople`); this pack names none.
+
+**Type:** `engaged` or `place`.
+
+- `engaged`: To be at the workplace and take part in what goes on there.
+- `place`: To be at the workplace: the rule before `ARC-413`, for comparison with older runs.
 
 **Reference lists** a section may `extends`: `default`.
 
@@ -350,6 +362,7 @@ A parameter entry may name `actor`, `place`.
 | `longest_minutes` | whole number | no | `840` | 60 to 840 | The most minutes one may ask to sleep: an upper bound, not a norm. |
 | `morning_minute` | whole number | no | `420` | 0 to 1439 | The morning a sleeper is offered to sleep until, as a minute of the day (0 is midnight, 420 is 07:00): the first such instant more than `shortest_minutes` ahead. |
 | `own_home_only` | true or false | no | `false` | — | Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does. |
+| `perceives_while_asleep` | true or false | no | `false` | — | Whether a sleeper goes on learning what happens around them, as somebody awake there would. Decided when they fall asleep, for that whole sleep. What happens to them or is addressed to them they always learn. |
 | `shortest_minutes` | whole number | no | `15` | 15 to 120 | The fewest minutes one may ask to sleep: a nap. |
 | `woken_by_talk` | true or false | no | `true` | — | Whether being spoken to wakes a sleeper. |
 

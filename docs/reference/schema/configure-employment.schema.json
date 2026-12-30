@@ -85,6 +85,11 @@
             "default": "",
             "description": "The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`."
           },
+          "attendance": {
+            "$ref": "#/$defs/Attendance",
+            "default": "engaged",
+            "description": "Who is at work during a shift (`ARC-413`): `engaged`, whoever is at the workplace and takes part in what goes on there, so time asleep there is not worked and not paid; `place`, whoever is at the workplace."
+          },
           "cap_per_shift": {
             "default": 600,
             "description": "The most minor units deducted for one shift.",
@@ -226,6 +231,11 @@
                   "$ref": "#/$defs/AnnounceTopic",
                   "default": "",
                   "description": "The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`."
+                },
+                "attendance": {
+                  "$ref": "#/$defs/Attendance",
+                  "default": "engaged",
+                  "description": "Who is at work during a shift (`ARC-413`): `engaged`, whoever is at the workplace and takes part in what goes on there, so time asleep there is not worked and not paid; `place`, whoever is at the workplace."
                 },
                 "cap_per_shift": {
                   "default": 600,

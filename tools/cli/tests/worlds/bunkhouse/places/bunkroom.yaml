@@ -1,0 +1,7 @@
+tags: [residential]
+note: Three beds in one room.
+
+passages:
+  - to: yard
+    here: { x: 0, y: 2000 }
+    there: { x: 2000, y: 0 }
