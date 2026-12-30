@@ -8,6 +8,9 @@ extends SceneTree
 ## It lets go of the seat at the sit point, takes every move, and sends an observation every tenth of a second and after
 ## each answer; the first one after the body is let go arrives no sooner than a tenth of a second later. Three seats: a bench, left by the recorded clip, and a stool and a chair, left in one frame.
 ##
+## Two cases more on the bench have a world whose answers come before the observations that show them (#1210): the first
+## step is answered, and the next observation still shows the person getting up. The same on the first steps in the world.
+##
 ## The last case is a person moved while getting up: the body goes on from where the world has it, not from the seat.
 ##
 ## Prints `[FAIL] …` lines and `stand_up_check: PASS|FAIL`; exits non-zero on a failure.
@@ -21,6 +24,8 @@ const SHOWN := "res://../../tests/fixtures/observations/sitting/getting-up.json"
 ## Frames from the client to the server and back again, each way: a near server and a far one.
 const DELAYS := [1, 9]
 const OBSERVE_EVERY := 6
+## Frames by which an observation comes after an answer sent with it, in the world that is slow to show.
+const SHOWS_LATE := 12
 ## A step back smaller than this is the floor's, not a jump.
 const STILL_M := 0.001
 const WALK_FRAMES := 60
@@ -29,6 +34,7 @@ const WALK_FRAMES := 60
 ## The world as this client sees it: one person, one place, one seat.
 class World extends MineWorldClient:
 	var delay := 0
+	var shows_late := 0
 	var sits_at := ""
 	var at := Vector2.ZERO       ## millimetres
 	var point := {}              ## the seat: its key, position and facing
@@ -43,6 +49,7 @@ class World extends MineWorldClient:
 	var _acted: Variant = null
 	var _to_server := []
 	var _to_client := []
+	var _views := []
 
 	func _process(_delta: float) -> void:
 		_frame += 1
@@ -50,11 +57,12 @@ class World extends MineWorldClient:
 			_decide(_to_server.pop_front())
 		if _frame >= _look:
 			_look = _frame + OBSERVE_EVERY
-			_send_out(_seen)
+			_show()
 		_pause_at_release()
-		while not _to_client.is_empty() and _to_client[0][0] <= _frame:
-			(_to_client.pop_front()[1] as Callable).call()
-			_pause_at_release()
+		for sent: Array in [_to_client, _views]:
+			while not sent.is_empty() and sent[0][0] <= _frame:
+				(sent.pop_front()[1] as Callable).call()
+				_pause_at_release()
 
 	func submit(action_type: String, target: Variant = null, payload: Variant = {}, at_: Variant = null) -> String:
 		_tokens += 1
@@ -69,7 +77,7 @@ class World extends MineWorldClient:
 		var held := body_seat.holds()
 		if _was_held and not held:
 			_look = _frame + OBSERVE_EVERY
-			for message: Array in _to_client:
+			for message: Array in _to_client + _views:
 				message[0] = maxi(message[0], _frame + OBSERVE_EVERY)
 		_was_held = held
 
@@ -90,18 +98,18 @@ class World extends MineWorldClient:
 		var id: String = _acted
 		_send_out(func() -> Callable:
 			return func() -> void: resolved.emit(request[1], id, {"accepted": {}} if ok else {"rejected": "seated"}))
-		_send_out(_seen)
+		_show()
 
 	## What is sent is what is true now; it arrives later.
 	func _send_out(made: Callable) -> void:
 		var arrives: Callable = made.call()
 		_to_client.append([_frame + delay, arrives])
 
-	func _seen() -> Callable:
+	func _show() -> void:
 		var obs := now()
-		return func() -> void:
+		_views.append([_frame + delay + shows_late, func() -> void:
 			latest = obs
-			observed.emit(obs)
+			observed.emit(obs)])
 
 	func now() -> MineWorldObservation:
 		var frame: Dictionary = shown["seated" if sits_at != "" else "standing"].duplicate(true)
@@ -138,8 +146,10 @@ func _run() -> void:
 	for seat: Array in SEATS:
 		for delay: int in DELAYS:
 			await _gets_up("%s, %d frames away" % [seat[0], delay], seat, delay, Vector2.INF)
+	for delay: int in DELAYS:
+		await _gets_up("shown late, %d frames away" % delay, SEATS[0], delay, Vector2.INF, SHOWS_LATE)
 	await _gets_up("moved meanwhile", SEATS[0], 1, Vector2(400, 300))
-	_check(ended == SEATS.size() * DELAYS.size() + 1, "%d cases ran to their end" % ended)
+	_check(ended == (SEATS.size() + 1) * DELAYS.size() + 1, "%d cases ran to their end" % ended)
 	print("stand_up_check: %s" % ("PASS" if fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if fails == 0 else 1)
 
@@ -194,8 +204,9 @@ func _box(size: Vector3, at: Vector3) -> CollisionShape3D:
 	return cs
 
 
-func _gets_up(case: String, seat: Array, delay: int, pushed: Vector2) -> void:
+func _gets_up(case: String, seat: Array, delay: int, pushed: Vector2, late := 0) -> void:
 	await _begin(seat, delay)
+	world.shows_late = late
 	world.pushed = pushed
 	# they walk up to it first: the last step reported lies elsewhere than the seat
 	Input.action_press("move_forward")
@@ -205,6 +216,7 @@ func _gets_up(case: String, seat: Array, delay: int, pushed: Vector2) -> void:
 	for i in 40:
 		await physics_frame
 	_check(not world.asked.is_empty(), "%s: no step reported on the way there" % case)
+	_check(link.correction.history.is_empty(), "%s: put back on the first steps in the world" % case)
 	world.at = Vector2.ZERO
 	world.sits_at = seat[0]
 	var frames := 0
