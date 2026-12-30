@@ -2735,6 +2735,7 @@ is byte-identical to one written before they existed.
   | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
   | `own_home_only` | `true` or `false` | `false` | a `residential` place is slept in only by the people whose home it is (`ARC-416`) |
   | `perceives_while_asleep` | `true` or `false` | `false` | a sleeper learns what somebody awake there would learn (`ARC-408`) |
+  | `gets_up_by` | a list of kinds of act, each at most once | `[walk-to, move, talk]` | the acts somebody asleep by choice may make, and that get them up (`ARC-414`). A written list replaces the default |
 
 - **What a sleeper learns** (*added 2026-12-29*, `ARC-408`). `sleep` closes the sleeper's senses from `alarm-set` to `woke`,
   through presence's `ClosesPeople`: they learn only the facts that they are a participant or a subject of, or that are
@@ -2742,6 +2743,21 @@ is byte-identical to one written before they existed.
   may be scoped by class of person or place; a change reaches their next sleep. `alarm-set` and `Asleep` carry the answer
   as `senses_closed`, written only when true. It is not disclosed. The Observation of a sleeper is unchanged. A host
   registers the catalog before it installs the pack, or the install refuses.
+
+- **What a sleeper may do** (*added 2026-12-29*, `ARC-414`). `sleep` restrains the acts of a sleeper, whichever pack provides
+  them (`System::restraint`), at dispatch and in the offer alike:
+
+  | Act | Asleep by choice | Overcome by sleep |
+  | --- | --- | --- |
+  | `wake` | allowed | refused, `overcome-by-sleep` |
+  | a kind in `gets_up_by` | allowed | refused, `overcome-by-sleep` |
+  | every other, known to this build or not | refused, `asleep`: wake first | refused, `overcome-by-sleep` |
+
+  A sleeper wakes `acted` when they set out (`walk-started`), speak (`spoke`) or are put somewhere by their own act
+  (`arrived`), so a world's own way of moving needs only its kind in the list. An act that says nothing and moves nobody would
+  be done asleep; it belongs on no list. Somebody overcome by sleep wakes at the alarm, or when another person speaks to them
+  (where `woken_by_talk` holds) or shoves them. `movement`'s stride clock ends the walk of whoever no longer takes part in what goes
+  on (`ARC-413`), `walk-ended` with `stopped`: whoever falls asleep while walking lies where they were.
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
@@ -2753,10 +2769,9 @@ is byte-identical to one written before they existed.
   (decoded through `mineworld-needs-facts`): a living, located person who is awake falls asleep where they are —
   no place rule is consulted — with `fell-asleep { person, place, how: overcome }` and `alarm-set { person, alarm,
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
-  overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
-  `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
-  sleeper's own acts still wake them. `SleepSystem` is version 5 (3 before `own_home_only` and
-  `invite-to-stay`, 4 before `perceives_while_asleep`).
+  overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep every act of theirs is
+  refused, `wake` included; being spoken to still wakes them. `SleepSystem` is version 5 (3 before `own_home_only` and
+  `invite-to-stay`, 4 before `perceives_while_asleep` and `gets_up_by`).
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk
@@ -2952,7 +2967,9 @@ refused.
   it falls due and the person is a living Person, awake and at the limit, `needs` states `overcome-by-sleep {
   person, kss_tenths, awake_since, rested_at }` to the person alone (type in `mineworld-needs-facts`), with
   `rested_at` the first minute their tiredness would recover to `overcome_wake_tiredness` asleep. Reschedules
-  state nothing. A world without the limit starts no Process and stores nothing new.
+  state nothing. A world without the limit starts no Process and stores nothing new. **For a shared world:** whoever is overcome
+  by sleep can do nothing until the alarm (`ARC-414`), about nine and a half world hours in the recorded sessions. At
+  `time_scale: 1` these are real hours for a player, and only a world started `--solo` can skip them.
 
   **Saves.** `NeedsSystem` is version 4; the configured fact and `needs-interactions` are schema 4. Saves from
   earlier builds are refused as above.
@@ -3290,6 +3307,14 @@ property, and it never changes who a Person is (INV-1).
   server does not know of earlier connections). A seat whose own model is in-process, and a seat's scheduled acts, are
   not affected. The declaration is read once, at installation, and kept beside the
   `SystemDeclaration`: it is in no save and on no wire, and a restored world takes it from the installed code.
+
+- **Restraint (`ARC-414`).** A System returns `Some` from `System::restraint` to refuse a person's acts, whichever System
+  provides them, for a state that it owns: `sleep` refuses a sleeper's. The kernel asks each enabled one, in registration
+  order, after it has found the provider and before the provider's `validate`; presence asks for the offers it lists. The
+  first refusal is the answer, and that System's `word_refusal` words it. Its contract: every refusal carries a code of its
+  own, never a bare `Unavailable`; whatever it refuses ends without an act of that person, by a Process with an end or by a
+  fact somebody else can cause, and its tests show this with every act refused; and its `VERSION` rises when it begins, stops
+  or changes what it restrains, because no save shows that. `mineworld validate` prints `restrains` with the Systems that do.
 
 - **LM Controller (S10 P6b; `ARC-72`, `ARC-73`).** The `lm` model is the one out-of-process model this build
   installs (`external "lm"`). The LM Controller is a Python Controller Pack and a protocol client (`ARC-56`):

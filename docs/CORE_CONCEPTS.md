@@ -1121,6 +1121,10 @@ A System may add a reason of its own, as a code it owns together with an optiona
 installing a System Pack never requires editing the kernel's list. A client that does not
 recognize a System's code falls back to showing the request as refused.
 
+The System that provides an Action judges the request. Before it does, a System may **restrain** the actor (§13.2): it
+refuses a person's Actions by their type, whichever System provides them, with a code of its own. The world gives the same
+reason in the answer and in the Affordance (§15.2).
+
 None of these carries display text. What a player reads is presentation, and which language they
 read it in is a Presentation Pack's decision, so a client maps a reason to its own wording
 ([`ART_DIRECTION.md`](ART_DIRECTION.md), [`MODULE_SPEC.md`](MODULE_SPEC.md)).
@@ -1223,6 +1227,13 @@ The event that carries a cross-domain effect is normally the requester's own (`W
 requester already depends on the owner to read its state — the requester instead states a fact in
 the owner's vocabulary, under the conditions of §11 (`ARC-26`). Either way, only the owner writes
 its components.
+
+## 13.2 Restraint
+
+A System may refuse a person's Actions that other Systems provide, because of a state that it owns: somebody asleep does
+nothing until awake (`ARC-414`). A restraint only refuses. It sees the actor and the type of the Action, not the payload and
+not the target; what may be done *to* somebody is judged by the System that provides the Action. The kernel asks and knows no
+reason. What a restraint refuses must end without an Action of that person.
 
 ---
 
