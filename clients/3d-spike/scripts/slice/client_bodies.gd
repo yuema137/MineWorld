@@ -18,9 +18,8 @@
 class_name SliceClientBodies
 extends RefCounted
 
-## The perimeter walls, outside the floor: 200 mm thick and 3 000 mm high, the
-## sizes bodies' own Rapier perimeter uses (step-11 SD-B11).
-const WALL_THICKNESS := 0.20
+## The perimeter walls, outside the floor: `PlaceWall.thickness` thick and 3 000 mm high, the
+## height bodies' own Rapier perimeter uses (step-11 SD-B11).
 const WALL_TALL := 3.0
 ## A gap cut in a perimeter wall at each disclosed doorway whose point lies
 ## within DOOR_EDGE of that edge (12d puts every doorway 0.4 m inside, SD-D3). A
@@ -75,7 +74,7 @@ static func build(where: String, shape: Dictionary, passages: Array, layout: Sli
 	for p in passages:
 		if typeof(p) == TYPE_DICTIONARY and typeof(p.get("here")) == TYPE_DICTIONARY:
 			doors.append(_mm(p["here"]))
-	var t := WALL_THICKNESS
+	var t := PlaceWall.thickness
 	# each edge: its line, its extent along the line, and which side is outside
 	_edge(root, where, layout, base_y, Vector2(lo.x - t, lo.y - t), Vector2(hi.x + t, lo.y), doors, true, lo.y, "WallS")
 	_edge(root, where, layout, base_y, Vector2(lo.x - t, hi.y), Vector2(hi.x + t, hi.y + t), doors, true, hi.y, "WallN")

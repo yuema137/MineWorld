@@ -4,7 +4,7 @@
 ## furniture is never drawn from this file (`ARC-307`).
 ##
 ## The rules, all from the file or `PRESENTATION.md` sec.7's schema defaults:
-##   - walls are `SliceBoxDepiction.WALL_T` thick (the disclosed walls' thickness), from the lowest ground
+##   - walls are `PlaceWall.thickness` thick (the disclosed walls' thickness), from the lowest ground
 ##     under the footprint to the eaves, `storeys` x `storey_m` higher: centred on the footprint's edge for
 ##     a shell that depicts a place (the place's floor edge, where the server's wall is), inside any other
 ##     shell's;
@@ -58,7 +58,7 @@ static func _shell(g: Node3D, b: Dictionary, d: SliceDataDepiction) -> void:
 	# edge, where the server's wall is (12e), so two places that share an edge share one wall. Any other
 	# shell's footprint is its outer extent, its walls inside it.
 	if b.get("depicts") != null:
-		var grown := Geometry2D.offset_polygon(footprint, SliceBoxDepiction.WALL_T * 0.5, Geometry2D.JOIN_MITER)
+		var grown := Geometry2D.offset_polygon(footprint, PlaceWall.thickness * 0.5, Geometry2D.JOIN_MITER)
 		if not grown.is_empty():
 			footprint = grown[0]
 	var storey := float(b["storey_m"])
@@ -148,7 +148,7 @@ static func _wall(g: Node3D, a: Vector2, c: Vector2, inward: Vector2, base: floa
 	if length <= 0.0:
 		return
 	var dir := (c - a) / length
-	var t := SliceBoxDepiction.WALL_T
+	var t := PlaceWall.thickness
 	var yaw := atan2(dir.x, dir.y)
 	# Seen from outside (looking along `inward`), the facade's left end is a when `dir` points right.
 	var right := Vector2(-inward.y, inward.x)
@@ -205,7 +205,7 @@ static func _less(spans: Array, y0: float, y1: float) -> Array:
 ## An opening's sill (windows), head, and fill: a dark interior card, a closed leaf, or nothing.
 static func _dress(g: Node3D, a: Vector2, dir: Vector2, inward: Vector2, h: Dictionary, yaw: float,
 		mat: Material) -> void:
-	var t := SliceBoxDepiction.WALL_T
+	var t := PlaceWall.thickness
 	var o: Dictionary = h["o"]
 	var y0: float = h["y0"]
 	var y1: float = h["y1"]
@@ -238,7 +238,7 @@ static func _dress(g: Node3D, a: Vector2, dir: Vector2, inward: Vector2, h: Dict
 ## The wall's colliders: the whole wall, less a gap of at least DOOR_W round every door at a doorway.
 static func _colliders(g: Node3D, a: Vector2, dir: Vector2, inward: Vector2, length: float, base: float,
 		eaves: float, holes: Array, yaw: float) -> void:
-	var t := SliceBoxDepiction.WALL_T
+	var t := PlaceWall.thickness
 	var gaps := []
 	for h in holes:
 		if _at_door(h["o"]):

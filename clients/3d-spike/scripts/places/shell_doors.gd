@@ -158,7 +158,7 @@ func _room_walls(root: Node3D, layout: SliceLayout, shells: SliceShells, place: 
 	var node := Node3D.new()
 	node.name = "ShellWalls_%s" % place.validate_node_name()
 	root.add_child(node)
-	var thick := SliceClientBodies.WALL_THICKNESS
+	var thick := PlaceWall.thickness
 	for along in [Vector3.AXIS_X, Vector3.AXIS_Z]:
 		var across := Vector3.AXIS_Z if along == Vector3.AXIS_X else Vector3.AXIS_X
 		# the walls along x fill the corners, those along z stand between them

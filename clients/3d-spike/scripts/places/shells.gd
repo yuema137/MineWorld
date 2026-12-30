@@ -238,7 +238,7 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 		for p in passages:
 			if typeof(p) == TYPE_DICTIONARY and typeof(p.get("here")) == TYPE_DICTIONARY:
 				doors.append(_m(p["here"]))
-		var t := SliceClientBodies.WALL_THICKNESS
+		var t := PlaceWall.thickness
 		var mat := _material("wall", style["wall"])
 		var tall := float(style["wall"].get("height_m", 2.7))
 		var opening: Dictionary = style["opening"] if style["opening"] != null else {}

@@ -3,7 +3,7 @@
 ## parts of the room's shell, and its lamps.
 ##
 ## The rules, all from the file:
-##   - the room is the building's footprint less half the wall's thickness (`SliceBoxDepiction.WALL_T`),
+##   - the room is the building's footprint less half the wall's thickness (`PlaceWall.thickness`),
 ##     the walls' inner face, so the finishes meet the walls `DepictionShells` drew;
 ##   - the floor's finish lies `FINISH` above the lowest ground under the footprint, the ceiling one
 ##     `storey_m` above that ground, both triangulated from the room's polygon;
@@ -45,7 +45,7 @@ static func _room(g: Node3D, b: Dictionary, d: SliceDataDepiction) -> void:
 	node.name = String(b["name"])
 	g.add_child(node)
 	var room: Dictionary = b["interior"]
-	var plan := _plan(b, d, -SliceBoxDepiction.WALL_T * 0.5)
+	var plan := _plan(b, d, -PlaceWall.thickness * 0.5)
 	var base := _base(b, d)
 	_ground(node, _slab(node, plan, base + FINISH, 0.0, DepictionShells._mat(room["floor"]), "Floor"))
 	var ceiling := base + float(b["storey_m"])
@@ -80,7 +80,7 @@ static func _base(b: Dictionary, d: SliceDataDepiction) -> float:
 static func floor_at(buildings: Array, d: SliceDataDepiction, x: float, z: float) -> Variant:
 	for b in buildings:
 		if b.get("interior") != null and Geometry2D.is_point_in_polygon(Vector2(x, z),
-				_plan(b, d, SliceBoxDepiction.WALL_T * 0.5)):
+				_plan(b, d, PlaceWall.thickness * 0.5)):
 			return _base(b, d) + FINISH
 	return null
 
