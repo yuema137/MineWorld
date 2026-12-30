@@ -3,7 +3,8 @@
 usage: count.py once|open LABEL=SAVE ...
   once   a line has one instant: its end (before ARC-429)
   open   it has another one second after each end of a line of the listener's own, while it is the latest of its conversation,
-         if the conversation in which the listener said that line still runs then
+         if the conversation in which the listener said that line still runs then; in the second in which a line of the listener's own
+         ends, whoever it was said to has the first turn, and nothing is decided about the others
 Reads `world.sqlite` and writes nothing; older history is in zstd blocks, so the `zstd` program is needed.
 """
 
@@ -125,6 +126,8 @@ def count(rule, label, save):
                 reasons.append("the speaker was talking")
             elif (now, listener) in acts:
                 reasons.append("the listener did something else")
+            elif rule == "open" and first_turn(mine, speaker, now):
+                reasons.append("whoever the listener had spoken to had the first turn")
             else:
                 reasons.append("looked at")
         if verdict is None and "looked at" in reasons:
@@ -141,6 +144,14 @@ def count(rule, label, save):
     print(
         f"  said during an exchange with a third person: {third}, never considered {lost_third}"
     )
+
+
+def first_turn(mine, speaker, now):
+    """Whether a line of `mine` to somebody else ends at `now`: the rule leaves them the first turn, so a yes to `speaker` one
+    second later is no change of mind. If they begin to answer in this very second the rule may look at `speaker`'s line at once;
+    the facts do not show which came first, so such a look is counted one second later."""
+    k = bisect_left(mine, (now,)) - 1
+    return k >= 0 and mine[k][1] == now and mine[k][2] != speaker
 
 
 def around(lines, at, until):

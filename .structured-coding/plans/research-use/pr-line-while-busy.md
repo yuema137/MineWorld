@@ -134,6 +134,23 @@ shows how many lines get a moment at which they can be answered, not how many ar
 
 What remains is nearly all the first limit: at its moment the listener did something else, such as eating.
 
+**Counted on the build itself, 2026-12-30** (seed 7, 30 days, the same three towns, each played with the program before and after the change):
+
+| Town | Lines, before and after | Never considered | Of those said during an exchange with a third person | Longest exchange |
+| --- | --- | --- | --- | --- |
+| Social Café | 13,126 → 13,122 | 164 → 14 | 106 of 295 → 5 of 486 | 38 → 27 |
+| Lakeside | 11,789 → 12,040 | 139 → 13 | 91 of 256 → 1 of 442 | 44 → 26 |
+| Market Town | 5,310 → 5,746 | 89 → 61 | 19 of 54 → 0 of 130 | 26 → 22 |
+
+- **"The listener was talking": 0 in all three towns.** Before: 92, 83 and 15, and 57, 40 and 12 more in which the listener spoke to somebody else at that very second.
+- **"The speaker was talking to somebody else": 5, 1 and 0; before, 0.** The condition above asks for no more than before, so here is the reason, read from the lines of Social Café.
+  The listener was talking when each of them ended, so the old rule loses such a line as well, under that cause. Now it gets a second moment, but by then the speaker had turned to somebody else. The one in Lakeside was not looked at: that save was not kept.
+- **"My own conversation was over": 0** (the second limit). Such a line has not come up in these towns.
+- **What is left** is the first limit: at the moment of the line the listener did something else (9, 12 and 61).
+- **"A no that became a yes" was first counted as 22, 19 and 8, by a fault of the script.** At the second in which my own line to somebody else ends, that person has the first turn and nothing is decided about the others; the script took it for a no.
+  Counted rightly it is 0 in Social Café and 1 in Market Town, where the listener said a "Good morning." of their own 51 s later. Lakeside was not counted again.
+- Saves made by the program before the change were continued by the new one in all three towns.
+
 ## Tests
 
 | Test | Fault it must catch |
