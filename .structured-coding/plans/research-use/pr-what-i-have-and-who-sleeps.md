@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 35a | Q-1: what I have, my money, what I did (A, B) | Yes |
 | 35b | Q-2: talk wakes a sleeper (C) | Yes |
-| 35c | Q-3: "good night" and sleep in one answer (D) | Yes. It changes D-DA-1, T-6 and T-13 of `pr-da-words-and-act.md`, amended there by a dated note |
+| 35c | Q-3: "good night" and sleep in one answer (D) | Yes. It changes D-DA-1, T-6 and T-13 of `pr-da-words-and-act.md`, amended there by a dated note. Of D-DA-1 it changes three rows: sleep beside words, the acts that wait for the words, and what comes back: **any** act refused `busy` while my line lasts is held and not asked again |
 | 35d | Q-4: the measurement of §4 | Yes, at most US$1.70, after A to C are built |
 | 35e | Q-5: how filling a food is | Not now. Discussed after the result of §4 |
 
@@ -34,7 +34,7 @@ The operator's condition. This section changes the words of r3 wherever they dif
 
 | | Hardcoded in r3, or on main | Now |
 | --- | --- | --- |
-| G-1 | D held the act called `sleep` | **The Controller names no act.** An act is held when it was open to me as I decided, and the world refuses it as `busy` while my own line lasts, by its offer or by its answer. The world says this already. `sleep` is only the first act of which it is true |
+| G-1 | D held the act called `sleep` | **The Controller names no act.** An act is held when it was open to me as I decided, and the world answers it with `busy` while my own line lasts. The world says this already. `sleep` is only the first act of which it is true |
 | G-2 | `hold.py` lists by name the acts that wait until my words are settled: `walk-to`, `sleep`, `sleep-until` | **A setting of the Controller**, `acts_after_words`, a list of kinds of act. Its default, today's three kinds, stands in a data file and no longer in code. A world with another pack names its own kind there. **Its limit:** a pack cannot say this of its own act yet, so whoever composes the world has to know the setting. The contract for that is proposed in #1223 and waits for its own ruling |
 | G-3 | C told the sentence about sleepers by a topic the Controller knew by name | A sentence of a pack may say **which people it is about**. It is shown when I can talk to one of them. The Controller reads no meaning into it |
 | G-4 | At most 8 kinds in A | No number. The list holds whole entries while they fit in one sentence of the contract, then "and 3 other kinds" |
