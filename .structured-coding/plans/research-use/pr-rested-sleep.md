@@ -1,8 +1,14 @@
 # PR RS: a rested body wakes by itself and does not fall asleep
 
-**Lifecycle:** `DRAFT` (r3, 2026-12-24). r3: the body wakes nobody in the first hour of a sleep (§5.1). r2: a review of r1 changed RS-2 from one level to way H (§5.2), the claims about our sources, the order against paid runs, and the tests. Not frozen. Nothing is implemented.
+## DESIGN FROZEN (operator approved 2026-12-29, item 11)
+
+**Lifecycle:** the header above, relayed by the coordinator. The operator's words, in this order: "全部同意", and "我看了 … 方向基本都同意，但是要注意generic 不要hardcode". The page's recommendations 11a to 11d are Q1 to Q4 of §10, all "yes".
+**The condition "generic, nothing hardcoded":** the four numbers of §5.4 stand in the world's `configure/needs.yaml` with their sources, no code holds them or names a person, a place or an hour; AC-14 (r4) proves it in a world that is not shipped.
+**Earlier rulings this changes:** none. The published model of 2026-12-13 keeps every value. The alarm stays.
+**RS-2 goes the preferred way, `Restrains`** (r4): the operator approved it the same evening (item 10e, #909). The fallback of §5.2 is not built. RS-1 and RS-3 do not wait for its code; RS-2 does.
+r4, 2026-12-29. Nothing is implemented. r3 (2026-12-24): the body wakes nobody in the first hour of a sleep (§5.1). r2: a review of r1 changed RS-2 from one level to way H (§5.2), the claims about our sources, the order against paid runs, and the tests.
 **Audit base:** `origin/main @ 70be0c839`. Open work read at: #871 (`drive`), #905 (what a sleeper perceives), #906 (own alarm), #909 (what a sleeper can do), #915 (felt needs), #935 §8 (where this began).
-**Changes:** `systems/needs`, `systems/needs-facts`, `systems/sleep`. **Kernel:** nothing of its own; RS-2 uses `Restrains`, which #909 proposes, or a fact of `needs-facts` (§5.2).
+**Changes:** `systems/needs`, `systems/needs-facts`, `systems/sleep`. **Kernel:** nothing of its own; RS-2 uses `Restrains`, which #909 brings (§5.2).
 **Relates to:** `pr-ps1-sleep-pressure.md` (frozen; not amended), `person-states.md`, #730. It needs a new ARC record; the number is taken when the code starts.
 **Binding:** `ENGINEERING_RULES.md` §23; `CORE_CONCEPTS.md` INV-4, 13.
 
@@ -107,8 +113,8 @@ feel `sleepy` from about midnight and choose something else. That needs a findin
 
 | | Way | Cost |
 | --- | --- | --- |
-| Preferred | `needs` refuses through `Restrains` (#909, AA-2) | waits for the operator's answer on #909 |
-| Fallback, if the operator refuses `Restrains` | `needs` states through `needs-facts` when falling asleep becomes impossible and when it becomes possible again, on the path of `overcome-by-sleep`. `sleep` keeps the last one and refuses in `may_sleep`, which serves the offer and the dispatch | a few internal facts per person and day; `sleep` owns the words and one stored value |
+| Preferred | `needs` refuses through `Restrains` (#909, AA-2) | waits for the code of #909's AA-2; **approved 2026-12-29 and chosen** |
+| Fallback, had the operator refused `Restrains`; **not built** | `needs` states through `needs-facts` when falling asleep becomes impossible and when it becomes possible again, on the path of `overcome-by-sleep`. `sleep` keeps the last one and refuses in `may_sleep`, which serves the offer and the dispatch | a few internal facts per person and day; `sleep` owns the words and one stored value |
 
 ### 5.3 RS-3 · Just woken is not drowsy
 
@@ -194,7 +200,7 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 | --- | --- | --- |
 | #905 | A sleeper learns their own `woke` | nothing to change. `slept-enough` opens no senses; `woke` does, as its D12 demands |
 | #906 | One's own alarm, set as a clock time; the hint "480" goes | the alarm still wakes somebody who must be up early; the body only ever wakes earlier. Its count of shifts slept through changes for people who were rested |
-| #909 | `Restrains` is what RS-2 needs; a collapse gets a second end | **RS-2 waits for the answer on #909's AA-2**, and takes the way through `needs-facts` (§5.2) if the operator refuses `Restrains`. RS-1 and RS-3 do not wait. The numbers on collapse lengths in #909 fall by about an hour |
+| #909 | `Restrains` is what RS-2 needs; a collapse gets a second end | **RS-2 waits for the code of #909's AA-2** (approved 2026-12-29). RS-1 and RS-3 do not wait. The numbers on collapse lengths in #909 fall by about an hour |
 | #915 | Changed words are what a person notices | `just-woken` carries no severity; its waking test gains one case |
 | #871 | `drive` reads KSS with inertia; just woken at night it can feel an urge to sleep | RS-2 refuses while they are rested, and `drive` goes on with its list, because it takes only what is offered. Its three stored runs hardly change (§5.4) |
 | #935 | §8 of it is this finding | done here; its slices a to d fill the day |
@@ -204,11 +210,11 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| RS-1 | [ ] `needs`: the section, its refusal in `linear` and when `just_woken_below` is above `wakes_from`, the watch while asleep, `slept-enough`; `sleep`: `rested`; clients' and models' words for the reason; `MODULE_SPEC.md`; ARC | [ ] AC-1 to AC-4, AC-8, AC-9 | [ ] |
+| RS-1 | [ ] `needs`: the section, its refusal in `linear` and when `just_woken_below` is above `wakes_from`, the watch while asleep, `slept-enough`; `sleep`: `rested`; clients' and models' words for the reason; `MODULE_SPEC.md`; ARC | [ ] AC-1 to AC-4, AC-8, AC-9, AC-14 | [ ] |
 | RS-3 | [ ] the word, in both languages | [ ] AC-6 | [ ] |
-| RS-2, after the answer on #909 AA-2 | [ ] the restraint (or the two facts, §5.2), its words, both clients' display | [ ] AC-5, AC-7, AC-10 to AC-13 | [ ] |
+| RS-2, after the code of #909 AA-2 | [ ] the restraint, its words, both clients' display | [ ] AC-5, AC-7, AC-10 to AC-13, AC-14 | [ ] |
 
-`needs` and `sleep` raise their `VERSION`, so older saves of worlds with either are refused by name. This holds even where the rule is off. So **the merge itself**, and not only the switch, must not fall between two arms of a paid comparison. It should happen together with #909's change.
+`needs` and `sleep` raise their `VERSION`, so older saves of worlds with either are refused by name. This holds even where the rule is off. So **the merge itself**, and not only the switch, must not fall between two arms of a paid comparison. It lands in the common window for changes that refuse older saves (2026-12-29).
 
 **RS-1 is not switched on in any world before RS-2,** because alone it gives way E. **RS-3 is merged before or with RS-2:** once inertia has its own word, `drowsy` begins at S + C + U of 8.5, below every refusal, so nobody reads `drowsy` and is refused.
 
@@ -232,6 +238,9 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 | AC-13 | The refusal begins by day: after 5.5 h of sleep the offer is open at 14:00 and closed at 14:30. Chosen while open and dispatched after it closed: refused with the words of §5.2, and the person is not asked again at once | the offer and the dispatch judged by different rules; a loop of refusals |
 | AC-10 | Free runs, Market Town with three-process, 3 seeds, 7 days, `drive`: 6.5 to 7.5 h a day for everybody with a home, no sleep begun between 08:00 and 20:00. `rule` and `motivated` are reported without a bar: they need new thresholds first | |
 
+**AC-14 (r4), a world that is not shipped.** A made-up *Ferry House*, two people under other names and one sleeping place, states other values: `wakes_from_milli: 10900`, `just_woken_below_milli: 9600`, `just_woken_minutes: 60`, `first_sleep_minutes: 30`. The expected minutes of
+waking, of the first possible sleep and of a nap's end are worked out from the published formulas in a script beside [`evidence/rested-sleep/`](evidence/rested-sleep/), before the code runs, and differ from those at the defaults. Mutants: any of the four written into the code as a constant.
+
 **LM people:** no bar. In the first paid sessions that have it, report the spread of hours, how sleeps ended, and how often sleep was refused. Expected by construction: nobody over about 10 hours a day on average. Short sleep will show more, as in the replay, so **G-RS-1 has to come next**.
 
 ## 9. What it touches in report v2.3.1
@@ -240,7 +249,7 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 - **Not comparable** with a run that has this: hours of sleep, naps, the share of forced sleep, time awake and lonely, hunger while awake, shifts slept through, and the number of decisions (a rested person is awake longer, so sessions cost more).
 - **Not touched:** prices, who cast a vote, and ratios inside one build.
 
-## 10. Questions for the operator
+## 10. Questions for the operator (all answered "yes" on 2026-12-29, items 11a to 11d)
 
 *In two trials of the 30-person town, a third of the people slept more than 12 hours a day. Healthy adults do not keep that up: even with 14 to 16 hours a day in bed they settle at about nine. In our world nothing wakes somebody who has slept enough, and a rested person can fall asleep at any time.*
 
