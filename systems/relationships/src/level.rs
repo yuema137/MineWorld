@@ -6,7 +6,19 @@ use serde::{Deserialize, Serialize};
 ///
 /// Ordered, so a crossing has a direction. Derived from the values, never stored: the values are the
 /// state, the level is a reading of it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     /// Known, and no more.
@@ -19,14 +31,32 @@ pub enum Level {
     Close,
 }
 
+impl Level {
+    /// The lowest familiarity and regard that read as this level: the one table of the thresholds, which
+    /// [`level`] reads and an authored `level:` starts at (`ARC-400`).
+    pub const fn lowest(self) -> (i32, i32) {
+        match self {
+            Self::Close => (900, 600),
+            Self::Friend => (600, 300),
+            Self::Friendly => (300, 100),
+            Self::Acquaintance => (0, 0),
+        }
+    }
+
+    const fn reached(self, familiarity: i32, regard: i32) -> bool {
+        let (least_familiarity, least_regard) = self.lowest();
+        familiarity >= least_familiarity && regard >= least_regard
+    }
+}
+
 /// The level these values read as. Both thresholds must hold: knowing somebody well and thinking
 /// little of them is not friendship.
 pub const fn level(familiarity: i32, regard: i32) -> Level {
-    if familiarity >= 900 && regard >= 600 {
+    if Level::Close.reached(familiarity, regard) {
         Level::Close
-    } else if familiarity >= 600 && regard >= 300 {
+    } else if Level::Friend.reached(familiarity, regard) {
         Level::Friend
-    } else if familiarity >= 300 && regard >= 100 {
+    } else if Level::Friendly.reached(familiarity, regard) {
         Level::Friendly
     } else {
         Level::Acquaintance
@@ -36,6 +66,20 @@ pub const fn level(familiarity: i32, regard: i32) -> Level {
 #[cfg(test)]
 mod tests {
     use super::{Level, level};
+
+    /// An authored `level:` starts at values that read back as that level, at its literal lowest.
+    #[test]
+    fn a_levels_lowest_values_read_as_that_level() {
+        for (expected, lowest) in [
+            (Level::Close, (900, 600)),
+            (Level::Friend, (600, 300)),
+            (Level::Friendly, (300, 100)),
+            (Level::Acquaintance, (0, 0)),
+        ] {
+            assert_eq!(expected.lowest(), lowest);
+            assert_eq!(level(lowest.0, lowest.1), expected);
+        }
+    }
 
     /// Each boundary, one either side, as SD-7's literals.
     #[test]

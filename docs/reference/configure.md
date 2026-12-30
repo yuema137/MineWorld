@@ -74,7 +74,7 @@ The licences the packs this world uses may carry. A pack whose licence expressio
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `allowed` | list of [Identifier](#configure-packages-identifier) | yes | — | — | The SPDX licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0 and Unlicense. |
+| `allowed` | list of [Identifier](#configure-packages-identifier) | yes | — | — | The licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0, Unlicense and LicenseRef-MITNC-1.0. The packs that come with MineWorld carry the last one, so a world that uses them names it. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -82,8 +82,8 @@ Example:
 
 ```yaml
 allowed:
+  - LicenseRef-MITNC-1.0
   - MIT
-  - Apache-2.0
   - CC-BY-4.0
 ```
 
@@ -93,7 +93,7 @@ allowed:
 
 #### `Identifier`
 
-One SPDX licence identifier, such as MIT, checked against the SPDX licence list.
+One licence identifier: one of the SPDX licence list, such as MIT, or LicenseRef-MITNC-1.0, MineWorld's own licence.
 
 **Type:** text.
 
@@ -809,6 +809,7 @@ The file as written.
 | --- | --- | --- | --- | --- | --- |
 | `ballots` | list of [RawBallot](#configure-governance-rawballot) | no | — | — | Ballots the author schedules, at most 64. Two on one provision may not overlap in time. |
 | `provisions` | mapping: each key matches `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`, each value is [RawProvision](#configure-governance-rawprovision) | yes | — | — | The world's provisions, by id: 1 to 64. |
+| `scheduled` | list of [RawChange](#configure-governance-rawchange) | no | — | — | Ballot-free changes the author schedules, at most 64 (`ARC-385`): each enacts or repeals a provision at its instant, with no vote. Never within a scheduled ballot's window on the same provision, and never two for one provision at one instant; at one instant, applied in list order. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -865,6 +866,19 @@ One scheduled ballot as written.
 | `day` | whole number | yes | — | at least 0 | The world day it opens on, 0 … 36 500; day 0 is the day the world begins. |
 | `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it is on: one `provisions` declares. |
 
+<a id="configure-governance-rawchange"></a>
+
+#### `RawChange`
+
+One scheduled ballot-free change as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `at` | [TimeOfDay](#configure-governance-timeofday) | yes | — | — | The local time it applies at, HH:MM; it must lie after the world's beginning. |
+| `change` | [Change](#configure-governance-change) | yes | — | — | enact or repeal. A change that makes no difference when it comes due is stated as passed over. |
+| `day` | whole number | yes | — | at least 0 | The world day it applies on, 0 … 36 500; day 0 is the day the world begins. |
+| `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it changes: one `provisions` declares. |
+
 <a id="configure-governance-rawprovision"></a>
 
 #### `RawProvision`
@@ -878,6 +892,7 @@ One provision as written.
 | `pass_permille` | whole number | yes | — | at least 0 | Yes votes needed, per mille of votes cast, 1 … 1 000: passed when yes × 1 000 ≥ this × cast. |
 | `proposers` | [RawSelection](#configure-governance-rawselection) | no | — | — | Who may propose a ballot on it: the Persons carrying this tag; the electorate when unsaid. |
 | `quorum` | whole number | yes | — | at least 0 | Votes cast a ballot needs to count, 1 … 10 000; abstentions do not count. |
+| `show_effects` | true or false | no | `false` | — | Whether every eligible voter reads, while a ballot on it is open, what it would change, in the words of the packs whose rules change; false when unsaid. Where a rule applies to a single employee, voters may recognise that person. |
 | `title` | text | no | `null` | — | A title for display, at most 80 bytes; no System reads it. |
 | `voting_minutes` | whole number | yes | — | at least 0 | How long a ballot is open, in minutes, 15 … 43 200. |
 

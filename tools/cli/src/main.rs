@@ -14,6 +14,8 @@
 //! mineworld inspect <save> [--last N]   what a save holds; every fact's cause checked (AC-9)
 //! mineworld biography|perceived <world> --save DIR --person KEY [--json]
 //!                                       a Person's biography (ARC-29), or what they perceived (ARC-43)
+//! mineworld recollection <world> --save DIR --person KEY --at SECONDS [--forgotten | --json]
+//!                                       what a Person held in memory at an instant (ARC-405)
 //! mineworld create <directory>          a new, minimal World Pack
 //! mineworld far-field <world> --setting S --into DIR | --list
 //!                                       the world's far field, from a reviewed setting (ARC-376)
@@ -62,6 +64,7 @@
 
 mod attributes;
 mod attributes_resolve;
+mod attributes_sources;
 mod biography;
 mod closed_stdout;
 mod create;
@@ -76,6 +79,7 @@ mod lockstep;
 mod packs;
 mod perceive;
 mod perceived;
+mod recollection;
 mod reference;
 mod run;
 mod schedule_report;
@@ -268,6 +272,10 @@ enum Subcommand {
         /// Walks take world time on their own (`ARC-391`): nothing paces them.
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u64).range(1..))]
         step: Option<u64>,
+        /// Whether a seat consulted on what its Person perceives is also consulted every `--pace` (ARC-398);
+        /// its model's own choice when not given. Refused when no seat is: the others need their lattice.
+        #[arg(long, value_name = "on|off", value_parser = ["on", "off"])]
+        lattice: Option<String>,
         /// Host the seats assigned an out-of-process model through the cognition process given after
         /// `--`, in lockstep: world time waits for each consult (ARC-383). Requires --save.
         #[arg(long, requires = "command")]
@@ -314,6 +322,8 @@ enum Subcommand {
     },
     /// Print the facts a Person perceived, from a save's fact log, by the server's audience rule.
     Perceived(perceived::PerceivedArgs),
+    /// Print what a Person held in memory at an instant of a save (ARC-405). Reads the save only.
+    Recollection(recollection::RecollectionArgs),
     /// What a World Pack's Interaction List resolves to: each configured section, base then regions,
     /// and each entity's class (ARC-63, ARC-64). Reads the pack only.
     Interactions {
@@ -393,6 +403,10 @@ enum AttributesCommand {
         /// Also list what the world's label packs lack in this locale; repeatable.
         #[arg(long, value_name = "LOCALE", value_parser = locale)]
         locale: Vec<mineworld_attributes_model::Locale>,
+        /// Refuse a world that samples anybody from a source whose figures are still to be verified
+        /// (`status: verify`, or a distribution's `verify` mark), naming each.
+        #[arg(long)]
+        strict_sources: bool,
         #[command(flatten)]
         packs: PackDirs,
     },
@@ -689,6 +703,7 @@ async fn main() -> ExitCode {
             save,
             pace,
             step,
+            lattice,
             cognition,
             command,
             decisions,
@@ -707,6 +722,10 @@ async fn main() -> ExitCode {
                 roots,
                 pace: pace.map_or(run::PACE, seconds),
                 step: step.map_or(run::LOCKSTEP_STEP, seconds),
+                lattice: lattice.as_deref().map(|lattice| match lattice {
+                    "on" => mineworld_decision::Lattice::On,
+                    _ => mineworld_decision::Lattice::Off,
+                }),
                 decisions: decisions.args(),
                 cognition: cognition.then_some(command),
             })
@@ -745,6 +764,7 @@ async fn main() -> ExitCode {
             })
         }),
         Subcommand::Perceived(args) => perceived::perceived(args),
+        Subcommand::Recollection(args) => recollection::recollection(args),
         Subcommand::Interactions {
             world,
             place,
@@ -779,10 +799,11 @@ async fn main() -> ExitCode {
             AttributesCommand::Check {
                 world,
                 locale,
+                strict_sources,
                 packs,
             } => packs
                 .roots()
-                .and_then(|roots| attributes::check(&world, &locale, &roots)),
+                .and_then(|roots| attributes::check(&world, &locale, strict_sources, &roots)),
             AttributesCommand::Backends { world, packs } => packs
                 .roots()
                 .and_then(|roots| attributes::backends(&world, &roots)),
@@ -866,6 +887,7 @@ fn not_yet(command: &str) -> Result<(), String> {
         "mineworld {command} does not exist yet — docs/MODULE_SPEC.md §8 describes it as intended, \
          and MVP-0 does not implement it. What works today: mineworld server, mineworld validate, \
          mineworld replay, mineworld run, mineworld inspect, mineworld biography, mineworld perceived, \
+         mineworld recollection, \
          mineworld create, mineworld packs, mineworld reference (see mineworld --help)."
     ))
 }

@@ -217,7 +217,7 @@ async fn a_hosted_walker_walks_at_the_world_s_speed_at_every_time_scale() {
             "scale {scale}: median {:.0} mm per world second, not 1 340 ± 10 % — every scale: {summary:?}",
             walked.world_speed
         );
-        // The whole walk, not only its median stride: a pause anywhere shows. Measured from the first position
+        // The whole walk, not only its median stride: a pause of 3 seconds shows. Measured from the first position
         // seen to the last, ground over world time, so a watcher whose first frame comes late (a slow runner at
         // 24×: 7 world seconds) shortens both and changes nothing.
         #[allow(clippy::cast_precision_loss)]

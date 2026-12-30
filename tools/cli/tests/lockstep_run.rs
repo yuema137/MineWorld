@@ -3,7 +3,7 @@
 //! ```text
 //! refusals     --cognition without --save, or with no external seat, before the world loads; a command
 //!              that does not start
-//! supervision  a clean exit; a child that dies mid-step, hangs at hello, writes garbage, submits five times
+//! supervision  a clean exit; a child that dies mid-step, hangs at hello, writes garbage, submits six times
 //!              or reports fatal: the run stops naming it, and the save resumes without the child
 //! loop         two saved runs with one scripted child are identical; the same child slowed (a model's latency,
 //!              a stall before reading a step) leaves an identical history (A-3); two submits at one instant
@@ -209,13 +209,44 @@ fn a_command_that_does_not_start_is_named_and_the_save_resumes() {
     resumes_without_the_child(&save);
 }
 
+/// The instants of the steps the child was sent, from its log.
+fn step_instants(frames: &Path) -> Vec<i64> {
+    std::fs::read_to_string(frames)
+        .expect("the child's log")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a frame"))
+        .filter(|frame| frame["t"] == "step")
+        .map(|frame| frame["at"].as_i64().expect("an instant"))
+        .collect()
+}
+
+/// The steps are in order, no instant twice; exactly `strides` of them are the 30 s stride instants with none left
+/// out, and at least one more falls between two of those.
+fn every_stride_instant_and_some_changes(stepped: &[i64], strides: usize) {
+    assert!(stepped.windows(2).all(|pair| pair[0] < pair[1]), "in order");
+    let first = stepped[0];
+    let on: Vec<i64> = stepped
+        .iter()
+        .copied()
+        .filter(|at| (at - first) % 30 == 0)
+        .collect();
+    assert_eq!(on.len(), strides, "the stride instants");
+    assert!(on.windows(2).all(|pair| pair[1] - pair[0] == 30), "no gap");
+    assert!(stepped.len() > strides, "no step where her state changed");
+}
+
 #[test]
 #[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
 fn a_clean_lockstep_run_says_so_and_two_runs_are_identical() {
     let _ = NEEDS_PYTHON;
     let (first, second) = (fresh("lockstep-twice-a"), fresh("lockstep-twice-b"));
     let child = ["--mode", "talk", "--every", "13"];
-    let one = succeeded(&hosted(&first, "2", &child));
+    let log = fresh("lockstep-twice-log");
+    std::fs::create_dir_all(&log).expect("a log directory");
+    let frames = log.join("frames.jsonl");
+    let mut logged = child.to_vec();
+    logged.extend(["--log", frames.to_str().expect("UTF-8")]);
+    let one = succeeded(&hosted(&first, "2", &logged));
     let two = succeeded(&hosted(&second, "2", &child));
     assert!(
         one.contains("; alice: lm (lockstep cognition)"),
@@ -226,8 +257,14 @@ fn a_clean_lockstep_run_says_so_and_two_runs_are_identical() {
         .lines()
         .find(|line| line.starts_with("lockstep "))
         .expect("a lockstep line");
-    // Two days of a 30 s stride: Alice is stepped at every stride instant.
-    assert!(steps.starts_with("lockstep   5760 steps"), "{steps}");
+    // Two days of a 30 s stride: Alice is stepped at every stride instant, and also where her own state changes
+    // with time alone (`ARC-398`).
+    let stepped = step_instants(&frames);
+    assert!(
+        steps.starts_with(&format!("lockstep   {} steps", stepped.len())),
+        "{steps}"
+    );
+    every_stride_instant_and_some_changes(&stepped, 5_760);
     assert!(
         submits(&one) > 0,
         "the child's talk was dispatched: {steps}"
@@ -324,8 +361,15 @@ fn a_handback_runs_the_fallback_at_the_same_instant() {
         .lines()
         .find(|line| line.starts_with("lockstep "))
         .expect("a lockstep line");
-    // Steps 1, 31, 61, … are handed back: one per 900 s pace, on the lattice where the rule decides.
-    assert!(line.ends_with("96 handbacks (this invocation)"), "{line}");
+    // Steps 1, 31, 61, … are handed back, counted over the stride instants and the instants at which her own state
+    // changes with time alone (`ARC-398`).
+    let stepped = step_instants(&frames);
+    every_stride_instant_and_some_changes(&stepped, 2_880);
+    let handbacks = stepped.len().div_ceil(30);
+    assert!(
+        line.ends_with(&format!(" {handbacks} handbacks (this invocation)")),
+        "{line}"
+    );
     let steps: Vec<Value> = std::fs::read_to_string(&frames)
         .expect("the child's log")
         .lines()
@@ -655,9 +699,9 @@ fn a_broken_child_stops_the_run_by_name_and_the_save_resumes() {
             "broke the lockstep exchange: not a lockstep frame",
         ),
         (
-            "five",
-            &["--mode", "five"],
-            "seat alice submitted more than 4 requests in one step",
+            "six",
+            &["--mode", "six"],
+            "seat alice submitted more than 5 requests in one step",
         ),
         (
             "fatal",

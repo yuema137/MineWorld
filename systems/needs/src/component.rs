@@ -4,11 +4,13 @@ use mineworld_contracts::WorldTime;
 use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
+use crate::feeling::HungerFeeling;
 use crate::food_energy::{Reserve, Serving, motivation};
 use crate::interactions::{NeedsParameters, TirednessModel, rates};
 use crate::level::{Level, Mode, Need, Rates, current, fold};
 use crate::system::NeedsSystem;
 use crate::three_process;
+use crate::usual_meals::UsualMeals;
 
 /// A person's hunger, in the model their world chose: a unitless deficit (`ARC-284`) or a kcal reserve
 /// (`ARC-370`). One state per person; never both.
@@ -35,10 +37,16 @@ pub struct Needs {
     /// instant apart from a real waking (operator ruling on F-PS1-4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     genesis: Option<WorldTime>,
+    /// When the person usually eats, from their first eating act on, in a `meal-swells` world only (so
+    /// every other person's stored bytes are unchanged; `ARC-401`). Never disclosed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    usual_meals: Option<UsualMeals>,
 }
 
 // 3 with the `needs` record's schema 3 (`ARC-375`): a disclosed record is labelled with its component's
-// schema (`ComponentRecord::new`), so the stored shape, unchanged since 2, moves with the record.
+// schema (`ComponentRecord::new`), so the stored shape, unchanged since 2, moves with the record. Still 3
+// with `usual_meals` and the record's `felt_hunger` (`ARC-401`): both are additive and absent by default, and
+// readers refuse a schema they do not know. `NeedsSystem::VERSION` is what refuses an older save.
 owned_component! {
     component = Needs,
     owner = NeedsSystem,
@@ -59,6 +67,7 @@ impl Needs {
             hunger,
             tiredness: Level::new(tiredness, at, Mode::Awake),
             genesis: if three_process { Some(at) } else { None },
+            usual_meals: None,
         }
     }
 
@@ -80,14 +89,25 @@ impl Needs {
     /// `(hunger, tiredness)` at `now` under `rates`, hunger normalized 0 … 1 000 in either model;
     /// `daily` is the person's food-energy use. `None` only when `now` is before a stored reserve.
     pub fn current(&self, now: WorldTime, rates: &Rates, daily: u32) -> Option<(u16, u16)> {
-        let hunger = match &self.hunger {
-            Hunger::Unitless(level) => current(level, Need::Hunger, now, rates),
-            Hunger::FoodEnergy(reserve) => reserve.reading(now, daily)?.hunger,
-        };
         Some((
-            hunger,
+            self.hunger_level(now, rates, daily)?,
             current(&self.tiredness, Need::Tiredness, now, rates),
         ))
+    }
+
+    /// The hunger half of [`current`](Self::current): how empty the person is, which the body reads. What
+    /// they feel of it is [`felt_hunger`](crate::felt_hunger::felt_hunger).
+    pub fn hunger_level(&self, now: WorldTime, rates: &Rates, daily: u32) -> Option<u16> {
+        match &self.hunger {
+            Hunger::Unitless(level) => Some(current(level, Need::Hunger, now, rates)),
+            Hunger::FoodEnergy(reserve) => Some(reserve.reading(now, daily)?.hunger),
+        }
+    }
+
+    /// The person's usual meal times as stored; `None` before their first eating act and outside
+    /// `meal-swells`. Never disclosed.
+    pub const fn usual_meals(&self) -> Option<&UsualMeals> {
+        self.usual_meals.as_ref()
     }
 
     /// When the person last woke, as this record alone can say: the instant an awake tiredness was
@@ -174,15 +194,32 @@ impl Needs {
         })
     }
 
-    /// The reserve after `count` servings of `kcal` at `at`, capped at `daily`. `None` for a unitless
-    /// person, or when `at` is before the stored reserve.
+    /// The reserve after `count` servings of `kcal` at `at`, capped at the daily use in `parameters` (the
+    /// person's), and under `meal-swells` their usual meal times after the same act: what was eaten counts
+    /// there in full, whatever the cap discards. `None` for a unitless person, or when `at` is before the
+    /// stored reserve.
     #[must_use]
-    pub fn energized(self, kcal: u32, count: u32, at: WorldTime, daily: u32) -> Option<Self> {
+    pub fn energized(
+        self,
+        kcal: u32,
+        count: u32,
+        at: WorldTime,
+        parameters: &NeedsParameters,
+    ) -> Option<Self> {
         let Hunger::FoodEnergy(reserve) = self.hunger else {
             return None;
         };
+        let daily = parameters.energy_kcal_per_day;
+        let usual_meals = match parameters.hunger_feeling {
+            HungerFeeling::Level => self.usual_meals,
+            HungerFeeling::MealSwells => {
+                let before = self.usual_meals.unwrap_or(UsualMeals::NONE);
+                Some(before.eaten(kcal.saturating_mul(count), at, parameters))
+            }
+        };
         Some(Self {
             hunger: Hunger::FoodEnergy(reserve.fed(at, daily, kcal, count)?),
+            usual_meals,
             ..self
         })
     }
@@ -201,6 +238,7 @@ impl Needs {
             hunger,
             tiredness: fold(&self.tiredness, Need::Tiredness, at, rates).in_mode(mode),
             genesis: None,
+            usual_meals: self.usual_meals,
         }
     }
 }

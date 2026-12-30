@@ -1,11 +1,15 @@
 """One retention pass (pr-fg-b §5.7; the assisted branch, pr-fg-c §5.2): items → policy → validate → execute →
 bound → check → log.
 
-One transaction. The policy sees frozen items and a budget, never the store (FGb-3); a plan it returns is
+One transaction for every write. It opens only once the plan is decided, so none is ever open while a model is
+asked: a seat that writes at once meanwhile (a name it learns, what it got) writes for itself, and nobody's rollback
+takes that back. The caller holds the home's lock over the whole pass, so no pass or `ingest` runs in between.
+
+The policy sees frozen items and a budget, never the store (FGb-3); a plan it returns is
 validated whole, and a refused plan, or a policy that raised, is replaced by `consolidate`'s defaults and
 recorded as `fallback:<reason>`. An assisted policy (FG-c) is first given the fallback's plan and a
-`SummaryGateway`; it may await, and every await comes before the first write. A `SummaryUnavailable`
-propagates and rolls the pass back (FGc-6). The bound is the host's (FGb-2). A breach of the store-side coverage
+`SummaryGateway`; it may await, and every await comes before the transaction. A `SummaryUnavailable`
+propagates with nothing written (FGc-6). The bound is the host's (FGb-2). A breach of the store-side coverage
 invariant (FGb-1) is a defect: it raises, and the pass rolls back. A pass never writes `cursor` or
 `newest` (P4-2) and reads no clock: `now` is fixed by the triggering fact (FGb-5).
 
@@ -109,14 +113,14 @@ async def run_pass(
 ) -> PassReport:
     day = now // DAY_S
     bounds = retention.bounds
+    scope = PassScope.begin(store)
+    extracted = extract(store)
+    before = extracted.total
+    budget = RetentionBudget.model_construct(
+        store_bytes=max(0, bounds.target - extracted.overhead), now=now, calls_left=0
+    )
+    decided = await _decide(store, retention, extracted, budget, cause)
     with store.transaction(retention_pass=True) as db:
-        scope = PassScope.begin(store)
-        extracted = extract(store)
-        before = extracted.total
-        budget = RetentionBudget.model_construct(
-            store_bytes=max(0, bounds.target - extracted.overhead), now=now, calls_left=0
-        )
-        decided = await _decide(store, retention, extracted, budget, cause)
         counts = execute(store, decided.resolved, extracted, Forgetter(day, retention.policy.id))
         _write_prose(store, decided.prose, extracted)
         normalize(store, scope)
@@ -185,7 +189,7 @@ async def _assisted(
     store: SeatView, retention: Retention, extracted: Extracted, budget: RetentionBudget
 ) -> _Decided:
     """The assisted branch (pr-fg-c §5.2): the fallback's plan first, then the policy's answers, merged
-    group by group into the fallback's plan and validated whole. Every await precedes every write."""
+    group by group into the fallback's plan and validated whole. Every await precedes the transaction."""
     policy = retention.policy
     fallback_policy = retention.fallback
     if fallback_policy is None:  # _decide routes only assisted policies here
@@ -218,7 +222,7 @@ async def _assisted(
     try:
         answer: object = await policy.plan_assisted(extracted.items, asked, summary, fallback_plan)
     except SummaryUnavailable:
-        raise  # FGc-6: the boundary could not answer; a stop, and the pass rolls back
+        raise  # FGc-6: the boundary could not answer; a stop, with nothing written
     except Exception as error:
         return _Decided(
             f"fallback:raised: {type(error).__name__}", fallback_resolved, 0, unused, ()

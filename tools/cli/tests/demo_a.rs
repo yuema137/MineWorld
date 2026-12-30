@@ -29,6 +29,8 @@ use serde_json::{Value, json};
 use support::SaveDir;
 
 const SOCIAL_CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
+/// The tag of the place farthest along both worlds' street, where A sets out for in step 12.
+const FAR_TAG: &str = "station";
 /// The seat the client takes: both worlds offer it (the `AC-15` player seats).
 const SEAT: &str = "visitor";
 
@@ -367,6 +369,19 @@ fn marked(lines: &[String], person: &str) -> bool {
     })
 }
 
+/// The place `person` is walking to, by their own `walking` record in a raw observation `frame`; none: they stand.
+fn walking_to(frame: &Value, person: &str) -> Option<String> {
+    let me = frame["entities"]
+        .as_array()?
+        .iter()
+        .find(|e| id(&e["id"]) == person)?;
+    let walking = me["components"]
+        .as_array()?
+        .iter()
+        .find(|c| c["component_type"] == "walking")?;
+    Some(id(&walking["payload"]["destination"]["place"]["place"]))
+}
+
 /// The Demo A story on one world (§4.1, AC-f-1/2/3/6). Seats come from `GET /status`: the first two
 /// for the players A and B. Asked before the story, the world's first observation for A names A's
 /// place (and its first tag, which A walks back into) and the seat Persons there; the first of them
@@ -421,14 +436,11 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         .clone();
     // Step 1. `--town`: an agent drives every seat no client holds (R-S10-1). `--hold 0`: a seat
     // whose client dies goes back to the town at once, so the relaunched client takes it back.
-    // Pinned to 12x, the scale the story was written at: step 10 needs somebody nobody plays to set out while it
-    // runs. At the packs' real time (`ARC-391`) nobody may set out for minutes, longer than the story lasts.
+    // It runs at the pack's own time scale, real time (`ARC-391`); step 10 has a faster town of its own.
     let arguments = [
         "server",
         pack,
         "--town",
-        "--time-scale",
-        "12",
         "--save",
         save.path(),
         "--hold",
@@ -629,18 +641,33 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         "{tag}: told by name"
     );
 
-    // Step 12: A is SIGKILLed mid-walk; the world goes on; A comes back, drawn where the world put it.
-    let mut a2 = Drive::start(
+    // Step 12: A is SIGKILLed mid-walk; the world goes on; A comes back still walking, drawn where the world put it.
+    // The walk is the one along the street to the station, some 60 m: longer than A is away.
+    let (mut a2, _a2) = start(
         world.address,
         &seat_a,
-        &["--drive=street", "--strides=20", "--hold=40", &key],
+        &format!("demo-a-{tag}-a2"),
+        &json!([{ "walk_into": FAR_TAG }]),
+        &[&key],
     );
-    a2.until("an accepted stride", |lines| {
+    a2.until("the walk along the street accepted", |lines| {
         lines
             .iter()
-            .any(|l| l.starts_with("RESULT ") && l.contains("accepted"))
+            .position(|l| l.starts_with("PLACE ") && l.contains("street"))
+            .is_some_and(|out| {
+                lines[out..]
+                    .iter()
+                    .any(|l| l.starts_with("RESULT ") && l.contains("accepted"))
+            })
     })
     .await;
+    let asked = tagged(&a2.lines(), "REQUEST ")
+        .into_iter()
+        .rev()
+        .find(|r| r["request"]["action_type"] == "walk-to")
+        .expect("A asked to walk");
+    let far = id(&asked["request"]["payload"]["payload"]["to"]["place"]["place"]);
+    assert!(!far.is_empty(), "{tag}: A walks to a place: {asked}");
     assert!(!a2.kill().success(), "{tag}: A died, not exited");
     let before = world.status().await;
     tokio::time::sleep(Duration::from_secs(5)).await;
@@ -649,7 +676,12 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         after["revision"].as_u64() > before["revision"].as_u64(),
         "{tag}: the world went on while A was dead: {before} → {after}"
     );
-    let a3 = Drive::start(world.address, &seat_a, &["--drive=idle", "--hold=60", &key]);
+    // A stays until that walk is over, so that the end of the story finds A at rest.
+    let a3 = Drive::start(
+        world.address,
+        &seat_a,
+        &["--drive=idle", "--hold=75", "--frame", &key],
+    );
     let b2 = Drive::start(world.address, &seat_b, &["--drive=idle", "--hold=60", &key]);
     a3.until("A seated", |lines| {
         lines.iter().any(|l| l.starts_with("SEAT "))
@@ -669,6 +701,17 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
             .as_f64()
             .is_some_and(|r| r >= after["revision"].as_f64().unwrap_or(f64::INFINITY)),
         "{tag}: A is told a revision no earlier than the world's: {back} vs {after}"
+    );
+    a3.until("A's first observation", |lines| {
+        lines.iter().any(|l| l.starts_with("FRAME "))
+    })
+    .await;
+    let frame = tagged(&a3.lines(), "FRAME ")[0].clone();
+    // The destination too: with nobody in the seat the town plays A, and may start a walk of its own.
+    assert_eq!(
+        walking_to(&frame, &a_id),
+        Some(far),
+        "{tag}: the world still walks A where A was going: {frame}"
     );
 
     // Step 13: the server is SIGKILLed and restarted on the same save; both clients come back.
@@ -793,17 +836,6 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
         }),
         "{tag}: A's acquaintances panel lists {x_name}"
     );
-    // Step 10: somebody no client drove walked on their own while the story ran (the town's agents).
-    let players = [
-        a_id.as_str(),
-        b_id.as_str(),
-        taken["observer"].as_str().unwrap_or(""),
-    ];
-    assert!(
-        all.iter()
-            .any(|(t, p)| t == "walk-started" && !players.contains(&id(&p["person"]).as_str())),
-        "{tag}: an agent-driven person walked on their own"
-    );
     match item {
         Use::Buy => {
             let price = tagged(&a_lines, "PANELS ")
@@ -840,6 +872,44 @@ async fn demo_a_story(pack: &str, tag: &str, item: Use) {
             && id(&p["invitee"]) == b_id
             && p["kind"] == KIND),
         "{tag}: the save records B accepting A's invitation"
+    );
+    somebody_walks_on_their_own(pack, tag).await;
+}
+
+/// Step 10: in a town nobody has joined, an agent-driven person sets out within half a world hour.
+///
+/// A town of its own, at 24x: at real time (`ARC-391`) nobody may set out for minutes, longer than the story lasts.
+async fn somebody_walks_on_their_own(pack: &str, tag: &str) {
+    let save = SaveDir::new(&format!("demo-a-alone-{tag}"));
+    let arguments = [
+        "server",
+        pack,
+        "--town",
+        "--time-scale",
+        "24",
+        "--save",
+        save.path(),
+    ];
+    let mut world = World::start(&arguments, None).await;
+    let at = |status: &Value| status["at"].as_i64().expect("the world's instant");
+    let until = at(&world.status().await) + 1_800;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(300);
+    while at(&world.status().await) < until {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "{tag}: the town did not reach {until}"
+        );
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    world.kill();
+    let walks = facts(&save)
+        .iter()
+        .filter(|(t, _)| t == "walk-started")
+        .count();
+    println!("{tag}: {walks} walks in half a world hour with nobody joined");
+    assert!(
+        walks > 0,
+        "{tag}: an agent-driven person walked on their own"
     );
 }
 

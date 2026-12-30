@@ -14,8 +14,7 @@
 //!                                       { turned-away } (`ARC-394`), nobody moves
 //!                              End    → walk-ended, Walking removed, this tick ends
 //!                            otherwise the tick is due again at T + 1
-//! a walk ending elsewhere    (arrived, stopped by `move`) one tick ends: the one due at T + 1 if
-//!                            any, else one still due at T
+//! a walk ending elsewhere    (arrived, stopped by `move`) one tick ends: the lowest id
 //! ```
 //!
 //! **Why one tick per walker, not one Process for the world.** Each stride must see the strides
@@ -78,21 +77,17 @@ pub(crate) fn wind(world: &mut WorldView<'_, MovementSystem>) -> Result<(), Kern
     Ok(())
 }
 
-/// A walk ended outside a tick's own wake: one tick fewer. The one due at the next second is ended
-/// when there is one — it has already strided somebody at this instant, or was wound at it — so that
-/// every walker still to stride at this instant keeps a tick due now.
+/// A walk ended outside a tick's own wake (most often the walker's own arrival): one tick fewer, the lowest id.
+///
+/// Ticks wake in id order at every instant: they are wound while requests are dispatched, which the kernel refuses
+/// while work is due at that instant, and each is due again in the order it woke. So the lowest id has already woken at
+/// this instant if any tick has, and every walker still to stride at it keeps a tick due now.
+///
+/// This holds only while the dispatch of `walk-to` is the one caller of [`wind`]. A walk started inside a wake or a
+/// reaction would wind a tick among ticks still due, out of that order, and the tick to end would need choosing again.
 pub(crate) fn unwind(world: &mut WorldView<'_, MovementSystem>) -> Result<(), KernelError> {
-    let now = world.at();
-    let next = next_second(now);
-    let chosen = {
-        let read = world.read();
-        let later = ticks(&read)
-            .filter(|tick| tick.expected_end() == Some(next))
-            .map(Process::id)
-            .min();
-        later.or_else(|| ticks(&read).map(Process::id).min())
-    };
-    if let Some(tick) = chosen {
+    let lowest = ticks(&world.read()).map(Process::id).min();
+    if let Some(tick) = lowest {
         world.end_process::<StrideClock>(tick)?;
     }
     Ok(())

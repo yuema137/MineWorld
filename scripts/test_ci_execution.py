@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import io
 import json
@@ -18,11 +19,85 @@ from unittest.mock import patch
 
 import ci_archive
 import ci_changes
+import ci_godot
 import ci_layer
 import ci_python_shard
 import ci_removability
 import ci_results
 import ci_shard
+
+
+def incomplete_shards(workflow: str) -> list[str]:
+    """The K/N sets that one workflow's text gives a layer on one platform, or a job's matrix, where not every K of one N
+    is there once. Read as text, without YAML; a matrix computed at run time (`fromJSON`) is not seen."""
+    sets: dict[tuple[str, str], list[tuple[int, int]]] = {}
+    jobs = re.split(r"^  ([\w-]+):\n", workflow[workflow.index("\njobs:\n") + 7:], flags=re.MULTILINE)
+    for job, body in zip(jobs[1::2], jobs[2::2]):
+        platform = re.search(r"^    runs-on: (.*)$", body, re.MULTILINE)
+        layer = f"job {job}"  # until a step names its layer: a matrix comes before the steps
+        for line in body.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            if named := re.match(r"\s+layer: ([\w-]+)$", line):
+                layer = named[1]
+            for ks, n in re.findall(r"\b(\d+(?:,\d+)*)/(\d+)", line.partition("shard: ")[2]):
+                key = layer, platform[1] if platform else ""
+                sets.setdefault(key, []).extend((int(k), int(n)) for k in ks.split(","))
+    return [f"{layer} on {platform}: {', '.join(f'{k}/{n}' for k, n in sorted(found))}"
+            for (layer, platform), found in sets.items()
+            if sorted(found) != [(k, found[0][1]) for k in range(1, found[0][1] + 1)]]
+
+
+def fixture_readers(sources: dict[str, str], fixture: str) -> set[str]:
+    """The `test_*.py` files, among modules `{stem: source}`, that can reach `fixture`: by a parameter, by any string
+    equal to its name (`usefixtures`, `getfixturevalue`, a parametrized name), or through a fixture, function or class
+    that does so, in conftest, in the file, or imported (`import *` too). An `autouse` fixture of conftest that reaches
+    it reaches every file. It rather names a file too many than one too few. Its limit: a name put together at run time,
+    and a pytest plugin or conftest outside `sources`, are not seen."""
+    trees = {stem: ast.parse(source) for stem, source in sources.items()}
+    reaching = {stem: set() for stem in trees}  # each module's names that lead to `fixture`
+    shared = {fixture}  # conftest's fixtures, which every module sees by name
+    everywhere = False  # an autouse fixture of conftest leads to it
+
+    def asks(node: ast.AST, own: set[str]) -> bool:
+        return any(isinstance(part, ast.arg) and part.arg in shared | own
+                   or isinstance(part, ast.Constant) and isinstance(part.value, str) and part.value in shared | own
+                   or isinstance(part, ast.Name) and part.id in own for part in ast.walk(node))
+
+    def imported(tree: ast.AST) -> set[str]:
+        found = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                there = reaching.get((node.module or "").split(".")[-1], set())
+                for name in node.names:
+                    found |= there if name.name == "*" else {name.asname or name.name} if name.name in there else set()
+            elif isinstance(node, ast.Import):
+                found |= {name.asname or name.name for name in node.names if reaching.get(name.name.split(".")[-1])}
+        return found
+
+    grew = True
+    while grew:
+        before = (sum(map(len, reaching.values())), len(shared), everywhere)
+        for stem, tree in trees.items():
+            reaching[stem] |= imported(tree)
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    continue
+                if not asks(node, reaching[stem]):
+                    continue
+                reaching[stem].add(node.name)
+                for mark in node.decorator_list:
+                    if ast.unparse(mark).split("(")[0].split(".")[-1] != "fixture":
+                        continue
+                    given = {word.arg: word.value for word in getattr(mark, "keywords", ())}
+                    name = getattr(given.get("name"), "value", node.name)
+                    reaching[stem].add(name)
+                    if stem == "conftest":
+                        shared.add(name)
+                        everywhere |= "autouse" in given
+        grew = before != (sum(map(len, reaching.values())), len(shared), everywhere)
+    return {f"{stem}.py" for stem, tree in trees.items()
+            if stem.startswith("test_") and (everywhere or reaching[stem] or asks(tree, set()))}
 
 
 class ExecutionTests(unittest.TestCase):
@@ -169,7 +244,7 @@ class ExecutionTests(unittest.TestCase):
         self.assertGreaterEqual(probe[0], 1083.5)
 
         def loads(count: int) -> list[float]:
-            shard_of = ci_python_shard.place(weights, count)
+            shard_of = ci_python_shard.place(weights, count, ci_python_shard.together(files))
             return [sum(w for u, w in enumerate(weights) if shard_of[u] == k) for k in range(count)]
 
         self.assertLessEqual(max(loads(ci_python_shard.FULL_SHARDS)), ci_python_shard.NATIVE_SHARD_SECONDS)
@@ -182,6 +257,70 @@ class ExecutionTests(unittest.TestCase):
         balanced = loads(ci_python_shard.FULL_SHARDS)
         self.assertLessEqual(max(balanced), 1.1 * min(balanced), balanced)
         self.assertGreater(max(loads(3)), ci_python_shard.NATIVE_SHARD_SECONDS, "three shards are not enough")
+
+    def test_the_files_that_share_a_world_run_share_a_shard(self):
+        """Exactly the test files that read `social_cafe_100`, themselves or through another fixture, land in one
+        shard, so a full run builds that 100-day world once per OS and not once per shard (#900: Windows 2/4 took 68
+        of its 75 minutes)."""
+        tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
+        readers = fixture_readers({path.stem: path.read_text(encoding="utf-8") for path in tests.glob("*.py")},
+                                  "social_cafe_100")
+        self.assertEqual(set(ci_python_shard.ONE_WORLD_RUN), readers)
+        count = ci_python_shard.FULL_SHARDS
+        holding = [k for k in range(1, count + 1)
+                   if any(Path(part).name in readers
+                          for command in ci_layer.commands_of("python", f"{k}/{count}") for part in command)]
+        self.assertEqual(len(holding), 1, holding)
+
+    def test_a_fixture_is_followed_through_the_fixtures_that_ask_for_it(self):
+        """`fixture_readers` finds each way pytest hands a test a fixture, and not a namesake in another file."""
+        finds = ("direct", "through_conftest", "owner", "importer", "marked", "asked", "named", "variable", "parametrized",
+                 "keyword", "helped", "wrapped", "starred", "inherited", "module")
+        modules = {
+            "conftest": "@pytest.fixture\ndef world(): ...\n@pytest.fixture(scope='session')\ndef town(world): ...\n"
+                        "@pytest.fixture(name='village')\ndef make(town): ...\n",
+            "helper": "def use(request): return request.getfixturevalue('town')",
+            "test_direct": "def test_a(world): ...",
+            "test_through_conftest": "class TestTown:\n    async def test_a(self, *, town): ...",
+            "test_owner": "@pytest.fixture(scope='module')\ndef run(town): ...\ndef test_a(run): ...",
+            "test_importer": "from test_owner import run as kept\ndef test_a(kept): ...",
+            "test_marked": "@pytest.mark.usefixtures('town')\ndef test_a(): ...",
+            "test_asked": "def test_a(request): request.getfixturevalue('world')",
+            "test_named": "def test_a(village): ...",
+            "test_variable": "WANTED = 'world'\ndef test_a(request): request.getfixturevalue(WANTED)",
+            "test_parametrized": "@pytest.mark.parametrize('n', ['town'])\ndef test_a(request, n): ...",
+            "test_keyword": "def test_a(request): request.getfixturevalue(argname='world')",
+            "test_helped": "from helper import use\ndef test_a(request): use(request)",
+            "test_wrapped": "from test_helped import test_a as base\ndef test_b(request): base(request)",
+            "test_starred": "from helper import *\ndef test_a(request): use(request)",
+            "test_inherited": "from test_through_conftest import TestTown\nclass TestMore(TestTown): ...",
+            "test_module": "import helper\ndef test_a(request): helper.use(request)",
+            "test_namesake": "@pytest.fixture\ndef run(): ...\ndef test_a(run): ...",
+            "test_mention": "NOTE = 'world and town'\ndef test_a(): ...",
+        }
+        self.assertEqual(fixture_readers(modules, "world"), {f"test_{name}.py" for name in finds})
+        modules["conftest"] += "@pytest.fixture(autouse=True)\ndef always(town): ...\n"
+        self.assertEqual(fixture_readers(modules, "world"), {f"{name}.py" for name in modules if name[:5] == "test_"})
+
+    def test_every_file_that_starts_the_binary_has_a_measured_weight(self):
+        """An unlisted file weighs DEFAULT_FILE, a few seconds; one that starts the binary can take minutes
+        (`test_lockstep_closings.py` took 1 106 s on Windows, #900). So each is in LM_FILE_SECONDS, or here because
+        it was seen to be fast. "Starts" is read as: takes `real_binary`, or imports `binary` or a helper module that does.
+        A file that is slow without the binary is not caught. A new file that fails this: measure it, then list it in one of the two."""
+        fast = {"test_anchored_c3.py", "test_assignment.py", "test_home_bound.py", "test_home_gc.py",
+                "test_home_read_only.py", "test_home_transparency_large.py", "test_memory_quality.py",
+                "test_memory_render.py", "test_memory_scale.py", "test_memory_scale_probe.py", "test_recollection.py",
+                "test_scale_losses.py", "test_scope_selection.py", "test_structural_isolation.py",
+                "test_supervised_process.py"}
+        tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
+        sources = {path.stem: path.read_text(encoding="utf-8") for path in tests.glob("*.py")}
+        starting, grew = {"binary"}, True
+        while grew:
+            named = re.compile(rf"real_binary|^\s*(?:from|import) (?:{'|'.join(sorted(starting))})\b", re.MULTILINE)
+            found = starting | {stem for stem, source in sources.items() if stem != "conftest" and named.search(source)}
+            grew, starting = found != starting, found
+        starting = {f"{stem}.py" for stem in starting if stem.startswith("test_")}
+        self.assertEqual(starting - set(ci_python_shard.LM_FILE_SECONDS), fast)
 
     def test_the_workflow_runs_every_python_shard_on_every_os(self):
         """#622 review: the python job's matrix is exactly {ubuntu, windows, macos} x {1/N .. N/N}, and every leg
@@ -624,7 +763,8 @@ class ExecutionTests(unittest.TestCase):
     def test_the_cast_is_pulled_once_per_run_and_handed_on_as_an_artifact(self):
         """Coordinator ruling 2026-12-08 (ARC-154): `seat3d-lfs` is the run's one LFS source and uploads the objects
         as `cast-lfs-objects`; the shards and seat3d-fps need it and only download that artifact (no cache, which the
-        10 GB quota evicted within two hours on run 47927895223); the nightly's cache-warm writes main's entry."""
+        10 GB quota evicted within two hours on run 47927895223). The nightly's `cast-lfs` does the same for its clients
+        jobs and writes main's entry (#720)."""
         root = ci_layer.ROOT
         ci = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         roles = {}
@@ -640,24 +780,60 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual({j: m.group(1) for j, m in roles.items()},
                          {"seat3d-lfs": "source", "seat3d": "consumer", "seat3d-fps": "consumer"})
         nightly = (root / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
-        self.assertIn("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n", nightly)
+        self.assertEqual(nightly.count("uses: ./.github/actions/cast-lfs\n        with:\n          role: source\n"), 1,
+                         "one job a night may pull the cast (#720)")
         # Operator ruling 2026-12-12 (option 1): the nightly clients jobs that measure cast bodies (the 3D sit tests)
         # check the cast out, cache first, before Godot runs. The --sit-points probes are the seat gate's alone
         # (option (b)): none stays in the nightly clients-probes.
         self.assertFalse([c for c in ci_layer.LAYERS["clients-probes"] if "--sit-points" in c])
-        for job in ("clients-linux", "clients-mac"):
+        # On Linux the weights decide which shard holds the sit tests, so every shard that does is held to it.
+        # client_sit_checks fails in CI without a real body (#720); on Windows client_3d_sit_player measures the town
+        # figure where the cast is absent, and Linux and macOS measure the cast.
+        def holds(job: str, system: str, targets: set[str]) -> bool:
+            shard = re.search(r"^          shard: (\d/\d)$", nightly[nightly.index(f"\n  {job}:\n"):], re.MULTILINE)
+            return bool(targets & set(ci_godot.tests_targets(system, shard.group(1), False)[0] or []))
+        sharded = [job for job in ("clients-linux", "clients-linux-2", "clients-linux-3")
+                   if holds(job, "Linux", {"client_3d_sit_player", "client_sit_checks"})]
+        windows = [job for job in ("clients-windows", "clients-windows-2") if holds(job, "Windows", {"client_sit_checks"})]
+        self.assertTrue(sharded and windows)
+        for job in ("clients-linux", "clients-mac", *sharded, *windows):
             start = nightly.index(f"\n  {job}:\n")
             body = nightly[start : nightly.index("\n\n", start + 1)]
-            step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: warm\n")
+            step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: consumer\n")
             self.assertLess(step, body.index("uses: ./.github/actions/godot"), job)
+            self.assertIn("cast-lfs", re.search(r"^    needs: \[(.*)\]$", body, re.MULTILINE).group(1), job)
+        # A pull request's impact-godot: exactly the shard that holds client_sit_checks takes one body, before Godot.
+        impact = ci[ci.index("\n  impact-godot:\n") : ci.index("\n  test:\n")]
+        shards = [s for s in re.findall(r'"(\d/\d)"', impact)
+                  if "client_sit_checks" in (ci_godot.tests_targets("Linux", s, True)[0] or [])]
+        # When the seat gate runs, its `seat3d-lfs` is the run's one pull and this shard takes the body from there; the
+        # job waits for it, runs when it was skipped, and does not run (so `test` is red) when it failed.
+        self.assertEqual(re.findall(r"- if: matrix\.shard == '(\d/\d)'\n        uses: \./\.github/actions/cast-lfs\n"
+                                    r"        with:\n          role: \$\{\{ needs\.seat3d-lfs\.result == 'success' && 'consumer' "
+                                    r"\|\| 'body' \}\}\n          bodies: nils-aaltonen\n", impact), shards)
+        self.assertIn("    needs: [changes, seat3d-lfs]\n", impact)
+        self.assertIn("      !cancelled() && needs.changes.result == 'success' &&\n      (needs.seat3d-lfs.result == "
+                      "'success' || needs.seat3d-lfs.result == 'skipped') &&\n", impact)
+        self.assertLess(impact.index("actions/cast-lfs"), impact.index("actions/godot"))
         action = (root / ".github" / "actions" / "cast-lfs" / "action.yml").read_text(encoding="utf-8")
         steps = action.split("\n    - ")[1:]
         def step(word: str) -> str:
             found = [s for s in steps if word in s]
             self.assertEqual(len(found), 1, word)
             return found[0]
-        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/restore@"))
-        self.assertIn("if: inputs.role != 'consumer'", step("actions/cache/save@"))
+        # The whole cast is saved by the source alone. One body: its own entry first, then the whole cast's; what had to
+        # be pulled is saved under the body's key, so a branch's next push does not pull it again.
+        missed = "steps.{}-cache.outputs.cache-hit != 'true'"
+        own, whole = step("id: body-cache"), step("id: lfs-cache")
+        save_whole, save_own = step("name: Save the cast's LFS objects"), step("name: Save the pulled body's LFS objects")
+        self.assertEqual((action.count("actions/cache/restore@"), action.count("actions/cache/save@")), (2, 2))
+        self.assertIn("if: inputs.role == 'body'\n", own)
+        self.assertIn(f"if: inputs.role == 'source' || (inputs.role == 'body' && {missed.format('body')})\n", whole)
+        self.assertIn(f"if: inputs.role == 'source' && {missed.format('lfs')}\n", save_whole)
+        self.assertIn(f"if: inputs.role == 'body' && {missed.format('body')} && {missed.format('lfs')}\n", save_own)
+        self.assertIn("key: ${{ steps.lfs-cache.outputs.cache-primary-key }}", save_whole)
+        self.assertIn("key: ${{ steps.body-cache.outputs.cache-primary-key }}", save_own)
+        self.assertIn("key: cast-lfs-body-${{ inputs.bodies }}-", own)
         upload, download = step("actions/upload-artifact@"), step("actions/download-artifact@")
         self.assertIn("if: inputs.role == 'source'", upload)
         self.assertIn("if: inputs.role == 'consumer'", download)
@@ -665,6 +841,24 @@ class ExecutionTests(unittest.TestCase):
             self.assertIn("name: cast-lfs-objects\n", part)
             self.assertIn("path: .git/lfs/objects\n", part)
         self.assertIn("include-hidden-files: true", upload)
+
+    def test_a_client_check_that_can_skip_is_judged_wherever_it_runs(self):
+        """#720: every client script that prints a `SKIP` line is named only by tests that hand its output to
+        `godot2d::no_skip` (on a line of its own, so not commented out), which fails on it in CI (its own test:
+        `a_skipped_case_fails_in_ci_and_only_there`). The seat probe's skips are ci_seat3d.py's to judge."""
+        clients, tests = ci_layer.ROOT / "clients", ci_layer.ROOT / "tools" / "cli" / "tests"
+        skips = {p.name for p in clients.rglob("*.gd")
+                 if re.search(r'print\w*\(\s*"\s*SKIP(?!PED \{)', p.read_text(encoding="utf-8"))}
+        self.assertIn("slice_probe_seat.gd", skips)
+        skips.discard("slice_probe_seat.gd")
+        self.assertIn("gait_limit_check.gd", skips)
+        sources = {p.name: p.read_text(encoding="utf-8") for p in tests.glob("*.rs")}
+        for script in sorted(skips):
+            runs = [name for name, text in sources.items() if script in text]
+            self.assertTrue(runs, f"{script} prints SKIP and no test runs it")
+            self.assertEqual([n for n in runs if "\n    godot2d::no_skip(script, &out);\n" not in sources[n]], [], script)
+        helper = (tests / "godot2d" / "mod.rs").read_text(encoding="utf-8")
+        self.assertIn('    judge_skips(script, out, std::env::var_os("CI").is_some());\n', helper)
 
     def test_the_client_scans_are_every_acceptance_test_that_reads_the_clients(self):
         """#608's red-team note: `ci_impact.CLIENT_SCANS` is exactly the acceptance test targets whose sources name
@@ -756,6 +950,19 @@ class ExecutionTests(unittest.TestCase):
             head = fast[: fast.index(step)]
             self.assertIn(gated, head[head.rindex("      - if:") :], step)
         self.assertEqual(fast.count(gated), 3, "exactly the three Godot steps")
+
+    def test_no_workflow_drops_a_shard(self):
+        """A layer split as K/N runs every K once per platform, so a dropped job or matrix entry cannot leave tests unrun
+        while every other job is green. The planted losses are made in the real workflows."""
+        folder = ci_layer.ROOT / ".github" / "workflows"
+        for path in sorted(folder.glob("*.yml")):
+            self.assertEqual(incomplete_shards(path.read_text(encoding="utf-8")), [], path.name)
+        for name, old, new in (("nightly.yml", "          layer: clients\n          shard: 2/2\n", "          layer: clients\n"),
+                               ("nightly.yml", "shard: 2/5", "shard: 1/5"), ("nightly.yml", "shard: 5/5", "shard: 5/6"),
+                               ("ci.yml", ', "8/8"]', "]"), ("ci.yml", 'layers: "core", shard: "4/4"', 'layers: "core"')):
+            text = (folder / name).read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            self.assertEqual(len(incomplete_shards(text.replace(old, new, 1))), 1, (name, old))
 
     def test_the_workflow_runs_every_removability_shard_and_the_gate_needs_them(self):
         """#646 review: the workflow's removability-shard matrix is exactly {3d, lm} x {1/N .. N/N}, and the

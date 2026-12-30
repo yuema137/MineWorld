@@ -118,6 +118,14 @@ fn food_and_sleep_follow_needs_own_values() {
                     sleep,
                     "{person} at {at}"
                 );
+                assert_eq!(
+                    support::urge(&motives, "sleep")["input"],
+                    if three {
+                        "needs.kss"
+                    } else {
+                        "needs.tiredness"
+                    }
+                );
                 // Derived urges are never felt: only company and solitude are (D-MT1-3, M-11).
                 let felt: Vec<&str> = motives["felt"]
                     .as_array()
@@ -222,4 +230,108 @@ fn every_person_in_a_needs_world_has_food_and_sleep() {
         .map(|entry| entry["id"].as_str().expect("an id"))
         .collect();
     assert_eq!(ids, ["company", "solitude", "food", "sleep"]);
+    // T-19 (N4): the record labels each entry's form, and a derived one's input; `felt` stays owned-only.
+    let forms: Vec<(&str, Option<&str>)> = record["motives"]
+        .as_array()
+        .expect("motives")
+        .iter()
+        .map(|entry| {
+            (
+                entry["form"].as_str().expect("a form"),
+                entry.get("input").and_then(Value::as_str),
+            )
+        })
+        .collect();
+    assert_eq!(
+        forms,
+        [
+            ("owned", None),
+            ("owned", None),
+            ("derived", Some("needs.hunger")),
+            ("derived", Some("needs.tiredness")),
+        ]
+    );
+    let felt: Vec<&str> = record["felt"]
+        .as_array()
+        .expect("felt")
+        .iter()
+        .map(|entry| entry["state"].as_str().expect("a state"))
+        .collect();
+    assert_eq!(felt, ["company", "solitude"]);
+}
+
+/// F-MT2-2 (M-13): a Person with needs and no `motives` component (Una never arrives anywhere) still has
+/// the derived motives' band changes; the instant is exact (the bands differ there and not a second, or a
+/// grid instant, before).
+#[test]
+fn a_person_without_a_balance_still_has_food_and_sleep_changes() {
+    use mineworld_motivation::derived::{food, sleep};
+    for three in [false, true] {
+        let scratch = Scratch::new(format!("motivation-t7-unplaced-{three}"));
+        let mut base = setup(three);
+        if let Some(needs) = base.needs.as_mut() {
+            let hunger = needs.people[0].1.clone();
+            needs.people.push(("una", hunger, 200));
+        }
+        let mut cafe = Cafe::begin(&scratch, base);
+        cafe.advance(t(HOUR));
+        let world = cafe.world.world();
+        let read = world.read();
+        let una = cafe.id("una");
+        assert!(
+            read.component::<Motivation>(una).is_none(),
+            "Una has no balance"
+        );
+        let found = parameters(&read, una).expect("parameters");
+        let derived = |now: WorldTime| {
+            (
+                food(&read, una, now, &found).map(|urge| urge.band),
+                sleep(&read, una, now, &found).map(|urge| urge.band),
+            )
+        };
+        let now = read.at();
+        let change = mineworld_motivation::next_band_change(&read, una, now)
+            .expect("hunger rises within 48 h");
+        assert_ne!(
+            derived(change),
+            derived(now),
+            "{three}: no change at {change:?}"
+        );
+        let before = change.seconds() - if three { 60 } else { 1 };
+        if before >= now.seconds() {
+            assert_eq!(derived(WorldTime::from_seconds(before)), derived(now));
+        }
+        assert_eq!(
+            mineworld_motivation::next_change::next_occasion(&read, una, now),
+            Some(change)
+        );
+    }
+}
+
+/// F-MT2-3 (M-12): in a world whose only motive is social, Bo, alone for 50 h, is in his top company band
+/// and only nears the target, so `next_band_change` finds nothing within 48 h — and the occasion channel
+/// answers the horizon, a lower bound to ask again, never "never".
+#[test]
+fn nothing_within_the_horizon_answers_the_horizon() {
+    let scratch = Scratch::new("motivation-t7-horizon");
+    let section = r#"{ "parameters": [ { "motives": ["social"], "start": 1000 } ] }"#;
+    let mut cafe = Cafe::begin(
+        &scratch,
+        Setup {
+            section: Some(section.to_owned()),
+            ..Setup::pair()
+        },
+    );
+    cafe.advance(t(50 * HOUR));
+    let world = cafe.world.world();
+    let read = world.read();
+    let bo = cafe.id("bo");
+    let now = read.at();
+    assert_eq!(mineworld_motivation::next_band_change(&read, bo, now), None);
+    assert_eq!(
+        mineworld_motivation::next_change::next_occasion(&read, bo, now),
+        Some(WorldTime::from_seconds(
+            now.seconds() + mineworld_motivation::HORIZON_SECONDS
+        ))
+    );
 }

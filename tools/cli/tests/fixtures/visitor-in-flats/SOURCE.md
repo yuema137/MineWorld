@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `4e0cfd93846f845f950dba6325cea7b1b7305e43209a012567fa54f3868fc8cb` | 1 523 712 |
-| `social-cafe/world.sqlite` | `380ca0d0363641499367611e9b2b2e5154b112c3933d48818b4bfc9b7a6d94cc` | 749 568 |
+| `market-town/world.sqlite` | `d633c25af6408316cc0fa9bf541b0c54200c005179e2562feebd33b415863707` | 1 519 616 |
+| `social-cafe/world.sqlite` | `95b335354fcacbcb97f8c42f6ad7c6ee9cb00d622b376522d3cfcca14efbd7b4` | 749 568 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -23,6 +23,20 @@ How each was made, `<world>` being `market-town` or `social-cafe`:
    SIGINT, which is the graceful stop. The town's paced controllers drove every seat, `visitor` included. The world
    was at day 1 07:15.
 3. `<dir>/world.sqlite` was copied here. The graceful stop left a single file: no `-wal` or `-shm`.
+
+**To record them again, checkpoint before copying** (since 2026-12-24). A graceful stop can leave `world.sqlite-wal`, and then
+`world.sqlite` alone lacks what is in it. After the server has exited:
+
+```sh
+sqlite3 <dir>/world.sqlite "PRAGMA wal_checkpoint(TRUNCATE);"   # must print 0|0|0
+ls -l <dir>                                                     # world.sqlite-wal is absent or 0 bytes
+cp <dir>/world.sqlite tools/cli/tests/fixtures/visitor-in-flats/<world>/world.sqlite
+```
+
+Copy `world.sqlite` only: no `-wal` or `-shm` belongs in the fixture folders. Then run `PRAGMA integrity_check;` on a second
+copy, never on the fixture itself (opening it may write), and run the reader by hand: `cargo test -p mineworld-cli --test
+client_3d_undrawn -- --ignored --test-threads=1`. Tried on a server killed with its log unfolded: copied before the checkpoint
+the file has no `facts` table, copied after it all 119 facts are there.
 
 How the visitor's place was checked: `mineworld biography worlds/<world> --save <dir> --person visitor`. Its last
 entries, in both saves, are at `apartments`: `became-acquainted at apartments` at 07:09:00 (Social Café) and
@@ -60,3 +74,34 @@ visitor --json`, run before the copy: in both saves the visitor's last `person-e
 T-1 passes on both (`cargo test -p mineworld-cli --test client_3d_undrawn -- --ignored --test-threads=1 t1_`: 2 passed).
 Hashes above (previous `d0004f45…`, `1b25865b…`). Hand edits: none. FR-1's own recordings of 2026-12-22, made before #845,
 are replaced by this one and are not listed.
+
+**Re-recorded 2026-12-24 by MT-2 (#871) on its merge with main `a66b44637` (#910).** The saves of the same day were refused:
+"system 'group-activity' is v4 here, but the save was written by the older v3" (`sent-invitations`, F-MT2-9). Build: the
+`mineworld` debug binary of `impl/mt2-drive-occasions` at `55c00b482`, macOS arm64. Same command as FR-1's above, SIGINT
+after 80 s, exit 0. Market Town's stop left a single file. **Social Café's left `world.sqlite-wal` and `-shm` beside it**, and
+`world.sqlite` alone was then incomplete ("database disk image is malformed"). `mineworld perceived` on that save folded
+them into one file, and that file was copied. The steps above now checkpoint first. Both pass SQLite's `integrity_check`. In both
+saves the visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, run by hand on these two
+files (`-- --ignored --test-threads=1`): 3 passed. Hashes above (previous `4e0cfd93…`, `380ca0d0…`). Hand edits: none.
+**No CI job runs the reader of these saves** (`client_3d_undrawn` is `#[ignore]`d): run it by hand whenever a system's
+version changes.
+
+**Market Town re-recorded 2026-12-24 by FN-1 (#915) on its merge with main `b86282874`.** Its save was refused: `needs` is v5
+(`ARC-401`). Social Café installs no `needs`, so its save stands. Build: the `mineworld` debug binary of
+`feat/fn1-felt-hunger` at `3754b229c`, macOS arm64. Same command as MT-2's, SIGINT after 80 s, exit 0; the checkpoint printed
+`0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. The
+visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, by hand on both saves: 3 passed. Hash
+above (previous `f050f2d5…`). Hand edits: none.
+
+**Both re-recorded 2026-12-27 by RI-a (#979) on its merge with main `eaeb8ba07` (#915).** `relationships` is v4 (`ARC-400`), and both worlds
+install it. Build: the `mineworld` debug binary of `impl/ri-a-initial-acquaintance` at `aaf5920a7`, macOS arm64. Same command as MT-2's, SIGINT
+after 80 s, exit 0; for each the checkpoint printed `0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was copied.
+`integrity_check` on a second copy: ok. In both the visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, by
+hand on both saves: 3 passed. Hashes above (previous `78c94ea1…`, `fa7dafa5…`). Hand edits: none.
+
+**Market Town re-recorded 2026-12-29 for LT-s (#977), the last pull request of its sitting.** Its save would be refused: `sleep` is v4
+(`ARC-416`). Social Café installs no `sleep`, so its save stands. Build: the `mineworld` debug binary of this pull request joined with
+those merged before it in the same sitting, #1087 included, on main `204ae6ecb`, macOS arm64. Same command as FR-1's, `--time-scale 12`
+included, SIGINT after 80 s, exit 0; the checkpoint printed `0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was
+copied. `integrity_check` on a second copy: ok. The visitor's last `person-entered-place` is `apartments` at 07:08:27. Hash above
+(previous `3dc38725…`). Hand edits: none.

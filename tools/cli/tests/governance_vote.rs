@@ -319,6 +319,65 @@ fn ac_ga_4_and_5_a_restart_mid_vote_replays_byte_for_byte() {
     resumes_and_replays(&Arm::new("resume-no", 0, 0), "no-all", 1, "failed");
 }
 
+/// PR BT-a (`ARC-412`): `rule`, `motivated` and `drive` seats live the same days whether or not their ballots say what
+/// the rule would do. Every fact is the same but the configuration that holds the switch.
+#[test]
+fn showing_what_a_ballot_would_change_moves_no_decision() {
+    let shown = GOVERNANCE.replace("    quorum", "    show_effects: true\n    quorum");
+    let lived = |governance: &str, name: &str| -> Vec<(u64, String, Value, Option<u64>)> {
+        let arm = Arm::governed_by(name, governance, MIXED_BASE, MIXED_PER_LATENESS, &[]);
+        // `drive` compares motives, which `motivation` holds, and shops for food in this town.
+        let yaml = arm.world.path.join("world.yaml");
+        let text = std::fs::read_to_string(&yaml).expect("readable");
+        assert_eq!(text.matches("  - governance\n\n").count(), 1);
+        let text = text.replace("  - governance\n\n", "  - governance\n  - motivation\n\n");
+        std::fs::write(&yaml, text).expect("writable");
+        let list = decisions(MIXED_BASE, MIXED_PER_LATENESS, &[]).replace(
+            "\ndefault: rule\n",
+            "\n  drive:\n    parameters:\n      choice:\n        serves:\n          food: [eat, drink, \
+             { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, store] } }]\n\
+             default: rule\n",
+        );
+        std::fs::write(&arm.list, list + "  - { seat: dev, model: drive }\n").expect("writable");
+        let save = fresh(&format!("gov-{name}"));
+        arm.run(7, 2, &save);
+        facts(&save)
+            .into_iter()
+            .map(|fact| (fact.id, fact.kind, fact.payload, fact.cause))
+            .collect()
+    };
+    let (plain, told) = (
+        lived(GOVERNANCE, "effects-off"),
+        lived(&shown, "effects-on"),
+    );
+    assert_eq!(plain.len(), told.len());
+    assert!(plain.iter().any(|fact| fact.1 == "ballot-closed"));
+    // Dev lives by `drive`, and not only lies in bed: he goes to places and has meals.
+    let dev = plain
+        .iter()
+        .find(|fact| {
+            fact.1 == "named"
+                && fact.2["name"]
+                    .as_str()
+                    .is_some_and(|name| name.starts_with("Dev "))
+        })
+        .map(|fact| fact.2["person"]["entity"].clone())
+        .expect("Dev is named");
+    for kind in ["person-entered-place", "meal-ended"] {
+        let his = plain
+            .iter()
+            .filter(|fact| fact.1 == kind && fact.2["person"]["entity"] == dev);
+        assert!(his.count() > 1, "{kind}");
+    }
+    let differing: Vec<&str> = plain
+        .iter()
+        .zip(&told)
+        .filter(|(a, b)| a != b)
+        .map(|(a, _)| a.1.as_str())
+        .collect();
+    assert_eq!(differing, ["governance-configured"]);
+}
+
 /// An undeclared `while:` id: `run` is refused at genesis and leaves no save, whichever of the two
 /// configurations comes first, and `validate` refuses the same world. Governance left out while the
 /// section names `while:`: refused by name.
@@ -516,4 +575,129 @@ fn a_provision_in_force_at_genesis_applies_and_survives_a_restart() {
             headless::stderr(&output)
         );
     }
+}
+
+/// G20-B (`ARC-385`) end to end: `lateness-fines` enacted by the schedule at day 1, 07:00 — the instant a
+/// `--days 1` run stops at — and repealed at day 3, 07:00, with no ballot. Employment answers both; fines
+/// fall only between them; a save stopped exactly at the enactment's instant resumes to the uninterrupted
+/// history byte for byte, and both saves replay.
+#[test]
+fn a_scheduled_change_is_answered_and_survives_a_restart_at_its_instant() {
+    let scheduled = GOVERNANCE.replace(
+        "ballots:\n  - { provision: lateness-fines, change: enact, day: 0, at: \"18:00\" }\n",
+        "scheduled:\n  - { provision: lateness-fines, change: enact, day: 1, at: \"07:00\" }\n  \
+             - { provision: lateness-fines, change: repeal, day: 3, at: \"07:00\" }\n",
+    );
+    assert!(scheduled.contains("scheduled:") && !scheduled.contains("ballots"));
+    let arm = Arm::governed_by("scheduled", &scheduled, 0, 0, &[]);
+    let straight = fresh("gov-scheduled-straight");
+    arm.run(1, DAYS, &straight);
+    let all = facts(&straight);
+    let kind = |name: &str| {
+        all.iter()
+            .filter(|f| f.kind == name)
+            .map(|f| f.id)
+            .collect::<Vec<_>>()
+    };
+    assert!(kind("ballot-opened").is_empty(), "no ballot");
+    let (applied, lifted) = (kind("provision-applied"), kind("provision-lifted"));
+    assert_eq!((applied.len(), lifted.len()), (1, 1), "answered once each");
+    let enacted = all
+        .iter()
+        .find(|f| f.kind == "provision-enacted")
+        .expect("enacted");
+    assert_eq!(enacted.payload["by"], serde_json::json!("schedule"));
+    assert!(enacted.payload.get("ballot").is_none());
+    let due = kind("wage-deduction-due");
+    assert!(!due.is_empty(), "fines while in force");
+    assert!(
+        due.iter().all(|id| applied[0] < *id && *id < lifted[0]),
+        "fines only between the scheduled enactment and repeal"
+    );
+    let stopped = fresh("gov-scheduled-stopped");
+    arm.run(1, 1, &stopped);
+    arm.run(1, DAYS, &stopped);
+    Tables::read(&stopped).assert_same_history(
+        &Tables::read(&straight),
+        "scheduled: stopped at the enactment's instant vs uninterrupted",
+    );
+    for save in [&straight, &stopped] {
+        let output = mineworld(&[
+            "replay",
+            arm.world.path(),
+            "--save",
+            save.to_str().expect("a printable path"),
+        ]);
+        assert!(
+            output.status.success(),
+            "replay: {}",
+            headless::stderr(&output)
+        );
+    }
+}
+
+/// G20-B §3.2 (Q-B-1): a save whose `governance` is version 1, as every build before G20-B wrote it, is refused by
+/// `run` and by `replay` naming `governance`, saved 1 and running 2; every row stays as it was; `inspect` still reads
+/// it. The save is this build's with that one number set back, so no other pack's next version can be named first.
+#[test]
+fn a_save_from_before_g20b_is_refused_by_name_and_left_as_it_was() {
+    const BALLOT_ROOM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/ballot-room");
+    let save = fresh("gov-pre-g20b");
+    let path = save.to_str().expect("a printable path");
+    let run = || {
+        mineworld(&[
+            "run",
+            BALLOT_ROOM,
+            "--headless",
+            "--seed",
+            "1",
+            "--days",
+            "1",
+            "--save",
+            path,
+        ])
+    };
+    let written = run();
+    assert!(written.status.success(), "{}", headless::stderr(&written));
+    {
+        let file = mineworld_persistence::SqliteBackend::file(&save);
+        let connection = rusqlite::Connection::open(file).expect("the save opens");
+        let body: Vec<u8> = connection
+            .query_row("SELECT body FROM manifest", [], |row| row.get(0))
+            .expect("a manifest");
+        let body = String::from_utf8(body).expect("JSON");
+        let (now, then) = (
+            r#""system":"governance","version":2"#,
+            r#""system":"governance","version":1"#,
+        );
+        assert_eq!(body.matches(now).count(), 1, "{body}");
+        connection
+            .execute(
+                "UPDATE manifest SET body = ?1",
+                [body.replace(now, then).into_bytes()],
+            )
+            .expect("set back");
+    }
+    let before = Tables::read(&save);
+    let replayed = mineworld(&["replay", BALLOT_ROOM, "--save", path]);
+    for (what, output) in [("run", &run()), ("replay", &replayed)] {
+        let said = headless::stderr(output);
+        assert!(!output.status.success(), "{what} refuses");
+        assert!(
+            said.contains(
+                "system 'governance' is v2 here, but the save was written by the older v1"
+            ),
+            "{what}: {said}"
+        );
+    }
+    let after = Tables::read(&save);
+    after.assert_same_history(&before, "the refused save is left as it was");
+    assert_eq!(after.manifest, before.manifest, "its manifest too");
+    let inspected = mineworld(&["inspect", path, "--last", "1"]);
+    assert!(
+        inspected.status.success(),
+        "{}",
+        headless::stderr(&inspected)
+    );
+    assert!(headless::stdout(&inspected).contains("governance v1"));
 }

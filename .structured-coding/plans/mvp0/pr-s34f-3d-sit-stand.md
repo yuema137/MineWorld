@@ -205,6 +205,10 @@ not fit it. Rejected for that reason (I-34f-7).
   114_06 (Getting up from chair). Stool set: the same three from 13_01–13_03 or 14_27/14_28. C1 picks the
   take and the frame range of each by viewing them, records the choice and the reason in the ledger, and
   picks again only if C3's gates refuse the first choice. A take is never edited to pass a gate.
+  **Correction 2026-12-29 (#1058):** the stool's `SitIdle` is 635–731 of 13_03 played there and back (`there_and_back`),
+  no longer the closest pair inside 580–895: that pair's poses differ by 25.7° at the head, which jumped at each round.
+  Every frame is still a recorded one (I-34f-7). The chair's loop has the same fault (9.7°) and no stretch of its take
+  is still enough; what to do there is the operator's question.
 - **Conversion.** `stand_from_bvh.py` becomes one script, `clip_from_bvh.py`, that applies the same steps
   (A-23) to named frame ranges and writes named actions; `stand_lib.glb` is re-made by it byte-equivalent,
   as its regression. Output: `assets/characters/sit_lib.glb` (chair and stool actions), imported through
@@ -333,6 +337,15 @@ posture-state disappears
   the player's `Human` plays the same `sit_down` to the same pelvis point (`SliceSeating.pose_of`), and the
   correction rule (`ARC-50`) is suspended while seated, because the server's `at` and the drawn pelvis
   differ on purpose. On standing, the body returns to `at` and correction resumes.
+- **The eye on the way down and up** (#903, 2026-12-24). The first-person eye is at the `Head` bone once seated. On the
+  way it goes from the standing eye to the bone by how far the drawn hips have come (`HumanSeat.share`), and back the
+  same way. While the body is measured on the seat (`HumanSeat.measuring`: hidden, in poses that are not where the
+  person is) the eye stays where it was; it once followed those poses, down by up to 55 cm and up again. The player's
+  look is measured by a hidden copy from joining on, like everybody's (`SliceFigures.premeasure_look`); a sit asked for
+  before the copy is done does not wait for it but measures its one seat itself.
+  This is about the eye's height. Along the ground the view still jumps to the seat and turns in one frame, as before
+  (#930). A player who stands up while the body is still measured is let go at once: the measuring ends there, nothing
+  of it is kept, and no getting-up clip plays, because nobody saw the body sit.
 - **Camera.** First person: the eye follows the `Head` bone, so the seated eye height is whatever the body
   gives. Third person: unchanged rig. Both are presentation only.
 - Refusals arrive as today (`_on_refused`) and are said in the HUD in the player's language: "that seat is

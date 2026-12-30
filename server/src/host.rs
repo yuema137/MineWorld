@@ -51,14 +51,14 @@ mod handles;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use mineworld_contracts::{ActionRequest, EntityId, EntityKey, EventEnvelope};
+use mineworld_contracts::{ActionRequest, EntityId, EntityKey, EventEnvelope, WorldTime};
 use mineworld_kernel::{KernelError, World};
 use mineworld_persistence::PersistentWorld;
 use tokio::sync::{mpsc, oneshot, watch};
 
 pub use config::{HostConfig, RequestBudget, TimeScaleChoice};
 
-use crate::hosted::{HostedBinding, HostedController, HostedFactory};
+use crate::hosted::{HostedBinding, HostedController, HostedFactory, NextChange};
 use crate::perception::{
     EventPerception, PerceivedHistory, PerceivesNoEvents, PerceivesNothing, Perception,
 };
@@ -104,6 +104,8 @@ pub struct HostedWorld {
     pub(crate) recent: Vec<EventEnvelope>,
     /// The in-server controller each hosted seat returns to (`PROTOCOL.md` §4.2).
     pub(crate) hosted: BTreeMap<EntityKey, HostedFactory>,
+    /// The packs' host-only scheduling channel, for the controllers that notice changes (`ARC-398`).
+    pub(crate) changes: Option<NextChange>,
 }
 
 /// The world a host holds: one that lives only as long as its process, or one with a save.
@@ -126,6 +128,7 @@ impl HostedWorld {
             first_action: FIRST_ACTION_ID,
             recent: Vec::new(),
             hosted: BTreeMap::new(),
+            changes: None,
         }
     }
 
@@ -150,6 +153,7 @@ impl HostedWorld {
             first_action,
             recent,
             hosted: BTreeMap::new(),
+            changes: None,
         })
     }
 
@@ -164,6 +168,17 @@ impl HostedWorld {
         factory: impl Fn(HostedBinding) -> Box<dyn HostedController> + 'static,
     ) -> Self {
         self.hosted.insert(seat, Box::new(factory));
+        self
+    }
+
+    /// Supplies the packs' host-only scheduling channel (`ARC-398`), asked for the Persons of the hosted
+    /// controllers that notice changes ([`HostedController::notices_changes`]) and for nobody else.
+    #[must_use]
+    pub fn changing(
+        mut self,
+        next: impl Fn(&World, EntityId, WorldTime) -> Option<WorldTime> + 'static,
+    ) -> Self {
+        self.changes = Some(Box::new(next));
         self
     }
 

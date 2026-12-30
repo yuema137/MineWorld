@@ -11,6 +11,8 @@
 //! not used up  a client says lines to Bob that a lattice consult of his is certain to fall into: two-second lines
 //!              at a lattice of 1 s, 6 s at 5 s, 75 s at 60 s. He still answers, at their end, whether `rule` or
 //!              `motivated` drives him (issue #873: such a line was never answered)
+//! once         the server stops after Bob has answered a line and starts again on the same save: his first lattice consult
+//!              of the second life says nothing about that line again (issue #889), and a line said then is answered
 //! ```
 //!
 //! The first two run at scales 60 and 300 (`--solo` fast-forwards), in about a wall minute each; the rule never
@@ -24,9 +26,10 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use headless::Tables;
-use mineworld_contracts::{Event, EventEnvelope};
+use mineworld_contracts::{ComponentRecord, EntityId, Event, EventEnvelope};
 use mineworld_conversation::Spoke;
-use serde_json::json;
+use mineworld_server::WireObservation;
+use serde_json::{Value, json};
 use support::{Client, SaveDir, Server, may_talk_to};
 
 const CAFE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/social-cafe");
@@ -140,6 +143,19 @@ const LINES: usize = 12;
 const MOTIVATED: &str =
     "models: { motivated: { parameters: { reply_floor: 1000 } } }\ndefault: motivated\n";
 
+/// Bob, who is in the cafe with Alice.
+fn bob(seen: &WireObservation) -> EntityId {
+    let named = |record: &ComponentRecord<Value>| {
+        record.component_type().as_str() == "display-name"
+            && record.payload()["name"] == "Bob Achterberg"
+    };
+    seen.entities()
+        .iter()
+        .find(|entity| entity.components().iter().any(named))
+        .expect("Bob is in the cafe with Alice")
+        .id()
+}
+
 /// Alice, a client, says up to [`LINES`] lines to Bob, each made by `line` and begun when he may be spoken to, until
 /// he has answered three. Every reply comes at its line's end.
 async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, words: &str) {
@@ -168,18 +184,7 @@ async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, 
     let mut server = Server::start(&arguments).await;
     let mut alice = Client::connect(server.address).await;
     let (me, _) = alice.join("alice").await;
-    let view = alice.observation().await;
-    let bob = view
-        .entities()
-        .iter()
-        .find(|entity| {
-            entity.components().iter().any(|record| {
-                record.component_type().as_str() == "display-name"
-                    && record.payload()["name"] == "Bob Achterberg"
-            })
-        })
-        .expect("Bob is in the cafe with Alice")
-        .id();
+    let bob = bob(&alice.observation().await);
     let mut answers = 0;
     let mut said = 0;
     while answers < 3 && said < LINES {
@@ -208,7 +213,14 @@ async fn spoken_to(scale: &str, cadence: &str, model: Option<&str>, lasts: i64, 
     if model.is_some() {
         std::fs::remove_file(&list).expect("the decision list is removed");
     }
-    let facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    // Only what Alice and Bob said to each other: others in the town answer lines of this length too.
+    let mut facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    facts.retain(|fact| {
+        spoke(fact).is_some_and(|line| {
+            let pair = (line.speaker().entity_id(), line.listener().entity_id());
+            pair == (me, bob) || pair == (bob, me)
+        })
+    });
     let answered: Vec<(i64, i64, i64)> = replies(&facts)
         .into_iter()
         .filter(|(begun, ends, _)| ends - begun == lasts)
@@ -256,4 +268,120 @@ async fn a_line_said_across_a_one_second_lattice_is_answered_by_motivated() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_line_said_across_a_sixty_second_lattice_is_answered_by_motivated() {
     spoken_to("60", "1", Some(MOTIVATED), 75, &long_line()).await;
+}
+
+/// The world instant `server` stands at.
+async fn stands_at(server: &Server) -> i64 {
+    server.status().await["at"].as_i64().expect("an instant")
+}
+
+/// Waits until `server`'s world has passed `instant`.
+async fn passes(server: &Server, instant: i64) {
+    let deadline = Instant::now() + WAIT;
+    while stands_at(server).await <= instant {
+        assert!(
+            Instant::now() < deadline,
+            "the world did not pass {instant}"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Alice says `words` to Bob, and waits until he has answered them and is done speaking.
+async fn answered_by(alice: &mut Client, me: EntityId, bob: EntityId, words: &str) {
+    alice
+        .observation_where("Bob may be spoken to", |view| may_talk_to(view, bob))
+        .await;
+    alice
+        .talk_accepted(support::talk(me, bob, words), bob)
+        .await;
+    let quoted = format!("You said \\\"{words}\\\"");
+    alice
+        .observation_where("Bob's answer, said to its end", |view| {
+            let mine = view.entity(me).expect("I see myself");
+            let heard = mine
+                .components()
+                .iter()
+                .any(|record| record.payload().to_string().contains(&quoted));
+            heard && may_talk_to(view, bob)
+        })
+        .await;
+}
+
+/// Issue #889. The first consult after a binding looked back one whole period, also over what was answered before the
+/// server stopped, so Bob gave the same answer again at his first lattice consult of the second life.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_answered_before_a_restart_is_not_answered_again_after_it() {
+    const SCALE: i64 = 60;
+    const PERIOD: i64 = 10 * SCALE;
+    const BEFORE: &str = "How is it going?";
+    const AFTER: &str = "Is there any soup left?";
+    let save = SaveDir::new("hosted-replies-restart");
+    let list = save.path().to_owned() + ".decisions.yaml";
+    std::fs::write(&list, MOTIVATED).expect("the decision list is written");
+    let scale = SCALE.to_string();
+    let arguments = [
+        "server",
+        CAFE,
+        "--town",
+        "--solo",
+        "--time-scale",
+        &scale,
+        "--cadence",
+        "10",
+        "--save",
+        save.path(),
+        "--decisions",
+        &list,
+    ];
+
+    let mut server = Server::start(&arguments).await;
+    // Bob is the second seat: his lattice begins one wall second after the world, and goes on every period.
+    let first = stands_at(&server).await + SCALE;
+    let mut alice = Client::connect(server.address).await;
+    let (me, _) = alice.join("alice").await;
+    let bob = bob(&alice.observation().await);
+    passes(&server, first).await;
+    answered_by(&mut alice, me, bob, BEFORE).await;
+    let stopped = stands_at(&server).await;
+    server.interrupt();
+    drop(server);
+    let facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    let lattice = facts[0].at().seconds() + SCALE;
+    let next = lattice + ((stopped - lattice) / PERIOD + 1) * PERIOD;
+
+    let mut server = Server::start(&arguments).await;
+    assert!(
+        stands_at(&server).await < next,
+        "Bob's next lattice consult is of the second life"
+    );
+    let mut alice = Client::connect(server.address).await;
+    alice.join("alice").await;
+    passes(&server, next).await;
+    answered_by(&mut alice, me, bob, AFTER).await;
+    server.interrupt();
+    drop(server);
+    std::fs::remove_file(&list).expect("the decision list is removed");
+
+    let facts = social::facts_of(&Tables::read(Path::new(save.path())));
+    let answers = |words: &str| -> Vec<i64> {
+        let opening = format!("I remember you. You said \"{words}\"");
+        facts
+            .iter()
+            .filter_map(|fact| Some((fact.at().seconds(), spoke(fact)?)))
+            .filter(|(_, line)| {
+                line.speaker().entity_id() == bob && line.listener().entity_id() == me
+            })
+            .filter(|(_, line)| line.utterance().as_str().starts_with(&opening))
+            .map(|(at, _)| at)
+            .collect()
+    };
+    println!("answered at {:?} and {:?}", answers(BEFORE), answers(AFTER));
+    assert_eq!(answers(BEFORE).len(), 1, "once: {:?}", answers(BEFORE));
+    assert_eq!(
+        answers(AFTER).len(),
+        1,
+        "he still answers: {:?}",
+        answers(AFTER)
+    );
 }

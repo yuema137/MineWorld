@@ -53,7 +53,7 @@ class SaidFrom:
     def add(self, record: DecisionRecord) -> None:
         """Keeps the recalls of an acted `say` for each event the world accepted for it, when the record is of this
         index's world instance; an index of no instance keeps nothing."""
-        proposal = record.record.proposal
+        proposal, parts = record.record.proposal, record.record.parts
         if (
             self._instance is None
             or record.world_instance != self._instance
@@ -62,7 +62,11 @@ class SaidFrom:
             or not proposal.recalls
         ):
             return
-        for event in record.said:
+        said = record.said
+        if parts:
+            # An act beside the words caused facts of its own, which rest on no recall.
+            said = next((part.events for part in parts if part.part == "words"), ())
+        for event in said:
             self._cites[str(event)] = proposal.recalls
             self._cites.move_to_end(str(event))
         while len(self._cites) > KEPT:

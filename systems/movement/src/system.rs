@@ -448,10 +448,7 @@ fn disclosed_passages(world: &WorldRead<'_>, passages: &Passages) -> DisclosedPa
             to: passage.to(),
             here: passage.here(),
             there: passage.there(),
-            to_tags: world
-                .entity(passage.to().entity_id())
-                .map(|destination| destination.tags().iter().cloned().collect())
-                .unwrap_or_default(),
+            to_tags: walk::tags_of(world, passage.to()),
         })
         .collect();
     DisclosedPassages { leads_to }
@@ -497,8 +494,8 @@ impl PerceptionProvider for MovementSystem {
     /// exists (step-08 §10.1 Q4). A walk is disclosed so that a client draws the server's own plan and
     /// a sender knows to keep stepping (step-11 SD-N8). A person who is not walking, and a place with
     /// no passages, disclose nothing — absence rather than an empty record. A person is also told,
-    /// about themself only, their [`Ways`]: the way to each place they can reach (`ARC-281`), so
-    /// whoever drives them can tell how early to set out; absent when no passage leads anywhere.
+    /// about themself only, their [`Ways`]: the way to each place they can reach and that place's tags
+    /// (`ARC-281`), so whoever drives them can tell how early to set out and where there is a café; absent when no passage leads anywhere.
     fn discloses(
         &self,
         world: &WorldRead<'_>,

@@ -5,10 +5,11 @@
 //! compared, **as bytes**, with what the save recorded (`ARC-25`). A single differing byte refuses the
 //! load and names the revision; nothing is repaired.
 
-use mineworld_contracts::EventEnvelope;
+use mineworld_contracts::{EventEnvelope, WorldTime};
 use mineworld_kernel::{Advanced, Dispatched, InstalledSystemRecord, KernelError, World};
 
 use crate::backend::{FactRow, PersistenceBackend, StoredRevision};
+use crate::difference;
 use crate::error::PersistError;
 use crate::format::{Manifest, check_format, decode, decode_snapshot, encode, snapshot_json};
 use crate::input::{JournalEntry, Outcome, WorldInput, WorldRevision};
@@ -157,6 +158,7 @@ pub(crate) fn check_composition(
             position,
             saved: left.map(|record| record.declaration.system().clone()),
             running: right.map(|record| record.declaration.system().clone()),
+            difference: difference::between(left, right),
         });
     }
     Ok(())
@@ -192,6 +194,53 @@ pub(crate) fn replay_after(
     Ok((rows, facts))
 }
 
+/// The saved world as it stood at the end of the second before `at`, rebuilt into a world with its systems
+/// installed and nothing else; `None` when it began at `at` or later.
+///
+/// `composed` makes one such world. The newest snapshot from before `at` is restored and the revisions after it
+/// that lie before `at` are re-executed, each required to reproduce, exactly as a resume does. An advance that
+/// went on to `at` or past it is taken only as far as the second before. Reads the save and writes nothing.
+///
+/// For a host that must know what a world expected at an instant whose own events may have removed every trace
+/// of it (`ARC-398`: a resumed run's scheduling channel).
+pub fn world_before(
+    backend: &dyn PersistenceBackend,
+    mut composed: World,
+    at: WorldTime,
+) -> Result<Option<World>, PersistError> {
+    let manifest = manifest(backend)?;
+    check_composition(&manifest.composition, &composed.composition())?;
+    let mut newest = backend.head()?;
+    let from = loop {
+        let Some((revision, bytes)) = backend.latest_snapshot(newest)? else {
+            return Ok(None);
+        };
+        let snapshot = decode_snapshot(&bytes, revision)?;
+        if snapshot.time.now < at {
+            composed.restore(snapshot)?;
+            break revision;
+        }
+        if revision <= WorldRevision::GENESIS {
+            return Ok(None);
+        }
+        newest = WorldRevision::from_raw(revision.raw() - 1);
+    };
+    for stored in backend.revisions_after(from)? {
+        let stored = stored?;
+        let entry: JournalEntry = decode(&stored.entry, "journal entry")?;
+        let until = match &entry.input {
+            WorldInput::Genesis { at, .. } | WorldInput::Dispatch { at, .. } => *at,
+            WorldInput::Advance { until } => *until,
+        };
+        if until >= at {
+            break;
+        }
+        reproduce(&mut composed, &stored)?;
+    }
+    let _ = composed.advance_to(WorldTime::from_seconds(at.seconds() - 1))?;
+    Ok(Some(composed))
+}
+
 /// What verifying a save from genesis compared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Verified {
@@ -215,6 +264,58 @@ pub fn verify(
     let manifest = manifest(backend)?;
     check_composition(&manifest.composition, &composed.composition())?;
     reexecute(backend, &mut composed, WorldRevision::from_raw(0))
+}
+
+/// The world of a save as it stood at `at`: the journal re-executed from genesis into `composed`, with
+/// [`verify`]'s comparison of every revision, up to and including what happened at `at`.
+///
+/// For a tool that asks what somebody held on a day gone by. `after_each` sees the world after every
+/// revision applied, and once more at the end. Of an advance that ran past `at`, only what was due up to
+/// `at` is applied, and that part is not compared: the save has no answer of its own for it. Reads the save
+/// and writes nothing.
+///
+/// An instant after the save's last revision is refused by name ([`PersistError::AfterTheEnd`]): running on
+/// would give a world in which nobody decided anything, and the save does not say that it was so.
+pub fn replay_until(
+    backend: &dyn PersistenceBackend,
+    mut composed: World,
+    at: WorldTime,
+    mut after_each: impl FnMut(&World),
+) -> Result<World, PersistError> {
+    let manifest = manifest(backend)?;
+    check_composition(&manifest.composition, &composed.composition())?;
+    let mut expected = WorldRevision::GENESIS;
+    let mut last: Option<WorldTime> = None;
+    let mut ran_past = false;
+    for stored in backend.revisions_after(WorldRevision::from_raw(0))? {
+        let stored = stored?;
+        if stored.revision != expected {
+            return Err(PersistError::Damaged {
+                detail: format!(
+                    "the journal has {} where {expected} should be",
+                    stored.revision
+                ),
+            });
+        }
+        let entry: JournalEntry = decode(&stored.entry, "journal entry")?;
+        if entry.input.at() > at {
+            ran_past = true;
+            break;
+        }
+        reproduce(&mut composed, &stored)?;
+        last = Some(entry.input.at());
+        after_each(&composed);
+        expected = expected.next();
+    }
+    let Some(last) = last else {
+        return Err(PersistError::NotBegun { at });
+    };
+    if at > last && !ran_past {
+        return Err(PersistError::AfterTheEnd { at, last });
+    }
+    let _ = composed.advance_to(at)?;
+    after_each(&composed);
+    Ok(composed)
 }
 
 /// Re-executes a save from a snapshot it holds — a retained anchor, typically — to its head, with

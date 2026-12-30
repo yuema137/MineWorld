@@ -9,6 +9,7 @@ observation is learned from, they were "somewhere" and "an amount" for ever (`_r
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -122,6 +123,15 @@ def test_a_rule_in_force_at_genesis_is_remembered_with_its_amounts_and_place(
             "SELECT fact.kind, access.gist FROM access JOIN fact USING (event_key) WHERE fact.at = "
             "(SELECT min(at) FROM fact) AND fact.kind IN ('hired', 'notice-published')"
         ).fetchall()
+        traded: list[tuple[str, str]] = connection.execute(
+            "SELECT fact.kind, access.gist FROM access JOIN fact USING (event_key) WHERE fact.kind IN "
+            "('sold', 'items-transferred')"
+        ).fetchall()
+        # Each sale she sees is two facts, the sale and its payment, and one line of hers (#941).
+        paid: list[tuple[str]] = connection.execute(
+            "SELECT access.salience FROM access JOIN fact USING (event_key) WHERE fact.kind = 'money-transferred' "
+            "AND fact.at IN (SELECT at FROM fact WHERE kind = 'sold')"
+        ).fetchall()
     finally:
         connection.close()
     assert sorted(rows) == [
@@ -129,6 +139,14 @@ def test_a_rule_in_force_at_genesis_is_remembered_with_its_amounts_and_place(
         (
             "notice-published",
             'Posted on staff.rules: My employer\'s rule: while "Fines for lateness" is in force, a shift '
-            "started late costs $0.05 for each started minute, at most $3.00 a shift.",
+            "started late or missed costs $0.05 for each started minute, at most $3.00 a shift.",
         ),
     ]
+    # What she sees sold in the café over the day: who bought what, for how much and where, never "an item for 267".
+    sales = [gist for kind, gist in traded if kind == "sold"]
+    assert sales, "somebody buys something where she works"
+    for gist in sales:
+        assert re.fullmatch(r".+ bought .+ for \$\d+\.\d\d at The Daily Bean\.", gist), gist
+    for _, gist in traded:
+        assert "an item" not in gist and "items-transferred" not in gist, gist
+    assert paid == [("ambient",)] * len(sales)

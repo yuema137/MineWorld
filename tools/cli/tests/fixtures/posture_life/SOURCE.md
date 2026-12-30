@@ -117,3 +117,20 @@ repeated.
 
 **Re-recorded 2026-12-23 (all three; PR RP-a after merging main `3402ec52d` and #877, #873's fix; at `042c23dc8`).** A line is answerable from the instant it ends, so `rule` answers lines it used to miss.
 Written by the test's own writer.
+
+**Re-written 2026-12-24 (all three; PR MT-2 #871, `ARC-398`).** A run now prints one `occasions` line for each seat: ten in
+Lakeside, eleven in Market Town and Social Café. Every other line, the history fingerprint among them, is unchanged.
+Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the
+posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-26 (Market Town only; PR FN-1 #915, `ARC-401`).** The `needs` section gains fields, so the genesis fact
+`needs-interactions-configured` is schema 5 and Market Town, the one of the three worlds that configures `needs`, has another
+`history` fingerprint (11 414 facts, `e0c3da59…` → `7b3dd9cc…`). Every other line is unchanged, so no decision moved, and Lakeside and Social
+Café came out byte-identical. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so
+the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-26 (Market Town only; PR LT-s #977, `ARC-416`, on its merge with main `eaeb8ba07`, after FN-1).** `sleep`'s section has a new
+parameter, `own_home_only`, off here, so the genesis fact that states the section has other bytes. Only the `history`
+line moved (11 414 facts, fingerprint `7b3dd9cc37c6e04e` → `e0305cab454432a9`); every other line is unchanged, so no
+decision moved. Lakeside's and Social Café's files came out byte-identical. Written by the test's own writer
+(`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not repeated.

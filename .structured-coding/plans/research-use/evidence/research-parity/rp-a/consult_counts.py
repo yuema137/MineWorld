@@ -3,6 +3,8 @@
 Every seat is consulted once a pace (the lattice), and once more when a line or an invitation to it is complete
 (`max(at + 1, until)`), unless that falls on its own lattice instant or on another reply consult of its own. Before
 RP-a a walking seat was also consulted at every stride; what is left over is those.
+
+Give it a copy of the save: a cleanly closed save has no `-shm` file, and some SQLite builds cannot open one read-only.
 """
 
 import json
@@ -12,7 +14,7 @@ from pathlib import Path
 
 save, seats, pace, printed = Path(sys.argv[1]), *map(int, sys.argv[2:5])
 steps = int(sys.argv[5]) if len(sys.argv) > 5 else 0
-con = sqlite3.connect(f"file:{save / 'world.sqlite'}?mode=ro", uri=True)
+con = sqlite3.connect(f"file:{save / 'world.sqlite'}?mode=rw", uri=True)
 facts = [
     json.loads(raw)
     for (raw,) in con.execute("select fact from facts order by event_id")

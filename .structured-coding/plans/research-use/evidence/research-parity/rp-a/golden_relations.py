@@ -37,6 +37,18 @@ MEANT_TO_MOVE = {("requests", "walk-step accepted"), ("facts", "stopped-short")}
 """RP-a removes the first and lowers the second on purpose; each has its own check below."""
 
 
+def stimuli(counts):
+    """The lines and invitations of one summary."""
+    return counts.get(("facts", "spoke"), 0) + counts.get(("facts", "invited"), 0)
+
+
+SEATS = {"social-cafe": 11, "market-town": 11, "lakeside": 10}
+"""How many seats each world consults: every one of them 96 times a day, on the 900 s lattice."""
+ANSWERED = (0.93, 1.0)
+"""Consults beyond the lattice, over lines and invitations. Each stimulus owes one reply consult, less the few that
+share an instant or address nobody with a seat, so never more than 1. The six summaries read 0.956 to 0.976."""
+
+
 TOWN_KINDS, TOWN_NOISE = (
     ("fell-asleep", "sold", "wage-due", "shift-started", "meal-ended"),
     2.0,
@@ -86,9 +98,13 @@ for path in FILES:
     saved = g(old, "requests", "walk-step accepted")
     # A line or an invitation brings its addressee one reply consult (`ARC-392`), so the consults expected after are
     # main's without the strides, plus the lines and invitations main did not have. `consult_counts.py` counts it from the saves.
-    stimuli = lambda c: g(c, "facts", "spoke") + g(c, "facts", "invited")
     expected = g(old, "consults", "") - saved + stimuli(new) - stimuli(old)
+    seats = next(n for world, n in SEATS.items() if world in path)
+    beyond = (g(new, "consults", "") - seats * new_days * 96) / stimuli(new)
     checks = {
+        "consults beyond the lattice are the reply consults": ANSWERED[0]
+        <= beyond
+        <= ANSWERED[1],
         "days equal": old_days == new_days > 0,
         "faults 0": g(new, "faults", "") == 0 and ("faults", "") in new,
         "walk-step: some before, none after": saved > 0
@@ -115,6 +131,7 @@ for path in FILES:
         ] = not out_of_bound
         print("  town kinds:", "; ".join(seen))
     print("  kinds beyond the bound:", far)
+    print(f"  consults beyond the lattice per line or invitation: {beyond:.3f}")
     print(
         f"  consults expected {expected}, printed {g(new, 'consults', '')} ({g(new, 'consults', '') / expected - 1:+.1%})"
     )

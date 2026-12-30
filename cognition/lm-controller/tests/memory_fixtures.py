@@ -89,8 +89,12 @@ def fact(
     participants: list[EntityId],
     place: EntityId | None,
     decision: str | None = None,
+    genesis: bool = False,
 ) -> PerceivedEvent:
-    """Any perceived fact. `event` may be an int for brevity; it is written as a decimal string."""
+    """Any perceived fact. `event` may be an int for brevity; it is written as a decimal string. It is
+    somebody's act, caused by the action `decision`; without one all are caused by the same action, so a test
+    whose facts carry wordings states their real causes. With `genesis`, the world's beginning caused it."""
+    cause: JsonValue = {"action": "1" if decision is None else decision}
     wire: dict[str, JsonValue] = {
         "id": str(event),
         "at": at,
@@ -98,7 +102,7 @@ def fact(
         "subjects": list[JsonValue](subjects),
         "participants": list[JsonValue](participants),
         "place": None if place is None else _ref(place, "place"),
-        "caused_by": "world_genesis" if decision is None else {"action": decision},
+        "caused_by": "world_genesis" if genesis else cause,
         "payload": {"event_type": event_type, "schema_version": 1, "payload": payload},
         "visibility": "public" if place is None else {"place": _ref(place, "place")},
         "provenance": {"emitted_by": "test", "controller_decision": decision},
@@ -127,6 +131,7 @@ def spoke(
 
 
 def arrived(event: int | str, at: int, person: EntityId, place: EntityId) -> PerceivedEvent:
+    """Where a person stood when the world began: the one `arrived` of mine that is notable."""
     location: JsonValue = {
         "facing": {"pitch": None, "yaw": 0},
         "local": {"x": 0, "y": 0, "z": 0},
@@ -140,6 +145,7 @@ def arrived(event: int | str, at: int, person: EntityId, place: EntityId) -> Per
         subjects=[person],
         participants=[person],
         place=place,
+        genesis=True,
     )
 
 
@@ -166,6 +172,7 @@ def named(event: int | str, person: EntityId, name: str) -> PerceivedEvent:
         subjects=[person],
         participants=[person],
         place=None,
+        genesis=True,
     )
 
 

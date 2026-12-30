@@ -18,7 +18,10 @@ const NEEDS_PANELS := ["needs", "asleep", "agenda"]
 ## Components shown elsewhere or not at all: names label the figures, participation is the marker
 ## over each participant, passages are the drawn doorways, and a look chooses how a figure is drawn
 ## (`ARC-92`), never text. The currency formats every amount, and the notice board has its own panel (S31-e).
-const SHOWN_ELSEWHERE := ["display-name", "participation", "passages", "look", "currency", "notice-board"]
+## That panel shows a publisher the topics they may publish on (#926). The other topics of the `topics` record,
+## which one could follow, are shown nowhere yet (#1045).
+const SHOWN_ELSEWHERE := ["display-name", "participation", "passages", "look", "currency", "notice-board",
+	"topics"]
 ## The component a place discloses the world's item kinds in: `{kinds: [{item, category, name}]}` (`item`
 ## pack, `ARC-37` note). Items are never perceived entities, so this is where an item's name comes from.
 const CATALOGUE := "item-catalogue"
@@ -28,7 +31,7 @@ const CATALOGUE := "item-catalogue"
 var _names: Dictionary = {}
 ## place id → its disclosed name with its forms, `{name, forms}`: where one stood, or over a doorway
 ## (presentation memory, dropped with `_names`). Kept whole so a language switch re-picks the form.
-var _place_names: Dictionary = {}
+var _places := MineWorldPlaceNames.new()
 var _instance := ""
 var _latest: MineWorldObservation = null
 ## The layout learned (`town.gd`): the tags of places seen before, for naming a place not in view.
@@ -40,7 +43,7 @@ func reset(instance: String) -> void:
 	if instance != _instance:
 		_instance = instance
 		_names.clear()
-		_place_names.clear()
+		_places.reset()
 
 
 ## Remembers every name the observation discloses: people's and places' display names, and the item
@@ -57,12 +60,7 @@ func learn(observation: MineWorldObservation) -> void:
 		var name := observation.display_name(id)
 		if name != "":
 			_names[id] = name
-			if observation.entity(id).get("entity_type", "") == "place":
-				_place_names[id] = observation.component(id, "display-name")
-	# The names over the doorways of the place in view, remembered as a doorway's tags are (`ARC-363`).
-	var doors := observation.door_names()
-	for to in doors:
-		_place_names[to] = doors[to]
+	_places.learn(observation)
 
 
 ## What a person is called: the name disclosed now, else the last one disclosed, else the id.
@@ -112,28 +110,10 @@ static func loose_shapes(observation: MineWorldObservation) -> Dictionary:
 ## as the world lists them now, else as they were last seen (where one stood, or on a doorway's sign),
 ## else "place <id>" for a place the world has not named to this observer.
 func place(id: String) -> String:
-	var named := _place_name(id)
-	if named != "":
-		return named
-	if _latest != null:
-		var tags: Variant = _latest.entity(id).get("tags", [])
-		if typeof(tags) == TYPE_ARRAY and not tags.is_empty():
-			return ", ".join(PackedStringArray(tags))
-	if town != null and town.tags.has(id) and not town.tags[id].is_empty():
-		return ", ".join(town.tags[id])
-	return Words.text("ui.place", {"id": id}) if id != "" else ""
-
-
-## A place's name in the selected language: disclosed now, else as last disclosed; `""` when the
-## world named it nowhere this observer was told.
-func _place_name(id: String) -> String:
 	if id == "":
 		return ""
-	if _latest != null and not _latest.component(id, "display-name").is_empty():
-		return _latest.shown_name(id, Words.language())
-	if _place_names.has(id):
-		return MineWorldObservation.form_for(_place_names[id], Words.language())
-	return ""
+	var known := _places.words(_latest, id, Array(town.tags.get(id, [])) if town != null else [])
+	return known if known != "" else Words.text("ui.place", {"id": id})
 
 
 func _known_name(id: String) -> String:
@@ -258,7 +238,7 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return PackedStringArray([Words.text("ui.row.asleep.no-alarm", {"since": Words.clock(asleep["since"])})])
 		return PackedStringArray([Words.text("ui.row.asleep", {"since": Words.clock(asleep["since"]),
 			"alarm": Words.clock(asleep["alarm"])})])
-	# The ways out of here (`ways`: `[{place, doors, length}]`, length in millimetres), nearest first as disclosed.
+	# The ways out of here (`ways`: `[{place, doors, length, tags}]`, length in millimetres), nearest first as disclosed.
 	if kind == "ways":
 		return _list(payload, func(w: Dictionary) -> String:
 			return Words.text("ui.row.way", {"place": place(_ref(w.get("place"))),
@@ -320,6 +300,12 @@ func _rows(kind: String, payload: Variant, observation: MineWorldObservation) ->
 			return _list(payload.get("pending"), func(i: Dictionary) -> String:
 				return Words.text("ui.row.invitation", {"inviter": person(_ref(i.get("from"))),
 					"kind": str(i.get("kind", ""))}))
+		# The invitations I made: open until they lapse, or declined.
+		"sent-invitations":
+			return _list(payload.get("sent"), func(i: Dictionary) -> String:
+				return Words.text("ui.row.invitation-declined" if i.get("declined") == true else "ui.row.invitation-sent",
+					{"invitee": person(_ref(i.get("to"))), "kind": str(i.get("kind", "")),
+					"until": Words.clock(int(i.get("until", 0)))}))
 		"agenda":
 			var rows := PackedStringArray([Words.text("ui.row.agenda", {"label": str(payload.get("label", "")),
 				"place": place(_ref(payload.get("place"))), "from": Words.clock(int(payload.get("since", 0))),

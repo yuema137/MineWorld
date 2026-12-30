@@ -343,9 +343,15 @@ record, as today.
     wall second, above ARC-97's sustained budget `R = 10` wherever a budget is set.
   - a5 therefore makes the report distance `max(0.5 m, drawn speed / 8 per s)`, capped at 1.9 m. At 12× that is about
     1.9 m and 8.5 requests per second: within `R`, and each request within `MAX_STRIDE`.
+  - Corrected by #1050: the body moves in steps, 0.27 m each at 12×, so a report asked for at 1.9 m came at up to 2.1 m
+    in 3D and was refused, and in 2D the run-ahead clamp dropped the step and the body stood still. The report now comes
+    one step short of 1.9 m, never two within a tenth of a second while a key is held (one request of the
+    budget), and the keys go no faster than that allows: 1.9 m in a tenth of a second and one frame, 16.3 m/s at 60 frames a second (in 3D a
+    ceiling of 19 m/s before, which asked 12 times a second with the run key at 8×; in 2D no ceiling). Both clients take
+    it from `MineWorldKeyReports`.
   - **The ceiling this exposes:** with `MAX_STRIDE` 2 m per request and `R` 10 per second, no budgeted client can walk
     faster than 20 m/s of wall time. At 24× (32 m/s) the player's keys are therefore capped below everyone else's
-    speed: about 0.8 m/s of world time.
+    speed: about 0.7 m/s of world time.
   - This is recorded under Q-RP-2. Option (C), a server-side speed bound expressed in world time, is the durable remedy;
     raising `MAX_STRIDE` is not, because it is a per-request bound kept for its own reasons (ARC-26).
   - a5's validation drives the 2D key path (`tools/cli/tests/request_rate_2d.rs`, the operator-machine test) at scales
@@ -869,9 +875,12 @@ the launcher's fast-forward still offering 6/12/24, and the trial-a step that as
     wait wall seconds for a resident to act. Both towns hosted at real time, five seeds each: the first act came after 13 to 55 s, and
     with seed 4 not within 130 s. They are pinned to 24x and 12x. PASS after the change: `launcher` 10, `admin` 6,
     `the_town_lives…`, `removal`. No CI job runs `client_2d_many`, so `the_town_lives…` is checked only by hand.
-  - Found by the review: `demo_a`'s two stories, which the nightly runs. At real time both failed at step 10 only
-    (`demo_a.rs:798`, "an agent-driven person walked on their own"); the last fact in each save is 62 and 60 world seconds after the
-    start. Step 12 passes at real time because the world finishes the walk of the player who was killed. Pinned to 12x, both pass.
+  - Found by the review: `demo_a`'s two stories, which the nightly runs. At real time both stopped at step 10
+    (`demo_a.rs:798`, "an agent-driven person walked on their own"); every check before it passed, steps 11 to 14 included. The two
+    save checks after it (the purchase or kick, and the accepted invitation) were not reached. The last fact in each save is 62 and
+    60 world seconds after the start. Step 12 passes at real time because the world finishes the walk of the player who was killed.
+    Pinned to 12x, both pass. The pin (#897) then gave way to a town of its own for step 10, at 24x with nobody joined, and
+    the story runs at real time again. Step 12 now asserts that the player who comes back is still walking.
   - A search of 1 927 test, script and client files and the two launcher scripts found one more:
     `mineworld-slice --street`, run by hand. S-1 needs three walkers in 60 s, and at 12x S-2's bound (a jog at scale 1) is below a
     drawn walk; its header now says to watch longer at real time. NOT RUN.

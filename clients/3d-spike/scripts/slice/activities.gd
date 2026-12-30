@@ -39,6 +39,43 @@ static func undisclosed(n: NPC) -> PackedStringArray:
 	return out
 
 
+## Where `machine` (a body's state machine, `Human._build_tree`) could play a recorded sitting clip although the world has
+## not seated the person, in words; empty when nowhere. [method unconditioned] lets those clips pass because they are a
+## posture, so each may be played by its own seat state only, and a seat state may be entered only by the seat's own
+## transitions, never by itself out of locomotion.
+static func loose_seat_clips(machine: AnimationNodeStateMachine) -> PackedStringArray:
+	var out := PackedStringArray()
+	var own := {}
+	var from := {}
+	for kind: String in Human.SIT_SETS:
+		own[kind + "_down"] = kind + "_SitDown"
+		own[kind + "_idle"] = kind + "_SitIdle"
+		own[kind + "_up"] = kind + "_StandUp"
+		from[kind + "_down"] = [Human.MOVE_STATE]
+		from[kind + "_idle"] = [Human.MOVE_STATE, kind + "_down"]
+		from[kind + "_up"] = [kind + "_idle"]
+	for state in machine.get_node_list():
+		var played := clips(machine.get_node(state))
+		if own.has(String(state)):
+			if played != PackedStringArray([own[String(state)]]):
+				out.append("the seat state %s plays %s" % [state, played])
+			continue
+		for clip in played:
+			if clip in own.values():
+				out.append("the state %s plays the sitting clip %s" % [state, clip])
+	for i in machine.get_transition_count():
+		var a := String(machine.get_transition_from(i))
+		var b := String(machine.get_transition_to(i))
+		if not own.has(b):
+			continue
+		if not a in from[b]:
+			out.append("the seat state %s is entered from %s" % [b, a])
+		elif a == Human.MOVE_STATE and machine.get_transition(i).advance_mode \
+				== AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO:
+			out.append("the seat state %s is entered from %s without a request" % [b, a])
+	return out
+
+
 ## Every clip an animation node can play, through blend trees, blend spaces and state machines.
 static func clips(node: AnimationNode) -> PackedStringArray:
 	var out := PackedStringArray()
