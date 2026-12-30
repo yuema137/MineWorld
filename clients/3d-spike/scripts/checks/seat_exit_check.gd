@@ -27,8 +27,8 @@ const HIPS_M := 0.09
 const FRAMES := 60
 const PARTS: PackedStringArray = ["Hips", "Spine", "Chest", "UpperChest", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg",
 	"RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes"]
-## What belongs to the seat: within REACH_M of the pelvis point, off the floor by FLOOR_M.
-const REACH_M := 0.42
+## What belongs to the seat: within AROUND_M of the pelvis point, off the floor by FLOOR_M.
+const AROUND_M := 0.42
 const FLOOR_M := 0.02
 ## In the seat is deeper than this.
 const DEEP_M := 0.01
@@ -229,7 +229,7 @@ func _drawn_seat(world: RecordedWorld, place: String, seat: Dictionary) -> Dicti
 		for a in 9:
 			for b in 9 - a:
 				var p := points[i] + (points[i + 1] - points[i]) * a / 8.0 + (points[i + 2] - points[i]) * b / 8.0
-				if Vector2(p.x, p.z).length() > REACH_M or p.y < FLOOR_M:
+				if Vector2(p.x, p.z).length() > AROUND_M or p.y < FLOOR_M:
 					continue
 				if p.y < height - SLICE_M:
 					legs = AABB(p, Vector3.ZERO) if legs == AABB() else legs.expand(p)
