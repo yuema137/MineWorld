@@ -1,0 +1,74 @@
+name: room-run
+on:
+  push:
+    branches: ["room-run/**"]
+permissions:
+  contents: read
+jobs:
+  t9:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: rustup toolchain install && cargo fetch --locked
+      - run: pip install --quiet uv && uv python install 3.14 && echo "$(dirname "$(uv python find 3.14)")" >> "$GITHUB_PATH"
+      - run: |
+          S=$PWD/../t9; mkdir -p $S; ROOT=$PWD
+          cat > $S/t9_world.py <<'PYEND'
+          import sys,pathlib,re
+          R=pathlib.Path(sys.argv[1]); w=R/"world.yaml"; t=w.read_text(); a="\n  - home\n"; assert t.count(a)==1
+          w.write_text(t.replace(a,"\n  - home\n  - motivation\n"))
+          n=0
+          for p in (R/"people").glob("*.yaml"):
+              t=p.read_text(); t,k=re.subn(r"^economy: \{ wallet: \d+ \}","economy: { wallet: 1 }",t,flags=re.M); n+=k; p.write_text(t)
+          print("purses",n); (R.parent/"drive.yaml").write_text("models:\n  drive: {}\ndefault: drive\n")
+          PYEND
+          cat > $S/t9_same.py <<'PYEND'
+          import json,sqlite3,struct,sys
+          from collections import Counter
+          from pathlib import Path
+          from compression import zstd
+          S=Path(sys.argv[1])
+          def facts(d):
+              db=sqlite3.connect(str(d/"world.sqlite"))
+              for (blob,) in db.execute("select facts from sealed order by first_revision"):
+                  raw=zstd.decompress(blob); o=0
+                  while o<len(raw):
+                      n,=struct.unpack_from("<I",raw,o+16); yield raw[o+20:o+20+n]; o+=20+n
+              for (b,) in db.execute("select fact from facts order by event_id"): yield b
+          def seq(d):
+              out=[]; extra=Counter()
+              for raw in facts(d):
+                  f=json.loads(raw); k=f["event_type"]
+                  if k in("way-cleared","movement-configured"): extra[k]+=1; continue
+                  out.append((f["at"],k,bytes(f["payload"]["payload"])))
+              return out,extra
+          for s in (1,7,42):
+              a={n:seq(S/f"plain-{n}-{s}") for n in ("1203","864","1043")}
+              for x,y in (("1203","864"),("864","1043")):
+                  p,q=a[x][0],a[y][0]; i=next((i for i,(u,v) in enumerate(zip(p,q)) if u!=v),None)
+                  print("seed",s,x,"->",y,"SAME" if p==q else f"DIFFERS at {i}: {p[i] if i is not None else len(p)} / {q[i] if i is not None else len(q)}",len(p),dict(a[y][1]))
+          for s in (1,7,42):
+              for n in ("864","1043"):
+                  d=S/f"poor-{n}-{s}"
+                  if not (d/"world.sqlite").exists(): print("poor",n,s,"no save"); continue
+                  c=Counter(); w=Counter()
+                  for raw in facts(d):
+                      f=json.loads(raw)
+                      if f["event_type"]=="walk-ended": o=json.loads(bytes(f["payload"]["payload"])); c[o["outcome"]]+=1; w[o["person"]["entity"]]+=o["outcome"]=="stalled"
+                  print("poor",n,"seed",s,dict(c),"most stalled by one",w.most_common(1))
+          PYEND
+          for p in 1043:39cecba46 864:a0d57b7f7 1203:ee7705a08; do n=${p%%:*}; c=${p#*:}
+          git checkout -q -f --detach $c && cargo build --locked -p mineworld-cli; echo "T9 build $n $?"
+          cp "$(find target/debug -maxdepth 1 -name 'mineworld*' -type f -perm -u+x | head -1)" $S/mw$n
+          done
+          rm -rf $S/market-town; cp -R worlds/market-town $S/market-town; python3 $S/t9_world.py $S/market-town
+          set +e
+          for s in 1 7 42; do for n in 864 1043; do timeout 600 $S/mw$n run $S/market-town --headless --seed $s --days 2 --decisions $S/drive.yaml --save $S/poor-$n-$s > $S/poor-$n-$s.txt 2>&1; echo "T9 poor $n seed $s exit $?"; done; done
+          for s in 1 7 42; do for n in 1203 864 1043; do timeout 600 $S/mw$n run worlds/market-town --headless --seed $s --days 3 --save $S/plain-$n-$s > $S/plain-$n-$s.txt 2>&1; echo "T9 plain $n seed $s exit $?"; done; done
+          python3.14 $S/t9_same.py $S | sed "s/^/T9 /"
+          mkdir -p out; cp $S/*.txt out/
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: out, path: out }
