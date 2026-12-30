@@ -32,11 +32,11 @@ use mineworld_contracts::{
 use mineworld_conversation::Talk;
 use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, chance_ppm, mix};
 use mineworld_group_activity::{AcceptInvitation, DeclineInvitation, Invitations};
-use mineworld_rule_controller::{act, commute, price, read};
+use mineworld_rule_controller::{act, commute, price, read, ready};
 use serde_json::Value;
 
 use crate::considerations;
-use mineworld_rule_controller::needs::NeedsPolicy;
+use mineworld_rule_controller::needs::{NeedsPolicy, own};
 
 use crate::options::{self, Choice, Context, KINDS, WANDER_AXIS};
 use crate::parameters::MotivatedParameters;
@@ -252,5 +252,31 @@ impl DecisionModel for Motivated {
         fact: &EventEnvelope,
     ) -> Option<mineworld_contracts::WorldTime> {
         read::addresses(observer, fact)
+    }
+
+    fn unread(
+        &self,
+        parameters: &MotivatedParameters,
+        observation: &Observation<Value>,
+    ) -> Option<String> {
+        let plain = MotivatedParameters::default();
+        let redrawn = |name: &str| parameters.curve.contains_key(name);
+        ready::unread(
+            &own(observation)?,
+            &[
+                (
+                    "usual_sleep_minutes",
+                    parameters.usual_sleep_minutes != plain.usual_sleep_minutes,
+                ),
+                (
+                    "ready_for_bed",
+                    parameters.ready_for_bed != plain.ready_for_bed,
+                ),
+            ],
+            &[
+                ("curve sleep_from", redrawn("sleep_from")),
+                ("curve wake_at", redrawn("wake_at")),
+            ],
+        )
     }
 }

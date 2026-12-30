@@ -123,6 +123,18 @@ def test_a_recording_without_felt_reads_its_words_map_as_before() -> None:
     )
 
 
+def test_the_sleepiness_apart_from_having_just_woken_reaches_no_prompt() -> None:
+    """AC-RB-7 (`ARC-419`): the controllers' number changes no byte of what a model is asked."""
+    me = recorded()["observer"]
+    plain = with_felt(recorded(), me, "needs", [HUNGRY, SLEEPY])
+    needs = next(c for c in entity(plain, me)["components"] if c["component_type"] == "needs")
+    needs["payload"]["sleepiness"] = {"kss_tenths": 78, "word": "drowsy"}
+    told = copy.deepcopy(plain)
+    needs = next(c for c in entity(told, me)["components"] if c["component_type"] == "needs")
+    needs["payload"]["sleepiness"]["settled_kss_tenths"] = 34
+    assert situation(told) == situation(plain)
+
+
 def test_cognition_composes_no_text_for_the_overcome_facts() -> None:
     """I-PS1-9: no cognition source words the new states or facts itself."""
     sources = "\n".join(path.read_text(encoding="utf-8") for path in SOURCES.rglob("*.py"))

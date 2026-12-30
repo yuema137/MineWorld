@@ -2920,10 +2920,12 @@ refused.
 
   **The record** under `three-process` (additive to schema 3; a `linear` record is unchanged): `tiredness_model:
   "three-process"`; `words { hunger, sleepiness }` with no `tiredness` word; while awake `sleepiness { kss_tenths,
-  word }`, `kss_tenths` clamped to the standard 10 … 90 and `word` one of `alert`, `drowsy`, `sleepy`,
+  settled_kss_tenths, word }`, both numbers clamped to the standard 10 … 90 and `word` one of `alert`, `drowsy`, `sleepy`,
   `struggling-to-stay-awake`, `fighting-sleep` (MineWorld's own words for the KSS anchors' meaning; the
   instrument's text is not reproduced); asleep, neither; `rates` without the tiredness rates. The numeric
-  `tiredness` stays. The felt KSS includes sleep inertia, from the person's last waking — at genesis, the latest
+  `tiredness` stays. `settled_kss_tenths` is the same KSS without sleep inertia, the value `overcome_from_kss_tenths` is
+  compared with: how sleepy the person is apart from having just woken, a present state and no prediction (`ARC-419`). The
+  controllers read "ready for bed" from it; the word stays that of `kss_tenths`. The felt KSS includes sleep inertia, from the person's last waking — at genesis, the latest
   time their routine (`schedule`) left their home (`home`) at or before genesis, else genesis.
 
   **Felt states** (both models; ARC-395, ARC-129 as amended). Every record also carries `felt: [{ state, word, band,
@@ -3511,6 +3513,10 @@ models:
   MVP-0), `tired` (0 → 0, 600 → 700, 900 → 1 000) and `wakeful` (its inverse) are overridable, input
   0 … 1 000. Without `needs`, no choice and no consideration is added. Nobody greets, approaches or invites
   a person disclosed asleep.
+- **Ready for bed** (`ARC-419`). `usual_sleep_minutes` and `ready_for_bed` are `rule`'s settings below, with the same
+  defaults. Where the `needs` record discloses `settled_kss_tenths`, `sleep` is a choice only from the level, for
+  `usual_sleep_minutes` or until the commute's leave-by, and `pressure`, a home door and `wakeful` read the points of
+  `ready_for_bed`; the curves `sleep_from` and `wake_at` are then not read.
 
 **`rule`'s parameters** (`models: { rule: { parameters: { … } } }`; every field defaulted). `commute`
 (`ARC-282`) and `boss` (`ARC-287`), and `needs` (`ARC-286`, `pr-s35-nc-controllers.md` SD-Nc-1):
@@ -3530,7 +3536,21 @@ needs:
   shop_tags: [shop]             # tags of a place that sells, as the world tags its places; at most 8
   bed_clear_of_doors_mm: 1500   # 0 … 10 000: at bedtime this near a doorway, first walk to one's own spot; 0 = off
   free_hand: [drink, eat, put-down, give]   # at most 4: how a person full in front of food frees a hand; [] = off
+  usual_sleep_minutes: 480      # 15 … 840: how long a sleep is meant to last where the body tells its sleepiness
+  ready_for_bed:                # when the body is ready for bed, where it tells its sleepiness
+    from_kss_tenths: 56         # settled_kss_tenths from which it is; 10 … 90 (Ingre et al. 2014)
+    before:                     # 1 … 8 entries, rising in both: points under "ready" for tenths under the level
+      - { tenths: 11, points: 100 }
+      - { tenths: 22, points: 300 }
+    past_points_per_tenth: 9    # 0 … 100: points for each tenth above the level
 ```
+
+**Where the `needs` record discloses `settled_kss_tenths`** (`ARC-419`; under `three-process`, awake) bed is chosen at any
+hour from `ready_for_bed.from_kss_tenths`, and `tired_from`, `exhausted_from` and `bedtime_spread_minutes` are not read. `L`
+below is then: inside `night` with `night-end`, as there; otherwise `usual_sleep_minutes`. Every sleepiness under the level is
+under 0 points, whatever `before` says. Elsewhere the two new settings are not read. A setting that a decision list sets and
+the world does not read is named in one line at start, `[mineworld] decisions: <model>: <settings> not read in this world, …`,
+by the model itself (`DecisionModel::unread`); it is no error.
 
 `exhausted_from`'s default of 1 000, `sleep_until` and the fetch band are operator ruling Q-S35-OP1
 (2026-10-19; `ARC-286`, amendment); `bed_clear_of_doors_mm` and the two-pace wake are N-c2's bounded fixes

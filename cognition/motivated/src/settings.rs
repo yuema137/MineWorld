@@ -10,7 +10,9 @@ use mineworld_attributes_model::{QualifiedId, ValueSlug};
 use mineworld_contracts::Tag;
 use mineworld_rule_controller::commute::Commute;
 use mineworld_rule_controller::governance::GovernancePolicy;
+use mineworld_rule_controller::needs::USUAL_SLEEP_MINUTES;
 use mineworld_rule_controller::price::Pricing;
+use mineworld_rule_controller::ready::ReadyForBed;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -240,6 +242,10 @@ pub struct Settings {
     pub pricing: Pricing,
     /// How the seat votes: `rule`'s block, a stance per provision (`ARC-380`).
     pub governance: GovernancePolicy,
+    /// How long a sleep is meant to last where the body tells how sleepy a person is: `rule`'s setting (`ARC-419`).
+    pub usual_sleep_minutes: u16,
+    /// When a person is ready for bed there: `rule`'s block (`ARC-419`).
+    pub ready_for_bed: ReadyForBed,
 }
 
 /// The default of [`Base::eat`] (#600, F-Nc3-1; the operator's ruling of 2026-12-05: at least 300).
@@ -334,6 +340,8 @@ impl Settings {
             attributes: Vec::new(),
             pricing: Pricing::DEFAULT,
             governance: GovernancePolicy::default(),
+            usual_sleep_minutes: USUAL_SLEEP_MINUTES,
+            ready_for_bed: ReadyForBed::default(),
         }
     }
 }

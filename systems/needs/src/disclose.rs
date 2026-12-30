@@ -84,6 +84,9 @@ struct Words {
 #[derive(Debug, Serialize)]
 struct Sleepiness {
     kss_tenths: u16,
+    /// The same without sleep inertia: how sleepy I am apart from having just woken, from which a controller
+    /// reads "ready for bed" (`ARC-419`). A present state, never a prediction. The word stays the felt one's.
+    settled_kss_tenths: u16,
     word: SleepinessWord,
 }
 
@@ -233,10 +236,15 @@ fn view(
         .unwrap_or_default();
     let linear = found.tiredness_model == TirednessModel::Linear;
     let sleepiness = awake_since(world, subject, needs)
-        .and_then(|since| needs.raw_kss_tenths(world.at(), found, since))
-        .map(three_process::disclosed_kss)
-        .map(|kss_tenths| Sleepiness {
+        .and_then(|since| {
+            Some((
+                three_process::disclosed_kss(needs.raw_kss_tenths(world.at(), found, since)?),
+                three_process::disclosed_kss(needs.overcome_kss_tenths(world.at(), found)?),
+            ))
+        })
+        .map(|(kss_tenths, settled_kss_tenths)| Sleepiness {
             kss_tenths,
+            settled_kss_tenths,
             word: SleepinessWord::of(kss_tenths, found.sleepiness_thresholds.0),
         });
     Disclosed {

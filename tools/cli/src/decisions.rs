@@ -12,6 +12,7 @@
 //! (`cognition/installed`); `run`, `server --town`, `validate` and `mineworld decisions` all come through
 //! here, so they read one list the same way.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -22,9 +23,11 @@ use mineworld_decision::{
 };
 use mineworld_installed_models::Model;
 use mineworld_kernel::World;
+use mineworld_server::{Perception, PerceptionContext};
 use mineworld_worldpack::{ClassName, Classed, PackRoots, WorldPack};
 
 use crate::described;
+use crate::perceive::PackPerception;
 
 /// What `run`'s header and the server's `town:` statement say about an external model's seat.
 pub const RUN_HOSTS_NONE: &str =
@@ -64,6 +67,34 @@ pub fn seat_models(resolved: &ResolvedDecisions, world: &World) -> Vec<Option<Ar
                 Some(_) => in_their_place(model, &own_will),
                 None => Arc::clone(model),
             })
+        })
+        .collect()
+}
+
+/// Says once, for each different sentence, what the decision list sets and `world` does not read (`ARC-419`):
+/// asked of each seat's in-process model with what its person perceives now. Nothing is refused: one decision
+/// list may serve several worlds.
+pub fn say_unread(resolved: &ResolvedDecisions, world: &World, perception: &PackPerception) {
+    for line in unread(resolved, world, perception) {
+        println!("[mineworld] decisions: {line}");
+    }
+}
+
+fn unread(
+    resolved: &ResolvedDecisions,
+    world: &World,
+    perception: &PackPerception,
+) -> BTreeSet<String> {
+    resolved
+        .seats()
+        .iter()
+        .filter_map(|seat| {
+            let model = seat.drives.as_ref()?.model();
+            let read = world.read();
+            let person = read.resolve_key(&seat.seat).ok()?;
+            let context = PerceptionContext::new(world, person, read.at(), &[]);
+            let said = model.unread(&perception.observe(&context))?;
+            Some(format!("{}: {said}", model.id()))
         })
         .collect()
 }

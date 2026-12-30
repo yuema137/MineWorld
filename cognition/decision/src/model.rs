@@ -164,6 +164,18 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn lattice(&self, _parameters: &Self::Parameters) -> Lattice {
         Lattice::On
     }
+
+    /// What `parameters` sets that this model does not read in the world `observation` shows its person, as a
+    /// sentence naming the settings and why (`ARC-419`). [`None`], the default, when it reads all it was given.
+    /// A setting at its default is not named: it asks for nothing. A host says the sentence once at start; it
+    /// is no refusal, because one decision list may serve several worlds.
+    fn unread(
+        &self,
+        _parameters: &Self::Parameters,
+        _observation: &Observation<Value>,
+    ) -> Option<String> {
+        None
+    }
 }
 
 /// The object-safe form a host holds per seat: a model with its decoded parameters.
@@ -185,6 +197,11 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::lattice`] with this seat's parameters.
     fn lattice(&self) -> Lattice;
+
+    /// [`DecisionModel::unread`] with this seat's parameters.
+    fn unread(&self, _observation: &Observation<Value>) -> Option<String> {
+        None
+    }
 }
 
 /// `SeatModel` stays object-safe: a host holds `Arc<dyn SeatModel>`, and this line stops compiling first.
@@ -248,6 +265,10 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
 
     fn lattice(&self) -> Lattice {
         self.model.lattice(&self.parameters)
+    }
+
+    fn unread(&self, observation: &Observation<Value>) -> Option<String> {
+        self.model.unread(&self.parameters, observation)
     }
 }
 

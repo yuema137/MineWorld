@@ -299,8 +299,12 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                 let running = pack.load(epoch).map_err(HostError::build)?.into_running();
                 let own_will = decisions::own_will(&running.world);
                 let events = PackEventPerception::seeded(&running.world);
+                let perception = PackPerception::new(running.providers, running.wordings);
+                if town {
+                    decisions::say_unread(&resolved, &running.world, &perception);
+                }
                 let hosted = HostedWorld::new(running.world)
-                    .perceiving(PackPerception::new(running.providers, running.wordings))
+                    .perceiving(perception)
                     .perceiving_events(events);
                 (hosted, own_will)
             }
@@ -312,6 +316,9 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                 }
                 let own_will = decisions::own_will(persisted.world());
                 let events = PackEventPerception::seeded(persisted.world());
+                if town {
+                    decisions::say_unread(&resolved, persisted.world(), &perception);
+                }
                 let hosted = HostedWorld::persisted(persisted, recent)?
                     .perceiving(perception)
                     .perceiving_events(events)

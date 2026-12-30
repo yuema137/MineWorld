@@ -156,6 +156,7 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         begun.how,
         clause.unwrap_or_default(),
     );
+    decisions::say_unread(&resolved, begun.driven.world(), &begun.perception);
     let observers = resolve_seats(&begun, &seats)?;
     rebuild_schedules(request.save.as_deref(), &begun, &observers, &mut schedules)?;
     let mut tally = Tally::new(&begun.began);

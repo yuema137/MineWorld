@@ -11,11 +11,13 @@
 //! ```text
 //! asleep     my own `asleep` disclosed      → `wake` when a punctual part's commute is due, else nothing
 //! eat        hunger ≥ eat_from               → the held kind that nourishes most (ties: lowest ItemId)
-//! bed        `sleep` available here, and tiredness ≥ exhausted_from, or tiredness ≥ tired_from inside
+//! bed        `sleep` available here, and past "ready for bed" (`ready.rs`) at any hour where my body discloses
+//!            how sleepy I am apart from having just woken (`ARC-419`); elsewhere tiredness ≥ exhausted_from, or tiredness ≥ tired_from inside
 //!            [night.from + offset, night.until), offset = mix(seed, observer) mod (spread + 1) minutes
 //!            for = max(shortest, min(longest, L, minutes until the commute's leave-by)), where L is
 //!            minutes to the next end of the night plus my wake offset, mix(seed, observer) mod
-//!            (wake_spread + 1) (`sleep_until: night-end`), or to rested (`rested`)
+//!            (wake_spread + 1) (`sleep_until: night-end`), or to rested (`rested`). By a disclosed
+//!            sleepiness, L is `usual_sleep_minutes` for a sleep begun outside the night, and for `rested`
 //! fetch      hunger ≥ fetch_from and nothing nourishing held → pick up or buy food that feeds me here,
 //!            freeing a hand first when full (`free_hand`); else walk to a doorway's shop-tagged place
 //!            whose disclosed stock feeds me, else out of a one-door place (`fetch.rs`, S35 N-h)
@@ -52,6 +54,7 @@ use crate::act::{request, walk_to};
 use crate::commute::{Commute, next_part};
 use crate::fetch::{FreeHand, MAX_FREE_HAND, default_free_hand};
 use crate::read::{available, disclosed, distance, doorways};
+use crate::ready::{self, ReadyForBed, past_ready};
 
 /// The component type `needs` discloses a person's own needs on, by its slug.
 pub const NEEDS: &str = "needs";
@@ -254,6 +257,25 @@ pub struct NeedsPolicy {
     /// eat: money a person lives on goes on food first (S35 N-h round 3). 1 000 holds nothing back.
     #[schemars(range(min = 0, max = 1_000))]
     pub chance_spend_permille: u16,
+    /// Minutes, 15 … 840: how long this person means to sleep where their body tells how sleepy they are and
+    /// the night's end does not set the length. A habit, not knowledge of the body. The default, 480, is the middle of the 7 to 9
+    /// hours recommended for adults (Hirshkowitz et al. 2015, *Sleep Health*).
+    #[serde(skip_serializing_if = "is_usual_sleep")]
+    #[schemars(range(min = 15, max = 840))]
+    pub usual_sleep_minutes: u16,
+    /// When this person is ready for bed where their body tells how sleepy they are (`ARC-419`); elsewhere
+    /// `tired_from` and `exhausted_from` say it.
+    #[serde(skip_serializing_if = "ReadyForBed::is_default")]
+    pub ready_for_bed: ReadyForBed,
+}
+
+/// The default `usual_sleep_minutes`.
+pub const USUAL_SLEEP_MINUTES: u16 = 480;
+
+/// Whether `usual_sleep_minutes` is the default: it is then left out of the canonical encoding, so a decision
+/// list that does not set it digests as before.
+pub fn is_usual_sleep(minutes: &u16) -> bool {
+    *minutes == USUAL_SLEEP_MINUTES
 }
 
 impl Default for NeedsPolicy {
@@ -273,6 +295,8 @@ impl Default for NeedsPolicy {
             bed_clear_of_doors_mm: 1_500,
             free_hand: default_free_hand(),
             chance_spend_permille: 1,
+            usual_sleep_minutes: USUAL_SLEEP_MINUTES,
+            ready_for_bed: ReadyForBed::default(),
         }
     }
 }
@@ -293,6 +317,8 @@ const KEYS: &[&str] = &[
     "bed_clear_of_doors_mm",
     "free_hand",
     "chance_spend_permille",
+    "usual_sleep_minutes",
+    "ready_for_bed",
 ];
 
 /// A value inside `low ..= high`, or a refusal naming the bound, raised while the decoder stands on
@@ -386,6 +412,10 @@ impl<'de> Visitor<'de> for PolicyFields {
                     }
                     policy.free_hand = steps;
                 }
+                "usual_sleep_minutes" => {
+                    policy.usual_sleep_minutes = within(&key, map.next_value()?, 15, 840)?;
+                }
+                "ready_for_bed" => policy.ready_for_bed = map.next_value()?,
                 "bed_clear_of_doors_mm" => {
                     policy.bed_clear_of_doors_mm = within(&key, map.next_value()?, 0, 10_000)?;
                 }
@@ -450,6 +480,20 @@ pub struct Felt {
     /// Which model my hunger is in; unitless when not said (schema 1).
     #[serde(default)]
     pub hunger_model: FeltModel,
+    /// The name of the model my tiredness is in; the linear one when not said.
+    #[serde(default)]
+    pub tiredness_model: Option<String>,
+    /// How sleepy I am, awake and where the body discloses it.
+    #[serde(default)]
+    pub sleepiness: Option<FeltSleepiness>,
+}
+
+/// The part of my disclosed sleepiness a controller reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct FeltSleepiness {
+    /// Tenths of the KSS without the inertia of a recent waking; `None` from an older server.
+    #[serde(default)]
+    pub settled_kss_tenths: Option<u16>,
 }
 
 /// The hunger model my `needs` record names (`ARC-370`), read by its slug.
@@ -464,6 +508,11 @@ pub enum FeltModel {
 }
 
 impl Felt {
+    /// How sleepy I am apart from having just woken, in tenths of the KSS, where my body discloses it.
+    pub fn settled_kss_tenths(&self) -> Option<u16> {
+        self.sleepiness?.settled_kss_tenths
+    }
+
     /// How much one of `item` would nourish me by the world's every-kind list (`kinds`), falling back
     /// to what I carry: 0 when neither names it.
     pub fn kind_score(&self, item: ItemId) -> u16 {
@@ -588,16 +637,48 @@ pub fn minutes_to_rested(felt: &Felt) -> i64 {
 }
 
 impl NeedsPolicy {
+    /// The sentence for what this policy sets and the world `observation` shows does not read (`ready::unread`).
+    pub fn unread(&self, observation: &Observation<Value>) -> Option<String> {
+        let plain = Self::default();
+        ready::unread(
+            &own(observation)?,
+            &[
+                (
+                    "usual_sleep_minutes",
+                    self.usual_sleep_minutes != plain.usual_sleep_minutes,
+                ),
+                ("ready_for_bed", self.ready_for_bed != plain.ready_for_bed),
+            ],
+            &[
+                ("tired_from", self.tired_from != plain.tired_from),
+                (
+                    "exhausted_from",
+                    self.exhausted_from != plain.exhausted_from,
+                ),
+                (
+                    "bedtime_spread_minutes",
+                    self.bedtime_spread_minutes != plain.bedtime_spread_minutes,
+                ),
+            ],
+        )
+    }
+
     /// Whether `at` (world seconds) lies inside this person's night: from `night.from` plus their
     /// bedtime offset, until `night.until`. The offset is `mix(seed, observer)` modulo the spread plus
     /// one, in minutes — the same for a person every night, and no draw (I-Nc-1).
     pub fn in_night(&self, seed: u64, observer: EntityId, at: i64) -> bool {
         let offset = seeded_offset(seed, BEDTIME_TAG, observer, self.bedtime_spread_minutes);
+        self.minutes_into_night(at)
+            .is_some_and(|into| offset <= into)
+    }
+
+    /// Minutes from `night.from` to `at` (world seconds), when `at` lies inside the night.
+    fn minutes_into_night(&self, at: i64) -> Option<i64> {
         let minute = at.rem_euclid(86_400) / 60;
         let from = i64::from(self.night.from.minutes());
         let length = (i64::from(self.night.until.minutes()) - from).rem_euclid(DAY_MINUTES);
         let into = (minute - from).rem_euclid(DAY_MINUTES);
-        offset <= into && into < length
+        (into < length).then_some(into)
     }
 
     /// Minutes from `at` (world seconds) to the night's end, `night.until`, the next one after `at`.
@@ -661,18 +742,31 @@ impl NeedsPolicy {
         // Q-S35-OP1 (a): a sleep runs to the end of the night — the one I am in, or for the fully
         // exhausted who go to bed before it, the next — so that nobody wakes rested at 03:00; then on
         // by my wake offset, so a town does not wake all at once (operator ruling 2026-11-30).
-        let until = (self.sleep_until == SleepUntil::NightEnd).then(|| {
-            self.minutes_to_night_end(now) + self.wake_offset(seed, observation.observer())
-        });
+        // By a disclosed sleepiness bed comes at any hour (`ARC-419`): a sleep begun outside the night is a usual
+        // one, not one to the next night's end, and nobody predicts when such a body is rested.
+        let night_end =
+            || self.minutes_to_night_end(now) + self.wake_offset(seed, observation.observer());
+        let until = if felt.settled_kss_tenths().is_none() {
+            (self.sleep_until == SleepUntil::NightEnd).then(night_end)
+        } else if self.sleep_until == SleepUntil::NightEnd && self.minutes_into_night(now).is_some()
+        {
+            Some(night_end())
+        } else {
+            Some(i64::from(self.usual_sleep_minutes))
+        };
         let minutes =
             sleep_minutes_until(observation, &felt, self.wake_for_commute, commute, until)?;
         Some(request(observation.observer(), &Sleep::new(minutes)))
     }
 
-    /// Whether the bed band would put me to bed now: `sleep` available here, and exhausted, or tired
-    /// inside my night.
+    /// Whether the bed band would put me to bed now: `sleep` available here, and ready for bed by my disclosed
+    /// sleepiness at any hour, or where it is not disclosed exhausted, or tired inside my night.
     fn bedtime(&self, observation: &Observation<Value>, felt: &Felt, seed: u64) -> bool {
         let tired = felt.tiredness;
+        if felt.settled_kss_tenths().is_some() {
+            return available::<Sleep>(observation, None)
+                && past_ready(felt, &self.ready_for_bed, i64::from(self.tired_from)) >= 0;
+        }
         let night = self.in_night(seed, observation.observer(), observation.at().seconds());
         available::<Sleep>(observation, None)
             && (tired >= self.exhausted_from || (tired >= self.tired_from && night))

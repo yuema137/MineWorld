@@ -1,0 +1,10 @@
+# At home, with a day on the quay that nobody has to be on time for.
+routine:
+  - { from: "10:00", place: quay, label: out }
+  - { from: "17:00", place: cottage, label: home }
+
+location:
+  place: cottage
+  position: { x: 4000, y: 3000 }
+
+needs: { tiredness: 40 }

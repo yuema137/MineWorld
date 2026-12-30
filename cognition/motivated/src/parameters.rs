@@ -12,7 +12,9 @@ use std::collections::BTreeMap;
 use mineworld_contracts::Tag;
 use mineworld_decision::ModelParameters;
 use mineworld_rule_controller::commute::Commute;
+use mineworld_rule_controller::needs::is_usual_sleep;
 use mineworld_rule_controller::price::Pricing;
+use mineworld_rule_controller::ready::ReadyForBed;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserializer, Serialize};
@@ -38,6 +40,8 @@ const KEYS: &[&str] = &[
     "homeward",
     "pricing",
     "governance",
+    "usual_sleep_minutes",
+    "ready_for_bed",
 ];
 
 /// The most entries `attributes` may list (S30-f §5.7).
@@ -159,6 +163,15 @@ pub struct MotivatedParameters {
     // Left out of the canonical encoding when it has no stance (as `rule`'s).
     #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
     pub governance: GovernancePolicy,
+    /// Minutes, 15 … 840: how long a person means to sleep where their body tells how sleepy they are; `rule`'s
+    /// setting (`ARC-419`). Elsewhere `wake_at` says when a sleeper wakes.
+    #[serde(skip_serializing_if = "is_usual_sleep")]
+    #[schemars(range(min = 15, max = 840))]
+    pub usual_sleep_minutes: u16,
+    /// When a person is ready for bed where their body tells how sleepy they are: `rule`'s block (`ARC-419`).
+    /// Elsewhere `sleep_from` says it.
+    #[serde(skip_serializing_if = "ReadyForBed::is_default")]
+    pub ready_for_bed: ReadyForBed,
     /// The settings the parameters derive, built at decode time and never serialized.
     #[serde(skip)]
     #[schemars(skip)]
@@ -194,6 +207,8 @@ impl Default for MotivatedParameters {
             homeward: settings.homeward,
             pricing: settings.pricing.clone(),
             governance: settings.governance.clone(),
+            usual_sleep_minutes: settings.usual_sleep_minutes,
+            ready_for_bed: settings.ready_for_bed.clone(),
             settings,
         }
     }
@@ -225,7 +240,7 @@ impl<'de> Visitor<'de> for Fields {
     type Value = MotivatedParameters;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a mapping of motivated parameters (curves, top_band, commit_minutes, social_need_hours, reply_floor, base, roles, curve, commute, attributes, homeward, pricing, governance)")
+        formatter.write_str("a mapping of motivated parameters (curves, top_band, commit_minutes, social_need_hours, reply_floor, base, roles, curve, commute, attributes, homeward, pricing, governance, usual_sleep_minutes, ready_for_bed)")
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<MotivatedParameters, A::Error> {
@@ -313,6 +328,11 @@ impl<'de> Visitor<'de> for Fields {
                 }
                 "pricing" => parameters.pricing = map.next_value()?,
                 "governance" => parameters.governance = map.next_value()?,
+                "usual_sleep_minutes" => {
+                    parameters.usual_sleep_minutes =
+                        within::<u16, A::Error>(&key, map.next_value()?, 15, 840)?;
+                }
+                "ready_for_bed" => parameters.ready_for_bed = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
             seen.push(key);
@@ -446,6 +466,8 @@ fn finish<E: DeError>(mut parameters: MotivatedParameters) -> Result<MotivatedPa
     settings.homeward = parameters.homeward;
     settings.pricing = parameters.pricing.clone();
     settings.governance = parameters.governance.clone();
+    settings.usual_sleep_minutes = parameters.usual_sleep_minutes;
+    settings.ready_for_bed = parameters.ready_for_bed.clone();
     for (name, points) in &parameters.curve {
         let curve = Curve::new(points.clone()).map_err(E::custom)?;
         if settings.curves.atus.replace(name, curve.clone()) {
