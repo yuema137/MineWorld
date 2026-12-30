@@ -313,12 +313,13 @@ func _free_way(from: Vector3, dir: Vector3, length: float) -> float:
 ## How far along `dir` the camera may go before it leaves by a doorway the body stands beside: beside it, the opening
 ## is as closed to the camera as the wall it stands in, so the camera stays on the player's side. A body in front of the
 ## opening looks through it freely, and over a low fence beside a gate the camera looks as freely through the gate
-## (`_wall_beside`). Every drawn door is in `SliceDoors.rows`; its opening is taken as wide as the
+## (`_wall_beside`). Every drawn door is in `SliceDoors.rows`, and every other doorway of a plainly drawn room in
+## `SliceShells.ways`; its opening is taken as wide as the
 ## world's own walls leave it (`SliceClientBodies.DOOR_GAP`). A closed door changes nothing: its art stops the boom.
 func _doorway_length(pivot: Vector3, dir: Vector3, full: float) -> float:
 	var half := SliceClientBodies.DOOR_GAP * 0.5
 	var least := full
-	for door: Array in SliceDoors.rows:
+	for door: Array in SliceDoors.rows + SliceShells.ways:
 		var yaw: float = door[1]
 		var out := Vector3(sin(yaw), 0.0, cos(yaw))
 		var along := Vector3(cos(yaw), 0.0, -sin(yaw))

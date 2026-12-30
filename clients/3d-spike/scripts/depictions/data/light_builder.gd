@@ -67,21 +67,37 @@ static func probes(root: Node3D, light: Dictionary, d: SliceDataDepiction) -> vo
 		var inside := false
 		for place in d.places():
 			inside = inside or (place["footprint"] as Rect2).has_point(_centre_mm(p["box_mm"]))
-		probe.interior = inside
 		if inside:
-			probe.intensity = INTERIOR_INTENSITY
-			probe.max_distance = INTERIOR_DISTANCE
-			# The room's own ambient, in place of the sky's: inside an interior probe Godot takes ambient
-			# light from the probe, so the room is lit by a warm, dim fill instead of a cool sky it cannot
-			# see. This is what lets the room read darker and warmer than the street, without a black corner.
-			probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-			probe.ambient_color = SliceMain.INTERIOR_AMBIENT
-			probe.ambient_color_energy = SliceMain.INTERIOR_AMBIENT_ENERGY
+			_light_room(probe)
 		else:
 			probe.intensity = PROBE_INTENSITY
 			probe.max_distance = PROBE_DISTANCE
 		root.add_child(probe)
 		k += 1
+
+
+## The probe of a room that fills `box` of the scene, updated once.
+static func interior_probe(box: AABB) -> ReflectionProbe:
+	var probe := ReflectionProbe.new()
+	probe.name = "RoomProbe"
+	probe.size = box.size
+	probe.position = box.get_center()
+	probe.box_projection = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	_light_room(probe)
+	return probe
+
+
+## Makes `probe` a room's. The room's own ambient, in place of the sky's: inside an interior probe Godot takes ambient
+## light from the probe, so the room is lit by a warm, dim fill instead of a cool sky it cannot
+## see. This is what lets the room read darker and warmer than the street, without a black corner.
+static func _light_room(probe: ReflectionProbe) -> void:
+	probe.interior = true
+	probe.intensity = INTERIOR_INTENSITY
+	probe.max_distance = INTERIOR_DISTANCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = SliceMain.INTERIOR_AMBIENT
+	probe.ambient_color_energy = SliceMain.INTERIOR_AMBIENT_ENERGY
 
 
 ## A plan rectangle (mm) as a scene rectangle in (x, z).

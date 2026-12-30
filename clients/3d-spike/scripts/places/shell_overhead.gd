@@ -173,7 +173,7 @@ static func light(node: Node3D, shape: Dictionary, origin: Vector3, style: Dicti
 			lamp.light_color = colour
 			lamp.light_energy = out.energy
 			lamp.omni_range = out.reach_m
-			lamp.omni_attenuation = DepictionInterior.ATTENUATION
+			lamp.omni_attenuation = DepictionInteriors.ATTENUATION
 			lamp.shadow_enabled = bool(l.get("shadow", LEFT_OUT["shadow"]))
 			lamp.position = at
 			out.add_child(lamp)
