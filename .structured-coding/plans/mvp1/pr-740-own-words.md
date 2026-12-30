@@ -12,8 +12,9 @@
   sentences in [`pr-mt2-drive-occasions.md`](../research-use/pr-mt2-drive-occasions.md) and invariant I-MC2-5 of [`pr-mc2-drive-conversation.md`](../research-use/pr-mc2-drive-conversation.md).
   Kept from Q-MC-3: `rule` stays out of mixed arms with language models, and the rule controller stays the reference for `AC-15`.
 
-**Lifecycle:** `DESIGN FROZEN`, revision 2 (2026-12-29). Nothing is implemented. The red team read revision 1 and asked for corrections: a short memory, the
-rulings of MC and MT-2, a seventh test, the chance to answer as a setting, and the price of silence. They are in.
+**Lifecycle:** `DESIGN FROZEN`, revision 3 (2026-12-29). Nothing is implemented. The red team read revision 1 and asked for corrections: a short memory, the
+rulings of MC and MT-2, a seventh test, the chance to answer as a setting, and the price of silence. They are in, and it passed. Revision 3 adds seats that fall back,
+and that the price of silence is measured before the build may land.
 
 **Issue:** #740. **Owner:** `cognition/rule-controller` (`act.rs`), used by `rule` and `motivated`.
 
@@ -51,7 +52,7 @@ A resident tells their own day, one thing for each line they are told, and then 
 - **The count needs a memory longer than the list of tells.** A world sets how many lines somebody remembers (conversation's `remembered`, 1 to 64, default 32,
   also per class of listener). With as many tells as remembered lines the count would never pass the last one, and two residents
   would repeat a sentence to each other. So the host, which knows both, refuses such a pair when it loads: `remembered` must be larger than the number of
-  tells for everybody driven by `rule` or `motivated`. The refusal names the person or class and both numbers.
+  tells for everybody driven by `rule` or `motivated`, and for every seat that falls back to one of them, as a seat with a language model does. The refusal names the person or class and both numbers.
 - **Lines of others can still push the count back.** Somebody who talks with several people in a world with a short memory may tell the same
   thing again. It is accepted: they have forgotten that they told it. Such an exchange ends by chance, as every exchange does today, and the longest one is measured.
 
@@ -124,7 +125,7 @@ it by who speaks to whom and when, and by the sentences of the setting. What eac
 | no next part, no agenda, no `schedule` in the world | a sentence with an empty place |
 | no 12 characters in a row from a heard line in any answer, over 30 days of a bundled town | quoting |
 | two residents with `answers_percent: 100`: the exchange ends after at most 2n + 1 lines, for n = 3 and n = 1 | an endless exchange |
-| `remembered: 2` with three tells is refused by name, also when only one class of listener has it; with one tell it loads and the exchange ends | the count that never passes the last tell |
+| `remembered: 2` with three tells is refused by name, also when only one class of listener has it, and when only a model's seat falls back to `rule`; with one tell it loads and the exchange ends | the count that never passes the last tell |
 | stopped at every line and continued: the same history | hidden memory |
 | `--agent` still says both conversations (`ac15_one_alice.rs`, unchanged) | the wrong controller changed |
 | **nothing hardcoded:** a small world made for the test, not a bundled one, with other names and labels, two tells and one greeting in another language, `answers_percent: 100`: exactly these sentences are said, and the third line gets no answer | any sentence, the number three, or 75, in the code |
