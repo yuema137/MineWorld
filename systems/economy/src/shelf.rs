@@ -13,8 +13,7 @@
 //! nothing here states or keeps anything.
 
 use mineworld_contracts::{
-    EntityId, EntityType, Event, EventEnvelope, ItemId, PlaceId, ProcessTypeId, Visibility,
-    WorldTime,
+    EntityId, Event, EventEnvelope, ItemId, PlaceId, ProcessTypeId, Visibility, WorldTime,
 };
 use mineworld_inventory::Holdings;
 use mineworld_kernel::{
@@ -67,6 +66,8 @@ struct ShelfState {
     place: PlaceId,
     kinds: GoodsSeenKinds,
     on_sale: Vec<OnSale>,
+    /// Whether the first look is past; before it the goods are still being laid out, one fact after the other.
+    laid_out: bool,
 }
 
 /// The kinds the shop's operator asks for and has, each at the price asked now. The same kinds `shop-stock` lists for
@@ -111,6 +112,7 @@ pub(crate) fn begin(
         place,
         kinds,
         on_sale: Vec::new(),
+        laid_out: false,
     };
     let first = WorldTime::from_seconds(world.at().seconds() + 1);
     world.start_process(
@@ -155,12 +157,14 @@ pub(crate) fn follow(
             on_sale: now,
             ..shelf
         };
-        seen.extend(
-            inside(&read, shelf.place)
-                .into_iter()
-                .filter(|person| !shop.kept_by(*person))
-                .filter_map(|person| look(&read, &shelf, person)),
-        );
+        if shelf.laid_out {
+            seen.extend(
+                inside(&read, shelf.place)
+                    .into_iter()
+                    .filter(|person| !shop.kept_by(*person))
+                    .filter_map(|person| look(&read, &shelf, person)),
+            );
+        }
         world.set_process_state::<ShelfProcess>(process.id(), codec::encode(&shelf))?;
     }
     Ok(seen)
@@ -181,6 +185,13 @@ pub(crate) fn wake(
     let next = read
         .component::<Shop>(shelf.place.entity_id())
         .and_then(|shop| next_look(shop, world.at()));
+    if !shelf.laid_out {
+        let laid_out = ShelfState {
+            laid_out: true,
+            ..shelf
+        };
+        world.set_process_state::<ShelfProcess>(process.id(), codec::encode(&laid_out))?;
+    }
     world.reschedule_process::<ShelfProcess>(process.id(), next)?;
     Ok(seen)
 }

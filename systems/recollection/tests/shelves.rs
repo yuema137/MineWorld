@@ -310,7 +310,14 @@ fn a_shelf_that_changes_is_seen_once_by_those_inside() {
         },
     );
     let curio = harbour.item("curio-00");
-    let before = harbour.looks("pell").len();
+    harbour.advance(30);
+    let both = kinds(&[("curio-00", 10), ("curio-01", 11)]);
+    assert_eq!(
+        harbour.looks("pell"),
+        [(1, "net-loft".to_owned(), both, 0)],
+        "one look at the whole shelf, not one for each thing laid out"
+    );
+    let before = 1;
     harbour.act("pell", &Buy::new(curio, 10), 60);
     assert_eq!(harbour.looks("pell").len(), before, "one is left");
     harbour.act("pell", &Buy::new(curio, 10), 120);
