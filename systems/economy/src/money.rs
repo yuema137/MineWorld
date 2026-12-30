@@ -3,6 +3,7 @@
 
 use mineworld_contracts::{EntityId, EntityType, LifecycleState, Rejection, Visibility};
 use mineworld_kernel::{Emission, WorldRead};
+use mineworld_sdk::participants::people;
 
 use crate::codec;
 use crate::component::Wallet;
@@ -68,5 +69,5 @@ pub(crate) fn pay(
         audience,
     )
     .about(vec![from, to])
-    .with_participants(vec![from, to]))
+    .with_participants(people(world, [from, to])))
 }

@@ -495,7 +495,7 @@ fn ended(
                 Visibility::Participants,
             )
             .about(vec![who, employer.entity_id()])
-            .with_participants(vec![who, employer.entity_id()]),
+            .with_participants(vec![who]),
         );
     }
     out.extend(

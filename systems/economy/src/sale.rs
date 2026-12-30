@@ -15,6 +15,7 @@ use mineworld_contracts::{
 use mineworld_inventory::{InventorySystem, ItemsTransferred};
 use mineworld_kernel::{Emission, KernelError, SystemIdentity, WorldRead};
 use mineworld_presence::{Offer, Presence};
+use mineworld_sdk::participants::people;
 
 use crate::action::{Buy, buy_requirement, person_buy_requirement};
 use crate::code::{
@@ -237,7 +238,7 @@ pub(crate) fn settle(world: &WorldRead<'_>, sale: &Sale) -> Result<Vec<Emission>
         heard.clone(),
     )
     .about(vec![buyer, seller])
-    .with_participants(vec![buyer, seller])
+    .with_participants(people(world, [buyer, seller]))
     .at_place(place);
     let paid = pay(world, buyer, seller, sale.price, heard)
         .map_err(|reason| refused(MoneyTransferred::EVENT_TYPE, reason))?;

@@ -5,6 +5,7 @@ use mineworld_contracts::{
     EntityId, EntityType, ItemId, LifecycleState, PlaceId, Rejection, Visibility,
 };
 use mineworld_kernel::{Emission, WorldRead};
+use mineworld_sdk::participants::people;
 
 use crate::codec;
 use crate::component::Holdings;
@@ -122,7 +123,7 @@ pub fn transfer(
         Visibility::Participants,
     )
     .about(vec![from, to])
-    .with_participants(vec![from, to]))
+    .with_participants(people(world, [from, to])))
 }
 
 /// The checked constructor of a transfer **heard in `place`**: [`transfer`]'s fact, heard by everybody
@@ -146,7 +147,7 @@ pub fn transfer_in_place(
         Visibility::Place(place),
     )
     .about(vec![from, to])
-    .with_participants(vec![from, to])
+    .with_participants(people(world, [from, to]))
     .at_place(place))
 }
 
@@ -201,6 +202,7 @@ pub fn produce(
 ) -> Result<Emission, Rejection> {
     admit_production(world, holder, item, count)?;
     Ok(held_fact::<ItemsProduced>(
+        world,
         codec::encode(&ItemsProduced::new(holder, item, count)),
         holder,
     ))
@@ -246,17 +248,22 @@ pub fn consume(
 ) -> Result<Emission, Rejection> {
     admit_consumption(world, holder, item, count)?;
     Ok(held_fact::<ItemsConsumed>(
+        world,
         codec::encode(&ItemsConsumed::new(holder, item, count)),
         holder,
     ))
 }
 
-/// A fact about one holder's holdings: visible to that holder, about them, with them as its only
-/// participant.
-fn held_fact<E: mineworld_contracts::Event>(payload: Vec<u8>, holder: EntityId) -> Emission {
+/// A fact about one holder's holdings: about them, and visible to them when they are a person, its only
+/// participant. An organization or a place takes no part.
+fn held_fact<E: mineworld_contracts::Event>(
+    world: &WorldRead<'_>,
+    payload: Vec<u8>,
+    holder: EntityId,
+) -> Emission {
     Emission::new::<E>(payload, Visibility::Participants)
         .about(vec![holder])
-        .with_participants(vec![holder])
+        .with_participants(people(world, [holder]))
 }
 
 /// Whether holdings may take a `stocked` fact: a living holder, a count of at least one, a declared
@@ -280,11 +287,16 @@ pub(crate) fn admit_stock(
 }
 
 /// A `stocked` fact, ready to record: visible to the holder, about the holder.
-pub(crate) fn stocked(holder: EntityId, item: ItemId, count: u32) -> Emission {
+pub(crate) fn stocked(
+    world: &WorldRead<'_>,
+    holder: EntityId,
+    item: ItemId,
+    count: u32,
+) -> Emission {
     Emission::new::<Stocked>(
         codec::encode(&Stocked::new(holder, item, count)),
         Visibility::Entities([holder].into_iter().collect()),
     )
     .about(vec![holder])
-    .with_participants(vec![holder])
+    .with_participants(people(world, [holder]))
 }

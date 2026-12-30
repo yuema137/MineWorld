@@ -150,9 +150,9 @@ fn a_shift_is_paid_and_produces_for_the_time_present_and_nothing_for_absence() {
     for (_, fact) in of::<WageDue>(&facts) {
         assert_eq!(*fact.visibility(), Visibility::Participants);
         assert_eq!(
-            fact.participants().len(),
-            2,
-            "the employee and the employer"
+            (fact.subjects().len(), fact.participants()),
+            (2, &fact.subjects()[..1]),
+            "about the employee and the employer; only the employee is somebody who takes part"
         );
     }
     assert_eq!(

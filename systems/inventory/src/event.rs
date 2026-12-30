@@ -59,8 +59,8 @@ impl Stocked {
 /// `count` of `item` passed from `from` to `to`.
 ///
 /// Stated by whichever pack decided it — a give, and later a purchase — through
-/// [`transfer`](crate::transfer). Visible to its two participants: a bystander is not told what
-/// changed hands (step-10 QS-30).
+/// [`transfer`](crate::transfer). Visible to its participants, the people at its two ends: a bystander is not told
+/// what changed hands (step-10 QS-30). A shop or a place at one end is a subject and no participant (`ARC-43`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemsTransferred {
     from: EntityId,

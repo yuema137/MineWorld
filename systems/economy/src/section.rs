@@ -10,6 +10,7 @@ use mineworld_contracts::{
     RejectionCode, Visibility,
 };
 use mineworld_kernel::Emission;
+use mineworld_sdk::participants::people;
 use serde::Deserialize;
 
 use crate::code::{
@@ -227,7 +228,7 @@ fn seed_holder(
             Visibility::Entities([subject].into_iter().collect()),
         )
         .about(vec![subject])
-        .with_participants(vec![subject]),
+        .with_participants(people(seeding.world(), [subject])),
     ];
     if person {
         let heard = Visibility::Entities([subject].into_iter().collect());
