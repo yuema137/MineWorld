@@ -452,7 +452,7 @@ people of such a run begin with habits learned in a free world of the same kind.
 | Refused | an unknown key or no person's; a person whose hunger is no reserve of kcal (`needs-usual-meals-no-reserve`, when genesis is reduced); a save begun with other times, or without any. The same command on the same save goes on, and so does a resume without the option |
 | Under `level` | the times are kept, and nothing reads or teaches them, so every other fact of the world is the same. A world nobody gives times to keeps none, as today |
 | Who is told | nobody (§3, D-FN-4) |
-| Saves | `NeedsSystem` is version 6: it states and hears one more fact, so saves of earlier builds with `needs` are refused. It lands in the common window for such changes |
+| Saves | `NeedsSystem` is version 6: it states and hears one more fact, so saves of earlier builds with `needs` are refused. It lands first in the common window for such changes, alone, and brings Market Town's visitor save recorded again (`tools/cli/tests/fixtures/visitor-in-flats/`) |
 
 **Generic.** No person, place, food or hour is in the code. The limits of the file are the rule's own (`MOST_TIMES`, `FADED_BELOW`), and the tests run on two worlds that are not
 shipped, with other people, other hours, other learning speeds and another daily use.
