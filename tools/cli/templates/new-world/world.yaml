@@ -14,7 +14,9 @@ world:
   # Must match this pack's directory name.
   id: {id}
   name: {id}
-  # The pack's own version and licence (docs/DECISIONS.md ARC-53).
+  # The pack's own version and licence (docs/DECISIONS.md ARC-53). This world is your work, so the
+  # licence is your choice: MIT is only what the template starts with. It says what others may do
+  # with your world. Write another SPDX name, such as Apache-2.0 or CC0-1.0, or leave it as it is.
   version: 0.1.0
   license: MIT  # set your own
 

@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `4e58d55ad82b9e8269cd5d170454ee19d09c00f45f56c868980fe3231a4a8ec5` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `49f3ebf05d79b3f8e5c3df6f0e04afbe250b6e7c9ce0cf8b2254b125a3dcc692` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -121,3 +121,16 @@ eleven lines; every other line is unchanged and no decision moved. Captured by t
 `763cba136`, the same three lines removed; the test passes at `872935878`. The sha256 is the table's (previous
 `7939d0f3…`). The world.sqlite save is unchanged. It holds `group-activity` 3, which this build no longer reads (it is 4);
 the test expects a refusal and still finds the sleep drift named.
+
+**Re-recorded 2026-12-29 (PR #1105, `ARC-75` amendment 3; bodies v14).** A route goes round a person as the round body they
+are and no longer round a square, so people take other ways, meet at other times, and every resident's day moves: consults
+2 570 → 2 504, lines 425 → 361, walks 603 → 605, `arrived` 4 402 → 4 647, `gave-way` 269 → 206; no walk is refused `no-route` any more
+(2 before). Captured by the same command from this branch's binary, the same three lines removed; the sha256 is the
+table's (previous `4e58d55a…`). The world.sqlite save is unchanged.
+
+**Re-recorded 2026-12-29 (PR #1187 with #1204, #1169; world data only).** The café's stools face its drinks ledge and the
+ledge is 250 mm deep, no longer 340, so people take other ways round them, and every resident's day moves: facts 8 036 → 8 138, walks
+605 → 608, `gave-way` 206 → 243, `stopped-short` 28 → 47, lines 361 → 358. With `places/cafe.yaml` of the two towns taken back and
+nothing else, the test passes against the file before, so no code of this change moves it. Captured by the same command from this
+branch's code on Linux x86-64, the same three lines removed; the sha256 is the table's (previous `75ecbe45…`). The world.sqlite
+save is unchanged.
