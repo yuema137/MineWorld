@@ -53,7 +53,7 @@ from mineworld_cognition.config import (
     controller_for,
     layer_policy,
 )
-from mineworld_cognition.controller import daily, fill, resume_file
+from mineworld_cognition.controller import daily, fill, resume_file, walk_end
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
@@ -126,6 +126,7 @@ from mineworld_cognition.controller.triggers import (
     upcoming_due,
 )
 from mineworld_cognition.controller.validate import Proposal
+from mineworld_cognition.controller.walk_end import WalkEnd
 from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
@@ -277,6 +278,7 @@ class SeatRunner:
         self._unmet: tuple[str, ...] = ()
         """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
         self._asked: Asked | None = None
+        self._walk_end: WalkEnd | None = None
         self._daily: DailyState | None = None
         """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
         self._felt: Felt | None = None
@@ -514,6 +516,7 @@ class SeatRunner:
                 await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)
             self._note_lines(batch.events)
+            self._note_walk_end(fresh, seat.observer, store)
             if self._received is not None:
                 self._received.heard(fresh, seat.observer)
                 self._received.keep(store)
@@ -587,6 +590,23 @@ class SeatRunner:
                 if speaker is not None:
                     self._last_line[speaker] = fact.id
 
+    def _note_walk_end(
+        self, facts: tuple[PerceivedEvent, ...], me: EntityId, store: SeatView
+    ) -> None:
+        """Facts and observations come by two ways. When I saw the walk over before its fact was heard, what waits to be
+        told was worded from what I saw, and takes the fact's words now."""
+        before = self._walk_end
+        end = walk_end.newest(before, facts, me, NameBook.load(store))
+        self._walk_end = end
+        if end is None or end == before or self._newest is None:
+            return
+        here, place = self._here()[0], self._newest_state().situation.place
+        at = None if here is None else here.entity
+        seen, told = (daily.reached_line(place, at, end.to, each) for each in (None, end))
+        self._pending.reworded(seen, told)
+        if self._reasons is not None:
+            self._reasons.reworded(seen, told)
+
     async def _watch(self, seat: ResumingSeat) -> None:
         while True:
             seen = await seat.changed(self._newest)
@@ -610,6 +630,7 @@ class SeatRunner:
                     seat=self._key,
                     event=self._store.cursor() or EventId("0"),
                     received_at=self._clock(),
+                    end=self._walk_end,
                 )
                 self._resume_walk()
             self._offer_greetings(seen.frame.observation)
@@ -620,7 +641,9 @@ class SeatRunner:
     def _note_reasons(self, observation: Observation) -> None:
         if self._reasons is not None and self._store is not None:
             situation = self._newest_state().situation
-            self._reasons.observed(observation, situation, walks=self._reflects_last())
+            self._reasons.observed(
+                observation, situation, walks=self._reflects_last(), end=self._walk_end
+            )
         self._keep_reasons()
 
     def _resume_walk(self) -> None:
@@ -681,6 +704,9 @@ class SeatRunner:
                 if isinstance(answer.result, Accepted):
                     if request.action_type == daily.WALK_TO:
                         self._daily = daily.armed(self._daily, request)
+                        self._walk_end = walk_end.before(
+                            self._walk_end, answer.result.accepted.events
+                        )
                     if self._reasons is not None and why is not None:
                         events, now = answer.result.accepted.events, self._observation()
                         locale = self._controller.locale
@@ -1006,6 +1032,7 @@ class SeatRunner:
                 if request.action_type == daily.WALK_TO:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
+                    self._walk_end = walk_end.before(self._walk_end, answer.result.accepted.events)
             return answer
 
         # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
@@ -1119,6 +1146,7 @@ class SeatRunner:
                 NameBook.load(self._store_or_raise()),
                 locale=self._controller.locale,
                 holding=True,
+                elsewhere_only=self._controller.open_choice,
             ),
             observation=observation,
         )

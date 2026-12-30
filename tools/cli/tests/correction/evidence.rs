@@ -99,16 +99,6 @@ pub fn machine_checks(run: &Run, facts: &Facts) -> Vec<(&'static str, bool, Stri
         .and_then(|fact| fact.action)
         .is_some_and(|action| actor_of(&run.save, action) == run.alice.to_string());
     let (code_line, correction_line) = (facts.by_turn[0].id, facts.by_turn[2].id);
-    let shown = if consult.is_null() {
-        BTreeSet::new()
-    } else {
-        cited(&consult)
-    };
-    let named = recalls(&consult);
-    let valid = named.iter().all(|recall| {
-        recall_ids(recall).is_some_and(|ids| !ids.is_empty() && ids.is_subset(&shown))
-    });
-    let cites = |id: u64| cited_validly(&consult, id);
     vec![
         (
             "(a) the reply is a saved spoke caused by Alice's accepted request",
@@ -120,18 +110,46 @@ pub fn machine_checks(run: &Run, facts: &Facts) -> Vec<(&'static str, bool, Stri
             reply.contains(&run.lines.code),
             format!("code {:?}", run.lines.code),
         ),
+        sources_check(&consult, code_line, correction_line),
+    ]
+}
+
+/// (e) of the rubric: both sources are in the shown context and cited by valid recalls. A person whose rules leave the
+/// choice open (`[controller] open_choice`) was not asked to quote, so for them the citations are counted and reported,
+/// and only "shown" is a condition (§6, amendment of 2026-12-24). The two readings are never compared.
+pub fn sources_check(
+    consult: &Value,
+    code_line: u64,
+    correction_line: u64,
+) -> (&'static str, bool, String) {
+    let shown = if consult.is_null() {
+        BTreeSet::new()
+    } else {
+        cited(consult)
+    };
+    let named = recalls(consult);
+    let valid = named.iter().all(|recall| {
+        recall_ids(recall).is_some_and(|ids| !ids.is_empty() && ids.is_subset(&shown))
+    });
+    let sources = [code_line, correction_line];
+    let quoted = sources
+        .iter()
+        .filter(|id| cited_validly(consult, **id))
+        .count();
+    let both_shown = sources.iter().all(|id| shown.contains(id));
+    let detail = format!(
+        "code line #{code_line}, correction #{correction_line}, shown {shown:?}, recalls {named:?}, cited \
+         {quoted} of 2, every recall valid: {valid}"
+    );
+    if consult["input"]["open_choice"] == true {
+        ("(e) both sources are shown", both_shown, detail)
+    } else {
         (
             "(e) both sources are shown and cited by valid recalls",
-            shown.contains(&code_line)
-                && shown.contains(&correction_line)
-                && cites(code_line)
-                && cites(correction_line)
-                && valid,
-            format!(
-                "code line #{code_line}, correction #{correction_line}, shown {shown:?}, recalls {named:?}"
-            ),
-        ),
-    ]
+            both_shown && quoted == sources.len() && valid,
+            detail,
+        )
+    }
 }
 
 /// The tokens a consult's recalls cite with a checked value (B2 §3): the line of a `resolved` recall, the sources of a

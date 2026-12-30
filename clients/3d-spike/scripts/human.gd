@@ -108,6 +108,8 @@ var _feet: FootGrounding
 ## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
 var _arms: ArmClearance
 var _speed := 0.0
+## Where the locomotion blend stands now, between the clips' speeds ([method set_gait]).
+var _blend := 0.0
 ## The seat logic ([HumanSeat]), made with the body.
 var seat := HumanSeat.new(self)
 ## What decides this body's geometry: the scene and, for the stock bodies, the slot and the optional garments
@@ -598,8 +600,8 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	# (0, 0, -180) where (82, 0, -4) had been set). The engine's own state machine plays the recorded clips
 	# (SD-34f-2): per set, `<set>_down` -> `<set>_idle` at the clip's end, `<set>_idle` -> `<set>_up` on request,
 	# `<set>_up` -> `move` at the clip's end; `move` <-> `<set>_idle` directly for a seat taken or left without
-	# a transition (a person first seen seated, the probes, a cut seat): into the seated loop by the same cross-fade as
-	# the others (`SEAT_XFADE_S`; the hidden measurements start the loop at once, `_play(..., true)`), out of it at once.
+	# a transition (a person first seen seated, the probes, a cut seat), by the same cross-fade as the others
+	# (`SEAT_XFADE_S`; the hidden measurements start their states at once, `_play(..., true)`).
 	var machine := AnimationNodeStateMachine.new()
 	machine.add_node(MOVE_STATE, move, Vector2(0, 0))
 	var row := 1
@@ -613,7 +615,7 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		_seat_transition(machine, kind + "_idle", kind + "_up", false)
 		_seat_transition(machine, kind + "_up", MOVE_STATE, true)
 		_seat_transition(machine, MOVE_STATE, kind + "_idle", false)
-		_seat_transition(machine, kind + "_idle", MOVE_STATE, false, 0.0)
+		_seat_transition(machine, kind + "_idle", MOVE_STATE, false)
 		row += 1
 	# a body plays its locomotion from its first frame, as before the seat states: the machine advances from Start to
 	# `move` by itself (an ENABLED transition waits for a travel, and a body nobody sat or stood again stayed in its
@@ -630,6 +632,7 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	inst.add_child(_tree)
 	_tree.anim_player = _tree.get_path_to(player)
 	_tree.active = true
+	_tree.mixer_applied.connect(_on_animated)
 	set_gait(0.0)
 
 
@@ -752,14 +755,12 @@ func clip_position(clip: String) -> Variant:
 
 ## Each locomotion clip's weight in what the body draws, {clip: 0..1}: the 1D blend space's own, linear between
 ## neighbouring points (below walking pace Stand 1 - b / walk and Walk b / walk; above it `set_gait` pins the blend
-## to the walk or the jog point, so one of them is 1). All 0 in any state but `move` (sitting down, seated, getting
-## up). `ArmClearance` sums its per-clip corrections by them.
+## to the walk or the jog point, so one of them is 1), times how much of the pose is locomotion ([method _move_share]).
+## `ArmClearance` sums its per-clip corrections by them.
 func clip_weights() -> Dictionary:
 	var out := {"Stand": 0.0, "Walk": 0.0, "Jog_Fwd": 0.0}
-	if _tree == null or seat._sitting:
-		return out
-	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
-	if playback != null and String(playback.get_current_node()) != MOVE_STATE:
+	var share := _move_share()
+	if share <= 0.0:
 		return out
 	var blend: Variant = _tree.get("parameters/move/Locomotion/blend_position")
 	if typeof(blend) not in [TYPE_FLOAT, TYPE_INT]:
@@ -773,7 +774,26 @@ func clip_weights() -> Dictionary:
 		var v := (b - _walk_mps) / maxf(_jog_mps - _walk_mps, 1e-3)
 		out["Walk"] = 1.0 - v
 		out["Jog_Fwd"] = v
+	for clip: String in out:
+		out[clip] *= share
 	return out
+
+
+## How much of the drawn pose is locomotion, 0..1: 1 standing or walking, 0 in a seat's clips, and between them the
+## engine's own cross-fade ([constant SEAT_XFADE_S]). Cut off at the fade's start instead, the arms' correction, some
+## 20 degrees, went in one frame, and the hand with it by up to 13 cm (#1121).
+func _move_share() -> float:
+	if _tree == null:
+		return 0.0
+	var playback := _tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if playback == null:
+		return 1.0
+	var from := String(playback.get_fading_from_node())
+	var length := playback.get_fading_length()
+	var arrived := clampf(playback.get_fading_position() / length, 0.0, 1.0) if from != "" and length > 0.0 else 1.0
+	if String(playback.get_current_node()) == MOVE_STATE:
+		return arrived
+	return 1.0 - arrived if from == MOVE_STATE else 0.0
 
 
 ## Drive the body from a ground speed measured elsewhere -- the same contract the
@@ -791,7 +811,12 @@ func clip_weights() -> Dictionary:
 ## `time_scale` is how many world seconds pass in a wall second. Which gait it is, a walk or a jog, is the
 ## world's pace (`speed_mps / time_scale`): at 12x a person walking 1.34 m a world second is a time-lapse of a
 ## walk, the walk clip played faster, never a jog (operator, 2026-12-22; `ARC-391`).
-func set_gait(speed_mps: float, time_scale := 1.0) -> void:
+##
+## `follow` is the share of the way from the walk clip to the jog clip, or back, that is taken now: a caller that steps
+## the body every frame passes less than 1, so the one blends into the other and never switches in one frame (#1016).
+##
+## `ground_mps` is the body's own speed over the ground, where the legs' `speed_mps` only follows it; below 0 they are one.
+func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := -1.0) -> void:
 	if _tree == null:
 		return
 	var s := maxf(scale.y, 0.01)
@@ -811,6 +836,13 @@ func set_gait(speed_mps: float, time_scale := 1.0) -> void:
 	if want > _walk_mps:
 		var jog := want / maxf(time_scale, 1.0) >= (_walk_mps + _jog_mps) * 0.5
 		blend = _jog_mps if jog else _walk_mps
+	if follow < 1.0 and maxf(_blend, blend) > _walk_mps:
+		blend = lerpf(maxf(_blend, _walk_mps), blend, follow)
+	# out of a jog the blend is behind the speed: below the walk it goes on down by that share of the walk a frame
+	if follow < 1.0:
+		blend = maxf(blend, minf(_blend, _walk_mps) - follow * _walk_mps)
+	_blend = blend
+	if want > _walk_mps or blend > want:
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
 	_tree.set("parameters/move/Rate/scale", rate)
@@ -822,13 +854,22 @@ func set_gait(speed_mps: float, time_scale := 1.0) -> void:
 		# standing and walking, a foot is always on the floor: hold it there; a jog leaves the floor on purpose
 		_ground.pin = 1.0 - smoothstep(_walk_mps, _jog_mps, blend)
 	if _feet:
-		_feet.body_speed = maxf(speed_mps, 0.0)
+		_feet.gait_speed = maxf(speed_mps, 0.0)
+		_feet.body_speed = maxf(speed_mps, 0.0) if ground_mps < 0.0 else ground_mps
 		_feet.time_lapse = lapse
 	if _posture:
 		_posture.tweak_weight = clampf(blend / _walk_mps, 0.0, 1.0)
 		if _body == Body.REFERENCE:
 			# lets go of the strap as she sets off; see Posture.grip_weight
 			_posture.grip_weight = 1.0 - smoothstep(0.0, 0.5 * _walk_mps, blend)
+
+
+## The animation has written this frame's pose: a leg or arm limit waiting for a new gait's first pose starts from it.
+func _on_animated() -> void:
+	if _arms:
+		_arms.animated()
+	if _feet:
+		_feet.animated()
 
 
 ## World position of a foot. Used by `--drive` to measure foot sliding directly
@@ -955,7 +996,7 @@ func _seat_frame() -> void:
 		seat._fit_seat()
 	if _feet:
 		# a seat clip moves the legs while the body stays put: no residual of the last frame is carried
-		_feet.pose_still = seat._seat_phase not in ["down", "up", "measure"]
+		_feet.pose_still = seat._seat_phase not in ["down", "up", "off", "measure"]
 
 
 ## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down

@@ -24,8 +24,11 @@ extends CanvasLayer
 ## releases the mouse, as it always has.
 const CONTROLS_MENU := "hint.controls_menu"
 const CONTROLS_MOUSE := "hint.controls"
-const TOAST_HOLD := 1.6
-const TOAST_FADE := 0.6
+
+## The status lines under the camera line: how far in from either side, where the first stands, and the next.
+const LINE_X := 18.0
+const FIRST_LINE_Y := 62.0
+const LINE_STEP := 24.0
 
 ## Display names' keys, by CameraRig.MODE_NAMES. Wording is presentation.
 const MODE_TITLES := {
@@ -38,9 +41,10 @@ var _controls: Label
 var _controls_key := CONTROLS_MOUSE
 var _mode: Label
 var _mode_name := ""
-var _toast: Label
-var _tween: Tween = null
-var _lines := 0
+var _toast: SliceHudMessage
+var _lines: Array[Label] = []
+## What the status lines said, and the width they had, when they were last given their places.
+var _placed_for: Array = []
 
 
 static func attach(parent: Node, player: Player, esc_opens_menu := false) -> ControlsHud:
@@ -58,10 +62,7 @@ static func attach(parent: Node, player: Player, esc_opens_menu := false) -> Con
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and _mode != null:
 		_render()
-		if _tween != null:
-			_tween.kill()
-		_toast.text = ""
-		_toast.modulate.a = 0.0
+		_toast.drop()
 
 
 func _render() -> void:
@@ -76,29 +77,43 @@ func _build(player: Player) -> void:
 	_mode = _line("", Vector2(18, 38), 15)
 	add_child(_mode)
 	_render()
-
-	_toast = Label.new()
-	_toast.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.offset_top = -170
-	_toast.offset_bottom = -120
-	_toast.offset_left = -400
-	_toast.offset_right = 400
-	_style(_toast, 30)
-	_toast.modulate.a = 0.0
+	_toast = SliceHudMessage.new()
 	add_child(_toast)
-
 	player.camera_mode_changed.connect(_on_mode)
 
 
 ## One more status line under the camera line, for a scene's own state (the
-## slice's semantic place, its server connection). Lines stack downward.
+## slice's semantic place, its server connection). Lines stack downward. One that
+## is wider than the view wraps, and those below it make room (#1133).
 func add_line(text: String) -> Label:
-	_lines += 1
-	var l := _line(text, Vector2(18, 38 + 24 * _lines), 15)
+	var l := _line(text, Vector2(LINE_X, FIRST_LINE_Y + LINE_STEP * _lines.size()), 15)
+	_lines.append(l)
 	add_child(l)
 	return l
+
+
+func _place_lines() -> void:
+	if _lines.is_empty():
+		return
+	var widest := get_viewport().get_visible_rect().size.x - 2.0 * LINE_X
+	var now: Array = [widest]
+	for l in _lines:
+		now.append(l.text)
+	if now == _placed_for:
+		return
+	_placed_for = now
+	var y := FIRST_LINE_Y
+	for l in _lines:
+		l.position.y = y
+		y += LINE_STEP
+		var drawn := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			l.get_theme_font_size("font_size")).x
+		var wraps := drawn > widest
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
+		l.custom_minimum_size.x = widest if wraps else 0.0
+		l.size = Vector2(l.custom_minimum_size.x, 0.0)
+		if wraps:
+			y += (l.get_line_count() - 1) * (l.get_line_height() + l.get_theme_constant("line_spacing"))
 
 
 ## A small dot at the centre of the screen: where the camera's targeting ray
@@ -186,6 +201,7 @@ var _captions: Array = []          ## [text, seconds left]
 func caption(text: String, seconds: float = -1.0) -> void:
 	if _caption == null:
 		_caption = Label.new()
+		_caption.add_to_group(SliceHudPanel.OVER)
 		# Lines of conversation: who said what, as the world states it — world content.
 		MineWorldText.mark_world_text(_caption)
 		_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -212,6 +228,7 @@ func caption(text: String, seconds: float = -1.0) -> void:
 
 
 func _process(delta: float) -> void:
+	_place_lines()
 	if _captions.is_empty():
 		return
 	var before := _captions.size()
@@ -230,13 +247,7 @@ func _show_captions() -> void:
 ## Free-form messages from the scene (a connection state, a server answer),
 ## shown the same way as the camera toast.
 func toast(text: String) -> void:
-	_toast.text = text
-	if _tween != null:
-		_tween.kill()
-	_toast.modulate.a = 1.0
-	_tween = create_tween()
-	_tween.tween_interval(TOAST_HOLD)
-	_tween.tween_property(_toast, "modulate:a", 0.0, TOAST_FADE)
+	_toast.show_text(text)
 
 
 func _on_mode(mode_name: String) -> void:
@@ -255,6 +266,8 @@ func _line(txt: String, pos: Vector2, size: int) -> Label:
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.text = txt
 	l.position = pos
+	# No panel covers a status line (#1074).
+	l.add_to_group(SliceHudPanel.STATUS)
 	_style(l, size)
 	return l
 

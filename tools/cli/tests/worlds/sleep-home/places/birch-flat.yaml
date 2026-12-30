@@ -1,0 +1,7 @@
+tags: [residential]
+note: Ben's home.
+
+passages:
+  - to: street
+    here: { x: 0, y: 2000 }
+    there: { x: 8000, y: 0 }

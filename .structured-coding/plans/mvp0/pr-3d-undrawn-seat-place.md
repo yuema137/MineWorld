@@ -601,6 +601,10 @@ The parent step and overall documents are synchronized by the planning session a
     `MeshInstance3D` of the depiction's own art (`SliceDepiction.art`: the built node's children, recorded in
     `SliceMain` right after `build`) whose world AABB is **contained in** the passage box.
   - Containment, never intersection, so the frontage's slab, its architrave and its step are untouched.
+  - **Amendment, 2026-12-29 (operator, item 49; #1146, #1147).** The leaf is still hidden by containment. The frontage's mass is no
+    longer untouched: what of the depiction's art lies inside a drawn room is cut out of its meshes, since it stood across the
+    room and through whoever was there. Outside the room nothing changes, and `forget()` gives the meshes back. See
+    [`pr-3d-room-ceilings.md`](pr-3d-room-ceilings.md).
   - People, shells, furniture and objects are never looked at, because they are not in `art`.
   - `forget()` shows the meshes again.
   - D-UP-3 is withdrawn: the leaf is its own mesh, so the deferral did not stand.

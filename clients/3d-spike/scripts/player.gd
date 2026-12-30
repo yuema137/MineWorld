@@ -17,12 +17,9 @@ extends CharacterBody3D
 
 const WALK_SPEED := 1.45
 const JOG_SPEED := 3.10
-## The keys' ceiling, metres per wall second: MAX_STRIDE's 1.9 m a report at a budget of 10 reports a second
-## (`PROTOCOL.md` §6.2; `pr-research-parity.md` §4.6 N2). Above it a budgeted client would be refused.
-const KEY_CEILING := 19.0
 ## How fast the world walks me, metres per world second (my disclosed `gait`; movement's default 1.34 m/s), and
 ## the time scale (`ARC-69`): the keys move me at their product, as the world draws everyone else (`ARC-391`,
-## Q-RP-2 A), never above KEY_CEILING. The link sets both.
+## Q-RP-2 A), never faster than its strides can be reported (`MineWorldKeyReports`). The link sets both.
 var world_speed := 1.34
 var time_scale := 1
 const ACCEL := 9.0
@@ -226,6 +223,10 @@ func look(relative: Vector2) -> void:
 	var sense := MOUSE_SENS * look_scale
 	var pitch_sign := -1.0 if invert_look_y else 1.0
 	rotate_y(-relative.x * sense)
+	if held:
+		_looked = true
+		_face_body()
+		_place_view()
 	rig.pitch = clampf(rig.pitch - relative.y * sense * pitch_sign, -PITCH_LIMIT, PITCH_LIMIT)
 
 
@@ -237,7 +238,21 @@ var jumps := 0
 ## once per press ([signal move_wished]); what it does is the seat's (it asks to stand), never a step here.
 var held := false
 signal move_wished
+## Whether a movement key asked for a stride in the last physics step (the link's doorway hold reads it).
+var wishes_to_move := false
 var _held_wish := false
+## How fast a person turns on the spot, degrees a second: the mean of healthy adults, 124 and 126 by two sensors (30
+## people, table 2 of https://pmc.ncbi.nlm.nih.gov/articles/PMC9737758/).
+const TURN_DEG_PER_S := 125.0
+## Held: where the body faces (as this controller's yaw). The view turns with it until the player looks round; from then
+## on the view is the player's alone (#930).
+var held_yaw := 0.0
+var _looked := false
+## Held by a seat: from it to where the body stood before it sat down. The cameras go from there to the seat, and back, by
+## how far the body has sat (`HumanSeat.share`), so the view never jumps to the seat (#930).
+var view_from := Vector3.ZERO
+## How far the cameras have come from there, 0..1.
+var _view_share := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -263,8 +278,10 @@ func _physics_process(delta: float) -> void:
 		if wish.length() > 1.0:
 			wish = wish.normalized()
 
+	wishes_to_move = wish != Vector3.ZERO
+
 	var base := world_speed * (JOG_SPEED / WALK_SPEED) if (driving and Input.is_action_pressed("jog")) else world_speed
-	var target_speed := minf(base * float(maxi(1, time_scale)), KEY_CEILING)
+	var target_speed := minf(base * float(maxi(1, time_scale)), MineWorldKeyReports.fastest(delta))
 	var target := wish * target_speed
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rate := ACCEL if wish.length() > 0.01 else DECEL
@@ -272,11 +289,14 @@ func _physics_process(delta: float) -> void:
 	velocity.x = flat.x
 	velocity.z = flat.z
 
+	if not is_zero_approx(angle_difference(body.rotation.y, PI)):  # it faced its seat, not where the player looks
+		body.rotation.y = rotate_toward(body.rotation.y, PI, deg_to_rad(TURN_DEG_PER_S) * maxi(1, time_scale) * delta)
 	move_and_slide()
 	_press_through(wish, target_speed * delta)
 	_glide_step(delta)
 
-	_speed_smooth = lerpf(_speed_smooth, Vector3(velocity.x, 0, velocity.z).length(), delta * 8.0)
+	var ground_speed := Vector3(velocity.x, 0, velocity.z).length()
+	_speed_smooth = lerpf(_speed_smooth, ground_speed, delta * NPC.GAIT_PER_S)
 
 	# Head bob, kept small on purpose. Enough to say "you are walking", not
 	# enough to read as a camera effect. First person only: a bobbing
@@ -287,7 +307,7 @@ func _physics_process(delta: float) -> void:
 
 	# The same mannequin the NPCs use, walking at the speed the body is
 	# actually moving.
-	body.step(delta, _speed_smooth, float(maxi(1, time_scale)))
+	body.step(delta, _speed_smooth, float(maxi(1, time_scale)), ground_speed)
 
 	# Cameras last: the body transform is final for this tick, and the
 	# third-person collision ray is a space query, which is legal here.
@@ -329,7 +349,21 @@ func _held_step(delta: float) -> void:
 	rig.bob = Vector2.ZERO
 	_follow_drawn_head()
 	rig.eye_height = _held_eye()
+	_hold_view(delta)
 	rig.update(delta)
+
+
+## The cameras between the sit point and the seat, one tick on. A seat taken in one frame has its hips there at once: the
+## view then takes the time of the pose's cross-fade. While the body is measured they stay.
+func _hold_view(delta: float) -> void:
+	var human: Human = body.body if body != null else null
+	if human != null and not human.seat.measuring:
+		_view_share = move_toward(_view_share, human.seat.share, delta / Human.SEAT_XFADE_S)
+	_place_view()
+
+
+func _place_view() -> void:
+	rig.position = global_transform.basis.inverse() * view_from * (1.0 - _view_share)
 
 
 ## The `Head` bone's height above this node (metres) as the body was last drawn, or NAN without a skinned body.
@@ -382,11 +416,40 @@ func _on_drawn() -> void:
 		rig.first_person.position.y = rig.eye() + rig.bob.y
 
 
+## A seat takes the body: it faces where the player looks, until [method turn_held].
+func hold() -> void:
+	held = true
+	velocity = Vector3.ZERO
+	held_yaw = rotation.y
+	_looked = false
+
+
+## The held body turns to face `yaw`, and the view with it unless the player has looked round.
+func turn_held(yaw: float) -> void:
+	if not _looked:
+		rotation.y += angle_difference(held_yaw, yaw)
+	held_yaw = yaw
+	_face_body()
+
+
+func _face_body() -> void:
+	body.rotation.y = PI + angle_difference(rotation.y, held_yaw)
+
+
+## The held body has just been put on the seat, `from` it (world) its sit point: this very frame is still seen from there.
+func view_seat_from(from: Vector3) -> void:
+	view_from = from
+	_view_share = 0.0
+	_place_view()
+
+
 ## Back to the controller (the seat let go): the eye returns to standing height.
 func release_hold() -> void:
 	held = false
 	_held_wish = false
 	rig.eye_height = NAN
+	view_from = Vector3.ZERO
+	rig.position = Vector3.ZERO
 
 
 ## PRESS-THROUGH (step-11 §22 SD-E5). A body stopped locally at a person never
@@ -435,11 +498,11 @@ func _press_through(wish: Vector3, step: float) -> void:
 
 
 ## The point the input wished the body at: a capsule cast from the body along
-## `press_dir` for `pressed_travel`, against walls only (`PRESS_CAST_MASK`).
-func intended_point() -> Vector3:
+## `press_dir` for `pressed_travel`, at most `most` metres, against walls only (`PRESS_CAST_MASK`).
+func intended_point(most: float) -> Vector3:
 	if press_dir == Vector3.ZERO or pressed_travel <= 0.0:
 		return global_position
-	var wished := press_dir * pressed_travel
+	var wished := press_dir * minf(pressed_travel, most)
 	return global_position + wished * _clear_share(wished, PRESS_CAST_MASK | (ART_LAYER if art_blocks else 0))
 
 

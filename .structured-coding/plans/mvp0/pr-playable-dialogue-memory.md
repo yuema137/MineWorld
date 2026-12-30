@@ -560,6 +560,10 @@ inference, and disk growth of `cognition/market-town/` and the save is reported.
 **Dated note, 2026-12-24** ([`pr-spoken-claims.md`](../research-use/pr-spoken-claims.md) Q-SC-5, `ARC-404`). The rubric's text is unchanged. A line is no longer asked again for its citations, so (c) and (e) are read on
 the answer as given, and a miss is a result about the model. A gate run before that change is not comparable with one after it.
 
+**Amendment, 2026-12-24, for a seat with `[controller] open_choice`; approved by the operator on 2026-12-26** (`audit-emergence.md` §7.5; Q6 of `pr-places-of-mine.md`). The rules no longer order the
+person to quote the memories they used (Q-EM-5; [`mt-conversation.md`](../research-use/mt-conversation.md) Q-MC-5). So in (e) "cited by valid recalls" is reported, as the share of the two that are cited, and is no longer a condition; "are in the
+shown context" stays one. (a) to (d) and (f) stay as they are: the player asks for the place and the code. A gate run with the switch is not comparable with one without it, and one before this amendment not with one after it. The machine check reads the switch from the logged consult (`correction/evidence.rs`, `sources_check`). With the switch off the text above holds as it stands.
+
 **Judges.** First the independent red-team reviewer scores (a)–(f) from the saved transcript, events and consult
 log; then the operator's manual acceptance, recorded separately (operator requirement §6). Machine checks own
 (a), (c), (e); (b), (d), (f) are reviewer judgments against the rubric.

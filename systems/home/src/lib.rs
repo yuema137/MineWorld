@@ -12,6 +12,7 @@
 //! owns        Home        `home`, payload { "place": <PlaceId> }, reduced from `housed` by this
 //!                         pack alone, once per person, only at genesis
 //! discloses   Home        to that person and nobody else
+//! own places  the home    (`ARC-417`)
 //! reads       nothing     no declared system dependency
 //! ```
 //!

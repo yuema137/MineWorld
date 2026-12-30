@@ -9,6 +9,7 @@
 //!          starts a shift present
 //! drive    the same two days in a copy with `motivation`, every seat on `drive`: the same bounds, and stronger ones —
 //!          nobody enters a closed shop, and no `buy` is refused `shop-closed`
+//! by day   the café closed for two hours by day (#863): nobody on `drive` enters it then, though they do when it is open
 //! resume   a Market Town save created from the pack without hours (what a binary before N1 saved)
 //!          resumes under the pack with hours: hours are content, not configuration (`ARC-61` item 7),
 //!          so it is not drift and keeps its genesis terms — its shops open with no hours
@@ -284,13 +285,10 @@ fn motivated_residents_do_not_haunt_closed_shops() {
     let _ = keeps_hours("motivated", &facts, &printed, &shops(&facts), 2);
 }
 
-/// T-16, AC-MT2-7 (`pr-mt2-drive-occasions.md`; I-MT2-8): people who compare their needs read a shop's sign before they
-/// set out, turn back when it closes on the way, and ask to buy only what is offered. So N1-I7's bound is zero for them.
-#[test]
-fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
-    let pack = MarketCopy::with_motivation("shop-hours-drive-pack");
+/// Two days of `pack` with every seat on `drive`. The food list is fixed here on purpose, so that a change of the default
+/// list does not move this test: it has this town's word for a food shop, and it leaves out `make-room` and `pick-up`.
+fn run_drive(pack: &MarketCopy, save: &Path) -> String {
     let decisions = Path::new(pack.path()).with_file_name("drive.yaml");
-    // The defaults, with this town's word for a food shop beside the usual two.
     std::fs::write(
         &decisions,
         "models:\n  drive:\n    parameters:\n      choice:\n        serves:\n          food: [eat, drink, \
@@ -298,8 +296,16 @@ fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
          default: drive\n",
     )
     .expect("writable");
+    run_with(Path::new(pack.path()), 2, save, decisions.to_str())
+}
+
+/// T-16, AC-MT2-7 (`pr-mt2-drive-occasions.md`; I-MT2-8): people who compare their needs read a shop's sign before they
+/// set out, turn back when it closes on the way, and ask to buy only what is offered. So N1-I7's bound is zero for them.
+#[test]
+fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
+    let pack = MarketCopy::with_motivation("shop-hours-drive-pack");
     let save = fresh("shop-hours-drive");
-    let printed = run_with(Path::new(pack.path()), 2, &save, decisions.to_str());
+    let printed = run_drive(&pack, &save);
     let facts = social::facts_of(&Tables::read(&save));
     let shops = shops(&facts);
     let sales = keeps_hours("drive", &facts, &printed, &shops, 2);
@@ -327,6 +333,53 @@ fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
     }
 }
 
+/// #863: the same for a shop that closes by day. In the control the café is open from 05:30 to 22:00, and somebody goes in
+/// by day. The same town is then run with the café closed for the two hours around that visit: the two worlds are alike
+/// until it closes, so somebody meets the closure, and nobody enters, not even once.
+#[test]
+fn drive_residents_stay_out_of_a_cafe_that_closes_by_day() {
+    // When somebody entered the café, in seconds since midnight, over two days.
+    let visits = |name: &str, hours: &str| -> Vec<i64> {
+        let pack =
+            MarketCopy::with_hours(&format!("{name}-pack"), "cafe-company", hours).and_motivation();
+        let save = fresh(name);
+        let printed = run_drive(&pack, &save);
+        let facts = social::facts_of(&Tables::read(&save));
+        let shops = shops(&facts);
+        let _ = keeps_hours(name, &facts, &printed, &shops, 2);
+        assert!(!printed.contains("shop-closed"), "{printed}");
+        let (cafe, _) = shops
+            .iter()
+            .find(|(_, hours)| hours.is_some())
+            .expect("the café, the one shop with hours");
+        let visits: Vec<i64> = of(&facts, "person-entered-place")
+            .filter(|fact| id_of(&payload(fact)["place"]) == *cafe)
+            .map(|fact| fact.at().seconds().rem_euclid(DAY))
+            .collect();
+        println!("{name}: {hours}: entered at {visits:?} s of the day");
+        visits
+    };
+    let open = visits(
+        "shop-hours-drive-open-day",
+        "[{ from: \"05:30\", until: \"22:00\" }]",
+    );
+    let closes = open
+        .iter()
+        .map(|at| at / HOUR)
+        .find(|hour| (8..20).contains(hour))
+        .expect("with the café open, somebody goes in by day");
+    let closed = visits(
+        "shop-hours-drive-closed-by-day",
+        &format!(
+            "[{{ from: \"05:30\", until: \"{closes:02}:00\" }}, {{ from: \"{:02}:00\", until: \"22:00\" }}]",
+            closes + 2
+        ),
+    );
+    let shut = closes * HOUR..(closes + 2) * HOUR;
+    assert!(!closed.iter().any(|at| shut.contains(at)), "{closed:?}");
+    assert!(!closed.is_empty(), "the café is visited while it is open");
+}
+
 /// N1-I7 where residents actually meet a closure: a copy of Market Town whose café closes for lunch
 /// (12:00–14:00), when Carol, Ivan, Erin, Felix and the wanderer's routines take them there. Under `rule`,
 /// people do walk into the closed café in that window — so the closure is met, not merely absent — and
@@ -334,12 +387,12 @@ fn drive_residents_never_walk_into_a_closed_shop_nor_ask_it_to_sell() {
 /// in more than once a day, and the café sells again from 14:00. (Under `motivated` no seat buys anything
 /// in Market Town at all, base content included, so this encounter can only be driven by `rule`.)
 ///
-/// Ignored since CC-d (#862): with a line's speaking time, `rule`'s agenda heading walks a resident back into the
-/// café while it is still closed for lunch, a second entry in one closed interval. `rule` is the legacy baseline,
-/// which the operator ruled stays as it is (no more tuning); N1-I7 is carried to the `drive` controller, MT-2,
-/// by #863. Run it with `--ignored` to see the legacy behaviour.
+/// It failed under CC-d (#862): with a line's speaking time, `rule`'s agenda heading walked a resident back into the
+/// café while it was still closed for lunch, a second entry in one closed interval. It passed again on 2026-12-24, and
+/// the nightly's acceptance layer runs it. The `drive` controller has a test of its own
+/// (`drive_residents_stay_out_of_a_cafe_that_closes_by_day`, #863).
 #[test]
-#[ignore = "legacy rule baseline violates N1-I7 under CC-d timing; MT-2's drive controller must keep it (#863)"]
+#[ignore = "run by the nightly's acceptance layer; it failed under CC-d timing (#862) and passes again (#863)"]
 fn residents_meet_a_lunchtime_closure_and_neither_buy_there_nor_haunt_it() {
     let pack = MarketCopy::with_hours(
         "shop-hours-lunch-pack",

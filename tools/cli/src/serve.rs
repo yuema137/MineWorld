@@ -350,6 +350,7 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                             };
                             Box::new(
                                 hosted::PacedSeat::new(pacing, epoch, k, Arc::clone(model), &tally)
+                                    .bound(epoch, bound.at, bound.joined)
                                     .scheduled(schedule.clone()),
                             )
                         })

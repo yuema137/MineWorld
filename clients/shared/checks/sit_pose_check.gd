@@ -27,6 +27,7 @@ func _init() -> void:
 	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
 	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
 		repo.path_join("tools/cli/tests/fixtures/seat-surfaces.json")))
+	# the chair models only; what the drawing makes of a seat is measured by the 3D client's `seats_drawn_check.gd`
 	for path in fixture.source_sha256:
 		check(FileAccess.get_sha256(repo.path_join(path)) == fixture.source_sha256[path], "measurement source unchanged: " + path)
 	var rule := MineWorldSitRule.load_for(repo.path_join("presentation/mineworld-default/3D"), "lakeside")

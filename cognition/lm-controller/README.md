@@ -95,6 +95,12 @@ judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 
 says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
 [`ARC-402`](../../docs/decisions/ARC-402.md).
 
+**An open choice.** With `[controller] open_choice = true` the rules say what exists and leave the choice to the person.
+They no longer say to choose nothing when nobody can be talked to, that one need not reply to every line, to use what one
+remembers of somebody in the answer, or that the answer must take up what was said before. How a memory is quoted stays.
+`go` stands among the acts when there is a place to walk to, and `Places I can walk to` leaves out the place the person
+stands in (#945). It is off by default, and then the request is byte for byte what it was.
+
 **Reasons.** With `[controller] keep_reasons = true` a person may say in an answer why they do something. Only they read
 it again, as their own words: when that walk ends, beside an item they still hold, and beside the memory of the act.
 Without a reason they read how they felt then. It works with and without `words_with_act`.

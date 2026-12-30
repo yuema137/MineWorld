@@ -8,7 +8,8 @@
 ##
 ##   the passage   a box from the door's sill to its in-point, as wide as the disclosed colliders' gap
 ##                 (`SliceClientBodies.DOOR_GAP`) and as high as their walls (`WALL_TALL`)
-##   the room      once the shell is drawn, its floor's box up to the same height (`SliceShells.interior`)
+##   the room      once the shell is drawn, its floor's box up to the same height (`SliceShells.interior`); the
+##                 room's drawn walls then stop the camera and the pointing ray in the art's place (`_room_walls`)
 ##
 ## Every art collider (`Build.LAYER_ART`: what the camera boom, the targeting ray and the geometry probe
 ## meet; the body already ignores art where a place discloses its walls) whose box meets either region has
@@ -38,6 +39,8 @@ var _rests: Array[CollisionShape3D] = []
 var _occluders: Array[OccluderInstance3D] = []
 ## The floors drawn through doors' reveals (`_threshold_floor`), dropped when the world instance changes.
 var _floors: Array[Node3D] = []
+## The colliders of the rooms' walls (`_room_walls`), dropped when the world instance changes.
+var _walls: Array[Node3D] = []
 ## The art meshes hidden inside a passage (`_hide_leaf`), shown again when the world instance changes.
 var hidden_meshes: Array[MeshInstance3D] = []
 
@@ -60,6 +63,8 @@ func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
 		if room.has_volume():
 			regions.append(room)
 		var counts := _switch_off(root, regions, float(layout.door_of(place)[1]))
+		if room.has_volume():
+			_room_walls(root, layout, shells, place, room)
 		var hidden := 0
 		if not opened.has(place):
 			_threshold_floor(root, layout, shells, place)
@@ -95,6 +100,39 @@ func _hide_leaf(art: Array, box: AABB) -> int:
 				hidden_meshes.append(mi)
 				hidden += 1
 	return hidden
+
+
+## Colliders for the drawn walls of `place`'s `room`, on the art's layer (#976). The art's solid mass, which is taken
+## out of the room, also stood behind the front's windows, and those are holes in the front's collider: without the
+## walls, the camera and the pointing ray went through them. Each wall is cut as it is drawn (`SliceShells`) and
+## disclosed (`SliceClientBodies`): at the doorways that open in that wall and in no other, however near a corner
+## they are (#1034), as wide as the disclosed colliders leave them. A place whose style draws no walls gets none.
+func _room_walls(root: Node3D, layout: SliceLayout, shells: SliceShells, place: String, room: AABB) -> void:
+	if shells.style_for(layout.tags.get(place, []))["wall"] == null:
+		return
+	var doors := []
+	for p in layout.passages.get(place, []):
+		var at := layout.to_scene(place, p["here"])
+		doors.append(Vector2(at.x, at.z))
+	var node := Node3D.new()
+	node.name = "ShellWalls_%s" % place.validate_node_name()
+	root.add_child(node)
+	var thick := SliceClientBodies.WALL_THICKNESS
+	for along in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		var across := Vector3.AXIS_Z if along == Vector3.AXIS_X else Vector3.AXIS_X
+		# the walls along x fill the corners, those along z stand between them
+		var corner := thick if along == Vector3.AXIS_X else 0.0
+		for line in [room.position[across], room.end[across]]:
+			var centres := SliceSpans.openings(doors, along == Vector3.AXIS_X, line, SliceClientBodies.DOOR_EDGE)
+			for piece in SliceSpans.split(room.position[along] - corner, room.end[along] + corner, centres,
+					SliceClientBodies.DOOR_GAP):
+				var box := AABB(room.position, room.size)
+				box.position[along] = piece[0]
+				box.size[along] = piece[1] - piece[0]
+				box.position[across] = line - (thick if line == room.position[across] else 0.0)
+				box.size[across] = thick
+				Build.box_blocker(node, node.to_local(box.get_center()), box.size)
+	_walls.append(node)
 
 
 ## The ground through the door's reveal (runs `t2-b` … `t2-e`, 2026-12-13): a closed door's art has no floor
@@ -174,6 +212,9 @@ func forget() -> void:
 	for n in _floors:
 		if is_instance_valid(n):
 			n.queue_free()
+	for n in _walls:
+		if is_instance_valid(n):
+			n.free()
 	for mi in hidden_meshes:
 		if is_instance_valid(mi):
 			mi.visible = true
@@ -184,6 +225,7 @@ func forget() -> void:
 	_rests.clear()
 	_occluders.clear()
 	_floors.clear()
+	_walls.clear()
 	hidden_meshes.clear()
 	opened.clear()
 

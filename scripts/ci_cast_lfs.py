@@ -14,7 +14,7 @@ neck check pulls nothing and says so by name.
 Usage:
 
     python3 scripts/ci_cast_lfs.py --base SHA --head SHA
-    python3 scripts/ci_cast_lfs.py checkout --cache-hit true|false [--from cache|artifact]
+    python3 scripts/ci_cast_lfs.py checkout --cache-hit true|false [--from cache|artifact] [--bodies ID,ID]
     python3 scripts/ci_cast_lfs.py --self-test
 
 `checkout` (the seat gate, S34-f X-34f-2; operator ruling 2026-12-06; `.github/actions/cast-lfs`): every cast
@@ -22,7 +22,8 @@ Usage:
 objects lacked; it prints the bytes downloaded (the job summary carries them) and exits 1 if any file is still a
 pointer, or if any file's SHA-256 is not the one its pointer names (`git lfs ls-files --long`; #765 review N1: `git
 lfs checkout` does not re-hash, so a truncated or corrupt cache entry or artifact would otherwise feed a wrong body
-to the seat gate). `--from` names where the objects came from, for the summary line.
+to the seat gate). `--from` names where the objects came from, for the summary line. `--bodies` checks out those
+bodies alone, and so pulls no other on a miss (a job whose checks need one real body; #720).
 """
 
 from __future__ import annotations
@@ -117,11 +118,11 @@ def run(base: str, head: str) -> int:
     return result.returncode
 
 
-def cast_files(root: Path) -> list[str]:
-    """Every cast `.bin` and `.png`: the LFS files the seat gate needs (#720's A/B: a body with `.png` pointers is
-    not built)."""
-    return sorted(p.relative_to(root).as_posix() for pattern in ("*/*.bin", "*/*.png")
-                  for p in (root / CLIENT_CAST).glob(pattern))
+def cast_files(root: Path, bodies: list[str] | None = None) -> list[str]:
+    """Every cast `.bin` and `.png`, or those of `bodies`: the LFS files a built body needs (#720's A/B: a body with
+    `.png` pointers is not built)."""
+    return sorted(p.relative_to(root).as_posix() for body in (bodies or ["*"]) for kind in ("bin", "png")
+                  for p in (root / CLIENT_CAST).glob(f"{body}/*.{kind}"))
 
 
 def objects_bytes(root: Path) -> int:
@@ -148,15 +149,20 @@ def mismatched(root: Path, paths: list[str], oids: dict[str, str]) -> list[str]:
 
 
 def checkout(cache_hit: bool, root: Path = ROOT, git: list[str] | None = None,
-             source: str = "cache") -> tuple[int, str]:
+             source: str = "cache", bodies: list[str] | None = None) -> tuple[int, str]:
     """The seat gate's cast (operator ruling 2026-12-06): the cast's files from the restored objects, pulling only
     what they did not hold; the bytes downloaded, for the job summary; exit 1 if any file is still a pointer.
-    `source`: where the objects came from, `cache` or `artifact` (the run's `cast-lfs-objects`, ARC-154)."""
+    `source`: where the objects came from, `cache` or `artifact` (the run's `cast-lfs-objects`, ARC-154).
+    `bodies`: those alone; a name with no files is a failure, never an empty success."""
     git = git or ["git"]
-    paths = cast_files(root)
+    paths = cast_files(root, bodies)
+    absent = [body for body in bodies or [] if not cast_files(root, [body])]
+    if absent or not paths:
+        return 1, f"cast LFS: FAIL: no cast files for {', '.join(absent) or 'any body'}"
     before = objects_bytes(root)
     if cache_hit:
-        subprocess.run([*git, "lfs", "checkout", CLIENT_CAST], cwd=root, check=True)
+        wanted = [f"{CLIENT_CAST}/{body}" for body in bodies] if bodies else [CLIENT_CAST]
+        subprocess.run([*git, "lfs", "checkout", *wanted], cwd=root, check=True)
     missing = still_pointers(root, paths)
     if missing:
         print(f"ci_cast_lfs: {f'{source} miss' if not cache_hit else f'the {source} objects lacked some'}: pulling "
@@ -226,6 +232,19 @@ def self_test() -> int:
         if code != 0 or "cast LFS: artifact hit; 2 files; downloaded 0.0 MB" not in line:
             print(f"self-test: checkout from the run's artifact: {code} {line}")
             return 1
+        # #720: one body alone, whatever state the others are in; a body with no files fails.
+        other = root / CLIENT_CAST / "wes-calloway"
+        other.mkdir()
+        (other / "wes-calloway.bin").write_bytes(POINTER + b"v1\n")
+        code, line = checkout(True, root, noop, bodies=["alba-ferreira"])
+        if code != 0 or "cache hit; 2 files" not in line:
+            print(f"self-test: checkout of one body: {code} {line}")
+            return 1
+        code, line = checkout(True, root, noop, bodies=["alba-ferreira", "nobody"])
+        if code != 1 or "no cast files for nobody" not in line:
+            print(f"self-test: a body with no files passed: {code} {line}")
+            return 1
+        (other / "wes-calloway.bin").unlink()
         if main(["checkout", "--cache-hit", "true", "--from", "elsewhere"]) != 2:
             print("self-test: an unknown --from was accepted")
             return 1
@@ -256,11 +275,16 @@ def self_test() -> int:
 
 def main(argv: list[str]) -> int:
     if argv[:1] == ["checkout"]:
-        source = argv[4] if len(argv) == 5 and argv[3] == "--from" else ("cache" if len(argv) == 3 else "")
-        if argv[1:2] != ["--cache-hit"] or source not in ("cache", "artifact"):
-            print("usage: ci_cast_lfs.py checkout --cache-hit true|false|'' [--from cache|artifact]", file=sys.stderr)
+        parser = argparse.ArgumentParser(prog="ci_cast_lfs.py checkout")
+        parser.add_argument("--cache-hit", required=True, choices=("true", "false", ""))
+        parser.add_argument("--from", dest="source", default="cache", choices=("cache", "artifact"))
+        parser.add_argument("--bodies", default="", help="comma-separated; empty: every body")
+        try:
+            args = parser.parse_args(argv[1:])
+        except SystemExit:
             return 2
-        code, line = checkout(argv[2] == "true", source=source)
+        code, line = checkout(args.cache_hit == "true", source=args.source,
+                              bodies=[body for body in args.bodies.split(",") if body] or None)
         print(line, flush=True)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
