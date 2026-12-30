@@ -81,7 +81,7 @@ func _run() -> void:
 	_dome()
 	await _plate()
 	print("drawn_inside_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
-	quit(0 if _fails == 0 else 1)
+	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
 ## A ring with a ball through its side, 8,000 triangles, with a tenth of them taken out.
