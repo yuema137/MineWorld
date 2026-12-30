@@ -1,0 +1,26 @@
+name: lm-run-life
+on:
+  push:
+    branches: ["lm-run/life"]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: tests, run: "cargo test --locked -p mineworld-sdk -p mineworld-relationships -p mineworld-worldpack --no-fail-fast && cargo test --locked -p mineworld-cli --no-fail-fast --bins --test knows --test biography" }
+          - { name: mutants, run: "python3 mutants_life.py" }
+          - { name: clippy, run: "cargo clippy --locked -p mineworld-sdk -p mineworld-relationships -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check && RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps -p mineworld-sdk -p mineworld-worldpack" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", enable-cache: false }
+      - run: uv sync --locked
+      - run: ${{ matrix.run }}
