@@ -531,7 +531,8 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | In terms of kinds | any pack gets the same place in the section by declaring a slot lasting | the save of a town with the pack, less the save of the same town without it, over the days run. Any town will do; the size of the town is reported with it |
 | Proof on another world | a made town with another provision and `lasting_held_days: 12` | a town made by `tools/worldgen/town.py`, no bundled one |
 
-- **A repealed rule** keeps its row, now saying that it was repealed, and that row is lasting too: the owner declares a slot, not a value. It takes one line until it is forgotten.
+- **A repealed rule** keeps its row, now saying that it was repealed, and that row is lasting too: the owner declares a slot, not a value. It takes one line until it is forgotten, and it too stands before prices. That goes a little beyond the approved words, which speak of rules in force.
+- **Saves:** the change raises `recollection` to version 2. A save of a world that lists the pack, made before, is refused by name; no bundled world lists it.
 - **Not changed:** what a world's people see today. No bundled world lists `recollection`.
 
 ## 10. Gaps and risks
