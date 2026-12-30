@@ -280,7 +280,7 @@ impl System for MovementSystem {
         }
         if *kind == PersonEnteredPlace::EVENT_TYPE {
             let entered: PersonEnteredPlace = codec::event_payload(event.payload())?;
-            return barred::came_out(world, entered.person(), entered.from(), entered.place());
+            return barred::came_out(world, entered.from(), entered.place());
         }
         if *kind == StoppedShort::EVENT_TYPE {
             let stopped: StoppedShort = codec::event_payload(event.payload())?;

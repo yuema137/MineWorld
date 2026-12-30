@@ -284,6 +284,9 @@ fn shut_out(id: &str, cut: Option<usize>) -> Vec<(Vec<Value>, usize)> {
             Some(5) => day.step("eivind", (x + 30, y)),
             _ => {}
         }
+        // The state itself is saved here, so that a world opened again reads it and does not work it out from the facts.
+        // It answers no in a second in which nothing has happened yet.
+        let _ = day.world.checkpoint().expect("saves");
         let facts = day.second();
         since = since.map(|since: usize| since + 1);
         for fact in &facts {

@@ -259,6 +259,27 @@ fn two_who_want_past_each_other_do_not_try_for_ever() {
     }
 }
 
+/// She tries to walk on, gets no further than Per, and has not gone.
+#[test]
+fn her_own_failed_try_opens_nothing() {
+    let mut day = Day::new(&corridor(&[
+        ("ola", (1_000, BENCH)),
+        ("kari", (4_000, BENCH)),
+        ("per", (4_700, BENCH)),
+    ]));
+    day.wish("ola", vec![day.spot(7_000)]);
+    day.pass(10);
+    let out = day.place("east");
+    day.walk("kari", out);
+    day.pass(60);
+    let (x, _) = day.yard.point("kari").expect("stands");
+    assert!(
+        (4_100..4_300).contains(&x) && !day.yard.walking("kari"),
+        "{x}"
+    );
+    assert_eq!(day.tries_of("ola"), 1);
+}
+
 /// A push is no act of hers, and her own millimetre does not turn it into one.
 #[test]
 fn being_pushed_a_little_opens_nothing() {
@@ -275,6 +296,10 @@ fn being_pushed_a_little_opens_nothing() {
         day.pass(5);
     }
     assert_eq!(day.tries_of("ola"), 1);
+    // Thirty out and thirty back are nothing.
+    for x in [4_231, 4_201] {
+        day.step("kari", (x, BENCH));
+    }
     // 49 mm of her own, put together, are nothing; the fiftieth is something.
     day.step("kari", (4_249, BENCH));
     day.pass(5);

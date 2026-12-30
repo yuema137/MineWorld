@@ -13,7 +13,7 @@ mod support;
 
 use mineworld_contracts::{
     ActionRecord, ActionResult, EntityId, EntityType, EventEnvelope, LocalPosition, Location,
-    Millimetres, PersonId, SystemId, Visibility,
+    PersonId, SystemId, Visibility,
 };
 use mineworld_kernel::WorldRead;
 use mineworld_movement::{
@@ -260,7 +260,10 @@ fn a_wall_is_kept_until_the_walker_is_elsewhere() {
 fn a_failed_walk_that_carries_him_on_lets_him_try_a_wall_again() {
     let mut room = room(6_500, "");
     room.try_for(9_000);
-    room.try_for(-1_000);
+    room.set_out(room.lane(-1_000));
+    room.town.tick();
+    assert!(room.walking() && room.mine().is_empty(), "a stride away");
+    room.finish();
     assert_eq!(room.mine(), [(-1_000, vec![])]);
     assert_eq!(room.cleared().len(), 0, "his own doing is no news to him");
 }
@@ -348,25 +351,35 @@ fn all_that_open_at_once_are_told_once_to_him_alone() {
     assert_eq!(told.destinations().len(), 3);
 }
 
-/// No more ways than the world keeps, and no more people in one of them; the newest stay.
+/// No more ways than the world keeps; the newest stay.
 #[test]
 fn no_more_is_kept_than_the_world_says() {
     let mut room = room(3_000, "barred: { entries: 2, causes: 1 }\n");
-    let (alice, stranger) = (room.town.alice, room.town.stranger);
+    let alice = room.town.alice;
     room.step(alice, (6_600, LANE));
     for x in [7_000, 7_100, 7_200] {
         room.try_for(x);
     }
     assert_eq!(room.mine(), [(7_100, vec![alice]), (7_200, vec![alice])]);
-    // The stranger steps in front of her while he pushes on.
-    room.set_out(room.lane(7_300));
-    room.town.tick();
-    room.step(alice, (6_600, 5_600));
-    room.step(stranger, (6_650, 5_700));
-    room.step(stranger, (6_650, LANE));
-    room.finish();
-    let last = room.mine().pop().expect("an entry");
-    assert_eq!(last, (7_300, vec![stranger]), "the last to stop him");
+}
+
+/// Alice stops him, and then the stranger, who steps in front of her: both are named, or the last where the world keeps one.
+#[test]
+fn everybody_who_stopped_him_is_named_as_far_as_the_world_keeps_them() {
+    for (world, both) in [("", true), ("barred: { causes: 1 }\n", false)] {
+        let mut room = room(5_800, world);
+        let (alice, stranger) = (room.town.alice, room.town.stranger);
+        room.step(alice, (6_600, LANE));
+        room.set_out(room.lane(7_300));
+        room.town.tick();
+        room.step(alice, (6_600, 5_600));
+        room.step(stranger, (6_650, 5_700));
+        room.step(stranger, (6_650, LANE));
+        room.finish();
+        let named = [alice, stranger];
+        let kept = &named[usize::from(!both)..];
+        assert_eq!(room.mine(), [(7_300, kept.to_vec())]);
+    }
 }
 
 #[test]

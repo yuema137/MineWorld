@@ -355,7 +355,7 @@ pub(crate) fn follow(
     to: Location,
 ) -> Result<Vec<Emission>, KernelError> {
     let by = MovedBy::of(event, person);
-    update(world, person, |walker, way| {
+    update(world, |walker, way| {
         if walker == person.entity_id() {
             way.me.follow(to, by);
         }
@@ -373,7 +373,7 @@ pub(crate) fn walk_over(
     outcome: Ended,
 ) -> Result<Vec<Emission>, KernelError> {
     let failed = outcome.is_failure();
-    update(world, person, |walker, way| {
+    update(world, |walker, way| {
         if walker == person.entity_id() {
             way.me.walk_over(failed);
             if failed && !way.by.is_empty() {
@@ -387,23 +387,21 @@ pub(crate) fn walk_over(
     })
 }
 
-/// `person` has come out of `from` into `into`: whoever waits there because `from` was full may try again.
+/// Somebody has come out of `from` into `into`: whoever waits there because `from` was full may try again.
 pub(crate) fn came_out(
     world: &mut WorldView<'_, MovementSystem>,
-    person: PersonId,
     from: PlaceId,
     into: PlaceId,
 ) -> Result<Vec<Emission>, KernelError> {
-    update(world, person, |_, way| {
+    update(world, |_, way| {
         way.me.last.place() == into && way.by.contains(&Cause::Full(from))
     })
 }
 
 /// Applies `change` to every entry of everybody and takes out those that have ended; `change` says of an entry whether
-/// it ends now. Each walker whose way was opened by `person`, somebody else, is told once.
+/// it ends now. A walker whose ways are open by somebody else's doing is told once.
 fn update(
     world: &mut WorldView<'_, MovementSystem>,
-    person: PersonId,
     change: impl Fn(EntityId, &mut BarredWay) -> bool,
 ) -> Result<Vec<Emission>, KernelError> {
     let everybody: Vec<(EntityId, Barred)> = world
@@ -431,9 +429,7 @@ fn update(
                 true
             });
         }
-        if let (false, Some(here)) = (opened.is_empty(), presence(&world.read(), walker))
-            && walker != person.entity_id()
-        {
+        if let (false, Some(here)) = (opened.is_empty(), presence(&world.read(), walker)) {
             let walker = PersonId::new(walker, EntityType::Person)?;
             told.push(way_cleared(walker, opened, here.place()));
         }
