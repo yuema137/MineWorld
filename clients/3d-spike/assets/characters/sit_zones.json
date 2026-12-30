@@ -50,7 +50,7 @@
           "arm_right_m": 0.3346,
           "leg_left_m": 0.2144,
           "leg_right_m": 0.1899,
-          "leg_forward_m": 0.5531
+          "leg_forward_m": 0.5533
         },
         "bob-achterberg": {
           "set": "chair",
@@ -58,14 +58,14 @@
           "arm_right_m": 0.3699,
           "leg_left_m": 0.2487,
           "leg_right_m": 0.2182,
-          "leg_forward_m": 0.5905
+          "leg_forward_m": 0.5902
         },
         "bruno-lindqvist": {
           "set": "chair",
           "arm_left_m": 0.3314,
           "arm_right_m": 0.3817,
           "leg_left_m": 0.2672,
-          "leg_right_m": 0.2266,
+          "leg_right_m": 0.2271,
           "leg_forward_m": 0.5272
         },
         "carol-mensah": {
@@ -81,8 +81,8 @@
           "arm_left_m": 0.2933,
           "arm_right_m": 0.3425,
           "leg_left_m": 0.2147,
-          "leg_right_m": 0.1849,
-          "leg_forward_m": 0.5364
+          "leg_right_m": 0.1848,
+          "leg_forward_m": 0.5362
         },
         "dario-russo": {
           "set": "chair",
@@ -113,8 +113,8 @@
           "arm_left_m": 0.3375,
           "arm_right_m": 0.3895,
           "leg_left_m": 0.2741,
-          "leg_right_m": 0.2421,
-          "leg_forward_m": 0.6155
+          "leg_right_m": 0.2415,
+          "leg_forward_m": 0.6153
         },
         "finn-halvorsen": {
           "set": "chair",
@@ -162,7 +162,7 @@
           "arm_right_m": 0.4186,
           "leg_left_m": 0.276,
           "leg_right_m": 0.2447,
-          "leg_forward_m": 0.6133
+          "leg_forward_m": 0.6132
         },
         "otto-brandt": {
           "set": "chair",
@@ -178,12 +178,12 @@
           "arm_right_m": 0.3824,
           "leg_left_m": 0.3045,
           "leg_right_m": 0.245,
-          "leg_forward_m": 0.654
+          "leg_forward_m": 0.6543
         }
       },
       "arm_lateral_m": 0.4186,
       "leg_lateral_m": 0.3177,
-      "leg_forward_m": 0.654,
+      "leg_forward_m": 0.6543,
       "arm_lateral_by_forward_m": {
         "-0.15": 0.3551,
         "-0.10": 0.3688,
@@ -211,7 +211,7 @@
         "0.15": 0.2162,
         "0.20": 0.2697,
         "0.60": 0.2767,
-        "0.65": 0.2105
+        "0.65": 0.2106
       },
       "trunk_back_by_height_m": {
         "0.05": 0.1587,
