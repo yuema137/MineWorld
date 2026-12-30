@@ -1,0 +1,33 @@
+name: scratch-934
+on:
+  push:
+    branches: [scratch/934]
+permissions:
+  contents: read
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [unit, towns, count, count-base]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - if: matrix.job == 'unit'
+        run: |
+          cargo test -p mineworld-rule-controller -p mineworld-motivated -p mineworld-decision --no-fail-fast || F=1
+          cargo clippy -p mineworld-rule-controller -p mineworld-motivated --all-targets -- -D warnings || F=1
+          cargo test -p mineworld-cli --test setting_out -- --nocapture || F=1
+          cargo clippy -p mineworld-cli --test setting_out -- -D warnings || F=1
+          cargo run -q -p mineworld-cli -- reference --check docs/reference || F=1
+          [ -z "$F" ]
+      - if: matrix.job == 'towns'
+        run: cargo test --release -p mineworld-cli --test routines --test rhythm --test punctuality --test hosted_punctuality --test decisions --test fx24 --test station_visit --test lateness --test run_restart --no-fail-fast -- --include-ignored --nocapture
+      - if: startsWith(matrix.job, 'count')
+        env: { BASE: "${{ matrix.job == 'count-base' }}" }
+        run: |
+          cp sociable.rs tools/cli/tests/
+          if [ "$BASE" = true ]; then B=$(git merge-base HEAD origin/main); git checkout -q $B -- cognition worlds; fi
+          cargo test --release -p mineworld-cli --test sociable --test fx24 --no-fail-fast -- --include-ignored --nocapture
