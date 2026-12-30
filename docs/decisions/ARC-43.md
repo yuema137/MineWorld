@@ -65,10 +65,11 @@ optimization, taken when measured necessary (QS11C-8). A payload that is not JSO
 `null` (`PROTOCOL.md` §5.2); `EventEnvelope::map_payload` is a proposed later contract change, not taken
 here (QS11C-3).
 
-**Note, 2026-12-29 (#1112, #1120; proposed, not ruled).** Only people are participants of a fact. An organization or a
-place that a fact concerns is one of its subjects. The contract already says who takes part: "those present at a
-conversation, in a room, at a meal" (`EventEnvelope::with_participants`), and economy's proposals already keep to it.
-Sales, payments, wages, deductions, transfers, opening wallets and stock, and production did not: they listed the shop, the employer or the place, so a
-person's memory held a shop as somebody met. Who hears a fact does not change, because an organization and a place
-hear nothing. `ARC-37` item 2's "visible to its two participants" reads "to the people at its two ends". A pack takes
-the people from `mineworld_sdk::participants::people`.
+**Note, 2026-12-29 (#1112, #1120, PR #1191; approved by the operator the same day).** Only people are participants of a
+fact. An organization or a place that a fact concerns is one of its subjects. The contract already says who takes part:
+"those present at a conversation, in a room, at a meal" (`EventEnvelope::with_participants`), and economy's proposals
+already keep to it. Sales, payments, wages, deductions, transfers, opening wallets and stock, and production did not:
+they listed the shop, the employer or the place, so a person's memory held a shop as somebody who was there. Who hears a
+fact does not change, because an organization and a place hear nothing. This changes `ARC-37` item 2: "visible to its two
+participants" now means the people at its two ends. The rule is one of kinds, never of names: a pack takes the people
+from `mineworld_sdk::participants::people`.
