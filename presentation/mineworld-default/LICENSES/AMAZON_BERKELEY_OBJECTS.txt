@@ -7,8 +7,9 @@ round_pedestal_table_01 -- the round table of the 3D client -- is adapted from A
                (downloaded 2026-12-29, SHA-256
                5a97acd5fd06e98d2317a3163fbe785209791aa1c5b6dc620b1df019936cbe1b)
   Credit:      Amazon Berkeley Objects (c) Amazon.com
-               The dataset was built by Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora
-               (Amazon.com), Jasmine Collins and Jitendra Malik (UC Berkeley).
+               The dataset, archives and benchmark sets were built by Matthieu Guillaumin, Thomas Dideriksen,
+               Kenan Deng, Himanshu Arora, Arnab Dhua, Xi (Brian) Zhang, Tomas Yago-Vicente (Amazon.com),
+               Jasmine Collins, Shubham Goel and Jitendra Malik (UC Berkeley).
   Licence:     Creative Commons Attribution 4.0 International (CC BY 4.0)
                https://creativecommons.org/licenses/by/4.0/
                (the dataset's LICENSE-CC-BY-4.0.txt, read 2026-12-29, SHA-256

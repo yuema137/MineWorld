@@ -261,7 +261,7 @@ read by `scripts/slice/furnishings.gd`, the one script that draws furnishings.
   "kinds": {
     "table.round": { "model": "round_pedestal_table_01", "front_md": 210000, "tint": [1.04, 0.96, 0.86],
                      "dressing": [[ { "model": "tea_set_01", "parts": ["_cup_small_01"],
-                                      "at": [-0.04, -0.03], "up": 0.764, "yaw_md": 64000 } ]] },
+                                      "at": [-0.04, -0.03], "up": 0.796, "yaw_md": 64000 } ]] },
     "chair": { "model": "dining_chair_02", "front_md": 180000 }
   }
 }
