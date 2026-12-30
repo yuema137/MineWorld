@@ -190,14 +190,17 @@ A parameter entry may name `actor`, `target`, `place`.
 | `activity_familiarity` | whole number | no | `50` | 0 to 1000 | What an activity done together adds to familiarity, per ordered pair of members. |
 | `activity_regard` | whole number | no | `20` | -1000 to 1000 | What an activity done together adds to regard, per ordered pair of members. |
 | `declined_regard` | whole number | no | `-30` | -1000 to 1000 | What a declined invitation does to the inviter's regard for the person who declined. |
+| `departed_regard` | whole number | no | `-15` | -1000 to 1000 | What walking out on somebody, while they speak or without having answered them, does to their regard for the one who left (MC-1). −15, an authored default; that leaving without a closing is a breach is from Goffman 1967 and Knapp et al. 1973. A study that depends on it also runs it at 0. |
 | `familiarity_decay` | one of `none`, `linear`, `half-life`, `power` | no | `"none"` | — | The curve familiarity fades by with time since the last contact (`ARC-86`). |
 | `familiarity_decay_days` | whole number | no | `365` | 1 to 3650 | Its time constant, in days. Not calibrated; inert while the curve is `none`. |
 | `familiarity_floor` | whole number | no | `0` | 0 to 1000 | Familiarity never fades below this. |
+| `farewell_regard` | whole number | no | `0` | -1000 to 1000 | What taking leave does to the other's regard for the one who took it (MC-1). 0, an authored default. |
 | `known_at_most` | whole number | no | `150` | 5 to 1500 | How many people a person keeps; a new acquaintance beyond it evicts the weakest tie. |
 | `regard_decay` | one of `none`, `linear`, `half-life`, `power` | no | `"none"` | — | The curve regard fades toward zero by, from either side. |
 | `regard_decay_days` | whole number | no | `365` | 1 to 3650 | Its time constant, in days. |
 | `regard_floor` | whole number | no | `0` | 0 to 1000 | Regard's magnitude never fades below this. |
 | `spoke_familiarity` | whole number | no | `10` | 0 to 1000 | What one exchange of words adds to familiarity, each way. |
+| `unanswered_regard` | whole number | no | `-10` | -1000 to 1000 | What a line nobody answered does to the speaker's regard for the person who was awake and never said a word (`ARC-390`, MC-1). −10, an authored default: no source measures the size. That being ignored lowers regard is from Williams, Cheung & Choi 2000. A study that depends on it also runs it at 0. |
 
 ### Types used above
 
@@ -566,6 +569,7 @@ A parameter entry may name `actor`.
 | `contact_from` | [ContactFrom](#configure-motivation-block-contactfrom) | no | `{"close":[{"episode":"pair","fact":"conversation-ended","persons":["speaker","listener"]},{"episode":"activity","fact":"group-activity-ended","persons":["members"]},{"episode":"activity","fact":"left-group-activity","persons":["person"]}],"open":[{"episode":"pair","fact":"conversation-started","persons":["speaker","listener"]},{"episode":"activity","fact":"group-activity-started","persons":["members"]},{"episode":"activity","fact":"joined-group-activity","persons":["person"]}]}` | — | The facts that open and close contact and the payload fields naming whom each concerns: today's conversation and group-activity facts. Base only. |
 | `contact_half_life_minutes` | whole number | no | `90` | 1 to 10080 | The half-life toward it, minutes, before the binding: 90 (1.5 h; +600 → −600 in ≈ 3.0 h). Authored, informed by Leikas & Ilmarinen 2017 (fatigue ≈ 3 h after extraverted behaviour), which gives no half-life. |
 | `contact_target` | whole number | no | `-1000` | -1000 to 1000 | The balance's target while in contact: −1 000, had enough (Hall 2018). |
+| `departed_balance` | whole number | no | `60` | 0 to 1000 | What being walked out on, mid-line or without an answer, adds to the balance of the one left: 60 (MC-1). Authored, from the same source, with the same rule. |
 | `food_curve` | [Curve](#configure-motivation-block-curve) | no | `[[0,0],[400,200],[600,500],[900,900],[1000,1000]]` | — | Felt hunger (needs' published value: the level, or under `meal-swells` what is felt of it) to the food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900). |
 | `food_thresholds` | [Thresholds](#configure-motivation-block-thresholds) | no | `[200,500,900]` | — | The food urge's thresholds between `not-hungry`, `peckish`, `hungry` and `famished`. |
 | `motives` | [Motives](#configure-motivation-block-motives) | no | `["social","food","sleep"]` | — | Which motives the world has: `social` (owned), `food` and `sleep` (derived). Leaving one out removes its urge and its record entry. |
@@ -576,6 +580,7 @@ A parameter entry may name `actor`.
 | `start` | whole number | no | `0` | -1000 to 1000 | Every Person's balance when they first arrive (−1 000 had enough … +1 000 wanting company): 0, content. Authored. |
 | `tiredness_curve` | [Curve](#configure-motivation-block-curve) | no | `[[0,0],[600,500],[900,900],[1000,1000]]` | — | Linear tiredness to the sleep urge: anchored on needs' word thresholds. |
 | `traits` | [Binding](#configure-motivation-block-binding) | no | `[]` | — | The trait binding: which attribute modulates which half-life (D-MT1-4). None by default. |
+| `unanswered_balance` | whole number | no | `100` | 0 to 1000 | What a line nobody answered adds to the speaker's balance: 100, wanting company more (`ARC-390`, MC-1). Authored; that being left out makes people seek company is from Maner et al. 2007, which gives no size on this scale. A study that depends on it also runs it at 0. |
 
 ### Types used above
 

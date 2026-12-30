@@ -286,6 +286,12 @@ Started 2026-12-29 on main `b47eb6d56`, branch `impl/mc1-conversation-world`.
 - **Deviation, recorded 2026-12-29: who is worded (C3).** The wording gate, merged since, demands a sentence for both members of a worded fact. So being ignored and being walked out on are worded for the doer too ("I did not
   answer {0}."), who knows it. "Ann left." is not worded by the pack: the memory line says it and keeps when and how long they talked, which a wording would replace. The mechanism words in English only, so T-8's `zh_Hans` is
   N/A. Everybody else reads the ordinary line, as designed.
+- **Found by T-7, 2026-12-29: a walk may arrive in the very second a line ends.** The departure then came before the conversation's own wake, the pair was parted with the
+  floor still held, and the Process was asked to wake at the present instant, which the kernel refuses: Market Town stopped in its first hour. The floor is now freed by the
+  same step in both places (`floor_freed`), with a test of its own in T-2.
+- **T-7, what moves (seed 0, three days, against the same worlds without MC-1).** Market Town 11,553 facts to 11,552: one `relationship-changed` fewer (20 to 19), 47 of 161 ends name
+  somebody unanswered, 6 are departures (4 of them walk-outs). Social Café 13,851 facts, the count of every kind unchanged; 109 of 373 ends name somebody unanswered, 2 are walk-outs. An older
+  save is refused by name: "system 'conversation' is v9 here, but the save was written by the older v8".
 - `sleep`'s `asleep` is in `systems/sleep/facts` (crate `mineworld-sleep-facts`), beside `systems/needs/facts`.
 
 - 2026-12-22, r3 (above). **Readers of both facts, to change together:** `relationships` (−10, −15), `motivation` (+100, +60) and MC-2's `drive`

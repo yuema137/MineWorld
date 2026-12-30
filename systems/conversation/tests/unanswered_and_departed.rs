@@ -218,6 +218,25 @@ fn a_farewell_in_flight_is_a_farewell_not_a_departure() {
     }
 }
 
+/// T-2: she arrives elsewhere in the very second a line between them ends, and her arrival comes first. The
+/// line is over: the floor is free, the pair is parted once, and the world goes on.
+#[test]
+fn arriving_elsewhere_as_the_line_ends_is_a_departure_like_any_other() {
+    for (hers, walked_out) in [(true, false), (false, true)] {
+        let scratch = mineworld_test_support::scratch!(empty "same-second");
+        let mut shore = Shore::new(&scratch);
+        let (ida, jon, jetty) = (shore.ida, shore.jon, shore.jetty);
+        shore.set_out(ida, jetty, 0, 6);
+        let (from, to) = if hers { (ida, jon) } else { (jon, ida) };
+        shore.say(from, to, SHORT, 5);
+        shore.pass(20);
+        let end = vec![(6, left(ida, walked_out), None)];
+        assert_eq!(shore.ends(), end, "her line {hers}");
+        shore.pass(500 + GAP);
+        assert_eq!(shore.ends(), end, "her line {hers}: once");
+    }
+}
+
 /// T-5: stopped mid-line, mid-gap, at the closing second and right after a departure, a resumed world goes on as
 /// the one that never stopped.
 #[test]

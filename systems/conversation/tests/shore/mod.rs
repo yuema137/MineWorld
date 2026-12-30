@@ -7,15 +7,15 @@
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, ActionTypeId, EntityId, EntityKey,
     EntityType, Event, EventEnvelope, EventId, LocalPosition, Location, Millimetres, PersonId,
-    PlaceId, SystemId, Tag, Tags, WorldTime,
+    PlaceId, ProcessTypeId, SystemId, Tag, Tags, WorldTime,
 };
 use mineworld_conversation::{
     CONVERSATION_GAP, Closing, ConversationEnded, ConversationSystem, Spoke, Talk, Unanswered,
     Utterance,
 };
 use mineworld_kernel::{
-    Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
-    WorldRead, WorldView,
+    Emission, KernelError, Process, ProcessKind, ProcessStart, System, SystemDeclaration,
+    SystemIdentity, SystemVersion, World, WorldRead, WorldView,
 };
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
 use mineworld_presence::{Arrived, PresenceSystem, arrival};
@@ -38,10 +38,20 @@ pub const fn t(seconds: i64) -> WorldTime {
     WorldTime::from_seconds(GENESIS.seconds() + seconds)
 }
 
-/// To be in another place now: a system of this test, so that no walk stands between a line and its end.
+/// To be in another place now, or `after` seconds under way: a system of this test, so that no walk stands
+/// between a line and its end.
 #[derive(Debug, Serialize, Deserialize)]
 struct Row {
     to: PlaceId,
+    after: i64,
+}
+
+/// A row under way: where to.
+struct Crossing;
+
+impl ProcessKind for Crossing {
+    const PROCESS_TYPE: ProcessTypeId = ProcessTypeId::from_static("crossing");
+    type Owner = Ferry;
 }
 
 impl Action for Row {
@@ -79,11 +89,34 @@ impl System for Ferry {
         intent: &ActionIntent,
     ) -> Result<Vec<Emission>, KernelError> {
         let row: Row = serde_json::from_slice(intent.payload().payload()).expect("a Row");
-        let there = Location::in_place(row.to).with_local(LocalPosition::ORIGIN);
-        Ok(vec![
-            arrival(&world.read(), person(intent.actor()), there).expect("admitted"),
-        ])
+        if row.after > 0 {
+            let there = serde_json::to_vec(&row.to).expect("encodes");
+            let at = WorldTime::from_seconds(world.at().seconds() + row.after);
+            let crossing = ProcessStart::<Crossing>::new(there)
+                .with_participants(vec![intent.actor()])
+                .ending_at(at);
+            world.start_process(crossing)?;
+            return Ok(Vec::new());
+        }
+        Ok(vec![landed(&world.read(), intent.actor(), row.to)])
     }
+
+    fn wake(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        process: &Process,
+    ) -> Result<Vec<Emission>, KernelError> {
+        let to = process.state_for::<Crossing>()?;
+        let to = serde_json::from_slice(to).expect("a place");
+        let landed = landed(&world.read(), process.participants()[0], to);
+        world.end_process::<Crossing>(process.id())?;
+        Ok(vec![landed])
+    }
+}
+
+fn landed(world: &WorldRead<'_>, who: EntityId, to: PlaceId) -> Emission {
+    let there = Location::in_place(to).with_local(LocalPosition::ORIGIN);
+    arrival(world, person(who), there).expect("admitted")
 }
 
 fn compose(install: fn(&mut World)) -> World {
@@ -190,7 +223,18 @@ impl Shore {
     }
 
     pub fn row(&mut self, who: EntityId, to: PlaceId, at: i64) {
-        assert!(self.ask(who, None, &Row { to }, at), "rows at {at}");
+        assert!(
+            self.ask(who, None, &Row { to, after: 0 }, at),
+            "rows at {at}"
+        );
+    }
+
+    /// `who` sets out at `at` and is in `to` `after` seconds later, before whatever else is due then.
+    pub fn set_out(&mut self, who: EntityId, to: PlaceId, at: i64, after: i64) {
+        assert!(
+            self.ask(who, None, &Row { to, after }, at),
+            "sets out at {at}"
+        );
     }
 
     pub fn sleep(&mut self, who: EntityId, at: i64) {

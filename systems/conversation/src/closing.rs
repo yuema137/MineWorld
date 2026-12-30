@@ -278,13 +278,10 @@ pub(crate) fn wake(
     let missing = || KernelError::ProcessNotRunning {
         process: process.id(),
     };
-    let mut state = process::state_of(process).ok_or_else(missing)?;
+    let state = process::state_of(process).ok_or_else(missing)?;
     let place = process.place().ok_or_else(missing)?;
     let now = world.at();
-    if let Some(by) = state.floor().filter(|_| now >= state.last_line_at()) {
-        clear_floor(world, by, state.other(by))?;
-        state = state.floor_cleared();
-    }
+    let state = floor_freed(world, state)?;
     let keep = |world: &mut WorldView<'_, ConversationSystem>, state: &ConversationState| {
         world.set_process_state::<Conversation>(process.id(), codec::encode(state))?;
         world.reschedule_process::<Conversation>(process.id(), Some(wake_at(state)))
@@ -365,6 +362,8 @@ pub(crate) fn departed(
         .collect();
     let mut endings = Vec::new();
     for (id, was_at, state) in left {
+        // The walk may arrive in the second the latest line ends, before this Process's own wake.
+        let state = floor_freed(world, state)?;
         let how = state.pending_leave().map_or_else(
             || Closing::Departed {
                 by: person,
@@ -384,6 +383,20 @@ pub(crate) fn departed(
 /// without `sleep`.
 fn asleep(world: &WorldRead<'_>, person: PersonId) -> bool {
     world.has_component::<Asleep>(person.entity_id())
+}
+
+/// `state` with the floor free if its latest line has ended by now: the speaker's [`Speaking`] goes too.
+fn floor_freed(
+    world: &mut WorldView<'_, ConversationSystem>,
+    state: ConversationState,
+) -> Result<ConversationState, KernelError> {
+    match state.floor() {
+        Some(by) if world.at() >= state.last_line_at() => {
+            clear_floor(world, by, state.other(by))?;
+            Ok(state.floor_cleared())
+        }
+        _ => Ok(state),
+    }
 }
 
 /// Removes `by`'s [`Speaking`] for their line to `to`, whose end has come. A record for a line to

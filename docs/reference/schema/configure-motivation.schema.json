@@ -174,6 +174,14 @@
             "minimum": -1000,
             "type": "integer"
           },
+          "departed_balance": {
+            "default": 60,
+            "description": "What being walked out on, mid-line or without an answer, adds to the balance of the one left: 60 (MC-1). Authored, from the same source, with the same rule.",
+            "format": "uint16",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "food_curve": {
             "$ref": "#/$defs/Curve",
             "default": [
@@ -303,6 +311,14 @@
             "$ref": "#/$defs/Binding",
             "default": [],
             "description": "The trait binding: which attribute modulates which half-life (D-MT1-4). None by default."
+          },
+          "unanswered_balance": {
+            "default": 100,
+            "description": "What a line nobody answered adds to the speaker's balance: 100, wanting company more (`ARC-390`, MC-1). Authored; that being left out makes people seek company is from Maner et al. 2007, which gives no size on this scale. A study that depends on it also runs it at 0.",
+            "format": "uint16",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
           },
           "while": {
             "description": "A condition this pack answers: the entry applies only while it holds. Between entries of equal specificity, a held conditional entry wins over an unconditional one; an entry naming more roles still wins.",
@@ -464,6 +480,14 @@
                   "minimum": -1000,
                   "type": "integer"
                 },
+                "departed_balance": {
+                  "default": 60,
+                  "description": "What being walked out on, mid-line or without an answer, adds to the balance of the one left: 60 (MC-1). Authored, from the same source, with the same rule.",
+                  "format": "uint16",
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "food_curve": {
                   "$ref": "#/$defs/Curve",
                   "default": [
@@ -593,6 +617,14 @@
                   "$ref": "#/$defs/Binding",
                   "default": [],
                   "description": "The trait binding: which attribute modulates which half-life (D-MT1-4). None by default."
+                },
+                "unanswered_balance": {
+                  "default": 100,
+                  "description": "What a line nobody answered adds to the speaker's balance: 100, wanting company more (`ARC-390`, MC-1). Authored; that being left out makes people seek company is from Maner et al. 2007, which gives no size on this scale. A study that depends on it also runs it at 0.",
+                  "format": "uint16",
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "type": "object"
