@@ -28,7 +28,7 @@ fn too_fast(moved: &Moved) -> bool {
 /// How far east `who` still gets now, in steps of 100 mm.
 fn left(yard: &mut Yard, who: &'static str) -> i32 {
     let (x, y) = yard.point(who).expect("stands");
-    for n in 1.. {
+    for n in 1..1_000 {
         let to = yard.at("room", (x + n * 100, y));
         let moved = yard.walk(who, to);
         if too_fast(&moved) {
@@ -41,7 +41,7 @@ fn left(yard: &mut Yard, who: &'static str) -> i32 {
             "nothing in the way"
         );
     }
-    unreachable!()
+    panic!("99.9 m in one instant")
 }
 
 /// Keys held against a wall for 30 s: every report asks for 1.9 m and gets nowhere, and none is refused.

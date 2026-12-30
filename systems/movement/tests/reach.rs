@@ -57,7 +57,7 @@ fn configured(movement_yaml: &str) -> mineworld_kernel::Emission {
 
 /// How many steps of `step` mm east `who` is granted now, one after the other, and where that leaves them.
 fn granted(town: &mut Town, who: EntityId, place: PlaceId, step: i32) -> usize {
-    for count in 0.. {
+    for count in 0..1_000 {
         let here = town
             .presence(who)
             .and_then(|here| here.local())
@@ -74,7 +74,7 @@ fn granted(town: &mut Town, who: EntityId, place: PlaceId, step: i32) -> usize {
             return count;
         }
     }
-    unreachable!()
+    panic!("a thousand steps of {step} mm in one instant")
 }
 
 /// Seven steps of 2 m are 14 m of the 14.06 m; the eighth is too fast. A second later 3,015 mm more are there.
