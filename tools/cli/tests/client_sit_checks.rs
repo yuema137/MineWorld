@@ -646,3 +646,16 @@ fn whoever_sits_at_the_drinks_ledge_has_room() {
         "stool_room_check: PASS",
     );
 }
+
+/// "Inside a drawn thing" is its winding number over a half, one rule for every check: a closed box, one without its
+/// bottom, two parts that overlap, a point under a table's top, an open sheet
+/// (`clients/3d-spike/scripts/checks/drawn_inside_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn inside_a_drawn_thing_is_its_winding_number() {
+    run(
+        THREE_D,
+        "res://scripts/checks/drawn_inside_check.gd",
+        "drawn_inside_check: PASS",
+    );
+}
