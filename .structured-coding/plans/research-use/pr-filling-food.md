@@ -1,12 +1,17 @@
 # PR: a hungry person takes the food that fills them most (F-MT2-50)
 
-## DRAFT. Not frozen; nothing here is implemented
+## DESIGN FROZEN (operator approved 2026-12-29, item 46)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: a hungry person takes the most filling food in front of them that they can pay for, and keeps what is left for the next meal. This says nothing about telling people in words how filling a food is; that is item 35.
+**Earlier rulings this changes:** D-MT2-8 ("equal options are decided by the hash"), for food, in [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md).
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
 
 **Finding:** F-MT2-50 of [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) §11. **Owner:** `cognition/drive`.
 **Audit base:** `origin/main @ b28b263d8`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY: recorded towns, no model, no pre-registration.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-9); `ARC-398`; D-MT2-8 with its three amendments.
-**Revision:** 2, after two reviews of 2026-12-29.
-**Lands:** after the last paid run of the current experiment, not together with [`pr-accepts-company.md`](pr-accepts-company.md), and **before #1008** (§6).
+**Revision:** 3, 2026-12-29: frozen; §10 added.
+**Lands:** in no paid run's way: those use a pinned copy of the program. Not together with [`pr-accepts-company.md`](pr-accepts-company.md), and **before #1008** (§6).
 **Decision record:** the next free `ARC` number when it is implemented.
 
 ---
@@ -120,14 +125,24 @@ Free runs, no model, no keys: Market Town, three days, the list that names the s
 
 | Commit | Content | Test, and the fault it must catch |
 | --- | --- | --- |
-| C1 | `nourishing` in the view keeps the number; the four food entries order by it, then by the hash | reference town: bread before apple for buying, picking up and eating; the next one when bread is sold out or too dear; two equal foods by the hash, the same at any instant. Faults: the order turned; only `buy` ordered; an unaffordable food chosen |
+| C1 | `nourishing` in the view keeps the number; the four food entries order by it, then by the hash | T-GEN of §10, and in the reference town: bread before apple for buying, picking up and eating; the next one when bread is sold out or too dear; two equal foods by the hash, the same at any instant. Faults: the order turned; only `buy` ordered; an unaffordable food chosen |
 | C2 | the free runs of §7, evidence | the table by the committed scripts |
 | C3 | `ARC`, `MODULE_SPEC` §5.1, D-MT2-8's dated amendment, the ledger | the two document checks |
 
 About 40 lines of code in one crate. No save break, no new record, no new word for anybody.
 
-## 9. For the operator
+## 9. The operator's answer
 
-**Q-FF-1.** 饿了的人现在买吃的全靠抽签，而且每个人抽到的永远一样，所以有人一天买二十多个苹果还是饿；建议改成拿眼前买得起的、最顶饱的那样，吃剩的带着下一顿吃。这会改动已定稿的 MT-2 设计里的一条（D-MT2-8，“一样好就抽签”那条），并且要赶在让大家去商店（#1008）之前做：在那之前他们只去咖啡馆，好处很小。代价：大家会吃得差不多，没钱的人可能把钱几乎全花在一个三明治上，三餐习惯会形成得更快，所以“饿一阵阵来”的免费模拟要重跑。另一个还没问您的问题（#1065 的 Q-5：要不要用文字告诉人每样东西有多顶饱）用到同样的知识，这里同意不等于那里也同意。
+**Q-FF-1** (the most filling food first): approved 2026-12-29, item 46. #1065's question, whether people read how filling a food is, is not answered by it.
 
-**Recommended:** yes.
+## 10. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | none. Foods are whatever kinds the person's own `needs` record lists; the bread and apples above are examples from one town |
+| 2. Numbers | none is added. The order is by the number each food kind states about itself in its pack |
+| 3. Kinds | anything that nourishes and is offered by an act the world's own list names (`choice.serves.food`). A new food pack needs no edit here |
+| 4. Data | prices, energy and portions stay in the packs |
+| 5. Proof | T-GEN: a made-up world with two foods of its own, other prices, and the more filling one second in every list. Person and shop have other names. It fails if a kind is named or if the order of the list decides |
+| 6. No abstraction | no taste and no weighing of price: neither has a source or a user yet (§§3.2, 4) |
+| 7. Changed by the condition | nothing |
