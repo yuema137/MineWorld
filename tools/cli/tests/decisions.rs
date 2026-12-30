@@ -184,6 +184,9 @@ fn list_file(name: &str, contents: &str) -> (mineworld_test_support::Scratch, St
 /// Re-captured 2026-12-29 by #1105 (`ARC-75` amendment 3; bodies v14): a route goes round a person as a round body and
 /// no longer round a square. Consults 46 041 → 45 995, walks 13 642 → 13 500, conversations 3 526 → 3 589 started,
 /// `stopped-short` 1 050 → 1 174, facts 138 074 → 138 383. From this build's own `run`.
+/// Re-captured 2026-12-29 by #1187 with #1204 (#1169; world data only): the café's stools face its ledge, which is
+/// 250 mm deep and no longer 340. Consults 45 995 → 45 778, walks 13 500 → 13 682, conversations 3 589 → 3 554 started, `stopped-short`
+/// 1 174 → 976, facts 138 383 → 138 058. From this build's own `run`.
 #[test]
 fn with_no_decision_list_run_prints_what_the_base_printed() {
     let (ok, stdout, stderr) =
