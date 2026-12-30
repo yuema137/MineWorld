@@ -1,7 +1,14 @@
 # PR AA: what a person who is asleep can do, and what they count as doing
 
-**Lifecycle:** `DRAFT r3` (2026-12-24): the red team's six corrections and its four of the re-read are taken in. Not frozen,
-and nothing here is approved. The operator's questions are in §10.
+**Lifecycle:** `DESIGN FROZEN (operator approved 2026-12-29, item 10)`, relayed by the coordinator. The operator's words, in this order:
+"全部同意" ("agree to all"), and, about the page that asks these questions with their recommendations, "方向基本都同意，但是要注意generic 不要hardcode"
+("I agree with practically all the directions, but take care that it is generic, do not hardcode"). Every question below is therefore answered as
+recommended, under one condition: no name of a person, place or world in the code, and every number that a world could want different is a named
+setting with a default, a unit and a source. Scope, invariants and acceptance are frozen; progress and evidence stay writable.
+**Earlier rulings changed:** D-PS1-5 of `pr-ps1-sleep-pressure.md` (a collapse refuses `wake` alone) now refuses every act; `ARC-396` item 2 (a refusal
+is worded by the pack that provides the act) gets the exception of §4.2.
+**r4 (2026-12-29):** the employee is also told the money they lost (D3), as the approved question says; the limits of D6's list are stated; AC-AA-18 proves
+the rules in a composition of its own. r3 (2026-12-24) took in the red team's six corrections and its four of the re-read.
 **New public contract:** `Restrains`, declared by `System::restraint`, and the read `World::restrained`, in the kernel
 (§4.2, Q5). It is frozen with this design or not at all.
 **Base:** `origin/main` at `dc0273b48`. **Branch:** `docs/plan-asleep-acts` (this note; no code).
@@ -118,8 +125,8 @@ pub trait ClosesPeople: Send + Sync {
   `sleep` removed, everybody takes part.
 - The three-valued answer of r1 is gone: whether a sleeper can get up matters only to acts, so it belongs to §4.2.
 
-**What changes in #905.** That design is not coded and waits for the operator, so nothing is pushed there now. When it is
-answered:
+**What changes in #905.** That design was approved the same day (item 9) and is written with this trait from its first commit. `kinds` and `words` are added by
+AA-1, their first reader:
 
 | #905 | becomes |
 | --- | --- |
@@ -128,8 +135,7 @@ answered:
 | D12's condition: a fact that a reader judges must not itself open or close senses | the same words for both answers |
 | `ARC-408` | names both answers. Its default, its parameter, D1, D2, D4 to D9 and all its tests stay as they are |
 
-If the operator has answered on #905 before its code starts, the trait is written in this form at once. Otherwise AA-1
-widens it. Neither way costs a second migration, because the trait is in no save.
+The trait is in no save, so adding the two methods costs no migration.
 
 ### 4.2 Acts: a System may refuse an actor's act
 
@@ -207,6 +213,9 @@ told why.** `wage-due` gives only an amount, so the explanation is in `shift-end
 - `shift-ended` gains `unpaid`: the total of seconds at the workplace that did not count, stated once, and the list of
   reasons. If two packs close the same person at once, no second is counted twice. `Employment` keeps the running count for
   the shift in progress.
+- `shift-ended` also gains `unpaid_amount`, the money they would have been paid for that time: the wage for the time worked and the time unpaid together,
+  less the wage for the time worked, by the function that makes `wage-due` (`wage_for`). So the two amounts always add up to the wage of the whole time.
+  An employer without a wage leaves it out, and the words of the money with it.
 - `shift-started` gains the reason when the employee is at the workplace and does not take part.
 - `employment` takes the words from the catalog (`words`), so it names no sleep. A code that no installed pack can word is
   shown as "for another reason".
@@ -216,10 +225,12 @@ told why.** `wage-due` gives only an amount, so the explanation is in `shift-end
 | Sentence | Today, for somebody asleep at work | From now on |
 | --- | --- | --- |
 | `shift-started`, to them | "My shift at the café began; I was not there." | "My shift at the café began; I was there but did not work: I was asleep." |
-| `shift-ended`, some work done | "… ended; I was there for 2 h of it." | "… ended; I worked 2 h of it. I was there for another 3 h, which is not paid: I was asleep." |
-| `shift-ended`, no work done | "… ended; I was not there." | "… ended; I did not work any of it. I was there for 5 h, which is not paid: I was asleep." |
+| `shift-ended`, some work done | "… ended; I was there for 2 h of it." | "… ended; I worked 2 h of it. I was there for another 3 h, which is not paid, 36.00 less: I was asleep." |
+| `shift-ended`, no work done | "… ended; I was not there." | "… ended; I did not work any of it. I was there for 5 h, which is not paid, 60.00 less: I was asleep." |
 | `late-for-shift`, absent, to them | "I did not come to my shift at the café on …" | "I did not work my shift at the café on …" |
 | `late-for-shift`, absent, to the manager | "Bob did not come to their shift at the café on …" | "Bob did not work their shift at the café on …" |
+
+The money is worded as an amount of the world's own currency, like every other amount.
 
 The last two are used for every absence. They are true in both cases, and they do not tell a manager something about sleep
 that they may not have seen. The clients' word lists change with them. The model seat words a lateness itself:
@@ -248,6 +259,9 @@ same complaint, wherever they are. That is today's rule for every lateness and i
 - The three acts that get a sleeper up are a documented constant in `sleep`, beside the facts from which it learns that
   somebody got up: `walk-started`, `arrived` and `spoke`. It is not a setting. No other act could be added, because it would
   then be done asleep. Leaving one out would let a player get up by walking and a model not, or the reverse (E-8).
+- **A pack that brings a new way of moving needs no edit here.** Its act is refused `asleep`, with the reason, and is open after `wake`. What it does not get
+  is the shortcut of getting up by the act itself. A setting for the three was considered: `sleep` learns from facts that somebody got up, the kinds of fact
+  a System hears are fixed when the program is built, and a row for an act whose fact `sleep` does not hear would let a person do it asleep.
 - This also closes a gap in `end-conversation`: a farewell without words states no `spoke`, so today a sleeper can take
   leave and stay asleep.
 - `may_wake` loses its own check for a collapse. The reason a person reads is one and the same for every act.
@@ -328,9 +342,8 @@ The recount is arithmetic on old sessions: people who lose pay or get a complain
 
 AA-1 comes first: it corrects numbers we report, and the stride clock needs `takes_part`. Both come after #905, and before
 or after
-#906. All of them should be on main before the first arm of the next language-model comparison, never between two arms, so
-that saves
-break before a study and not during one.
+#906. Both parts of this design refuse older saves. They are finished and reviewed on their own and land in the one save window, with the other changes of that
+kind. A paid comparison runs on a pinned copy of the program, so no arm of it can meet them.
 
 ## 9. Acceptance
 
@@ -354,10 +367,16 @@ break before a study and not during one.
 | AC-AA-16 | A sleep that ends in the same second as a shift starts counts as attended, in either order of the two facts | the answer read before `woke` is reduced |
 | AC-AA-17 | Both clients, against a real server: after a collapse the button starts an advance that ends `woke`; without `--solo` it shows why not; a walking key moves nothing and shows the reason | the figure walks before the answer |
 
+| AC-AA-18 | A composition of the test's own, no bundled world, with its own people, workplace and shift hours, another wage and other values than the defaults (`grace_minutes`, `overcome_from_kss_tenths`): AC-AA-1, AC-AA-3, AC-AA-4 and AC-AA-9 hold there, and `unpaid_amount` follows that wage | a wage, an hour, a name or a level written into the code |
+| AC-AA-19 | `unpaid_amount` and the amount of `wage-due` add up to the wage of the whole time, also where the wage does not divide evenly; without a wage no money is worded | the unpaid time rounded on its own |
+
 Left out: a complaint for leaving early or napping; waking harder after a long time awake; the manager learning of lateness
 only when they could perceive it; `health` as a second entry; a skip on shared servers.
 
-## 10. Questions for the operator
+## 10. Questions for the operator, answered
+
+**Answered 2026-12-29 as recommended (items 10a to 10e of the page): Q1 to Q5 yes.** The page says of Q2 that the employee is told how much money they lost and
+why, and of Q3 that shared worlds are advised to leave collapsing off.
 
 | | Question | Recommendation |
 | --- | --- | --- |
@@ -373,5 +392,6 @@ only when they could perceive it; `health` as a second entry; a skip on shared s
 | --- | --- | --- | --- |
 | Count (`asleep_acts.py`) | [x] | [x] run over the 15 sessions, output committed; the time at work rebuilt from the facts agrees with every recorded shift to within 2 minutes | [x] red team: output reproduced |
 | Design r3 | [x] six corrections, and four of the re-read | N/A: documents only | [x] red team: freeze subject to the operator's answers, once the four are in |
+| r4: answers, `unpaid_amount`, the condition "generic, not hardcoded" | [x] | N/A: text | [ ] red team |
 | AA-1 (#907) | [ ] | [ ] | [ ] |
 | AA-2 (#908) | [ ] | [ ] | [ ] |
