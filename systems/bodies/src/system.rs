@@ -6,8 +6,8 @@ use mineworld_contracts::{
     LocalPosition, Millimetres, PlaceId, Rejection, RejectionCode, SystemId,
 };
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
-    WorldRead, WorldView,
+    Declarations, Emission, KernelError, ProcessStart, System, SystemDeclaration, SystemIdentity,
+    SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{
     Arrived, PerceptionProvider, Presence, PresenceSystem, StoppedShort, require_registered,
@@ -23,7 +23,9 @@ use crate::event::{
     PlaceShaped, gave_way, object_moved, occupancy_checked,
 };
 use crate::geometry::Point;
+use crate::pace::{self, LastWay};
 use crate::push::Lay;
+use crate::settings::{self, BodiesConfigured, SettingsProcess};
 use crate::{anchoring, genesis, launch, objects, offer, shove};
 
 /// Bodies: places with walls and furniture, loose objects lying in them, and people who neither pass
@@ -41,10 +43,11 @@ impl SystemIdentity for BodiesSystem {
 
 /// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): the
 /// `body:` section of a place or an item file, which its `AuthoredSection` impl (`src/section.rs`)
-/// describes. No biographical fact (step-11 QO-17).
+/// describes, and `configure/bodies.yaml` (`src/settings.rs`). No biographical fact (step-11 QO-17).
 impl SystemPack for BodiesSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::owns_section!();
+    mineworld_sdk::configures!();
 
     /// A thing pushed, kicked or thrown and a shove, worded for each observer (`ARC-396`, `src/wording.rs`).
     fn word_fact(
@@ -98,10 +101,12 @@ impl System for BodiesSystem {
     /// residents)` (`ARC-394`), which changes vocabulary and results, so a version-12 save is refused
     /// too. Version 14: a route goes round a person as a round body, as close as the resolver
     /// allows (`ARC-75` amendment 3), which changes results, so a
-    /// version-13 save is refused too. A Rapier upgrade also
+    /// version-13 save is refused too. Version 15: whoever asks for room waits for it, and yields to the ways
+    /// already gone in the same second (`ARC-427`), which changes vocabulary and results, so a
+    /// version-14 save is refused too. A Rapier upgrade also
     /// changes results, so it bumps this version with it (`DEP-13`; `tests/rapier_pin.rs` holds the
     /// two together).
-    const VERSION: SystemVersion = SystemVersion::new(14);
+    const VERSION: SystemVersion = SystemVersion::new(15);
 
     /// Depends on presence (where people are, and the seam this pack resolves through); owns the
     /// shapes of places and objects and where the objects lie; provides `kick`, `throw` and `shove`;
@@ -114,6 +119,7 @@ impl System for BodiesSystem {
             .owning::<PlaceShape>()
             .owning::<BodyShape>()
             .owning::<LooseObjects>()
+            .owning::<LastWay>()
             .providing::<Kick>()
             .providing::<Throw>()
             .providing::<Shove>()
@@ -130,19 +136,23 @@ impl System for BodiesSystem {
             .subscribing_to::<ObjectPlaced>()
             .subscribing_to::<ObjectMoved>()
             .subscribing_to::<Arrived>()
+            .subscribing_to::<StoppedShort>()
+            .emitting_internal::<BodiesConfigured>()
+            .subscribing_to::<BodiesConfigured>()
             .emitting_internal::<OccupancyChecked>()
             .subscribing_to::<OccupancyChecked>()
     }
 
     /// Refuses to join a world whose host never registered this pack's resolver — before anything
     /// else, as `ARC-39` item 7 requires — or its wayfinder (`ARC-75`, `ARC-39` note 5), and then
-    /// declares its three tables.
+    /// declares its four tables.
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
         require_registered(&Self::ID);
         mineworld_movement::require_wayfinder(&Self::ID);
         tables.component::<PlaceShape>()?;
         tables.component::<BodyShape>()?;
-        tables.component::<LooseObjects>()
+        tables.component::<LooseObjects>()?;
+        tables.component::<LastWay>()
     }
 
     /// Reduces this pack's facts — the only writes it makes — each after the owner's check:
@@ -157,7 +167,9 @@ impl System for BodiesSystem {
     ///                                   non-residents were authored into it than its limit, every home
     ///                                   now known; nothing is written
     /// arrived        (presence's)       → object-moved { pushed } for every object the person's
-    ///                                   disc now overlaps (SD-O8); nothing is written
+    ///                                   disc now overlaps (SD-O8); → LastWay, their way of this second
+    /// stopped-short  (presence's)       → LastWay, of a walker who waits: until when, for which stride
+    /// bodies-configured                 → the settings Process, once
     /// ```
     ///
     /// A refusal writes nothing and fails with [`KernelError::FactRefusedByOwner`], naming the
@@ -205,10 +217,24 @@ impl System for BodiesSystem {
                 .map_err(|reason| refused(OccupancyChecked::EVENT_TYPE, reason))?;
         } else if *kind == Arrived::EVENT_TYPE {
             let arrived: Arrived = codec::event_payload(event.payload())?;
+            pace::heard_arrived(world, &arrived)?;
             let read = world.read();
             let mut facts = gave_way_for(&read, &arrived, event);
             facts.extend(pushed_by(&read, &arrived)?);
             return Ok(facts);
+        } else if *kind == StoppedShort::EVENT_TYPE {
+            let stopped: StoppedShort = codec::event_payload(event.payload())?;
+            pace::heard_stopped_short(world, &stopped)?;
+        } else if *kind == BodiesConfigured::EVENT_TYPE {
+            let configured: BodiesConfigured = codec::event_payload(event.payload())?;
+            if settings::process(&world.read()).is_some() {
+                return Err(refused(
+                    BodiesConfigured::EVENT_TYPE,
+                    Rejection::PreconditionFailed,
+                ));
+            }
+            let settings = codec::encode(&configured.settings());
+            world.start_process(ProcessStart::<SettingsProcess>::new(settings).uninterruptible())?;
         }
         Ok(Vec::new())
     }

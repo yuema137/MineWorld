@@ -12,7 +12,7 @@
 
 use mineworld_contracts::EntityId;
 
-use crate::doorway::give_way;
+use crate::doorway::{GiveWay, give_way};
 use crate::footprint::{Footprint, Placed};
 use crate::geometry::{
     CHAIN_MAX, CLEARANCE, GAP, HALVINGS, NUDGE_MAX, NUDGED_MAX, PERSON_RADIUS, Point, Room, SNAP,
@@ -21,7 +21,8 @@ use crate::geometry::{
 };
 use crate::push::Lay;
 use crate::rapier::{Against, Scene, Touch};
-use crate::resolve::{Answer, Degraded, Here, Objects, Outcome, Policy, Route};
+use crate::pace::Second;
+use crate::resolve::{Answer, Degraded, Here, Objects, Outcome, Policy, Route, Waited};
 use crate::route::Starts;
 
 /// Everybody's position in one candidate result: the walker's and each displaced person's.
@@ -76,10 +77,7 @@ pub(crate) fn stride(
     policy: Policy,
 ) -> Answer {
     let (room, standing) = (&here.room, &here.standing);
-    let me = standing
-        .iter()
-        .position(|(person, _)| *person == walker)
-        .expect("a walker with a position in the place stands in it");
+    let me = here.index_of(walker);
     let others: Vec<(EntityId, Point)> = standing
         .iter()
         .copied()
@@ -209,7 +207,7 @@ pub(crate) fn stride(
         ),
     };
 
-    let (result, degraded, objects) =
+    let (mut result, mut degraded, mut objects) =
         if !policy.verify || verifies(room, &others, &tried.candidate, &after) {
             (tried.candidate.clone(), Degraded::No, objects)
         } else {
@@ -220,26 +218,44 @@ pub(crate) fn stride(
     // rank stand in its corridor — people with no walk in progress, and walkers whose walk started
     // later (or at the same instant, with a higher id) — asks them to give way before it settles for
     // less. Only a walker (a walk in progress) outranks anybody; a direct `move` does not.
+    let room_made = here
+        .second
+        .as_ref()
+        .filter(|second| second.wait > 0)
+        .map(Second::room_made);
+    let stands = room_made.is_some();
+    let waited = if stands {
+        Waited::ForRoom
+    } else {
+        Waited::No
+    };
     if here.walking[me].is_some() && result.walker != target {
-        let moved = give_way(here, &other_points, &yields, &laid, start, target);
-        if let Some(moved) = moved
-            && laid
-                .iter()
-                .all(|footprint| footprint.clear_of_segment(start, target, margin))
-        {
+        let asides = laid
+            .iter()
+            .all(|footprint| footprint.clear_of_segment(start, target, margin))
+            .then(|| give_way(here, me, &other_points, &yields, &laid, target));
+        if let Some(GiveWay::KeptOff(index)) = asides {
+            return kept_off(here, start, others[index].0);
+        }
+        if let Some(GiveWay::Steps(moved)) = asides {
             let candidate = Candidate {
-                walker: target,
+                walker: if stands { start } else { target },
                 displaced: moved,
             };
             if verifies(room, &others, &candidate, &laid) {
                 return Answer {
-                    reached: target,
+                    reached: candidate.walker,
+                    waits_until: room_made,
                     displaced: candidate
                         .displaced
                         .iter()
                         .map(|(index, at)| (others[*index].0, *at))
                         .collect(),
-                    stopped_by: None,
+                    stopped_by: candidate
+                        .displaced
+                        .first()
+                        .filter(|_| stands)
+                        .map(|(index, _)| others[*index].0),
                     outcome: Outcome {
                         route: Route::GaveWay,
                         generations: 1,
@@ -248,10 +264,39 @@ pub(crate) fn stride(
                         degraded: Degraded::No,
                         biased: met.is_some(),
                         objects: Objects::Untouched,
+                        waited,
                     },
                 };
             }
         }
+    }
+    // ARC-427: whoever nudges somebody aside asks for room as well, and stands while they go.
+    let nudged = result.displaced.first().map(|(index, _)| others[*index].0);
+    if let (Some(second), Some(first)) = (here.second.as_ref().filter(|_| stands), nudged) {
+        if !result.displaced.iter().all(|(_, at)| second.keeps_off(*at)) {
+            return kept_off(here, start, first);
+        }
+        if let Some((standing_by, touched)) = beside(room, &others, &lay, start, &result) {
+            let moved = standing_by.displaced.iter();
+            return Answer {
+                reached: start,
+                displaced: moved.map(|(i, at)| (others[*i].0, *at)).collect(),
+                stopped_by: Some(first),
+                waits_until: room_made,
+                outcome: Outcome {
+                    route: Route::Swept,
+                    generations: tried.generations,
+                    nudged: result.displaced.len(),
+                    nudge_failed: false,
+                    degraded,
+                    biased: met.is_some(),
+                    objects: touched,
+                    waited,
+                },
+            };
+        }
+        (result, degraded) = degrade(room, &others, start, tried.reach.blocked, &laid);
+        objects = Objects::Untouched;
     }
     let generations = if result.displaced.is_empty() {
         0
@@ -282,6 +327,7 @@ pub(crate) fn stride(
             .map(|(index, at)| (others[*index].0, *at))
             .collect(),
         stopped_by,
+        waits_until: None,
         outcome: Outcome {
             route: Route::Swept,
             generations,
@@ -290,8 +336,36 @@ pub(crate) fn stride(
             degraded,
             biased: met.is_some(),
             objects,
+            waited: Waited::No,
         },
     }
+}
+
+/// The walker stands because `by`, who is in the way, could only go where another walker waits to stride.
+fn kept_off(here: &Here, start: Point, by: EntityId) -> Answer {
+    let second = here.second.as_ref().expect("only a paced stride is kept off");
+    Answer::waiting(start, Some(by), second.next(), Waited::KeptOff)
+}
+
+/// `nudged` with the walker still at `start`: the people go where the nudges put them, and the pushes they make on
+/// their own are predicted anew — or [`None`] when that is no valid state.
+fn beside(
+    room: &Room,
+    others: &[(EntityId, Point)],
+    lay: &Lay<'_>,
+    start: Point,
+    nudged: &Candidate,
+) -> Option<(Candidate, Objects)> {
+    let candidate = Candidate {
+        walker: start,
+        displaced: nudged.displaced.clone(),
+    };
+    let predicted = lay.predict(&candidate.arrivals(), &candidate.everyone(others))?;
+    let objects = match predicted.pushes.len() {
+        0 => Objects::Untouched,
+        count => Objects::Pushed(count),
+    };
+    verifies(room, others, &candidate, &predicted.after).then_some((candidate, objects))
 }
 
 /// What the two sweeps of a stride say: where the walker would end before anybody is nudged, where it

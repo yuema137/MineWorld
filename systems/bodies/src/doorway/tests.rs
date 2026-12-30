@@ -1,6 +1,8 @@
 //! R2's make-room step (`ARC-330` F-Ni-4 note), on hand-built scenes: a walker striding east along a
 //! room's south wall, one idle person in its corridor, and idle people filling the band beside it.
 
+use mineworld_contracts::EntityId;
+
 use super::*;
 use crate::geometry::Area;
 
@@ -14,11 +16,13 @@ fn here(width: i32, people: usize) -> Here {
             },
             solids: Vec::new(),
         },
-        standing: Vec::new(),
+        // The walker alone: the rule is handed the others.
+        standing: vec![(EntityId::from_raw(1), START)],
         objects: Vec::new(),
         walking: vec![None; people],
         doors: Vec::new(),
         anchored: vec![false; people],
+        second: None,
     }
 }
 
@@ -27,14 +31,20 @@ const TARGET: Point = Point::new(2_300, 350);
 
 /// `others[0]` is the person in the corridor; the rest are idle and yield.
 fn give(width: i32, others: &[Point]) -> Option<Vec<(usize, Point)>> {
-    give_way(
-        &here(width, others.len()),
-        others,
-        &vec![true; others.len()],
-        &[],
-        START,
-        TARGET,
-    )
+    give_among(width, others, &vec![true; others.len()], TARGET)
+}
+
+/// [`give_way`]'s steps, with those of `yields` yielding, toward `target`.
+fn give_among(
+    width: i32,
+    others: &[Point],
+    yields: &[bool],
+    target: Point,
+) -> Option<Vec<(usize, Point)>> {
+    match give_way(&here(width, others.len()), 0, others, yields, &[], target) {
+        GiveWay::Steps(steps) => Some(steps),
+        _ => None,
+    }
 }
 
 fn p(x: i32, y: i32) -> Point {
@@ -104,14 +114,7 @@ fn a_neighbour_who_does_not_yield_is_never_moved_to_make_room() {
     let mut yields = vec![true; scene.len()];
     yields[2] = false;
     assert_eq!(
-        give_way(
-            &here(width, scene.len()),
-            &scene,
-            &yields,
-            &[],
-            START,
-            TARGET
-        ),
+        give_among(width, &scene, &yields, TARGET),
         Some(vec![(0, p(1_250, 900)), (3, p(1_100, 2_150))])
     );
 }
@@ -152,14 +155,7 @@ fn a_give_way_that_would_move_more_than_eight_people_is_refused() {
     }
     let yields = vec![true; scene.len()];
     assert_eq!(
-        give_way(
-            &here(4_000, scene.len()),
-            &scene,
-            &yields,
-            &[],
-            START,
-            p(3_700, 350)
-        ),
+        give_among(4_000, &scene, &yields, p(3_700, 350)),
         None
     );
 }

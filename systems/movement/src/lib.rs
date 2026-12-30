@@ -77,22 +77,20 @@ pub mod action;
 pub mod component;
 pub mod event;
 pub mod gait;
+mod settings;
 pub mod system;
 mod walk;
 pub mod wayfinder;
 
 pub use action::{
     DOORWAY_REACH, Destination, MAX_STRIDE, Move, PERSON_APPROACH, PERSON_REACH, REPLANS_MAX,
-    STALL_PROGRESS, STALLS_MAX, TARGET_MOVED, WAITS_MAX, WalkTo, move_offer_requirement,
-    stride_requirement,
+    STALL_PROGRESS, STALLS_MAX, TARGET_MOVED, WalkTo, move_offer_requirement, stride_requirement,
 };
 pub use clock::StrideClock;
 pub use component::{DISCLOSED_WAYS, Passage, Passages, Walking, Way, Ways};
 pub use event::{Ended, PassageOpened, WalkEnded, WalkStarted, passage};
-pub use gait::{
-    Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WALKING_SPEED, WalkingSpeed,
-    default_speed, walking_speed,
-};
+pub use gait::{Gait, GaitDeclared, WALKING_SPEED, WalkingSpeed, default_speed, walking_speed};
+pub use settings::{MovementConfiguration, MovementConfigured, SettingsProcess, WaitsMax};
 pub use system::{MovementSystem, is_walking};
 pub use walk::NO_ROUTE;
 pub use wayfinder::{
