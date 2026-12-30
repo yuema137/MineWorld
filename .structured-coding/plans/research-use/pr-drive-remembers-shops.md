@@ -94,7 +94,7 @@ A thing that is missing states nothing, so its old row stays. A row belongs to t
 **A forgotten row must not make a full shop look empty (M1).** When a person holds more rows than `rows_max`, the most crowded slot gives up its oldest, and that is `on-sale-at`. So a look counts as complete only while the person holds **as many rows of that look as `looked-at` says there were**. If one is missing, or was never listed, they know that they do not know, and they go and look. An empty shelf is complete with zero rows.
 The other side of this: a shop with more than `goods_seen_kinds` kinds is never ruled out, and with a very small `rows_max` people may walk again as in #962. Both err towards going. The largest shop today sells six kinds, and `walks` shows it.
 
-**The switch.** `configure/economy.yaml` gains `goods_seen: on | off`, default `off`, and `goods_seen_kinds`, 1 to 128, default 32 (the source: `person-memory.md` §3.3, authored; the largest bundled shop sells six). Off: no fact, no new field anywhere, the same facts and prompts as today. On without `recollection` in the world: refused by the loader, since nobody could keep it.
+**The switch.** `configure/economy.yaml` gains `goods_seen: on | off`, default `off`, and `goods_seen_kinds`, 1 to 63, default 32 (63, because one fact teaches at most 64 rows, `LESSONS_MAX` of `recollection`, and a look teaches one row for each kind and one for `looked-at`; a test ties the bound to that constant. The source of the 32: `person-memory.md` §3.3, authored; the largest bundled shop sells six). Off: no fact, no new field anywhere, the same facts and prompts as today. On without `recollection` in the world: refused by the loader, since nobody could keep it.
 
 **The save break.** `economy` must hear arrivals and state a new fact, so its declaration changes and its version goes from 7 to 8. Every save of a world with `economy` made before is then refused once, by name (`kernel/src/world.rs`, `check_composition`). It is merged **in the one save window**, together with the other changes that break saves, and never between the arms of a study. A pack of its own would have spared these saves, and was declined: two owners for one shelf, for good (review of 2026-12-27, M5).
 
@@ -214,7 +214,7 @@ The test: take the memory away and the walking is back; put bread on the shelf w
 
 | Test | Proves | Mutant that must fail it |
 | --- | --- | --- |
-| T-1 | entering an empty shop, a full one, one with one kind more than `goods_seen_kinds`, a closed one, one's own: the fact is as §4.2 says, and only the visitor hears it | the audience is the place |
+| T-1 | entering an empty shop, a full one, one with one kind more than `goods_seen_kinds`, the same with the setting at its bound of 63, a closed one, one's own: the fact is as §4.2 says, and only the visitor hears it | the audience is the place |
 | T-2 | somebody in the shop when goods arrive or the last one is sold is told, once | a change states no fact |
 | T-3 | bread seen at noon and gone at one o'clock is known as gone, and its old row is still held | the row counts without the "same look" condition |
 | T-4 | **`rows_max` small, bread in the shop, its row forgotten: the person goes** | complete without comparing the counts |
