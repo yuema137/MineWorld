@@ -202,7 +202,7 @@ def play_back(rig, a: int, b: int) -> None:
     print(f"{tag}: {a}..{b} played there and back: {2 * (b - a) / scene.render.fps:.3f} s")
 
 
-def spread_step(rig, a: int, b: int, limit_deg: float) -> None:
+def spread_step(rig, name: str, a: int, b: int, limit_deg: float) -> None:
     """The keyed action of `rig` over a..b ends in the pose it starts in (`loop_ends.spread`, bone by bone). The first
     frame keeps its pose: the client reads a seat's reach and the hips' height over it there."""
     frames = range(a, b + 1)
@@ -214,12 +214,12 @@ def spread_step(rig, a: int, b: int, limit_deg: float) -> None:
             for track, value in zip(tracks[pb.name], (tuple(turn), tuple(place), size)):
                 track.append(value)
     steps = {}
-    for name, (turns, places, sizes) in tracks.items():
+    for bone, (turns, places, sizes) in tracks.items():
         try:
-            turns, places, steps[name] = loop_ends.spread(turns, places, limit_deg)
+            turns, places, steps[bone] = loop_ends.spread(turns, places, limit_deg)
         except loop_ends.LoopError as error:
-            raise SystemExit(f"clip_from_bvh: {tag}: {name}: {error}") from error
-        tracks[name] = (turns, places, sizes)
+            raise SystemExit(f"{tag}: {name}: {bone}: {error}") from error
+        tracks[bone] = (turns, places, sizes)
     for i, f in enumerate(frames):
         scene.frame_set(f)
         for pb in rig.pose.bones:
@@ -228,7 +228,7 @@ def spread_step(rig, a: int, b: int, limit_deg: float) -> None:
             pb.keyframe_insert("location", frame=f)
             pb.keyframe_insert("rotation_quaternion" if pb.rotation_mode == "QUATERNION" else "rotation_euler", frame=f)
     worst = max(steps, key=steps.get)
-    print(f"{tag}: {a}..{b}: the loop ends as it starts; the largest step spread over it is {steps[worst]:.2f} deg ({worst})")
+    print(f"{tag}: {name}: {a}..{b}: the loop ends as it starts; the largest step spread over it is {steps[worst]:.2f} deg ({worst})")
 
 
 def standing_part() -> tuple:
@@ -447,7 +447,7 @@ for act, a, b in cuts:
         play_back(tgt, a, b)
     limit = loop_ends.limit_of(act)
     if limit is not None:
-        spread_step(tgt, a, b, limit)
+        spread_step(tgt, act["name"], a, b, limit)
     if len(cuts) > 1:
         action.use_fake_user = True
         track = tgt.animation_data.nla_tracks.new()
