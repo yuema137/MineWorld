@@ -474,6 +474,7 @@ fn stepped(
         } else if waiting {
             walking.waits += 1;
             if walking.waits >= WAITS_MAX {
+                eprintln!("WAITSOUT");
                 return Step::End(Ended::Stalled);
             }
         } else {
@@ -531,6 +532,7 @@ fn stepped(
                 return Step::End(Ended::Stalled);
             }
         }
+        eprintln!("PLANNED");
         let avoid = if replan { walking.stopped_by } else { None };
         // ARC-330 R3: when the plan round the person who stopped the walker finds no way — their
         // grown box can cover a narrow doorway — plan once more without them; the next stride meets
