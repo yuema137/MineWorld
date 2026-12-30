@@ -2,9 +2,9 @@ extends SceneTree
 
 ## Ceilings and lamps of plainly drawn rooms (#1150, #1152; `PRESENTATION.md` §6), headless:
 ##
-##   godot --headless --path clients/3d-spike --script res://scripts/checks/shell_ceiling_check.gd [-- --presentation=<3D pack> --world=<one recorded world>]
+##   godot --headless --path clients/3d-spike --script res://scripts/checks/shell_ceiling_check.gd [-- --world=<one recorded world>]
 ##
-## 1. **Every recorded world.** A room whose style asks for a ceiling is covered at GRID by GRID points, at one height, as its
+## 1. **Every recorded world**, with each of PACKS. A room whose style asks for a ceiling is covered at GRID by GRID points, at one height, as its
 ##    style and its solids say; every other plainly drawn place is open to the sky. Nothing the world discloses stands through
 ##    a ceiling, and a body that jumps does not reach it. A level ray from the middle of a room ends at a wall or leaves through
 ##    a doorway; the rear camera of a body there, at every pitch, is never above the ceiling and never as near as hides
@@ -17,6 +17,7 @@ extends SceneTree
 ##
 ## Prints `[FAIL] …` lines and `shell_ceiling_check: PASS|FAIL`; exits non-zero on a failure.
 
+const PACKS := ["presentation/mineworld-default/3D", "presentation/mineworld-greybox/3D"]
 const GRID := 20
 const SAME_M := 0.01
 const RAYS := 72
@@ -54,15 +55,19 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--world="):
 			worlds = [a.trim_prefix("--world=")]
-	for world in worlds:
-		await _check_world(world)
-	_check(_through == 4 + worlds.size(), "all %d parts of the check came to their end" % (4 + worlds.size()), "%d did" % _through)
+	for pack: String in PACKS:
+		SlicePack.current = SlicePack.open(pack)
+		for world in worlds:
+			await _check_world(world)
+	var parts := 4 + worlds.size() * PACKS.size()
+	_check(_through == parts, "all %d parts of the check came to their end" % parts, "%d did" % _through)
 	_check(_rooms > 0, "%d rooms with a ceiling were looked at" % _rooms, "none")
 	print("shell_ceiling_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
 
 func _check_world(world: String) -> void:
+	var pack := SlicePack.current.dir.get_base_dir().get_file()
 	var w := RecordedWorld.draw(world, root, RecordedWorld.PLAIN_FAR_FIELD)
 	await _settle()
 	w.open_doors()
@@ -71,12 +76,12 @@ func _check_world(world: String) -> void:
 	w.stage.add_child(rig)
 	rig.apply_mode(CameraRig.Mode.THIRD_REAR)
 	for place: String in w.shells._built:
-		_check_place("%s, place %s" % [world, place], w.shells, place, w.drawn)
+		_check_place("%s, %s, place %s" % [pack, world, place], w.shells, place, w.drawn)
 		if w.shells.has_ceiling(place):
-			_check_camera("%s, place %s" % [world, place], w.shells, place, rig)
+			_check_camera("%s, %s, place %s" % [pack, world, place], w.shells, place, rig)
 		else:
-			_check_no_hollow("%s, place %s" % [world, place], w.shells.interior(place), w.depiction.art)
-	_check_windows(world, w)
+			_check_no_hollow("%s, %s, place %s" % [pack, world, place], w.shells.interior(place), w.depiction.art)
+	_check_windows("%s, %s" % [pack, world], w)
 	w.stage.queue_free()
 	await _settle()
 	_through += 1

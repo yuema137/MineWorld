@@ -28,6 +28,8 @@ extends SceneTree
 ##    a metre from the fence.
 ## 7. **Put elsewhere** the camera does as one that has just been made there: it keeps nothing of where it was.
 ##
+## 8. **At a doorway between two plainly drawn rooms** (PASSAGED), which is no drawn door, 1 to 3 hold as at a door (#1150).
+##
 ## A body that begins to turn right beside an edge gives no warning: there the boom still shortens at once, which RUN_UP
 ## leaves out. The numbers of the camera before #1143 are in the pull request.
 ##
@@ -62,6 +64,7 @@ const REVERSALS_A_SECOND := 1.5
 ## A change of length smaller than this is none.
 const STILL_M := 0.02
 const FENCED_WORLD := "lakeside"
+const PASSAGED := "bodies-yard"
 const LOW_FENCED := ["Cottages", "Square", "Shore", "Pier"]
 
 var _fails := 0
@@ -80,6 +83,7 @@ func _run() -> void:
 	await _check_world(WORLD)
 	await _check_fences(FENCED_WORLD)
 	await _check_half_fenced()
+	await _check_passages(PASSAGED)
 	print("camera_doorway_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -241,6 +245,28 @@ func _check_fences(world: String) -> void:
 	_check(fenced == LOW_FENCED.size() and in_walls >= 3, "%s: %d gates in low fences, %d doors in walls that are closed" % [
 		world, fenced, in_walls], "%d and at least 3 are wanted" % LOW_FENCED.size())
 	stage.queue_free()
+	await _settle()
+
+
+## The doorways of `world` that lead from one plainly drawn room to the next.
+func _check_passages(world: String) -> void:
+	var w := RecordedWorld.draw(world, root)
+	await _settle()
+	var ways := SliceShells.ways.duplicate()
+	_check(ways.size() >= 2, "%s: %d doorways between plainly drawn rooms" % [world, ways.size()], "at least two are wanted")
+	var rig := CameraRig.new()
+	w.stage.add_child(rig)
+	rig.apply_mode(CameraRig.Mode.THIRD_REAR)
+	_spots = 0
+	for way: Array in ways:
+		var label := "%s, out of place %s" % [world, way[3]]
+		for inside: bool in [true, false]:
+			_check_turns("%s, %s" % [label, "inside" if inside else "outside"], rig, way, inside)
+		_check_walk_out(label, rig, way)
+		_check_step_aside(label, rig, way)
+	_check(_spots >= 20, "%s: a body turned at %d spots beside its doorways" % [world, _spots], "too few")
+	w.shells.forget()
+	w.stage.queue_free()
 	await _settle()
 
 
