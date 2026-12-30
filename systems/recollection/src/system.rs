@@ -65,7 +65,7 @@ fn taught_kinds() -> Vec<EventTypeId> {
 }
 
 impl System for RecollectionSystem {
-    const VERSION: SystemVersion = SystemVersion::new(1);
+    const VERSION: SystemVersion = SystemVersion::new(2);
 
     /// Depends on presence, whose record of where people are decides who perceived a fact. Hears what
     /// the build's providers teach from (`ARC-62`, K-1): a pack added later that teaches a new kind
