@@ -426,6 +426,13 @@ class Pending:
         """Everything that waits, in order: what a lockstep seat saves between steps."""
         return tuple(self._waiting)
 
+    def wait_on(self) -> None:
+        """No turn is given now: the lines that wait are judged when theirs comes (`Waiting.waited`)."""
+        self._waiting = [
+            each._replace(waited=True) if each.trigger.kind == "spoken_to" else each
+            for each in self._waiting
+        ]
+
     def restore(self, waiting: Sequence[Waiting]) -> None:
         """What `held` said, in a new process."""
         self._set(list(waiting))

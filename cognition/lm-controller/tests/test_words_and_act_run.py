@@ -127,3 +127,32 @@ def _each_item_is_told_once(lane: Lane) -> None:
     received.heard([fact for fact in facts if fact.at <= last], EntityId(me))
     assert told, "she was told of something"
     assert told == sum(giver.count for giver in received.state.handed)
+
+
+@pytest.mark.real_binary
+def test_two_people_say_good_night_and_both_lie_down(tmp_path: Path) -> None:
+    """`held_act` (`ARC-420`): the world refuses a sleep while its sleeper is still speaking. Each asks once, is refused,
+    and lies down when the line is over, without another question to the model."""
+    lane = Lane(tmp_path, script="lockstep_good_night.py")
+    config = lane.config()
+    config.write_text(config.read_text(encoding="utf-8") + "words_with_act = true\n", "utf-8")
+    lane.run(1, config)
+    for seat in ("alice", "bob"):
+        rows = lane.log(seat)
+        both = [
+            row for row in rows if row["kind"] == "decision" and _parts(row)["words"]["request"]
+        ]
+        (night,) = both
+        assert _parts(night)["act"]["end"] == "held", seat
+        assert night["answers"] == ["accepted", "rejected"]
+        (after,) = [row for row in rows if row["kind"] == "held-act"]
+        assert (after["became"], after["consult"]) == ("accepted", night["consult"]), seat
+        said_at = night["input"]["observation"]["at"]
+        assert said_at < after["at"] <= said_at + 60, "at the first step after the line"
+        between = [
+            row
+            for row in rows
+            if row["kind"] == "decision"
+            and said_at < row["input"]["observation"]["at"] <= after["at"]
+        ]
+        assert all(_parts(row)["act"]["end"] == "none" for row in between), seat
