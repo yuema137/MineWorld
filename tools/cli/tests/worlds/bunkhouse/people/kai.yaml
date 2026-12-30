@@ -1,0 +1,10 @@
+tags: [watchman]
+routine:
+  - { from: "07:00", place: yard, label: out }
+  - { from: "01:00", place: bunkroom, label: bed }
+
+location:
+  place: bunkroom
+  position: { x: 3000, y: 1000 }
+
+needs: { tiredness: 40 }

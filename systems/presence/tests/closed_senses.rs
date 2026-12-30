@@ -19,6 +19,7 @@ use mineworld_presence::{
 };
 
 /// A test pack's fact: something closed or opened for the raw id in its payload.
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Turned;
 
 impl Event for Turned {
