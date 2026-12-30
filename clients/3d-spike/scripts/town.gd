@@ -311,6 +311,7 @@ static func shopfront(root: Node3D, x: float, w: float, front_z: float, depth: f
 		lamp.omni_range = 7.5
 		lamp.shadow_enabled = false
 		lamp.position = Vector3(0, 2.2, -1.1)
+		lamp.add_to_group(SliceWindowLamps.GROUP)
 		g.add_child(lamp)
 	# mullions
 	var bays := maxi(2, int(gw / 1.9))

@@ -24,7 +24,7 @@ extends SceneTree
 ## `SliceShellDoors.rest_of` with two holes: each point of a box lies in exactly one piece, or in a hole and in
 ## none. Two doors opened at once in one wall leave it solid between and beside them, and both passages open.
 ##
-## The colliders of a drawn room's walls are the walls `SliceShells` draws, up to the lintels: with a street door near a
+## The colliders of a drawn room's walls are the walls `SliceShells` draws, lintels too: with a street door near a
 ## corner the wall round the corner stays whole (#1034), and a room drawn without walls gets none.
 ##
 ## Nothing of the house's own art is drawn in such a room, and after `forget` all of it is drawn as at first (#1146).
@@ -164,7 +164,7 @@ func _check_rooms(label: String, closed: Array, layout: SliceLayout, shells: Sli
 		for n in drawn.find_children("*", "CollisionShape3D", true, false):
 			var cs := n as CollisionShape3D
 			var body := cs.get_parent() as StaticBody3D
-			if body != null and body.collision_layer & Build.LAYER_ART != 0 and not cs.disabled \
+			if body != null and not _of_a_room(cs) and body.collision_layer & Build.LAYER_ART != 0 and not cs.disabled \
 					and SliceShellDoors.meets(cs.global_transform * cs.shape.get_debug_mesh().get_aabb(), regions):
 				standing.append("place %s: %s" % [place, body.name])
 	_check(standing.is_empty(), "%s: no art collider in %d passages and rooms" % [label, closed.size()],
@@ -508,36 +508,39 @@ func _check_corner_doorway() -> void:
 	_check_walls("a doorway 0.7 m from a corner", [{"x": 700, "y": 400}])
 
 
-## A drawn room of eight metres by six with doorways `here`: at every point of a grid through its walls, below the
-## lintels, a collider stands where a wall is drawn and nowhere else.
+## A drawn room of eight metres by six with doorways `here`: at every point of a grid through its walls a wall is drawn and
+## stops the camera, except in a doorway below its lintel, and nothing does anywhere else.
 func _check_walls(label: String, here: Array) -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
-	var layout := SliceLayout.new()
-	layout.passages = {"room": here.map(func(p: Dictionary) -> Dictionary: return {"here": p})}
 	var shells := SliceShells.new()
-	var shape := {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 8000, "y": 6000}}}
-	var pictured := Node3D.new()
-	stage.add_child(pictured)
-	shells.build(pictured, shape, layout.passages["room"], Vector3.ZERO, shells.style_for([]))
-	var solid := Node3D.new()
-	stage.add_child(solid)
-	SliceShellDoors.new()._room_walls(solid, layout, shells, "room", AABB(Vector3(0.0, 0.0, -6.0), Vector3(8.0, 3.0, 6.0)))
-	var walls := _boxes(pictured, "MeshInstance3D")
-	var stops := _boxes(solid, "CollisionShape3D")
-	var wrong := []
-	var standing := 0
-	for x in 84:
-		for z in 64:
-			var p := Vector3(-0.2 + (x + 0.5) * 0.1, 1.0, -6.2 + (z + 0.5) * 0.1)
-			var has_wall := walls.any(func(b: AABB) -> bool: return b.has_point(p))
-			standing += 1 if has_wall else 0
-			if has_wall != stops.any(func(b: AABB) -> bool: return b.has_point(p)):
-				wrong.append("%s: %s" % [p, "a drawn wall that stops nothing" if has_wall else "stopped, and no wall is drawn"])
-	_check(standing > 0 and wrong.is_empty(), "%s: a collider at each of %d points of the drawn walls, and nowhere else"
-		% [label, standing], "%d points are wrong: %s" % [wrong.size(), "; ".join(PackedStringArray(wrong.slice(0, 3)))])
-	var low := stops.filter(func(b: AABB) -> bool: return absf(b.position.y) > SAME_M or absf(b.size.y - 3.0) > SAME_M)
-	_check(low.is_empty(), "%s: each collider is as high as the disclosed walls" % label, str(low.slice(0, 3)))
+	var style := shells.style_for([])
+	shells.build(stage, {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 8000, "y": 6000}}},
+		here.map(func(p: Dictionary) -> Dictionary: return {"here": p}), Vector3.ZERO, style)
+	var room := Rect2(0.0, 0.0, 8.0, 6.0)
+	var drawn := _boxes(stage, "MeshInstance3D")
+	var stops := _boxes(stage, "CollisionShape3D")
+	var half := float(style["opening"]["width_m"]) * 0.5
+	for up: float in [1.0, float(style["opening"]["height_m"]) + 0.3]:
+		var wrong := []
+		var standing := 0
+		for x in 84:
+			for y in 64:
+				var p := Vector2(-0.2 + (x + 0.5) * 0.1, -0.2 + (y + 0.5) * 0.1)
+				var wall := room.grow(SliceClientBodies.WALL_THICKNESS).has_point(p) and not room.has_point(p)
+				for d: Dictionary in here:
+					var at := Vector2(d["x"], d["y"]) / 1000.0
+					# the first doorway of each case is in the south wall, the other in the east
+					if up < float(style["opening"]["height_m"]) and (p.y < 0.0 and absf(p.x - at.x) < half if d == here[0]
+							else p.x > room.end.x and absf(p.y - at.y) < half):
+						wall = false
+				standing += 1 if wall else 0
+				var q := Vector3(p.x, up, -p.y)
+				for kind: Array in [["drawn", drawn], ["stopping", stops]]:
+					if wall != kind[1].any(func(b: AABB) -> bool: return b.has_point(q)):
+						wrong.append("%s: %s wall %s" % [q, "no" if wall else "a", kind[0]])
+		_check(standing > 0 and wrong.is_empty(), "%s, %.1f m up: a wall drawn and stopping at each of %d points, and nowhere else"
+			% [label, up, standing], "%d are wrong: %s" % [wrong.size(), "; ".join(PackedStringArray(wrong.slice(0, 3)))])
 	stage.queue_free()
 	_through += 1
 
@@ -548,8 +551,8 @@ func _check_no_walls() -> void:
 	root.add_child(stage)
 	var shells := SliceShells.new()
 	shells.file = {"default": {"wall": null}}
-	SliceShellDoors.new()._room_walls(stage, SliceLayout.new(), shells, "yard", AABB(Vector3.ZERO, Vector3(8.0, 3.0, 6.0)))
-	var stops := _boxes(stage, "CollisionShape3D").size()
+	shells.build(stage, {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 8000, "y": 6000}}}, [], Vector3.ZERO, shells.style_for([]))
+	var stops := _shapes(stage)
 	_check(stops == 0, "a place drawn without walls gets no colliders for them", "%d" % stops)
 	stage.queue_free()
 	_through += 1
@@ -565,8 +568,15 @@ func _boxes(top: Node3D, kind: String) -> Array:
 
 func _shapes(drawn: Node3D) -> int:
 	return drawn.find_children("*", "CollisionShape3D", true, false).filter(func(cs: Node) -> bool:
-		return cs.get_parent() is StaticBody3D and (cs.get_parent() as StaticBody3D).collision_layer == Build.LAYER_ART
+		return not _of_a_room(cs) and cs.get_parent() is StaticBody3D and (cs.get_parent() as StaticBody3D).collision_layer == Build.LAYER_ART
 		).size()
+
+
+## Whether `n` belongs to a plainly drawn room, not to the houses' art.
+func _of_a_room(n: Node) -> bool:
+	while n != null and n.name != SliceShells.NODE_NAME:
+		n = n.get_parent()
+	return n != null
 
 
 func _settle() -> void:
