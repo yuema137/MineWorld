@@ -258,14 +258,17 @@ pub fn assemble_with(
     conversation: bool,
     section: Option<Emission>,
 ) -> Assembled {
-    assemble_layout(layout(kind), sleep, conversation, section)
+    let hostel =
+        (sleep && kind == Kind::Hostel).then(|| configured(HOSTEL_SECTION, HOSTEL_CLASSES));
+    let sections = hostel.into_iter().chain(section);
+    assemble_layout(layout(kind), sleep, conversation, sections)
 }
 
 fn assemble_layout(
     shape: Layout,
     sleep: bool,
     conversation: bool,
-    section: Option<Emission>,
+    sections: impl IntoIterator<Item = Emission>,
 ) -> Assembled {
     let (mut world, providers) = compose_with(sleep, conversation);
     let mut create = |key: &str, entity_type, tags: &[&str]| {
@@ -312,10 +315,7 @@ fn assemble_layout(
         let person = PersonId::new(person, EntityType::Person).expect("a person");
         facts.push(arrival(&world.read(), person, at(place, x, y)).expect("admitted"));
     }
-    if sleep && kind == Kind::Hostel {
-        facts.push(configured(HOSTEL_SECTION, HOSTEL_CLASSES));
-    }
-    facts.extend(section);
+    facts.extend(sections);
     Assembled {
         world,
         providers,
