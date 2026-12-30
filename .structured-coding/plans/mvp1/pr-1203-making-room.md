@@ -1,7 +1,8 @@
 # PR plan: whoever asks for room waits for it
 
-**Lifecycle:** `DRAFT`, revision 4 (2026-12-29). The red team read revision 3 and has no objection to the design; revision 4 has its two
-corrections and the count as the client draws people. Nothing is implemented. No implementation before a `DESIGN FROZEN` header from the
+**Lifecycle:** `DRAFT`, revision 5 (2026-12-29). The red team read revision 3 and has no objection to the design. Revision 4 added the
+count as the client draws people; revision 5 corrects what the red team found in it: coming in through a door, steering step by step, two
+more rulings, and the number of waits. Nothing is implemented. No implementation before a `DESIGN FROZEN` header from the
 operator and a filled execution contract.
 
 **Issue:** #1203. **Comes after:** #1105.
@@ -42,11 +43,13 @@ Three in four of all contacts are somebody being moved aside. The last row is an
 | --- | --- | --- |
 | ARC-330 rule 2 (making room), with its note of 2026-12-06 (up to two neighbours move as well) | the person steps aside and the walker takes the whole stride in the same second | the walker stands for that second; the way aside keeps clear of them |
 | Step 11, SD-B7 and I-11 (nudging) | the walker goes on and pushes the person aside in the same second | the walker stands for that second |
+| Step 11, SD-B6 (one stride: verify, then shorten) | a stride is shortened only for where people stand | also for the ways gone in this second, in the order of point 3 |
+| ARC-39 (what a resolver may answer) | `Resolution` says where the arrival ends, who is displaced and who stopped it | it also says "waits", and `stopped-short` carries it |
 | ARC-333 rule 1 (who goes first) | rank of the two walks | the same rank; new is that the later one also yields to the way the first has just gone |
 | ARC-333 rule 2 (waiting is no stall) | only behind a walker of higher rank | also while somebody makes room, and when the other's walk has ended |
 | ARC-391 rule 3 (order within a second) | each stride looks at where the others stand | same order; it also looks at the ways already gone in this second |
 
-Kept as they are: no crowd library (ARC-330), who has to make room for whom, keep right when head-on (SD-B10), 510 mm.
+Kept as they are: coming in through a door (SD-B8 and ARC-39 item 3 (a)), no crowd library (ARC-330), who has to make room for whom, keep right when head-on (SD-B10), 510 mm.
 
 ## What the world does
 
@@ -71,8 +74,14 @@ Kept as they are: no crowd library (ARC-330), who has to make room for whom, kee
 6. Every result that `stride()` accepts goes through this test: clear, turned, swept, nudged, shortened, made room. A
    shorter piece of a clear stride is clear of the room; a shorter piece of a swept one is swept again.
 7. **Standing still is the last resort, not a promise.** It is counted by cause.
-8. A player's direct `move` is never held by this rule. Its way counts for those who stride after it. So a player can still walk
-   through somebody they push aside.
+8. **Whoever steers step by step is not held by this rule; whoever says `walk-to` waits like everybody else.** This goes by
+   the action, not by who sends it: a direct `move` is never held, and its way counts for those who stride after it.
+9. **Two exceptions, accepted and counted.** A `move`, and a `shove`, still push somebody aside in the same second; the person
+   shoved also nudges those behind them. Either can put somebody into a waiting walker's way. That walker then waits again.
+10. **Coming in through a door stays as it is.** Whoever stands on the entry point is nudged in the same second (SD-B8, E2),
+   and an arrival has to end in the place it enters (ARC-39 item 3 (a)), so the one who comes in cannot wait. This is a
+   known remaining cause, about once a day (1.1). It is not contained in the 96 or 98 contacts above, which only count two people who
+   are in the same place when the second begins. #1215 has it.
 
 ## Waiting costs nothing (`movement` changes too)
 
@@ -109,7 +118,9 @@ Declined: movement works it out from `arrived`. It would guess another system's 
   target: how much the turning leaves has not been tried.
 - **May not get worse than #1105:** stalled walks (25, with the carton 346) beyond the spread between seeds, walks
   that end by the limit of 20 waits, punctuality tests, new plans per walk; waits and `stopped-short` counted,
-  and how often the same two people meet again within 5 seconds. About 70 waits of one second a day in the whole town.
+  and how often the same two people meet again within 5 seconds. The price: about 105 waits of one second
+  a day in the whole town, for 293 walks. That is every time somebody is moved aside for a walker, also when the two never come nearer
+  than 490 mm.
 - Not solved here: a person turns before they step aside (up to 1.4 s, #1170), so the walker may come while they still
   turn. The count as the client draws it will show how much that leaves.
 - Tests: makes room, nudge, blocked spot, crossing, head-on, first walk ends in that second, start at 500 mm side by side
