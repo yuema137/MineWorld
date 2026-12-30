@@ -89,7 +89,7 @@ use mineworld_contracts::{
     Action, ActionRequest, ActionTypeId, Affordance, EntityId, LocalPosition, Millimetres,
     Observation, PerceivedEntity, PersonId, PlaceId, SimDuration,
 };
-use mineworld_conversation::{EndConversation, Talk};
+use mineworld_conversation::{EndConversation, Talk, Utterance};
 use mineworld_group_activity::{
     AcceptInvitation, DeclineInvitation, Invite, JoinGroupActivity, LeaveGroupActivity,
 };
@@ -99,7 +99,7 @@ use mineworld_movement::{Destination, Passage, WalkTo};
 use mineworld_sleep::{InviteToStay, SleepUntil};
 use serde_json::Value;
 
-use crate::act::{Walked, head_for, record, walk_to};
+use crate::act::{GREETINGS, Walked, head_for, record, reply_to, walk_to};
 use crate::boss::Boss;
 use crate::commute::{Commute, Precedence};
 use crate::governance::{self, GovernancePolicy};
@@ -110,7 +110,6 @@ use crate::read::{
     answerable_now, disclosed_history, distance, doorways, in_activity, may_talk_to,
     newest_per_speaker, others,
 };
-use crate::words::{Conversation, RuleConversation};
 use crate::{agenda, offered, rest, social};
 
 /// Within this distance of somebody, approaching them again is pointless; the controller wanders.
@@ -122,6 +121,11 @@ const CLOSE_ENOUGH: i64 = 1_500;
 /// The largest offset a wander names on each axis: a point a stride or two away. The walk there is
 /// movement's, which moves a goal that lies in furniture or off the floor to the nearest free point.
 const WANDER_AXIS: i64 = 1_400;
+
+/// Out of 100: how often an in-window line is answered at all. Below 100 so that conversations end
+/// and people get on with walking — a rule's version of losing interest. *Reactive*: a chance per line,
+/// never converted (`ARC-392`).
+const ANSWERS: u64 = 75;
 
 /// The walking roll's *initiatives*, sharing draw 0 (`ARC-392`): greet, approach, head for a doorway, wander;
 /// the rest is standing still. Each is its 900 s per-consult band read as a rate (20, 30, 12 and 23 in 100),
@@ -203,8 +207,6 @@ pub struct PacedRuleController {
     pricing: Pricing,
     /// The governance block; the default has no stance, so it never votes (`governance.rs`).
     governance: GovernancePolicy,
-    /// What this person says, and how often they answer (`words.rs`).
-    conversation: RuleConversation,
 }
 
 impl PacedRuleController {
@@ -213,7 +215,7 @@ impl PacedRuleController {
     ///
     /// The pace is the look-ahead of its condition rungs, and the answer window and initiative exposure of a
     /// consult one pace after the last; a consult sooner says so with [`Self::since`].
-    pub fn new(seed: u64, pace: SimDuration) -> Self {
+    pub const fn new(seed: u64, pace: SimDuration) -> Self {
         Self {
             seed,
             pace,
@@ -222,8 +224,9 @@ impl PacedRuleController {
             boss: None,
             needs: None,
             pricing: Pricing::DEFAULT,
-            governance: GovernancePolicy::default(),
-            conversation: RuleConversation::default(),
+            governance: GovernancePolicy {
+                stances: Vec::new(),
+            },
         }
     }
 
@@ -239,13 +242,6 @@ impl PacedRuleController {
     #[must_use]
     pub fn voting(mut self, governance: GovernancePolicy) -> Self {
         self.governance = governance;
-        self
-    }
-
-    /// The same controller, speaking by `conversation` (`ARC-423`).
-    #[must_use]
-    pub fn saying(mut self, conversation: RuleConversation) -> Self {
-        self.conversation = conversation;
         self
     }
 
@@ -469,7 +465,7 @@ impl PacedRuleController {
             offered::attempt(observation, &draw, &DECIDED_BY_NAME, &beyond, &self.pricing);
         let walking = if passing_through {
             vec![
-                Band::request(GREETS, greet(observation, &draw, self.conversation.words())),
+                Band::request(GREETS, greet(observation, &draw)),
                 Band::new(
                     PASSES_THROUGH,
                     walked(leave(observation).or_else(|| wander(observation, &draw))),
@@ -478,7 +474,7 @@ impl PacedRuleController {
             ]
         } else {
             vec![
-                Band::request(GREETS, greet(observation, &draw, self.conversation.words())),
+                Band::request(GREETS, greet(observation, &draw)),
                 Band::new(
                     APPROACHES,
                     walked(approach(observation, &draw).or_else(|| wander(observation, &draw))),
@@ -502,23 +498,19 @@ impl PacedRuleController {
     }
 
     /// The reply to the lowest-id speaker whose newest line became answerable in this consult's window and
-    /// whom the server says I may answer — sometimes, and only while I have something left to tell them
-    /// (`words.rs`).
+    /// whom the server says I may answer — sometimes.
     fn answer(&self, observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
         let me = observation.observer();
         let history = disclosed_history(observation.entity(me)?)?;
         let newest = newest_per_speaker(&history, me);
-        let (speaker, _) = newest.iter().find(|(speaker, heard)| {
+        let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
             answerable_now(heard, observation.at(), self.elapsed)
                 && may_talk_to(observation, **speaker)
         })?;
-        if draw.below(100, 1) >= self.conversation.answers_percent() {
+        if draw.below(100, 1) >= ANSWERS {
             return None;
         }
-        let said = self
-            .conversation
-            .words()
-            .answer(observation, &history, *speaker)?;
+        let said = reply_to(heard, &newest, *speaker, observation)?;
         Some(ActionRequest::new(me, record(&Talk::new(said))).with_target(*speaker))
     }
 
@@ -548,18 +540,15 @@ impl PacedRuleController {
 }
 
 /// Says hello to somebody the server says I may speak to, chosen by the draw.
-fn greet(
-    observation: &Observation<Value>,
-    draw: &Draw,
-    words: &Conversation,
-) -> Option<ActionRequest> {
+fn greet(observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
     let me = observation.observer();
     let reachable: Vec<EntityId> = others(observation)
         .map(PerceivedEntity::id)
         .filter(|person| may_talk_to(observation, *person) && !sleeping(observation, *person))
         .collect();
     let target = *pick(&reachable, draw, 2)?;
-    let said = words.greeting(draw, 3)?;
+    let words = GREETINGS[usize::try_from(draw.below(GREETINGS.len() as u64, 3)).ok()?];
+    let said = Utterance::new(words).ok()?;
     Some(ActionRequest::new(me, record(&Talk::new(said))).with_target(target))
 }
 

@@ -351,30 +351,6 @@
       "required": [],
       "type": "object"
     },
-    "Conversation": {
-      "description": "The sentences of a seat: the `conversation` block of `motivated`, and the part `rule` shares with it.",
-      "properties": {
-        "greetings": {
-          "description": "What I say when I speak first, one chosen by a draw: 1 … 32 sentences, without names in braces.",
-          "items": {
-            "$ref": "#/$defs/Sentence"
-          },
-          "maxItems": 32,
-          "minItems": 1,
-          "type": "array"
-        },
-        "tells": {
-          "description": "What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda.",
-          "items": {
-            "$ref": "#/$defs/Sentence"
-          },
-          "maxItems": 8,
-          "type": "array"
-        }
-      },
-      "required": [],
-      "type": "object"
-    },
     "FreeHand": {
       "description": "One way to free a hand, as a world writes it in `free_hand`.",
       "oneOf": [
@@ -1282,37 +1258,6 @@
       "required": [],
       "type": "object"
     },
-    "RuleConversation": {
-      "description": "`rule`'s `conversation` block: the sentences, and how often a line is answered at all.",
-      "properties": {
-        "answers_percent": {
-          "description": "Out of 100, 0 … 100: how often a line said to me is answered at all.",
-          "format": "uint8",
-          "maximum": 100,
-          "minimum": 0,
-          "type": "integer"
-        },
-        "greetings": {
-          "description": "What I say when I speak first, one chosen by a draw: 1 … 32 sentences, without names in braces.",
-          "items": {
-            "$ref": "#/$defs/Sentence"
-          },
-          "maxItems": 32,
-          "minItems": 1,
-          "type": "array"
-        },
-        "tells": {
-          "description": "What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda.",
-          "items": {
-            "$ref": "#/$defs/Sentence"
-          },
-          "maxItems": 8,
-          "type": "array"
-        }
-      },
-      "required": [],
-      "type": "object"
-    },
     "ScheduledSeat": {
       "additionalProperties": false,
       "description": "One seat's scheduled acts.",
@@ -1478,10 +1423,6 @@
           "type": "string"
         }
       ]
-    },
-    "Sentence": {
-      "description": "One sentence of the block, checked when it is read: not empty, only known names in braces, and short enough for an [`Utterance`] whatever fills them.",
-      "type": "string"
     },
     "SleepUntil": {
       "description": "How long a person who goes to bed inside the night sleeps for (Q-S35-OP1 (a)).",
@@ -1688,10 +1629,6 @@
                   "$ref": "#/$defs/Commute",
                   "description": "When to set out for a punctual part of the day: the same block as `rule`'s (`ARC-282`)."
                 },
-                "conversation": {
-                  "$ref": "#/$defs/Conversation",
-                  "description": "What the seat says: the greetings, and what it tells of its own day (`ARC-423`)."
-                },
                 "curve": {
                   "additionalProperties": {
                     "items": {
@@ -1864,10 +1801,6 @@
                 "commute": {
                   "$ref": "#/$defs/Commute",
                   "description": "When to set out for a punctual part of the day."
-                },
-                "conversation": {
-                  "$ref": "#/$defs/RuleConversation",
-                  "description": "What the seat says and how often it answers (`ARC-423`)."
                 },
                 "governance": {
                   "$ref": "#/$defs/GovernancePolicy",

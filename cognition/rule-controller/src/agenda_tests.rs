@@ -172,11 +172,7 @@ fn replied(request: &ActionRequest) -> bool {
         .payload_for::<Talk>()
         .ok()
         .and_then(|payload| serde_json::from_slice::<Talk>(payload).ok())
-        .is_some_and(|talk| {
-            let said = talk.utterance().as_str();
-            // The first tell with an agenda, the last without one (`words.rs`); no greeting says either.
-            said.starts_with("My day says ") || said.starts_with("That is all I have to tell")
-        })
+        .is_some_and(|talk| talk.utterance().as_str().starts_with("I remember you"))
 }
 
 /// Every seed's decision on `day`, over `windows` consults a pace apart.

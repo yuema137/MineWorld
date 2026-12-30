@@ -112,8 +112,7 @@ fn a_line_is_answerable_at_its_end_and_only_there() {
             )
             .is_some_and(|request| {
                 request.payload().payload_for::<Talk>().is_ok_and(|bytes| {
-                    String::from_utf8_lossy(bytes)
-                        .contains("That is all I have to tell at the moment.")
+                    String::from_utf8_lossy(bytes).contains("the coffee is good today")
                 })
             })
         })

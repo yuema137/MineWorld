@@ -330,7 +330,7 @@ fn agenda_next(observation: &Observation<Value>) -> Option<NextPart> {
 }
 
 /// The part of the observer's day in force and the next, as schedule discloses them.
-pub(crate) fn disclosed_agenda(observation: &Observation<Value>) -> Option<DisclosedAgenda> {
+fn disclosed_agenda(observation: &Observation<Value>) -> Option<DisclosedAgenda> {
     let me = observation.entity(observation.observer())?;
     let record = me
         .components()

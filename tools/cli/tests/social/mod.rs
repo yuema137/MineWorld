@@ -52,14 +52,6 @@ pub fn authored_name(key: &str) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
-/// Whether `words` are what a resident without a model tells of their own day, by the default sentences
-/// (`ARC-423`): an answer to a line, since no greeting says any of them.
-pub fn is_answer(words: &str) -> bool {
-    words.starts_with("My day says ")
-        || words.starts_with("After that: ")
-        || words == "That is all I have to tell at the moment."
-}
-
 /// A fact's payload as its owner's type `E`, if it is an `E`.
 pub fn decoded<E: Event>(fact: &EventEnvelope) -> Option<E> {
     serde_json::from_slice(fact.payload().payload_for::<E>().ok()?).ok()

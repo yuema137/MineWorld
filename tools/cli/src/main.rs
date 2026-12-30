@@ -81,7 +81,6 @@ mod perceive;
 mod perceived;
 mod recollection;
 mod reference;
-mod remembering;
 mod run;
 mod schedule_report;
 mod scheduled;
@@ -948,8 +947,6 @@ fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
             list.default_model(),
         );
     }
-    // What `run` and `server` refuse when they resolve the list, a memory too short for it among them.
-    decisions::resolve(&pack, &decisions::DecisionArgs::default())?;
     // Only when an owner has something to say, so a pack without notes reports exactly what it did
     // before they existed (`AuthoredSection::notes`; the occupancy listing of ARC-394, M2).
     for (key, section, note) in pack.notes() {
