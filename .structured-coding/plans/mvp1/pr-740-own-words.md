@@ -145,10 +145,12 @@ greeting that opens a conversation does not use up a line. It would need a way t
 
 ## Execution contract
 
-- **Base:** `main`, a fresh branch. The base commit is recorded here at the first commit. It does not wait for the save window, because no save breaks.
+- **Base:** `main`, a fresh branch. Base commit: 2ec63d0e9. It does not wait for the save window, because no save breaks.
 - **Paths:** `cognition/rule-controller`, `cognition/motivated`, the tests named above, recorded runs, the place where the host reads the decision list beside the world (for the refusal), `docs/MVP.md` A-5, `docs/MODULE_SPEC.md` §5.1, `docs/reference/decisions.md`
   with its schema, a new decision record, dated notes in `mt-conversation.md`, MT-2, MC-2 and the experiment findings. No System, no kernel, no client.
 - **Commits:** (1) the setting with its refusals, greetings moved, nothing said differently; (2) the tells in `rule` and `motivated`; (3) the tests that looked for quotations;
   (4) the test of the other world, measurements, records. Each with its tests.
 - **Stop and ask** when a System or a save would have to change, when `AC-15` cannot stay as it is, when a bundled town falls silent for a whole day, or when people are often counted as ignored only because somebody had nothing new.
+- **Bounded corrections while building:** `living.rs` asks for a line in every act. It keeps doing so with a decision list of its own (`answers_percent: 100`) in the test's copy
+  of the world, instead of a second resident.
 - No model calls and no spending.

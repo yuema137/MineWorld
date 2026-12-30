@@ -146,6 +146,7 @@ The motivated model's parameters; a key it does not take, or a value outside its
 | `base` | [Base](#decisions-base) | no | — | — | The base weight of each option, per mille. |
 | `commit_minutes` | whole number | no | — | 15 to 1440 | Minutes a door is kept, 15 … 1 440. |
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day: the same block as `rule`'s (`ARC-282`). |
+| `conversation` | [Conversation](#decisions-conversation) | no | — | — | What the seat says: the greetings, and what it tells of its own day (`ARC-423`). |
 | `curve` | mapping: each key is text, each value is list of list | no | — | — | Per-world overrides of single curves, by name, as the points written. |
 | `curves` | one of `atus-a3-2025` | no | — | — | The named curve set. Only `atus-a3-2025` ships (SD-DLb-8). |
 | `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`). |
@@ -185,6 +186,7 @@ The rule model's parameters; a key it does not take, or a value outside its boun
 | --- | --- | --- | --- | --- | --- |
 | `boss` | [Boss](#decisions-boss) | no | — | — | When a manager penalizes lateness, and how hard (`ARC-287`). |
 | `commute` | [Commute](#decisions-commute) | no | — | — | When to set out for a punctual part of the day. |
+| `conversation` | [RuleConversation](#decisions-ruleconversation) | no | — | — | What the seat says and how often it answers (`ARC-423`). |
 | `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes, a stance per provision; with none it never votes (`ARC-380`). |
 | `needs` | [NeedsPolicy](#decisions-needspolicy) | no | — | — | When to eat, go to bed and wake for work, in a world with `needs` and `sleep` (`ARC-286`). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys; default `hold` / `any` (`ARC-117`). |
@@ -309,6 +311,17 @@ A commute policy: how early a person sets out for a punctual part of the day (§
 | `mode` | [Mode](#decisions-mode) | no | — | — | `plan` (set out from the estimate) or `at-boundary` (set out when the part begins). |
 | `precedence` | [Precedence](#decisions-precedence) | no | — | — | `first` (a due departure before answering) or `after-replies`. |
 | `slack` | whole number | no | — | 0 to 2000 | Per mille added to the estimate, 0 … 2 000: detours and replans. |
+
+<a id="decisions-conversation"></a>
+
+#### `Conversation`
+
+The sentences of a seat: the `conversation` block of `motivated`, and the part `rule` shares with it.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `greetings` | list of [Sentence](#decisions-sentence) | no | — | 1 to 32 entries | What I say when I speak first, one chosen by a draw: 1 … 32 sentences, without names in braces. |
+| `tells` | list of [Sentence](#decisions-sentence) | no | — | at most 8 entries | What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda. |
 
 <a id="decisions-freehand"></a>
 
@@ -771,6 +784,18 @@ The tags that make a place a role (§5.4): the first role whose tags intersect a
 | `shop` | list of text | no | — | at most 8 entries | Places a person shops in. |
 | `work` | list of text | no | — | at most 8 entries | Places a person works in. |
 
+<a id="decisions-ruleconversation"></a>
+
+#### `RuleConversation`
+
+`rule`'s `conversation` block: the sentences, and how often a line is answered at all.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `answers_percent` | whole number | no | — | 0 to 100 | Out of 100, 0 … 100: how often a line said to me is answered at all. |
+| `greetings` | list of [Sentence](#decisions-sentence) | no | — | 1 to 32 entries | What I say when I speak first, one chosen by a draw: 1 … 32 sentences, without names in braces. |
+| `tells` | list of [Sentence](#decisions-sentence) | no | — | at most 8 entries | What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda. |
+
 <a id="decisions-scheduledseat"></a>
 
 #### `ScheduledSeat`
@@ -828,6 +853,14 @@ What a seller does with its asks.
 - `hold`: Never move a price.
 - `toward-suggestion`: Move a bounded step toward the current suggestion on the notice board.
 - `scarcity`: Raise when stock is low, lower when it is full.
+
+<a id="decisions-sentence"></a>
+
+#### `Sentence`
+
+One sentence of the block, checked when it is read: not empty, only known names in braces, and short enough for an [`Utterance`] whatever fills them.
+
+**Type:** text.
 
 <a id="decisions-sleepuntil"></a>
 
