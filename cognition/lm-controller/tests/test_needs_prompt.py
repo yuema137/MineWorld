@@ -187,3 +187,29 @@ def test_a_started_food_is_one_bounded_line_named_from_the_catalogue() -> None:
         [{"item": {"entity": "99999", "entity_type": "item"}, "left": 1, "of": 2}],
     ]:
         assert "Food I have started" not in user_text(_opened(raw, broken))
+
+
+def test_running_conversations_are_on_no_page() -> None:
+    """`ARC-429`: the world tells a person which of their conversations still run, for the seats that keep no memory.
+    A language-model seat reads what was said from the facts, and its page is byte for byte the same."""
+    raw = recorded("market-town-night")
+    me = next(entity for entity in raw["entities"] if entity["id"] == raw["observer"])
+    other = next(entity["id"] for entity in raw["entities"] if entity is not me)
+    person = {"entity": other, "entity_type": "person"}
+    history: dict[str, Any] = {
+        "heard": [
+            {"speaker": person, "at": raw["at"] - 9, "until": raw["at"] - 8, "utterance": "Hi."}
+        ]
+    }
+    record: dict[str, Any] = {
+        "entity": raw["observer"],
+        "component_type": "conversation-history",
+        "schema_version": 2,
+        "payload": history,
+    }
+    me["components"] = [
+        each for each in me["components"] if each["component_type"] != "conversation-history"
+    ] + [record]
+    before = user_text(raw)
+    history["conversations"] = [{"with": person, "until": raw["at"] - 8}]
+    assert user_text(raw) == before

@@ -33,7 +33,7 @@ use mineworld_sdk::interactions;
 
 use crate::action::EndConversation;
 use crate::codec;
-use crate::component::{ConversationHistory, Speaking};
+use crate::component::{ConversationHistory, Running, Speaking};
 use crate::event::{Closing, ConversationEnded};
 use crate::floor;
 use crate::interactions::{ConversationParameters, owner_default};
@@ -117,6 +117,27 @@ pub(crate) fn talking(
     b: EntityId,
 ) -> Option<(ProcessId, ConversationState)> {
     process::between(world, a, b).filter(|(_, state)| state.phase() == Phase::Talking)
+}
+
+/// Every conversation `person` is talking in now, ascending by whom it is with: what they are told of their own
+/// (`ARC-429`).
+pub(crate) fn running(world: &WorldRead<'_>, person: EntityId) -> Vec<Running> {
+    let mut running: Vec<Running> = world
+        .processes()
+        .filter_map(process::state_of)
+        .filter(|state| state.phase() == Phase::Talking)
+        .filter_map(|state| {
+            let me = [state.speaker(), state.listener()]
+                .into_iter()
+                .find(|party| party.entity_id() == person)?;
+            Some(Running {
+                with: state.other(me),
+                until: state.last_line_at(),
+            })
+        })
+        .collect();
+    running.sort_by_key(|each| each.with.entity_id());
+    running
 }
 
 /// Keeps the pair's running conversation going with this line, or begins one. Returns the end of an

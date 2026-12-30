@@ -4,7 +4,7 @@ use mineworld_contracts::{
     Action, Affordance, ComponentRecord, EntityId, EntityType, Location, Millimetres, Observation,
     PerceivedEntity, PersonId, PlaceId, ProcessId, SimDuration, WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_conversation::{Heard, Talk, Utterance, talk_requirement};
 use mineworld_decision::ModelParameters;
 use mineworld_movement::{Destination, WalkTo, Way, Ways, move_offer_requirement};
 use mineworld_rule_controller::commute::Mode;
@@ -53,13 +53,12 @@ fn view(at: i64, next: Option<bool>) -> Observation<Value> {
             punctual,
         }),
     };
-    let mut history = ConversationHistory::default();
-    history.remember(Heard::new(
+    let line = Heard::new(
         PersonId::new(id(BOB), EntityType::Person).expect("a person"),
         WorldTime::from_seconds(at - 10),
         WorldTime::from_seconds(at - 10 + 1),
         Utterance::new("a coffee before work?").expect("an utterance"),
-    ));
+    );
     let ways = Ways(vec![Way {
         place: place(CAFE),
         doors: 1,
@@ -71,10 +70,7 @@ fn view(at: i64, next: Option<bool>) -> Observation<Value> {
         .with_components(vec![
             ComponentRecord::new::<Agenda>(id(ME), serde_json::to_value(&disclosed).expect("json")),
             ComponentRecord::new::<Ways>(id(ME), serde_json::to_value(&ways).expect("json")),
-            ComponentRecord::new::<ConversationHistory>(
-                id(ME),
-                serde_json::to_value(&history).expect("json"),
-            ),
+            crate::tests::waiting(id(ME), &line),
         ]);
     let bob = PerceivedEntity::new(id(BOB), EntityType::Person).at(here);
     Observation::new(id(ME), WorldTime::from_seconds(at))

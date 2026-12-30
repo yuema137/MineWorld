@@ -202,6 +202,9 @@ pub use read::walks;
 pub const PACKAGE: mineworld_packages::Package = mineworld_packages::package!();
 
 #[cfg(test)]
+mod told;
+
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]

@@ -7,12 +7,13 @@ use mineworld_contracts::{
     Location, Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, ProcessId, SimDuration,
     WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_conversation::{Heard, Talk, Utterance, talk_requirement};
 use mineworld_movement::{Destination, Move, Passage, Passages, WalkTo, move_offer_requirement};
 use mineworld_schedule::{Agenda, AgendaLabel};
 use serde_json::{Value, json};
 
 use crate::PacedRuleController;
+use crate::told::waiting;
 
 const CAFE: u64 = 1;
 const STREET: u64 = 2;
@@ -100,14 +101,7 @@ impl Day {
         let the_place = PerceivedEntity::new(here, EntityType::Place).with_components(vec![
             ComponentRecord::new::<Passages>(here, json!({ "leads_to": leads_to })),
         ]);
-        let mut history = ConversationHistory::default();
-        for entry in &self.heard {
-            history.remember(entry.clone());
-        }
-        let mut mine = vec![ComponentRecord::new::<ConversationHistory>(
-            id(ME),
-            serde_json::to_value(&history).expect("serializes"),
-        )];
+        let mut mine = vec![waiting(id(ME), &self.heard)];
         if let Some(agenda) = self.agenda {
             let agenda = Agenda::new(
                 agenda,

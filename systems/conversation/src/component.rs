@@ -151,6 +151,31 @@ impl ConversationHistory {
     }
 }
 
+/// One conversation of a person that still runs, as that person is told of it (`ARC-429`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Running {
+    /// With whom.
+    pub with: PersonId,
+    /// When its latest line ends, whoever of the two says it.
+    pub until: WorldTime,
+}
+
+/// The `conversation-history` record as its holder is told it: the stored [`ConversationHistory`]'s fields, plus the
+/// holder's conversations that still run. Decoders of [`ConversationHistory`] read it unchanged, so the component
+/// type stays, and a pack may tell only a type it declares.
+///
+/// The conversations are read from their Processes when the record is told and are never stored. A person nobody has
+/// spoken to has no history, so they are told no conversations either.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisclosedHistory {
+    /// What the holder was told.
+    #[serde(flatten)]
+    pub history: ConversationHistory,
+    /// The holder's running conversations, ascending by whom they are with; a parted pair has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conversations: Vec<Running>,
+}
+
 owned_component! {
     component = ConversationHistory,
     owner = ConversationSystem,

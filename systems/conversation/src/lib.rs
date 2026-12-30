@@ -69,7 +69,9 @@ pub mod utterance;
 pub use action::{
     EndConversation, INTERACTION_RANGE, Talk, talk_requirement, talk_requirement_within,
 };
-pub use component::{ConversationHistory, Heard, REMEMBERED_AT_MOST, Speaking};
+pub use component::{
+    ConversationHistory, DisclosedHistory, Heard, REMEMBERED_AT_MOST, Running, Speaking,
+};
 pub use error::ConversationError;
 pub use event::{Closing, ConversationEnded, ConversationStarted, Spoke};
 pub use floor::{is_speaking, speaking};

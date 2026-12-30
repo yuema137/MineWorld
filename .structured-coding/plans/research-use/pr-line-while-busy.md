@@ -8,13 +8,13 @@
 - **Earlier rulings it changes:** I-MC2-5 of [`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md) and the first non-goal of
   [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md). Both got a dated note.
 
-**Lifecycle:** `DESIGN FROZEN`. Nothing is implemented. **Issue:** #888, with the audit and all counts.
+**Lifecycle:** `DESIGN FROZEN`; built on `main` at `b87b0228d`, `ARC-429`. **Issue:** #888, with the audit and all counts.
 **Owners:** `systems/conversation` (what is told), `cognition/rule-controller` (`rule`, and the reading that `motivated` shares), `cognition/motivated`.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-4), `ARC-27`, `ARC-392`, `ARC-393`, `ARC-417` (told and not declared).
 
 ## The problem
 
-Ivan speaks to Wes while Wes is still talking to Alice. When Wes has finished, Ivan's line is lost: `rule` and `motivated` consider a line at one
+Ivan speaks to Wes, and before he has finished Wes begins a line to Alice. Ivan's line ends while Wes still speaks, and is lost: `rule` and `motivated` consider a line at one
 instant only, the end of that line, and at that instant Wes may not speak. In free runs of 30 days this happened to 24 to 127 lines, about 1 in 100 of
 all, and to more than 1 in 3 of those said while the listener was in an exchange with a third person.
 
@@ -33,6 +33,12 @@ The controller keeps no memory (`ARC-27`), so it has to see that the line is sti
 - **It is not declared and not stored** (as `place-uses`, `ARC-417`), so saves open. It is told to nobody else.
 - No name, no count, no judgement: not "you have not answered".
 
+*Correction, 2026-12-29, when it was built (the coordinator agreed).* "Not declared, as `place-uses`" cannot be done by
+`conversation`: `presence` drops every record of another pack whose type is not declared, and `place-uses` passes only because
+`presence` itself adds it. Declaring a type would refuse older saves. So the same list is a field of the record the person already
+gets about what was said to them, `conversation-history`; it is computed when it is told and never stored, as `to_tags` is in a
+doorway. One difference: somebody to whom nobody has said anything gets no list. There is no line to answer then.
+
 **2. When a line can be answered.** One reading in `cognition/rule-controller/src/read.rs`, used by `rule` and by `motivated`, in place of `answerable_now`:
 
 | | |
@@ -45,13 +51,25 @@ The controller keeps no memory (`ARC-27`), so it has to see that the line is sti
 A line said to somebody who is free is considered at the same instant as today. A line stays open as long as the conversation runs, which is the world's
 `gap` of silence; no other limit is needed.
 
+*Correction, 2026-12-29, when it was built.* The third row misses the most common case. I speak to Alice, she answers at the second
+my line ends, and one second later I am asked: the latest line between us is then hers, nothing says that mine ended, and
+Ivan's line would be lost after all. But two lines of one pair never overlap, so her line began when mine had ended, or later. Its
+beginning therefore counts as an end of my line to her. Only the lines of that one conversation are read so, never a third person's. If she
+answers 20 s later, Ivan's line was considered at the true end already, for until she spoke the latest line was mine; it is looked
+at once more after her beginning, with the same draw. A line is considered at its own end, and again one second after each such
+instant. At the very second in which my own line ends I take up nobody's line.
+
+*Correction of the first sentence, 2026-12-29.* It said "Ivan speaks to Wes while Wes is still talking to Alice". The world refuses that:
+a line to somebody who is speaking is `Busy` (`floor.rs`, `ARC-393`). The lost line is one that began first, while Wes was only listening.
+
 **Why one second later.** At the second in which my line ends, the person I spoke to is asked. Were I asked in the same second and stood before them in the list of
 people, I would begin to speak to somebody else, and they would find me busy: their answer would be lost in place of the other. So they have the first turn. Listening does
 not keep me from speaking, so I can turn to the other while they answer, and their line is then open until I have finished. The second is that of `answerable_from`
 (nothing is answered at its own instant), not a new number.
 
 **When the derived end is wrong.** Two lines of a pair never overlap and a line lasts at least a second, so equal ends mean one line. But a line that I heard and that is not in my
-history (`remember: off`, or `remembered` smaller than the number of talkers) is taken for mine. Then another open line comes up a few seconds later or a second time, with the same draw. None is lost.
+history (`remember: off`, or `remembered` smaller than the number of talkers) is taken for mine. Then another open line comes up a second time, with the same draw.
+If both lines end in the same second, the other one waits for my next consult. None is lost for good unless that comes after the gap.
 
 **3. A person is asked one second after their own line ends.** `addresses` answers with that instant for the speaker too. The host needs no change; `occasion_lookback`, which
 tells a resumed run how far to look back, grows by the same second. §23 E-4 names the end of
@@ -66,6 +84,12 @@ When the first line gets a no, or has no answer, the next open one is looked at 
 
 **The limit, accepted.** A line has one instant, and another only when the listener has said a line of their own while it is still open. So it can still pass unanswered when, at its
 instant, the listener does something else, such as eating, or answers an invitation, when its speaker is talking to a third person, or when its speaker is out of reach for a moment.
+
+*A second limit, found in review, 2026-12-29 (accepted by the coordinator).* The end of my own line is told only while that conversation runs. If it is
+over before I am asked, because the other left without a word while I spoke or because it had run the length the world allows, Ivan's line is lost
+as before. In the histories of `rule` from before this change this would concern 0 of 30,225 lines (Social Café, Lakeside and Market Town, seed 7, 30 days each).
+That does not cover worlds that set a longest length, nor people who take leave: there it can happen. `evidence/line-while-busy/count.py` counts such lines
+apart ("my own conversation was over"). If the count after the build shows them in a town, the other way is to tell a parted pair as well until the gap has passed.
 
 ## What stays
 
@@ -95,6 +119,17 @@ instant, the listener does something else, such as eating, or answers an invitat
 - One more consult for every line said by somebody with `rule` or `motivated`. At that consult their other choices come up too, as at any consult: the initiatives are rates over the time since the last one, so their number does not grow (`ARC-392`).
 - **All recorded histories of these two change**, also where no line was lost, because the draw of an answer is made otherwise. Runs before and after cannot be compared line by line. The recordings are made again.
 - **#740 changes the same recordings.** The two builds should reach `main` directly after each other, so that baselines are recorded once.
+
+**Counted on histories from before the change** (seed 7, 30 days, `evidence/line-while-busy/count.py`). "Then" applies the new rule to the old history, so it
+shows how many lines get a moment at which they can be answered, not how many are answered. The counts of the build itself are made when it runs.
+
+| Town | Lines | Never considered, now | Then | Said during an exchange with a third person | Never considered, now | Then |
+| --- | --- | --- | --- | --- | --- | --- |
+| Social Café | 13,126 | 164 | 16 | 295 | 106 | 1 |
+| Lakeside | 11,789 | 139 | 15 | 256 | 91 | 0 |
+| Market Town | 5,310 | 89 | 59 | 54 | 19 | 0 |
+
+What remains is nearly all the first limit: at its moment the listener did something else, such as eating.
 
 ## Tests
 

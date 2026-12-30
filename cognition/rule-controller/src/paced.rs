@@ -19,10 +19,12 @@
 //! function of its seed, its pace, the time since its last consult and the observation, and the compiler
 //! says so. Every choice is a mix of `(seed, observer, instant)`. "Answer each line once" is kept without a
 //! record of having answered: each consult's window is `(t − elapsed, t]`, the world time since the seat's
-//! previous consult, and a line belongs to the window it became **answerable** in: when it has been said, and
-//! never at its own instant (`mineworld_decision::answerable_from`; `ARC-393` note 2026-12-22). Consecutive
-//! windows tile time, so a line lies in exactly one of them, and a consult that comes while it is still being
-//! said does not use it up. A host consults an addressed seat at that very instant (`ARC-392`). A controller rebuilt
+//! previous consult, and a line is considered in the window it became **answerable** in: when it has been said, and
+//! never at its own instant (`mineworld_decision::answerable_from`; `ARC-393` note 2026-12-22). A consult that comes
+//! while it is still being said does not use it up. A line that ended while I was speaking is considered when my own
+//! line is over, as long as it is the latest of a conversation that still runs (`ARC-429`): an answered line is not,
+//! and the draw belongs to the line, so one I let pass stays passed however often it comes up. A host consults an
+//! addressed seat at those very instants (`ARC-392`). A controller rebuilt
 //! after a restart therefore decides exactly as the one that died — which is what lets a killed run
 //! finish the same world (`AC-6` with controllers in the loop).
 //!
@@ -61,7 +63,7 @@
 //!
 //! ```text
 //! 0        free (was the walking roll's, before the joint roll)
-//! 1        answer an in-window line                                          paced.rs
+//! 1        answer a line; from the line's own stream (`ANSWER_SALT`)         paced.rs
 //! 2, 3     greet: whom, and which greeting                                   paced.rs
 //! 4        approach: whom                                                    paced.rs
 //! 5, 6     wander: the offset on each axis                                   paced.rs
@@ -107,7 +109,7 @@ use crate::initiative::{self, Band};
 use crate::needs::{NeedsPolicy, is_asleep, sleeping};
 use crate::price::{self, Pricing};
 use crate::read::{
-    answerable_now, disclosed_history, distance, doorways, in_activity, may_talk_to,
+    disclosed_history, distance, doorways, in_activity, lines_to_consider, may_talk_to,
     newest_per_speaker, others,
 };
 use crate::{agenda, offered, rest, social};
@@ -126,6 +128,9 @@ const WANDER_AXIS: i64 = 1_400;
 /// and people get on with walking — a rule's version of losing interest. *Reactive*: a chance per line,
 /// never converted (`ARC-392`).
 const ANSWERS: u64 = 75;
+
+/// The salt of the draw that belongs to a line: "answered" in ASCII.
+const ANSWER_SALT: u64 = 0x616e_7377_6572_6564;
 
 /// The walking roll's *initiatives*, sharing draw 0 (`ARC-392`): greet, approach, head for a doorway, wander;
 /// the rest is standing still. Each is its 900 s per-consult band read as a rate (20, 30, 12 and 23 in 100),
@@ -291,12 +296,11 @@ impl PacedRuleController {
     fn commute(
         &self,
         observation: &Observation<Value>,
-        draw: &Draw,
         place: PlaceId,
     ) -> Option<Option<ActionRequest>> {
         match head_for(observation, place)? {
             Walked::Ask(request) => Some(Some(request)),
-            Walked::Continue => Some(self.answer(observation, draw)),
+            Walked::Continue => Some(self.answer(observation)),
         }
     }
 
@@ -329,7 +333,7 @@ impl PacedRuleController {
         // Not due — no punctual next part, or not yet — nothing here changes and no draw is taken.
         let due = self.due(observation);
         if let Some(place) = due.filter(|_| self.precedence() == Precedence::First)
-            && let Some(decided) = self.commute(observation, &draw, place)
+            && let Some(decided) = self.commute(observation, place)
         {
             return decided;
         }
@@ -348,11 +352,11 @@ impl PacedRuleController {
         if let Some(answer) = social::answer_invitation(observation, &draw) {
             return Some(answer);
         }
-        if let Some(reply) = self.answer(observation, &draw) {
+        if let Some(reply) = self.answer(observation) {
             return Some(reply);
         }
         if let Some(place) = due
-            && let Some(decided) = self.commute(observation, &draw, place)
+            && let Some(decided) = self.commute(observation, place)
         {
             return decided;
         }
@@ -497,21 +501,22 @@ impl PacedRuleController {
         .flatten()
     }
 
-    /// The reply to the lowest-id speaker whose newest line became answerable in this consult's window and
-    /// whom the server says I may answer — sometimes.
-    fn answer(&self, observation: &Observation<Value>, draw: &Draw) -> Option<ActionRequest> {
+    /// The reply to the first line to consider now ([`lines_to_consider`]) that its own draw answers.
+    fn answer(&self, observation: &Observation<Value>) -> Option<ActionRequest> {
         let me = observation.observer();
         let history = disclosed_history(observation.entity(me)?)?;
         let newest = newest_per_speaker(&history, me);
-        let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
-            answerable_now(heard, observation.at(), self.elapsed)
-                && may_talk_to(observation, **speaker)
-        })?;
-        if draw.below(100, 1) >= ANSWERS {
-            return None;
-        }
-        let said = reply_to(heard, &newest, *speaker, observation)?;
-        Some(ActionRequest::new(me, record(&Talk::new(said))).with_target(*speaker))
+        lines_to_consider(observation, &newest, self.elapsed)
+            .into_iter()
+            .find_map(|heard| {
+                let speaker = heard.speaker().entity_id();
+                let draw = Draw::of_stimulus(ANSWER_SALT, self.seed, me, speaker, heard.at());
+                if draw.below(100, 1) >= ANSWERS {
+                    return None;
+                }
+                let said = reply_to(heard, &newest, speaker, observation)?;
+                Some(ActionRequest::new(me, record(&Talk::new(said))).with_target(speaker))
+            })
     }
 
     /// A walk through a doorway this place discloses, into the place it leads to.

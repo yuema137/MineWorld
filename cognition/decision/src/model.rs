@@ -44,7 +44,7 @@ pub struct Consult<'a> {
     pub seed: Seed,
     /// The world time since this seat's previous consult, lattice or reply (`ARC-392`): both the answer
     /// window `(t − elapsed, t]` and the exposure `Δt` every initiative chance is derived from
-    /// ([`crate::chance_ppm`]). Consecutive consults' windows tile time, so each line lies in exactly one
+    /// ([`crate::chance_ppm`]). Consecutive consults' windows tile time, so each instant lies in exactly one
     /// window and each second of initiative exposure is counted once. A seat's first consult is given one
     /// [`Consult::period`].
     pub elapsed: SimDuration,
@@ -141,8 +141,9 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn busiest_draw(&self, parameters: &Self::Parameters) -> PerHour;
 
     /// Whether `fact` addresses `observer`, this seat's Person, as a stimulus its reactive rungs answer (a
-    /// line said to them, an invitation to them), and if so the instant the stimulus is complete: a line's
-    /// end (`spoke.until`, CC-d `ARC-393`), or the fact's own instant for one that takes no time. A host then
+    /// line said to them, an invitation to them), or ends something they were doing (their own line), and if so the
+    /// instant it is complete: a line's end (`spoke.until`, CC-d `ARC-393`), one second later for whoever said it
+    /// (`ARC-429`), or the fact's own instant for one that takes no time. A host then
     /// gives the seat a reply consult ([`occasion_instant`]). The model's to say, so no host or server learns
     /// conversation vocabulary (`ARC-392`). A pure function of the fact, so a resumed host recomputes it from
     /// the log.
@@ -287,10 +288,11 @@ pub fn occasion_instant(
 }
 
 /// How long before a resumed host's first instant a fact may have been recorded and still owe a consult
-/// at or after that instant: the longest gap [`occasion_instant`] puts between a fact and its consult — one world
-/// second (`ARC-392`), or the longest line the world allows, `longest_line` (the conversation pack's
-/// `max_line_duration`, CC-d `ARC-393`), whichever is longer. The one place a resume's look-back is decided; a
+/// at or after that instant: the longest gap [`occasion_instant`] puts between a fact and its consult. That is one
+/// world second (`ARC-392`) or the longest line the world allows, `longest_line` (the conversation pack's
+/// `max_line_duration`, CC-d `ARC-393`), whichever is longer, and one second more, because whoever said a line is
+/// asked a second after its end (`ARC-429`). The one place a resume's look-back is decided; a
 /// host passes the world's own maximum, never a constant.
 pub fn occasion_lookback(longest_line: SimDuration) -> SimDuration {
-    SimDuration::from_seconds(longest_line.seconds().max(1))
+    SimDuration::from_seconds(longest_line.seconds().max(1) + 1)
 }

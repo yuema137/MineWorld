@@ -4,7 +4,8 @@
 //!
 //! ```text
 //! line's end   every reply that quotes a line ("I remember you. You said …") comes exactly at the line's end,
-//!              max(h + 1, until) (CC-d), although the lattice is C × S world seconds (600 at 60×, 300 at 300×):
+//!              max(h + 1, until) (CC-d), or one second after the replier's own line (ARC-429), although
+//!              the lattice is C × S world seconds (600 at 60×, 300 at 300×):
 //!              the seat's reply consult, held by the server's slot and run inside the tick (D-b-7). The host
 //!              never scales the line's duration (M-6 (b): h + d × S would put it minutes late)
 //! some         at least one such reply happened (a run that measures nothing fails)
@@ -81,6 +82,24 @@ fn replies(facts: &[EventEnvelope]) -> Vec<(i64, i64, i64)> {
     found
 }
 
+/// Whether the reply at `reply_at` came one second after a line of the replier's own that ended with the line answered
+/// or later: they were speaking at its end, so it waited for them (ARC-429).
+fn waited(facts: &[EventEnvelope], ends: i64, reply_at: i64) -> bool {
+    let lines: Vec<(i64, Spoke)> = facts
+        .iter()
+        .filter_map(|fact| spoke(fact).map(|line| (fact.at().seconds(), line)))
+        .collect();
+    lines
+        .iter()
+        .filter(|(at, _)| *at == reply_at)
+        .any(|(_, reply)| {
+            lines.iter().any(|(_, own)| {
+                let over = own.until().seconds();
+                own.speaker() == reply.speaker() && over == reply_at - 1 && over >= ends
+            })
+        })
+}
+
 async fn hosted(scale: &str, cadence: &str, name: &str) {
     let save = SaveDir::new(name);
     let arguments = [
@@ -110,6 +129,7 @@ async fn hosted(scale: &str, cadence: &str, name: &str) {
     let late: Vec<&(i64, i64, i64)> = answered
         .iter()
         .filter(|(line, ends, reply)| *reply != (*ends).max(line + 1))
+        .filter(|(_, ends, reply)| !waited(&facts, *ends, *reply))
         .collect();
     println!(
         "scale {scale}, cadence {cadence}: {} quoted replies, {} not at their line's end",

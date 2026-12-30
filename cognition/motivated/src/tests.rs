@@ -9,7 +9,9 @@ use mineworld_contracts::{
     Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, Rejection, SimDuration,
     WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_conversation::{
+    ConversationHistory, DisclosedHistory, Heard, Running, Talk, Utterance, talk_requirement,
+};
 use mineworld_decision::Draw;
 use serde_json::Value;
 
@@ -75,6 +77,18 @@ fn bob() -> PersonId {
     PersonId::new(id(BOB), EntityType::Person).expect("a person")
 }
 
+/// What `me` is told when `line` was said to them and is still the latest of a conversation that runs.
+pub(crate) fn waiting(me: EntityId, line: &Heard) -> ComponentRecord<Value> {
+    let told = DisclosedHistory {
+        history: ConversationHistory::of(line.clone()),
+        conversations: vec![Running {
+            with: line.speaker(),
+            until: line.until(),
+        }],
+    };
+    ComponentRecord::new::<ConversationHistory>(me, serde_json::to_value(told).expect("json"))
+}
+
 /// Issue #873, `rule`'s test of the same name in this model: Bob speaks for two seconds from noon and I am consulted
 /// every second. The consult that falls inside the line cannot answer it and does not use it up; the one at its end
 /// may; none after it. A floor of 1 000 answers every line it may, so the verdicts do not rest on a draw.
@@ -84,20 +98,16 @@ fn a_line_is_answerable_at_its_end_and_only_there() {
         reply_floor: 1_000,
         ..Settings::defaults()
     };
-    let mut history = ConversationHistory::default();
-    history.remember(Heard::new(
+    let line = Heard::new(
         bob(),
         WorldTime::from_seconds(NOON),
         WorldTime::from_seconds(NOON + 2),
         Utterance::new("the coffee is good today").expect("an utterance"),
-    ));
+    );
     let answered: Vec<i64> = (NOON + 1..NOON + 6)
         .filter(|at| {
             let mut observation = with_bob(*at, *at >= NOON + 2);
-            let mine = ComponentRecord::new::<ConversationHistory>(
-                id(ME),
-                serde_json::to_value(&history).expect("json"),
-            );
+            let mine = waiting(id(ME), &line);
             let me = PerceivedEntity::new(id(ME), EntityType::Person)
                 .at(here())
                 .with_components(vec![mine]);

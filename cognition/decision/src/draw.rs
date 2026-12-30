@@ -9,7 +9,7 @@
 //! The golden values in `draw_tests.rs` were printed by the base's private `Draw` before the move
 //! (test rules §25), so a change to a draw here is seen there.
 
-use mineworld_contracts::Observation;
+use mineworld_contracts::{EntityId, Observation, WorldTime};
 use serde_json::Value;
 
 /// The rule controller's salt, unchanged since S7: "mineworl" in ASCII.
@@ -35,6 +35,22 @@ impl Draw {
         let at = observation.at().seconds().cast_unsigned();
         Self {
             mixed: mix(mix(seed ^ salt, observer), at),
+        }
+    }
+
+    /// The draws that belong to one stimulus rather than to the instant of a consult: what `from` addressed to
+    /// `observer`, begun at `begun` (one person begins one thing at an instant). A stimulus that comes up at more
+    /// than one consult is drawn the same each time, so a "no" stays one (`ARC-429`). `salt` is the caller's own.
+    pub fn of_stimulus(
+        salt: u64,
+        seed: u64,
+        observer: EntityId,
+        from: EntityId,
+        begun: WorldTime,
+    ) -> Self {
+        let whose = mix(mix(seed ^ salt, observer.raw()), from.raw());
+        Self {
+            mixed: mix(whose, begun.seconds().cast_unsigned()),
         }
     }
 
