@@ -5604,7 +5604,7 @@ where a person's 300 mm disc overlaps no solid and no other object. The ten obje
 E-PO9's table. The committed seed-7 test asserts AO-1, AO-3, (b′) and (c); the ignored three-seed test
 asserts (a). Measured once with DO-18 (E-PO10): everything holds.
 
-**Note, 2026-12-24 (#920): (a) restated for two actions.** Push and stopped-short by an object are asked over the
+**Note (#920, operator approved 2026-12-29, item 6): (a) restated for two actions.** Push and stopped-short by an object are asked over the
 whole run, summed over the seeds, no longer in every ten days; kick, throw and shove stay per bucket. With planned
 walks both grow rare after days 1–10, in which (c) already asks for them of every seed: on `a66b44637`, six seeds
 together, pushes are 33, 9 and 4 per bucket and stopped-short by an object 121, 3 and 3. What is given up: nothing
