@@ -259,7 +259,8 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 - **One bar is wider than §8 says.** AC-14 allows two minutes. The minute of `just_woken_below_milli` alone, 04:29, comes out as 04:26. The pack stores tiredness in whole thousandths, and
   at that hour the level falls by 0.004 a minute. The published formulas, rounded the same way at bed and at waking, give 04:26 too. The test allows three minutes in this one column.
 - **AC-14 had a hole.** In its table `wakes_from_milli` moves no minute of falling asleep, so the default written into this rule stayed green. One more column, from the same formulas: after
-  five hours of sleep the refusal begins at 16:05, and at 13:22 with 10 900. The planted default is now caught.
+  5.5 hours of sleep the evening opens at 18:41, and at 19:36 with 10 900. The planted default is now caught. (The minute at which the afternoon closes was tried first and is no good test: there the
+  level rises by 0.002 a minute, so the pack's rounding alone moves it by more than two minutes.)
 - **Planted faults, 7 of 7 caught** after a control run: one level for both; the two hours without an end; each of the three values taken from the defaults; the comparison turned round; the rule in a world
   without the block.
 
