@@ -3578,6 +3578,31 @@ record is not disclosed, so a world without `needs` and `sleep` decides exactly 
   the opt-in `cognition/motivated/examples/social-cafe-all-motivated.yaml` for Social Café. Its rhythm acceptance AC-DLb-4 is recorded as FAIL
   (F-DLb-5, `pr-dl-b-motivated.md` §15).
 
+**The `conversation:` block of `rule` and `motivated`** (`ARC-423`, #740). What a seat says, as data; every key optional:
+
+```yaml
+conversation:
+  answers_percent: 75        # `rule` only, 0 … 100: how often a line is answered; `motivated` decides by its scores
+  greetings: ["Good morning."]                       # 1 … 32 sentences, one drawn when the seat speaks first
+  tells: ["My day says {label}, until {until}."]     # 0 … 8 sentences, in this order
+```
+
+- The n-th line a speaker says within one part of the listener's day gets the n-th tell. After the last one, a line that
+  comes after a silence of the speaker longer than conversation's `gap` and the seat's longest greeting together gets a greeting, any other nothing, until a new part begins. The
+  count is the lines in the listener's disclosed `conversation-history` that began at or after their `agenda`'s `since`; without an
+  agenda, every remembered line. No tells: the seat never answers.
+- A tell may name `{label}`, `{until}`, `{next_label}` and `{next_from}`, all from the seat's own disclosed `agenda`, times as
+  `HH:MM`. One that cannot be filled is left out and the next moves up. A greeting names none of them.
+- An unknown name, an unmatched brace, an empty sentence, and one that could exceed an `Utterance` with the longest label are refused
+  when the list is read.
+- **The host refuses a memory that is too short.** A model states how many remembered lines of one speaker it counts
+  (`DecisionModel::lines_counted`; here the number of tells). `run`, `server`, `validate` and `decisions` refuse a world in which a
+  seat's person can come to remember no more than that (conversation's `remembered`, in any region, for any speaker, under any
+  provision). The refusal names the seat, its class and both numbers, also for a seat whose external model falls back.
+- **The host says which `gap` applies** (`DecisionModel::in_a_world`): the least one conversation's parameters can give the seat's person. It is not a key of this
+  block and not part of the digest.
+- With the defaults written or unwritten the block is left out of the canonical encoding, so the list keeps its digest.
+
 **The `pricing:` block of `rule` and `motivated`** (`ARC-117`, S31-d). Both models take the same optional block;
 its default, `hold`, changes nothing, so a world without it decides exactly as before. Parameters are per model,
 so each half carries a `tags:` filter on the seat's own disclosed tags (empty: every seat on the model).

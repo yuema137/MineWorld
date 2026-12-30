@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, WorldTime};
-use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel};
+use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, SimDuration, WorldTime};
+use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel, Takes};
 use mineworld_kernel::WorldRead;
 use mineworld_presence::occasion::OccasionProvider;
 use mineworld_worldpack::{PackRoots, WorldPack};
@@ -56,6 +56,14 @@ impl SeatModel for Leaver {
         offer.request(seen.observer(), |payload| {
             serde_json::to_vec(payload).expect("encodes")
         })
+    }
+
+    fn lines_counted(&self) -> usize {
+        0
+    }
+
+    fn in_a_world(&self, _: SimDuration, _: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
+        None
     }
 
     fn busiest_draw(&self) -> PerHour {
@@ -114,6 +122,14 @@ impl SeatModel for Watched {
         });
         assert!(self.1.dies_at != Some(asked.len()), "the process dies here");
         request
+    }
+
+    fn lines_counted(&self) -> usize {
+        self.0.lines_counted()
+    }
+
+    fn in_a_world(&self, _: SimDuration, _: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
+        None
     }
 
     fn busiest_draw(&self) -> PerHour {

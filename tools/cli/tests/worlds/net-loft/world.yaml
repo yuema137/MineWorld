@@ -1,0 +1,42 @@
+# Net Loft — a test-only World Pack (`pr-740-own-words.md`, `ARC-423`): not a reference world.
+#
+# It exists to prove that nothing a resident says is written in code: other names, other labels, one greeting and two
+# tells in another language, and every line answered. Runa and Tove spend the day in one loft; Aksel is alone on the
+# quay. Nothing in any crate names this world; `tools/cli/tests/own_words.rs` reads it by path.
+
+world:
+  id: net-loft
+  name: Net Loft
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - conversation
+
+configure:
+  - classes
+  - conversation
+
+places:
+  - loft
+  - quay
+
+population:
+  - aksel
+  - runa
+  - tove
+
+seats:
+  - runa
+  - tove
+
+decisions: decisions.yaml
+
+begins: "05:00"

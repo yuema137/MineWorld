@@ -12,7 +12,8 @@
   sentences in [`pr-mt2-drive-occasions.md`](../research-use/pr-mt2-drive-occasions.md) and invariant I-MC2-5 of [`pr-mc2-drive-conversation.md`](../research-use/pr-mc2-drive-conversation.md).
   Kept from Q-MC-3: `rule` stays out of mixed arms with language models, and the rule controller stays the reference for `AC-15`.
 
-**Lifecycle:** `DESIGN FROZEN`, revision 3 (2026-12-29). Nothing is implemented. The red team read revision 1 and asked for corrections: a short memory, the
+**Lifecycle:** `DESIGN FROZEN`, revision 3 (2026-12-29), implemented in #1266. Revision 4 below is implemented there as well and is not approved yet;
+the PR lands only after the operator's answer. The red team read revision 1 and asked for corrections: a short memory, the
 rulings of MC and MT-2, a seventh test, the chance to answer as a setting, and the price of silence. They are in, and it passed. Revision 3 adds seats that fall back,
 and that the price of silence is measured before the build may land.
 
@@ -25,6 +26,39 @@ and that the price of silence is measured before the build may land.
 answers were a quotation of a quotation. With a language model as partner it becomes an echo that goes on for hours, and what is passed on to a third person is chosen
 by the lowest id, not by the speaker.
 
+## Revision 4: whoever comes back is greeted (NOT approved yet, asked 2026-12-29)
+
+Measured as the contract asks, the build of revision 3 did not land: silence that means only "nothing new" was no rare case. Eight seeds of 30 days each:
+
+| | Market Town: before | rev. 3 | rev. 4 | Social Café: before | rev. 3 | rev. 4 | Lakeside: before | rev. 3 | rev. 4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| conversations a day | 53 | 53 | 53 | 118 | 120 | 119 | 101 | 103 | 101 |
+| nobody answers, only because there is nothing new | – | 11 % | 0 | – | 15 % | 0 | – | 24 % | 0 |
+| only one of the two speaks, for any reason | 31 % | 42 % | 32 % | 30 % | 46 % | 31 % | 26 % | 50 % | 26 % |
+| both speak, and only greetings | 0.3 % | 1.0 % | 11.4 % | 0.2 % | 1.1 % | 14.9 % | 0.2 % | 1.2 % | 23.2 % |
+| whoever greeted first greets a second time | – | – | 7.8 % | – | – | 10.8 % | – | – | 16.6 % |
+| longest exchange, lines | 38 | 8 | 7 | 38 | 8 | 8 | 44 | 7 | 8 |
+| lines in a conversation | 3.7 | 2.7 | 2.9 | 3.7 | 2.6 | 2.9 | 3.9 | 2.4 | 2.8 |
+| lines that contain a quotation, of 240 days | 33,664 | 0 | 0 | 76,565 | 0 | 0 | 69,659 | 0 | 0 |
+
+**The smallest correction.** When everything is told and the speaker's line comes after a silence of theirs longer than the one that ends a talk in this
+world, the answer is a greeting, drawn like any other. Their next line in the same talk gets nothing. One example, the same two neighbours in the same second:
+
+- before: "Nice to see you." – "I remember you. You said "Nice to see you.". Earlier, someone else said "Hello again." to me."
+- revision 3: "Nice to see you." – no answer
+- revision 4: "Nice to see you." – "Good morning."
+
+- **The silence is the world's own number,** conversation's `gap`. No list states a second one: the host reads the world and tells the model
+  (`DecisionModel::in_a_world`), with the least `gap` that can apply to that person, so that nobody is left without an answer.
+- **A greeting takes time, and a gap may be shorter.** In one talk somebody is silent for the gap before my answer and also while I say it. So the
+  silence that opens a new talk is the gap plus the longest of my own greetings at the world's speaking rate, one or two seconds with the shipped lists.
+  Without it, two who answer everything would greet each other for ever where `gap` is shorter than a greeting (found in review; the table above was
+  measured before this and with the gap alone).
+- **It looks at times, not at words,** so it needs no way to tell a greeting from another line.
+- **Known flaw, accepted.** The one who greeted first can greet a second time: "Nice to see you." – "Good morning." – "Busy in here today." To them the greeting back
+  is a line after a silence, and a person is shown only what they heard, not what they said. It ends there; how often it happens is in the table. Avoiding it would change conversation's contract.
+- A model with no tells still never answers.
+
 ## What a resident answers
 
 A resident tells their own day, one thing for each line they are told, and then stops:
@@ -34,7 +68,8 @@ A resident tells their own day, one thing for each line they are told, and then 
 | first | what my day says now, and until when | `My day says {label}, until {until}.` |
 | second | what comes next | `After that: {next_label}, from {next_from}.` |
 | third | that there is no more | `That is all I have to tell at the moment.` |
-| fourth and later | nothing, until a new part of my day begins | |
+| fourth and later, after a silence of theirs that ends a talk in this world | a greeting back (revision 4) | one of `greetings` |
+| any other fourth and later | nothing, until a new part of my day begins | |
 
 - **The source is what the person can already see:** their own `agenda` with the next part (`ARC-280`), and their own
   `ConversationHistory`. No new state, no new fact, no System touched. The controller stays without memory (`ARC-27`), so a run
@@ -48,7 +83,7 @@ A resident tells their own day, one thing for each line they are told, and then 
   accepted: to know what was really said would need a record of one's own lines (`said`, MC-2), which refuses older saves.
 - **Nothing is quoted.** No word of a line that was heard enters an answer, so nothing can nest and no echo can start.
 - **Two residents** who answer every line reach the closing sentence and stop. With n tells that is at most 2n + 1 lines, the greeting included: seven for
-  three. This holds while no new part begins in either day; a new part starts a new count.
+  three. (When all is told, at most three greetings.) This holds while no new part begins in either day; a new part starts a new count.
 - **The count needs a memory longer than the list of tells.** A world sets how many lines somebody remembers (conversation's `remembered`, 1 to 64, default 32,
   also per class of listener). With as many tells as remembered lines the count would never pass the last one, and two residents
   would repeat a sentence to each other. So the host, which knows both, refuses such a pair when it loads: `remembered` must be larger than the number of
@@ -129,6 +164,7 @@ it by who speaks to whom and when, and by the sentences of the setting. What eac
 | stopped at every line and continued: the same history | hidden memory |
 | `--agent` still says both conversations (`ac15_one_alice.rs`, unchanged) | the wrong controller changed |
 | **nothing hardcoded:** a small world made for the test, not a bundled one, with other names and labels, two tells and one greeting in another language, `answers_percent: 100`: exactly these sentences are said, and the third line gets no answer | any sentence, the number three, or 75, in the code |
+| all told: a line after 41 s of silence is greeted back in a world whose `gap` is 40, one after 40 s is not, the next line is not, and with no tells nobody is; through the real program with a `gap` of 30 minutes | the number 300 in the code, or a greeting for every line |
 | unknown name in braces, empty sentence, one that is too long: refused by name | a fault only seen while running |
 
 **Measured before and after, 8 seeds of 30 days in two bundled towns:** lines a day, answers that contain a quotation (402 of 443 before, 0 after), longest
@@ -145,10 +181,12 @@ greeting that opens a conversation does not use up a line. It would need a way t
 
 ## Execution contract
 
-- **Base:** `main`, a fresh branch. The base commit is recorded here at the first commit. It does not wait for the save window, because no save breaks.
+- **Base:** `main`, a fresh branch. Base commit: 2ec63d0e9. It does not wait for the save window, because no save breaks.
 - **Paths:** `cognition/rule-controller`, `cognition/motivated`, the tests named above, recorded runs, the place where the host reads the decision list beside the world (for the refusal), `docs/MVP.md` A-5, `docs/MODULE_SPEC.md` §5.1, `docs/reference/decisions.md`
   with its schema, a new decision record, dated notes in `mt-conversation.md`, MT-2, MC-2 and the experiment findings. No System, no kernel, no client.
 - **Commits:** (1) the setting with its refusals, greetings moved, nothing said differently; (2) the tells in `rule` and `motivated`; (3) the tests that looked for quotations;
   (4) the test of the other world, measurements, records. Each with its tests.
 - **Stop and ask** when a System or a save would have to change, when `AC-15` cannot stay as it is, when a bundled town falls silent for a whole day, or when people are often counted as ignored only because somebody had nothing new.
+- **Bounded corrections while building:** `living.rs` asks for a line in every act. It keeps doing so with a decision list of its own (`answers_percent: 100`) in the test's copy
+  of the world, instead of a second resident.
 - No model calls and no spending.

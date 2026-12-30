@@ -30,7 +30,7 @@ use mineworld_contracts::{
     ActionRequest, EntityId, EventEnvelope, Observation, PersonId, SimDuration,
 };
 use mineworld_conversation::Talk;
-use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, chance_ppm, mix};
+use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, Takes, chance_ppm, mix};
 use mineworld_group_activity::{AcceptInvitation, DeclineInvitation, Invitations};
 use mineworld_rule_controller::{act, commute, price, read};
 use serde_json::Value;
@@ -115,19 +115,13 @@ pub fn decide(
     // Whether this consult takes initiative is the rate's; which initiative, the scores' (§5.3).
     let initiative = draw.ppm(INITIATIVE_DRAW) < chance_ppm(settings.initiative, elapsed);
     let choice = score::gated(&scored, initiative, settings.top_band, &draw, door_key)?;
-    let greeting = greeting(&draw);
+    let greeting = settings.conversation.greeting(&draw, GREETING_DRAW)?;
     let kind = KINDS[usize::try_from(draw.below(KINDS.len() as u64, KIND_DRAW)).ok()?];
     let wander = (
         draw.offset(WANDER_AXIS, WANDER_DRAWS.0),
         draw.offset(WANDER_AXIS, WANDER_DRAWS.1),
     );
-    options::request(&choice, &context, greeting, kind, wander)
-}
-
-/// The wording a greeting is chosen with: one of the rule's fixed greetings, by its draw.
-fn greeting(draw: &Draw) -> &'static str {
-    let index = draw.below(act::GREETINGS.len() as u64, GREETING_DRAW);
-    act::GREETINGS[usize::try_from(index).unwrap_or(0)]
+    options::request(&choice, &context, greeting.as_str(), kind, wander)
 }
 
 /// The yes/no weight of a person: the adjusted product of sociability, familiarity and regard (§5.6).
@@ -186,7 +180,8 @@ fn invitation(
 }
 
 /// The reply to a line that became answerable in this consult's window, from a person I may answer, by the scored yes/no.
-/// `None` when there is no such line or the yes/no says no, so the consult goes on to the choice.
+/// `None` when there is no such line, when the yes/no says no, or when I have nothing left to tell them
+/// (`words`), so the consult goes on to the choice.
 fn reply(
     context: &Context<'_>,
     settings: &Settings,
@@ -210,7 +205,10 @@ fn reply(
     if draw.below(1_000, REPLY_DRAW) >= threshold {
         return None;
     }
-    let said = act::reply_to(heard, &newest, *speaker, observation)?;
+    let said =
+        settings
+            .conversation
+            .answer(observation, &history, *speaker, (draw, GREETING_DRAW))?;
     Some(Some(
         ActionRequest::new(context.me, act::record(&Talk::new(said))).with_target(*speaker),
     ))
@@ -252,5 +250,18 @@ impl DecisionModel for Motivated {
         fact: &EventEnvelope,
     ) -> Option<mineworld_contracts::WorldTime> {
         read::addresses(observer, fact)
+    }
+
+    fn in_a_world(
+        &self,
+        parameters: &MotivatedParameters,
+        gap: SimDuration,
+        takes: &Takes<'_>,
+    ) -> Option<MotivatedParameters> {
+        Some(parameters.clone().in_a_world(gap, takes))
+    }
+
+    fn lines_counted(&self, parameters: &MotivatedParameters) -> usize {
+        parameters.settings().conversation.lines_counted()
     }
 }

@@ -106,7 +106,7 @@ of the time of day (`component.rs` l.186–195); nobody publishes when it next o
 refused for hours; only `buy` is (`shop-closed`, `code.rs` l.17).
 
 **F-MT2-7.** `legacy` `rule` walks into a closed café through its agenda heading (CC-d review C3: `shop_hours`
-red at `13:30`). `legacy` stays byte-identical (Q-MC-3, ruled); the disposition of that red test is CC-d's (an
+red at `13:30`). `legacy` stays byte-identical (Q-MC-3, ruled; changed 2026-12-29 by `ARC-423`, after this PR); the disposition of that red test is CC-d's (an
 `#[ignore]` with an issue naming the rule-controller owner). MT-2 states and tests N1-I7 for `drive` only.
 
 ### 1.2 Controllers
@@ -210,8 +210,9 @@ mineworld run … --pace 900 --lattice on --save D.sqlite
 
 ### 2.4 Non-goals
 
-- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`). *Note 2026-12-29 (operator, item 51,
-  #888): except by [`pr-line-while-busy.md`](pr-line-while-busy.md). No parameter changes.*
+- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`). *`ARC-423` changed what both
+  say on 2026-12-29, outside this PR. Note 2026-12-29 (operator, item 51, #888): a second exception is
+  [`pr-line-while-busy.md`](pr-line-while-busy.md). No parameter changes.*
 - No `commitment` or `novelty` motive (MT-4, MT-5). `drive` in MT-2 does **not** go to work: a Market Town `drive`
   arm shows no shift hours, and says so.
 - No conversation policy in `drive` (no `talk` reply rule, no content): MC-2. MT-2's company acts are gatherings

@@ -1,0 +1,9 @@
+tags: [elder]
+
+routine:
+  - { from: "07:30", place: loft, label: rope }
+  - { from: "19:20", place: loft, label: rest }
+
+location:
+  place: loft
+  position: { x: 1900, y: 2000 }

@@ -13,6 +13,7 @@ use mineworld_contracts::Tag;
 use mineworld_decision::ModelParameters;
 use mineworld_rule_controller::commute::Commute;
 use mineworld_rule_controller::price::Pricing;
+use mineworld_rule_controller::words::Conversation;
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserializer, Serialize};
@@ -38,6 +39,7 @@ const KEYS: &[&str] = &[
     "homeward",
     "pricing",
     "governance",
+    "conversation",
 ];
 
 /// The most entries `attributes` may list (S30-f §5.7).
@@ -159,6 +161,10 @@ pub struct MotivatedParameters {
     // Left out of the canonical encoding when it has no stance (as `rule`'s).
     #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
     pub governance: GovernancePolicy,
+    /// What the seat says: the greetings, and what it tells of its own day (`ARC-423`).
+    // Left out of the canonical encoding when it is the default (as `rule`'s).
+    #[serde(skip_serializing_if = "Conversation::is_default")]
+    pub conversation: Conversation,
     /// The settings the parameters derive, built at decode time and never serialized.
     #[serde(skip)]
     #[schemars(skip)]
@@ -171,6 +177,16 @@ fn edition_schema(_: &mut SchemaGenerator) -> Schema {
 }
 
 impl MotivatedParameters {
+    /// The same parameters in a world where a silence longer than `gap` ends a talk and a line takes `takes`.
+    pub(crate) fn in_a_world(
+        mut self,
+        gap: mineworld_contracts::SimDuration,
+        takes: &mineworld_decision::Takes<'_>,
+    ) -> Self {
+        self.settings.conversation = self.settings.conversation.in_a_world(gap, takes);
+        self
+    }
+
     /// The settings a consult is decided with.
     pub fn settings(&self) -> &Settings {
         &self.settings
@@ -194,6 +210,7 @@ impl Default for MotivatedParameters {
             homeward: settings.homeward,
             pricing: settings.pricing.clone(),
             governance: settings.governance.clone(),
+            conversation: settings.conversation.clone(),
             settings,
         }
     }
@@ -225,7 +242,7 @@ impl<'de> Visitor<'de> for Fields {
     type Value = MotivatedParameters;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a mapping of motivated parameters (curves, top_band, commit_minutes, social_need_hours, reply_floor, base, roles, curve, commute, attributes, homeward, pricing, governance)")
+        formatter.write_str("a mapping of motivated parameters (curves, top_band, commit_minutes, social_need_hours, reply_floor, base, roles, curve, commute, attributes, homeward, pricing, governance, conversation)")
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<MotivatedParameters, A::Error> {
@@ -313,6 +330,7 @@ impl<'de> Visitor<'de> for Fields {
                 }
                 "pricing" => parameters.pricing = map.next_value()?,
                 "governance" => parameters.governance = map.next_value()?,
+                "conversation" => parameters.conversation = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
             seen.push(key);
@@ -446,6 +464,7 @@ fn finish<E: DeError>(mut parameters: MotivatedParameters) -> Result<MotivatedPa
     settings.homeward = parameters.homeward;
     settings.pricing = parameters.pricing.clone();
     settings.governance = parameters.governance.clone();
+    settings.conversation = parameters.conversation.clone();
     for (name, points) in &parameters.curve {
         let curve = Curve::new(points.clone()).map_err(E::custom)?;
         if settings.curves.atus.replace(name, curve.clone()) {

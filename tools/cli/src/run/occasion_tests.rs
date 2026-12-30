@@ -14,7 +14,7 @@ use mineworld_contracts::{
     WorldTime,
 };
 use mineworld_conversation::{Talk, Utterance};
-use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel, Seed};
+use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel, Seed, Takes};
 use mineworld_movement::{Destination, Passages, WalkTo, Walking};
 use mineworld_persistence::{Durability, PersistenceBackend, SqliteBackend, WorldRevision, format};
 use mineworld_presence::audience::perceived_by;
@@ -143,6 +143,14 @@ impl SeatModel for Restless {
             let payload = serde_json::to_vec(&to).expect("a walk encodes");
             ActionRequest::new(me, ActionRecord::new::<WalkTo>(payload))
         })
+    }
+
+    fn lines_counted(&self) -> usize {
+        0
+    }
+
+    fn in_a_world(&self, _: SimDuration, _: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
+        None
     }
 
     fn busiest_draw(&self) -> PerHour {
@@ -496,6 +504,14 @@ impl SeatModel for Talker {
         let payload = serde_json::to_vec(&Talk::new(line)).expect("a line encodes");
         let record = ActionRecord::new::<Talk>(payload);
         Some(ActionRequest::new(seen.observer(), record).with_target(to))
+    }
+
+    fn lines_counted(&self) -> usize {
+        0
+    }
+
+    fn in_a_world(&self, _: SimDuration, _: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
+        None
     }
 
     fn busiest_draw(&self) -> PerHour {

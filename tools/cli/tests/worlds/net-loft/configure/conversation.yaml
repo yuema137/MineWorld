@@ -1,0 +1,4 @@
+# One line more than the two tells: the least a world with them may set. A talk ends after 30 minutes of silence, not
+# after the pack's 5.
+parameters:
+  - { remembered: 3, gap: 1800 }
