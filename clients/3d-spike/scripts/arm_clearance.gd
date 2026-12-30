@@ -157,15 +157,12 @@ static func clip_sha256(anim: Animation) -> String:
 	return out
 
 
-## The rate limit's value, read by reference from `arm_clearance.json` (which names `foot_grounding.json`'s
-## `max_leg_deg_per_s`: the same reason, twice the fastest normal joint swing; it stops pops, not motion).
+## The rate limit's value (`arm_clearance.json`): twice the fastest normal joint swing; it stops pops, not motion.
 static func max_deg_per_s() -> float:
 	if _rate > 0.0:
 		return _rate
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	var ref: Dictionary = doc["tunables"]["max_arm_deg_per_s"]["reference"]
-	var src: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(String(ref["file"])))
-	_rate = float(src["tunables"][String(ref["key"])]["value"])
+	_rate = float(doc["tunables"]["max_arm_deg_per_s"]["value"])
 	return _rate
 
 
