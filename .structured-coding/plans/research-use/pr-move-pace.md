@@ -1,11 +1,21 @@
 # PR: nobody's own steps outrun a person (#864)
 
-## DRAFT. Not frozen; nothing here is implemented
+## DESIGN FROZEN (operator approved 2026-12-29, item 47)
+
+- **Approval, in the operator's words:** "全部同意" (all agreed), and on the progress page that holds item 47:
+  "方向基本都同意，但是要注意generic 不要hardcode" (I agree with the direction of basically all of it, but mind that it is
+  generic, do not hardcode).
+- **What follows from the second sentence:** the 3 m a second is written nowhere in the code. It is the walker's own speed times a
+  setting of the world. Revision 4 gives both settings their bounds and sources and adds the proof on a world that is not bundled.
+- **Earlier rulings it changes:** `ARC-26` L-1 (a step is judged by its length alone); QP-14 of step 11 (somebody may drop
+  their point); and it carries out Q-RP-2 (C). `ARC-391` is kept: `walk-to` goes at the walker's own speed.
+
+Nothing is implemented yet.
 
 **Issues:** #864 and #1141; #864 was filed under Q-RP-2 (C) of [`pr-research-parity.md`](pr-research-parity.md), ruled 2026-12-13 as "(A) now, (C) as a filed follow-up".
 **Owner:** `systems/movement`. **Audit base:** `origin/main @ b28b263d8`. **Date:** 2026-12-29.
 **Binding:** `ENGINEERING_RULES.md` §§4, 7 to 9, 23; `ARC-26` (L-1), `ARC-391`, `ARC-97`; `server/PROTOCOL.md` §6.2.
-**Revision:** 3, after two reviews of 2026-12-29.
+**Revision:** 4 (2026-12-29): the freeze header, the bounds of the settings, the execution contract. Revision 3 followed two reviews.
 **Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 gets a dated note, and so does QP-14 of [`step-11-bodies.md`](../mvp0/step-11-bodies.md) (§3.2).
 
 ---
@@ -46,7 +56,16 @@ Each person has **reach**: how far their own steps may still carry them now, in 
 
 **Fastest pace** = own walking speed × `fastest_to_walking_permille` of `configure/movement.yaml`, default **2,250**, from 1,000. At 1.34 m that is 3.02 m a second. #864 proposed the walking speed itself; this is 2.25 times that, so that the jog stays.
 
-Both settings are declared in `configure/movement.yaml`, in world units. Neither reads the time scale (INV-RP-2).
+Both settings are declared in `configure/movement.yaml`, in world units. Neither reads the time scale (INV-RP-2). Each is a named type that
+refuses a value out of bounds and names the bounds. A world may state any one of them alone; the others keep their defaults. They
+reach the world as the walking speed does, by the genesis fact and the settings process, so a saved world keeps its values.
+
+| Setting | Default, unit | Bounds | Source of the default |
+| --- | --- | --- | --- |
+| `fastest_to_walking_permille` | 2,250 thousandths of the own walking speed | 1,000 to 10,000 | just above the 3D client's jog, 2,138 (below) |
+| `reach_seconds` | 4 world seconds | 1 to 60 | the table of hold-ups below |
+
+The one step of 2,000 mm is `MAX_STRIDE`, an older limit that the doors, the walking speed and the offers share. The new code uses it by name.
 
 | Quantity, at the default | Value |
 | --- | ---: |
@@ -141,12 +160,28 @@ No model reads anything new. The facts of a run without key players stay the sam
 | through a passage without known ends, to a point and back: each costs 2 m | unknown ends for free |
 | save in the middle, resume: the same answers as without the save | the reach not stored |
 | a person with `gait` 700: their own limit | the world's speed used for everybody |
+| **nothing hardcoded:** a small world made for the test, not a bundled one, with other names, walking speed 900, `fastest_to_walking_permille` 1,500 and `reach_seconds` 2: the reach, the refusal and the recovery follow from these values | any of the defaults written into the code |
+| a setting out of bounds is refused by name; a file that states only one of the settings loads | bounds left out; all of them demanded |
 | both clients held on a key at x1 and x12 (`request_rate_2d`, `drawn_speed_3d`): no `too-fast` | the limit below what the clients do |
 
 A free town run before and after must give the same facts, byte for byte: no resident is touched.
 
-## 7. For the operator
+## 7. The operator's answer
 
-**Q-MP-1.** 服务器现在只查“一步不超过 2 米”，不查走得多快，所以外来的程序可以让人一秒跑 20 米，是走路的 15 倍；您 12 月 13 日定过先放一放、以后再补（Q-RP-2），这就是补上的那一步。建议加一条世界规则：谁都不能长时间快过每秒约 3 米，也就是走路的 2.25 倍，这样现在 3D 里的小跑还能用；超过就拒绝，并说明“太快了”。同时补上一个漏洞：现在只要先不说站在哪一点，就能一下子跳到屋里任何地方。代价：在 8 倍以上的高倍速下（包括 12 倍和 24 倍），如果网络卡住超过大约 0.6 秒，正常玩家也可能被拉回一步；旧存档要作废一次，和其他同类改动放在同一批。同意吗？
+**Q-MP-1, approved on 2026-12-29 as recommended.** The question as it was put: today the server checks only that one step is no longer than 2 m, not how
+fast somebody goes, so an outside program can carry a person 20 m a second. Shall nobody go faster than about 3 m a second for long, 2.25 times
+walking, so that the 3D jog still works? Whoever goes beyond is refused and told "too fast", and the way round it (§3.2) is closed too. The price that was named with it: from x8 on,
+x12 and x24 included, an honest player may be pulled back a step after a hold-up of more than about 0.6 s, and older
+saves are refused once.
 
-**Recommended:** yes.
+## 8. Execution contract
+
+- **Base:** `main`, a fresh branch, after the build of #1203, which adds another setting to `configure/movement.yaml`. The base commit is recorded here at the first commit.
+- **Paths:** `systems/movement` and its tests; `scenarios.rs` of `systems/bodies` (§3.2); `server/PROTOCOL.md` §6.2; the words for `too-fast` and `no-point`
+  in both languages; `docs/MODULE_SPEC.md` and `docs/reference` (`configure.md`,
+  `schema/configure-movement.schema.json`) for the settings, `worldpack/tests/configuration.rs` and `tools/cli/tests/configure.rs`; the decision record and the two dated notes; recorded histories and saves. No kernel, no rule in a client.
+- **Commits:** (1) the settings with their refusals; (2) the reach, charged and stored; (3) `too-fast`; (4) `no-point`; (5) the test of the other
+  world, client checks, version, histories. Each with its tests.
+- **Accepted when** every row of §6 passes and fails with its fault planted, and a free town run gives the same facts before and after.
+- **Stop and ask** when a bundled client or Controller is refused in an ordinary run, or when a contract outside `movement` would have to change.
+- **Lands** in the shared window for changes that break saves. No model calls and no spending.
