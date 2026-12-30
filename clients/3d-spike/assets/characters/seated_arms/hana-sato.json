@@ -1,0 +1,96 @@
+{
+ "format": 1,
+ "body": "hana-sato",
+ "about": "Derived data, never edited by hand: how this body holds its arms beside a taken seat (#1159; tools/character_pipeline/cast.py seated-arms --write). scripts/check_cast.py fails a stale table.",
+ "seat_m": 0.45,
+ "inputs": {
+  "clients/3d-spike/assets/characters/cast/hana-sato/hana-sato.bin": "99c0fdd54e087277e9828eb4ebbef26999da7c689392532faf982b41d6c27e9b",
+  "clients/3d-spike/assets/characters/cast/hana-sato/hana-sato.gltf": "973d731a63bec86337eef7c8ee5c225468776ce005f9d8769b67bc3e4a9bdc26",
+  "clients/3d-spike/assets/characters/sit_chair_lib.glb": "270476afecb9e9e1e34499f66ba5a75eb46ecd60c58f67ab1c8339422ea411a8",
+  "clients/3d-spike/assets/characters/sit_stool_lib.glb": "d237a5d7fb81739e03f2bf41e781fd8bb84788d5dfc3805c4699db9581c7bee7",
+  "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
+  "tools/character_pipeline/mwcast/seated_arms.py": "0b88ee6e572d399178e1ab98737bf3db392f9ec9fef8b538ad20cc9c1b8bbd3b",
+  "tools/character_pipeline/mwcast/seated_dump.py": "4affe5bf983da241e6b15f77f9daa91d70dde5091a3d58fcf170791cb11a7c3a"
+ },
+ "set": "chair",
+ "cut": true,
+ "fps": 10.0,
+ "arms": {
+  "Left": {
+   "kind": "free",
+   "hand_gap_mm": 35.8,
+   "place_m": [
+    -0.05423,
+    0.22503,
+    0.17845
+   ],
+   "turn_xyzw": [
+    0.083645,
+    0.981299,
+    -0.067344,
+    0.159751
+   ],
+   "elbow_deg": 10.0,
+   "correction_deg": 10.0,
+   "reach_m": [
+    0.3221,
+    0.3193,
+    0.3165,
+    0.3137,
+    0.3108,
+    0.3079,
+    0.305,
+    0.3021,
+    0.2991,
+    0.2961,
+    0.2931
+   ],
+   "down": [
+    0.0,
+    0.0
+   ],
+   "up": [
+    0.0,
+    0.0
+   ]
+  },
+  "Right": {
+   "kind": "leg",
+   "hand_gap_mm": 1.4,
+   "place_m": [
+    0.04701,
+    0.29919,
+    0.10545
+   ],
+   "turn_xyzw": [
+    0.155824,
+    -0.951378,
+    0.202033,
+    0.17257
+   ],
+   "elbow_deg": 22.0,
+   "correction_deg": 22.0,
+   "reach_m": [
+    0.3743,
+    0.3682,
+    0.3618,
+    0.3553,
+    0.3486,
+    0.3418,
+    0.3348,
+    0.3276,
+    0.3203,
+    0.3128,
+    0.3052
+   ],
+   "down": [
+    0.0,
+    0.0
+   ],
+   "up": [
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

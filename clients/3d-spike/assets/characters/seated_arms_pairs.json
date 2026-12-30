@@ -1,0 +1,70 @@
+{
+ "about": "Derived data, never edited by hand: how this body holds its arms beside a taken seat (#1159; tools/character_pipeline/cast.py seated-arms --write). scripts/check_cast.py fails a stale table.",
+ "seats_apart_m": 0.6,
+ "bodies": [
+  "vera-lindgren",
+  "alba-ferreira",
+  "alice-moreau",
+  "bob-achterberg",
+  "bruno-lindqvist",
+  "carol-mensah",
+  "celia-okafor",
+  "dario-russo",
+  "dev-raman",
+  "elin-berg",
+  "erin-walsh",
+  "felix-okafor",
+  "finn-halvorsen",
+  "grace-liu",
+  "greta-novak",
+  "hana-sato",
+  "hugo-marchetti",
+  "ines-duarte",
+  "ivan-petrov",
+  "nils-aaltonen",
+  "otto-brandt",
+  "wes-calloway"
+ ],
+ "pairs": [
+  {
+   "right": "hugo-marchetti",
+   "left": "nils-aaltonen",
+   "depth_mm": 20.6
+  },
+  {
+   "right": "finn-halvorsen",
+   "left": "nils-aaltonen",
+   "depth_mm": 18.2
+  },
+  {
+   "right": "wes-calloway",
+   "left": "nils-aaltonen",
+   "depth_mm": 14.5
+  },
+  {
+   "right": "nils-aaltonen",
+   "left": "hana-sato",
+   "depth_mm": 11.3
+  },
+  {
+   "right": "wes-calloway",
+   "left": "finn-halvorsen",
+   "depth_mm": 10.5
+  },
+  {
+   "right": "nils-aaltonen",
+   "left": "finn-halvorsen",
+   "depth_mm": 9.8
+  },
+  {
+   "right": "nils-aaltonen",
+   "left": "hugo-marchetti",
+   "depth_mm": 9.7
+  },
+  {
+   "right": "hana-sato",
+   "left": "nils-aaltonen",
+   "depth_mm": 8.6
+  }
+ ]
+}

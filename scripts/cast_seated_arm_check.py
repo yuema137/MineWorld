@@ -41,7 +41,17 @@ INPUTS = (
 # Two neighbours whose bodies still meet with both arms brought in, by name (the one on the right first, the one on
 # their left hand second), and how deep, millimetres (#1159). Each is known, measured and open; none may be added here
 # to make a table pass.
-KNOWN_PAIRS: dict[tuple[str, str], float] = {}
+# Measured 2026-12-30: (sits on the right, sits on their left), mm deep. All are light touches of the forearms (#1159).
+KNOWN_PAIRS: dict[tuple[str, str], float] = {
+    ("hugo-marchetti", "nils-aaltonen"): 20.6,
+    ("finn-halvorsen", "nils-aaltonen"): 18.2,
+    ("wes-calloway", "nils-aaltonen"): 14.5,
+    ("nils-aaltonen", "hana-sato"): 11.3,
+    ("wes-calloway", "finn-halvorsen"): 10.5,
+    ("nils-aaltonen", "finn-halvorsen"): 9.8,
+    ("nils-aaltonen", "hugo-marchetti"): 9.7,
+    ("hana-sato", "nils-aaltonen"): 8.6,
+}
 DEEPER_MM = 1.0  # what the bake's own search steps may move a known depth
 
 

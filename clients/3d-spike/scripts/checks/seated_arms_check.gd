@@ -16,6 +16,8 @@ extends SceneTree
 ## The surfaces themselves, all bodies and every pair, are measured by `cast.py seated-arms`; `scripts/check_cast.py`
 ## holds the pairs that still meet. Prints `[FAIL] ...` per breach and `seated_arms_check: PASS` only when none.
 
+## What a turned elbow comes in by, at the least, in metres for each degree. The cast's own is about 1 mm.
+const ELBOW_IN_PER_DEG := 0.0005
 const APART := 0.60
 const SEAT := 0.45
 const PAIRS := [["bob-achterberg", "otto-brandt"], ["vera-lindgren", "wes-calloway"], ["elin-berg", "bob-achterberg"]]
@@ -211,7 +213,7 @@ func _on_the_leg(n: NPC, side: String) -> void:
 	var here := n.body.global_transform.affine_inverse()
 	var inward := absf((here * (without["LowerArm"] as Transform3D).origin).x) \
 		- absf((here * (drawn["LowerArm"] as Transform3D).origin).x)
-	if inward < 0.005:
+	if inward < turn * ELBOW_IN_PER_DEG:
 		_fail("%s's %s elbow is turned %.0f degrees and comes in by %.0f mm" % [id, side, turn, inward * 1000.0])
 
 
