@@ -392,7 +392,7 @@ def told(
     what they can do here, after whom they can talk to. `unmet`: what of their last decision did not happen. `reasons`:
     why they did what they did, as they said it then."""
     people = ", ".join(_present(person) for person in situation.present) or "nobody"
-    talk = ", ".join(situation.talk_to) or "nobody"
+    talk = ", ".join(map(situation.listed, situation.talk_to)) or "nobody"
     offers = "\n".join(_offer_line(offer) for offer in situation.offers) or "none"
     heard = _heard(trigger, situation)
     if reasons is not None:
@@ -434,7 +434,8 @@ def _floor(situation: Situation) -> list[str]:
         for line in situation.speaking
     ]
     if situation.talk_after:
-        lines.append("When that line ends I can talk to: " + ", ".join(situation.talk_after))
+        after = ", ".join(map(situation.listed, situation.talk_after))
+        lines.append(f"When that line ends I can talk to: {after}")
     return lines
 
 
@@ -528,7 +529,7 @@ def _present(person: Person) -> str:
     named = (
         f"{person.label} ({_quoted(person.description)})" if person.description else person.label
     )
-    return f"{named} (asleep)" if person.asleep else named
+    return person.marked(named)
 
 
 def _needs(situation: Situation) -> list[str]:

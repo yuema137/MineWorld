@@ -34,6 +34,8 @@ from mineworld_sdk.wire.ids import EntityKey
 BYTES_PER_TOKEN = 3.6
 """A rough figure for English prose; the growth is stated in bytes too."""
 OLD_LINE = "Food I have started: "
+WAKES = "Talking to somebody asleep wakes them."
+"""Told in the stored run's world wherever a sleeper can be talked to."""
 CARRIED = ("holdings", "opened-units", "wallet")
 """What the new sentences are about: the restored world must agree with the stored observation in these."""
 
@@ -110,9 +112,19 @@ def check(run: Path, worlds: Path) -> int:
                 r"\{\d+\}|an item|an amount", sentence
             ) or not sentence.endswith("."):
                 problems.append(f"{where}: {sentence!r}")
+        sleepers = [
+            person
+            for person in stored.present
+            if person.asleep and person.label in stored.talk_to
+        ]
+        counts["with a sleeper I can talk to"] += bool(sleepers)
+        if told.count(WAKES) != (1 if sleepers else 0):
+            problems.append(f"{where}: {len(sleepers)} sleepers, and {told!r}")
+        marks = sum(len(each.listed) - len(each.label) for each in sleepers)
         if rest != old:
             problems.append(f"{where}: another line differs")
-        grown.append(sum(len(sentence.encode()) + 1 for sentence in told) - gone)
+        lines = sum(len(sentence.encode()) + 1 for sentence in told)
+        grown.append(lines + marks - gone)
         if counts["checked"] % 150 == 1:
             examples.append(told)
     for what, count in counts.most_common():
