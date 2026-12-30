@@ -1,0 +1,22 @@
+name: train-run
+on:
+  push:
+    branches: ["train-run/**"]
+permissions:
+  contents: read
+jobs:
+  look-up:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: pipx install uv && uv sync --locked --python 3.12
+      - run: cargo test --no-fail-fast -p mineworld-cli --test look_up --test lockstep_run -- --include-ignored look scripted_seat reads 2>&1 | tail -80; exit ${PIPESTATUS[0]}
+      - if: runner.os == 'Linux'
+        run: rustup component add clippy && cargo clippy -p mineworld-cli --test look_up --test lockstep_run -- -D warnings 2>&1 | tail -40; exit ${PIPESTATUS[0]}
