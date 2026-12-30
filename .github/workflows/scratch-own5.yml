@@ -1,0 +1,22 @@
+name: lm-run-own5
+on:
+  push:
+    branches: ["lm-run/own5"]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: tests, run: "cargo test --locked -p mineworld-sleep -p mineworld-conversation -p mineworld-worldpack -p mineworld-installed-systems --no-fail-fast" }
+          - { name: rest, run: "cargo clippy --locked -p mineworld-sleep -p mineworld-worldpack --all-targets -- -D warnings && cargo fmt --all --check && python3 mutants_sleep.py" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: ${{ matrix.run }}
