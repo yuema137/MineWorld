@@ -738,8 +738,13 @@ fn each_is_told_of_their_own_running_conversations_and_nothing_is_stored() {
 
     let stored = serde_json::to_string(&cafe.world.world().snapshot().expect("a snapshot"))
         .expect("encodes");
-    assert!(stored.contains("heard"), "the history is: {stored}");
-    assert!(!stored.contains("conversations"), "{stored}");
+    // A snapshot holds a component's payload as the list of its bytes.
+    let holds = |word: &str| {
+        let bytes = serde_json::to_string(word.as_bytes()).expect("encodes");
+        stored.contains(bytes.trim_matches(['[', ']']))
+    };
+    assert!(holds("\"heard\""), "the history is stored: {stored}");
+    assert!(!holds("\"conversations\""), "{stored}");
     let mut cafe = cafe.restarted(&scratch);
     assert_eq!(cafe.told_running(alice, alice), [(bob, 25), (carol, 23)]);
 
