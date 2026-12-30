@@ -91,8 +91,9 @@ pub mod system;
 pub mod uses;
 
 pub use closed::{
-    Closed, ClosedChange, ClosesPeople, register_closers, registered_closers, require_closers,
-    senses_open,
+    Closed, ClosedChange, ClosesPeople, TakesPart, closing_kinds, closing_words, register_closers,
+    registered_closers, require_closers, senses_open, takes_part, takes_part_after,
+    taking_part_changed_by,
 };
 pub use component::Presence;
 pub use event::{Arrived, PersonEnteredPlace, StoppedShort, admit, arrival, arrivals};

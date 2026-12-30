@@ -65,6 +65,14 @@ impl ClosesPeople for Closer {
             ClosedChange::opens(person, self.what)
         }]
     }
+
+    fn kinds(&self) -> Vec<EventTypeId> {
+        vec![Turned::EVENT_TYPE]
+    }
+
+    fn words(&self, reason: &RejectionCode) -> Option<&'static str> {
+        (*reason == WHY).then_some("I was away from the world")
+    }
 }
 
 fn closers(ids: &[&'static str]) -> Vec<Box<dyn ClosesPeople>> {

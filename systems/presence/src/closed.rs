@@ -1,5 +1,5 @@
 //! What another pack has closed for a person for a while: the seam through which a state this pack does not know
-//! narrows what somebody learns (`DECISIONS.md` `ARC-408`).
+//! narrows what somebody learns, and what they take part in (`DECISIONS.md` `ARC-408`, `ARC-413`).
 //!
 //! Some states of a person cut them off from what goes on around them. This pack owns the audience rule
 //! ([`crate::audience`]) and must not learn the name of every such state, so the pack that owns the state says when it
@@ -9,6 +9,7 @@
 //! Closed          what can be closed: a person's senses, or their taking part
 //! ClosesPeople    a pack's answer, twice: read from a running world, and read from each fact in log order
 //! the catalog     the build's answers, registered once per process (ARC-39, ARC-62)
+//! takes_part      whether somebody takes part in what goes on where they are, now; or why not
 //! ```
 //!
 //! # Two readings that must agree
@@ -24,9 +25,10 @@
 //! world at that moment. A kind of fact that such a reader judges must therefore not itself close or open anybody:
 //! otherwise the answer would depend on which pack handles the fact first.
 
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-use mineworld_contracts::{EntityId, EventEnvelope, RejectionCode, SystemId};
+use mineworld_contracts::{EntityId, EventEnvelope, EventTypeId, RejectionCode, SystemId};
 use mineworld_kernel::WorldRead;
 
 /// What a pack may close for a person for a while.
@@ -95,6 +97,14 @@ pub trait ClosesPeople: Send + Sync {
 
     /// What `fact` closes or opens. Usually nothing.
     fn change(&self, fact: &EventEnvelope) -> Vec<ClosedChange>;
+
+    /// Every kind of fact for which [`change`](Self::change) can answer: what a System that must react to it subscribes
+    /// to. A kind left out is a change that such a System never hears of.
+    fn kinds(&self) -> Vec<EventTypeId>;
+
+    /// One of the pack's reasons as the person would say it, in the past and without a full stop: "I was asleep".
+    /// [`None`] for a code that is not the pack's own.
+    fn words(&self, reason: &RejectionCode) -> Option<&'static str>;
 }
 
 /// The build's answers, sorted by id: written once per process, by [`register_closers`].
@@ -165,4 +175,94 @@ pub fn senses_open(world: &WorldRead<'_>, person: EntityId) -> bool {
             .iter()
             .any(|(who, what, _)| *who == person && *what == Closed::Senses)
     })
+}
+
+/// Whether somebody takes part in what goes on where they are: work, walking. Or every reason why not, sorted.
+pub type TakesPart = Result<(), Vec<RejectionCode>>;
+
+/// Whether `person` takes part in `world` now. Nothing closed means yes, so without a pack that closes it everybody does.
+///
+/// # Errors
+///
+/// The reasons of the packs that have closed it.
+pub fn takes_part(world: &WorldRead<'_>, person: EntityId) -> TakesPart {
+    answer(
+        registered_closers()
+            .iter()
+            .flat_map(|closer| closed_now(closer.as_ref(), world, person)),
+    )
+}
+
+/// Whose taking part `fact` changes, each person once.
+pub fn taking_part_changed_by(fact: &EventEnvelope) -> BTreeSet<EntityId> {
+    registered_closers()
+        .iter()
+        .flat_map(|closer| closer.change(fact))
+        .filter(|change| change.what() == Closed::TakingPart)
+        .map(|change| change.person())
+        .collect()
+}
+
+/// Whether `person` takes part once `fact` has happened, for a System that is handling `fact` in `world`.
+///
+/// The pack whose fact it is may handle it later than the asking System, so its state in `world` may still be the one
+/// before: a pack that `fact` changes for this person is asked through the fact, and every other through the world.
+///
+/// # Errors
+///
+/// The reasons of the packs that have it closed after `fact`.
+pub fn takes_part_after(
+    world: &WorldRead<'_>,
+    fact: &EventEnvelope,
+    person: EntityId,
+) -> TakesPart {
+    answer(registered_closers().iter().flat_map(|closer| {
+        let told = closer
+            .change(fact)
+            .into_iter()
+            .rfind(|change| change.person() == person && change.what() == Closed::TakingPart);
+        match told {
+            Some(change) => change.why().cloned().into_iter().collect(),
+            None => closed_now(closer.as_ref(), world, person),
+        }
+    }))
+}
+
+/// Why `closer` has `person`'s taking part closed in `world`.
+fn closed_now(
+    closer: &dyn ClosesPeople,
+    world: &WorldRead<'_>,
+    person: EntityId,
+) -> Vec<RejectionCode> {
+    closer
+        .closed_in(world)
+        .into_iter()
+        .filter(|(who, what, _)| *who == person && *what == Closed::TakingPart)
+        .map(|(_, _, why)| why)
+        .collect()
+}
+
+fn answer(reasons: impl Iterator<Item = RejectionCode>) -> TakesPart {
+    let reasons: BTreeSet<RejectionCode> = reasons.collect();
+    if reasons.is_empty() {
+        Ok(())
+    } else {
+        Err(reasons.into_iter().collect())
+    }
+}
+
+/// The kinds of fact that can close or open something for somebody: what a System that must react subscribes to with
+/// `subscribing_to_kinds`. The set comes from the build, so a build with another such pack refuses its older saves.
+pub fn closing_kinds() -> Vec<EventTypeId> {
+    registered_closers()
+        .iter()
+        .flat_map(|closer| closer.kinds())
+        .collect()
+}
+
+/// The words for `reason`, from the first registered pack that has them; [`None`] when no installed pack does.
+pub fn closing_words(reason: &RejectionCode) -> Option<&'static str> {
+    registered_closers()
+        .iter()
+        .find_map(|closer| closer.words(reason))
 }
