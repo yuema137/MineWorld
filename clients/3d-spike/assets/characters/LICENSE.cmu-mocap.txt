@@ -37,4 +37,6 @@ clavicle and the arm it carries turned up about the clavicle joint by the angle 
 holds the clavicle above its standing loop, measured from stand_lib.glb (the spec's `rest_align`; the motion is
 unchanged); the joints renamed to the client's bone map; the hips' horizontal path taken off the clips and
 written to the sidecar JSON (the seated loop's drift removed instead); the units converted to metres; the result
-exported as glTF. No rotation of the recording was edited. No warranty is given by CMU or by the converter.
+exported as glTF. One edit of recorded rotations, in the chair take's seated loop (`SitIdle`, frames 1460 to 1575): its
+last frame differed from its first by up to 5.75 degrees at a joint, and that difference was spread evenly over the loop
+so that it ends as it starts; no frame moves by more than that. No other rotation was edited. No warranty is given by CMU or by the converter.

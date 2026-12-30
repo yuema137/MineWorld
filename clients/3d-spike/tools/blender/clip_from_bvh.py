@@ -25,7 +25,9 @@ joints folded away), its units, and the actions to cut. Nothing here is a pose n
    - `frames` (the sitting takes): the frame range the spec names, chosen by viewing the take and recorded in the
      PR ledger. `loop: true` closes the loop as above inside that range and removes the drift; with
      `there_and_back: true` beside it the whole range plays forward and then backward instead, so the loop ends in
-     the pose it starts in whatever the recording does between (#1058); otherwise the hips' whole horizontal path is
+     the pose it starts in whatever the recording does between (#1058); with `spread_step_deg: <degrees>` beside it
+     the step that each joint still makes where the loop starts over is spread over the loop, if none is larger than that
+     (`loop_ends.py`); otherwise the hips' whole horizontal path is
      taken off the clip and written to the sidecar JSON instead, so the client can play it as the body's own path to
      the seat (`human.gd`), scaled to the seat's depth (S34-f SD-34f-2);
    and, for a take with `face_frame`, turns the whole take about the vertical so the performer faces the rest
@@ -46,7 +48,10 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # Blender runs a script without its folder on the path
+import loop_ends  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 SPEC, BVH, OUT = args[0], args[1], args[2]
@@ -195,6 +200,35 @@ def play_back(rig, a: int, b: int) -> None:
             for channel in ("location", turned, "scale"):
                 pb.keyframe_insert(channel, frame=2 * b - f)
     print(f"{tag}: {a}..{b} played there and back: {2 * (b - a) / scene.render.fps:.3f} s")
+
+
+def spread_step(rig, a: int, b: int, limit_deg: float) -> None:
+    """The keyed action of `rig` over a..b ends in the pose it starts in (`loop_ends.spread`, bone by bone). The first
+    frame keeps its pose: the client reads a seat's reach and the hips' height over it there."""
+    frames = range(a, b + 1)
+    tracks = {pb.name: ([], [], []) for pb in rig.pose.bones}
+    for f in frames:
+        scene.frame_set(f)
+        for pb in rig.pose.bones:
+            place, turn, size = pb.matrix_basis.decompose()
+            for track, value in zip(tracks[pb.name], (tuple(turn), tuple(place), size)):
+                track.append(value)
+    steps = {}
+    for name, (turns, places, sizes) in tracks.items():
+        try:
+            turns, places, steps[name] = loop_ends.spread(turns, places, limit_deg)
+        except loop_ends.LoopError as error:
+            raise SystemExit(f"clip_from_bvh: {tag}: {name}: {error}") from error
+        tracks[name] = (turns, places, sizes)
+    for i, f in enumerate(frames):
+        scene.frame_set(f)
+        for pb in rig.pose.bones:
+            turns, places, sizes = tracks[pb.name]
+            pb.matrix_basis = Matrix.LocRotScale(Vector(places[i]), Quaternion(turns[i]), sizes[i])
+            pb.keyframe_insert("location", frame=f)
+            pb.keyframe_insert("rotation_quaternion" if pb.rotation_mode == "QUATERNION" else "rotation_euler", frame=f)
+    worst = max(steps, key=steps.get)
+    print(f"{tag}: {a}..{b}: the loop ends as it starts; the largest step spread over it is {steps[worst]:.2f} deg ({worst})")
 
 
 def standing_part() -> tuple:
@@ -411,6 +445,9 @@ for act, a, b in cuts:
     action.name = act["name"]
     if act.get("there_and_back"):
         play_back(tgt, a, b)
+    limit = loop_ends.limit_of(act)
+    if limit is not None:
+        spread_step(tgt, a, b, limit)
     if len(cuts) > 1:
         action.use_fake_user = True
         track = tgt.animation_data.nla_tracks.new()

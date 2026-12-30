@@ -216,7 +216,9 @@ converted by `clients/3d-spike/tools/blender/clip_from_bvh.py` into `sit_chair_l
 (sidecars `*.json`: the take's seat height, rest hips height and hips path), and retargeted through the same
 `BoneMap` as every clip. `Human` plays them in an `AnimationNodeStateMachine` (`move`, `<set>_down`, `<set>_idle`,
 `<set>_up`). A seated loop must end in the pose it starts in, or the head jumps at each round (#1058): a clip spec's
-`there_and_back` plays a still stretch forward and then backward inside the GLB, which edits no recorded pose, and
+`there_and_back` plays a still stretch forward and then backward inside the GLB, which edits no recorded pose; where no stretch is still
+enough, `spread_step_deg` spreads the step at the seam over the loop, up to the angle the spec names
+(`tools/blender/loop_ends.py`); and
 `clients/3d-spike/scripts/checks/head_lag_check.gd` watches a seated body for longer than its loop. Code fits a clip to a
 seat and never authors motion (I-34f-7): (a) the pelvis is moved vertically so the
 body's own lowest seat vertex (`SeatContact`) lands on the depiction's `seat_height_m`; (b) the take's horizontal
