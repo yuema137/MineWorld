@@ -1,6 +1,13 @@
 # PR 3D-CEIL: a drawn room has a ceiling (#1150)
 
-**Status: DRAFT, not frozen.** Nothing is built. It follows #1147, which takes the house's brick out of these rooms.
+## DESIGN FROZEN (operator approved 2026-12-29, items 49 and 50)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: the brick is cut out of the rooms of all three houses (49, #1147); drawn rooms get a flat ceiling at 3 m with the brighter lamps, about 300 lux, always on, and the public format gains `ceiling` and `lamps` (50a); the house over the park is closed from below (50b).
+**Earlier rulings this changes:** 3D-UP, correction C1 ("the frontage's slab, its architrave and its step are untouched"), in [`pr-3d-undrawn-seat-place.md`](pr-3d-undrawn-seat-place.md); `ARC-52`, points 3 and 4 and its note of 2026-12-25 (§3.3).
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
+
+Nothing of this file is built. #1147 comes first and is built.
 
 ## 1. The gap
 
@@ -33,7 +40,7 @@ House 1 gets an authored hall later (Q-UP-2, 3D-UP-2). Ceiling and lamps there a
 
 - **C-1 The room's height** is the ceiling's own `height_m`, else the walls'. It is raised to the tallest solid the place discloses,
   furnished ones included, if that is higher. Walls and slab both go to it, also when the ceiling is asked for lower than the walls:
-  the slab lies on the walls, 0.1 m thick, over their thickness. A place without a ceiling keeps its walls' `height_m`. The walls
+  the slab lies on the walls, `ceiling.thick_m` thick, over their thickness. A place without a ceiling keeps its walls' `height_m`. The walls
   become 3.0 m instead of 2.7 m, as the world's own walls are (`SliceClientBodies.WALL_TALL`), in all four places that say 2.7: the
   default pack, the greybox pack, the client's fallback (`SliceShells._plain` and `build`) and `PRESENTATION.md` §6. So house 1, with
   a solid of 3.0 m, gets 3.0 m. The café drawn plainly by the greybox pack has solids of 3.3 m and gets 3.3 m.
@@ -55,7 +62,7 @@ House 1 gets an authored hall later (Q-UP-2, 3D-UP-2). Ceiling and lamps there a
   walls end at 2.7 m (2.84 m). Through those 0.3 m one sees into the house: from the east of house 3 at 2.8 m, and from high
   behind it; not from the street (review of #1147). Walls of 3.0 m (C-1) close it. A place without a ceiling, such as the park
   behind house 3, needs the taller walls just the same, and its cut stays at their top.
-- **C-6 The park runs under a house (Q-CEIL-2).** 39 % of the park lies under house 3's art. With #1147 the park is free of brick, but
+- **C-6 The park runs under a house (Q-CEIL-2, approved as item 50b).** 39 % of the park lies under house 3's art. With #1147 the park is free of brick, but
   from behind, the house's back wall ends 3 m above the ground, and from inside the park one looks up into a hollow house. Before
   #1147 the wall stood there, and people walked through it. Recommended: where the art stands over a place without a ceiling, the
   cut is closed from below at the walls' height, over the house's own footprint. The house then stands over an open passage instead
@@ -69,11 +76,15 @@ House 1 gets an authored hall later (Q-UP-2, 3D-UP-2). Ceiling and lamps there a
 |---|---|---|
 | `ceiling.material` | a slug under `materials`; absent: the plain grey | drawn |
 | `ceiling.height_m` | own height, 2.3 to 20; absent: the walls' | drawn, by the rule of C-1 |
+| `ceiling.thick_m` | thickness of the slab, 0.02 to 1; absent: 0.1 | drawn |
 | `ceiling.form` | `flat` (the default); later `sloped`, with `pitch_deg` | only `flat` |
 | `lamps.kind` | `ceiling` (the default); later `hanging`, `wall`, `standing` | only `ceiling` |
 | `lamps.spacing_m` | wanted distance between lamps, 1 to 20 | drawn |
 | `lamps.up_m` | height over the floor, at most 0.1 m under the ceiling; absent: 0.3 m under it | drawn |
 | `lamps.colour`, `lamps.energy`, `lamps.range_m` | as the lamps of a drawn room have them (`depictions/<world>.yaml`) | drawn |
+| `lamps.at_most` | lamps in one room, 1 to 32; absent: 8, authored, for the cost of their shadows (§6) | drawn |
+| `lamps.clear_m` | distance kept from every solid, 0 to 5; absent: 0.3, authored | drawn |
+| `lamps.fade_s`, `lamps.linger_s` | how long a lamp takes to come and go, 0 to 10, and how long it stays on out of sight, 0 to 60; absent: 0.5 and 1, authored | drawn |
 | `lamps.shadow` | whether the lamp throws shadows; absent: `true` | drawn |
 | `"ceiling": null`, `"lamps": null` | none; wins under any of the place's tags (C-2) | drawn |
 
@@ -85,9 +96,9 @@ House 1 gets an authored hall later (Q-UP-2, 3D-UP-2). Ceiling and lamps there a
 - Unknown keys are refused already, so an older `mineworld` refuses a file with the new parts. There is no stable version yet, so the
   format stays 1 (`ENGINEERING_STANDARDS.md`: no early compatibility debt).
 - **How many lamps.** Along each side of the floor: its length divided by `spacing_m`, rounded, at least one; the lamps stand evenly.
-  With 5 m: house 1 (8 by 6 m) and the office (9 by 7 m) get two, as in the trial, the hall (12 by 9 m) four. At most eight in a
-  room: in a larger one the spacing grows until the same rule gives eight or fewer. A lamp that would stand in a solid moves to the
-  nearest point 0.3 m clear of every solid.
+  With 5 m: house 1 (8 by 6 m) and the office (9 by 7 m) get two, as in the trial, the hall (12 by 9 m) four. At most
+  `at_most` in a room: in a larger one the spacing grows until the same rule gives no more. A lamp that would stand in a solid moves
+  to the nearest point `clear_m` clear of every solid.
 
 ### 3.2 What the two shipped packs ask for
 
@@ -132,7 +143,7 @@ house 1 is 1 of 255. So the rooms need a light of their own.
 
 - **C-7 Ceiling lamps and the interior probe** of the authored rooms (`SliceMain.INTERIOR_AMBIENT`). A lamp has a drawn shade under the
   slab and a shadow, so it does not shine through walls. Both packs: `spacing_m` 5, `range_m` 7, `colour` `#ffe0b0` (Lakeside's
-  lamps), `energy` 2.7 for 300 lux or 0.9 for 100 (Q-CEIL-1). A room with a ceiling has the probe.
+  lamps), `energy` 2.7 for 300 lux (0.9 would be 100; Q-CEIL-1). A room with a ceiling has the probe.
 - **C-8 Lamps never say anything about the world.** They burn day and night, as in the authored rooms. They never follow who is in,
   opening hours or sleep: the world knows no lamps, and a lamp that went out would show something it did not say. So people sleep in
   a lit house.
@@ -142,9 +153,9 @@ house 1 is 1 of 255. So the rooms need a light of their own.
   - every room into which the camera has a free line through a doorway, or through two in a row;
   - every room whose light on the ground before its doorway can be seen, that is, where the camera sees a point of that ground
     within the lamps' `range_m`. Otherwise the patch before a door would spring on when the door comes into view.
-  This depends on the camera only. Lamps come and go over 0.5 s, and go only after one second out of sight, so that nothing
+  This depends on the camera only. Lamps come and go over `fade_s`, and go only after `linger_s` out of sight, so that nothing
   flickers at the edge of the view.
-- **Q-CEIL-1, the strength.** The reference: 10 to 20 foot-candles (108 to 215 lux) for living rooms, 20 to 50 (215 to 538 lux) for a
+- **Q-CEIL-1, the strength: 300 lux, approved as item 50a.** The reference: 10 to 20 foot-candles (108 to 215 lux) for living rooms, 20 to 50 (215 to 538 lux) for a
   home office, the Illuminating Engineering Society's figures as quoted by Penn State, EGEE 102, §8.3
   (<https://courses.ems.psu.edu/egee102/node/2363>). The trial compared 100 and 300 lux.
   The client has no lux: its exposure is fixed for a sunny street, where 300 lux would be black. So only the ratio 1 to 3 is real.
@@ -164,8 +175,8 @@ house 1 is 1 of 255. So the rooms need a light of their own.
   Recommended: 300 lux. At 100 lux people with their back to the lamp are hard to read in the evening. For house 1 this is our choice
   for readable faces: the source gives a living room 108 to 215 lux.
 - **C-10 Light through a neighbour's wall.** The office's wall has a bright spot on its inside without any of the new lamps. It comes
-  from the lamp behind each closed shop window (`town.gd`: range 7.5 m, no shadow, 1.1 m inside). That lamp gets a shorter range, so
-  that it ends before the next room; a shadow on each would cost more. The shop window itself must look as it did.
+  from the lamp behind each closed shop window (`town.gd`: range 7.5 m, no shadow, 1.1 m inside). Its range becomes
+  what the client computes for each window: up to the next drawn room behind it, and never more than today's; a shadow on each would cost more. The shop window itself must look as it did.
 
 ## 6. Cost
 
@@ -198,6 +209,7 @@ before review in a test world of thirty such rooms on one street, all visited: f
 - With thirty visited rooms, only the rooms of C-9 have lamps and probe on, and the bounds of §6 hold. Walking along the street at
   19:00, no patch of light before a door springs on. A room looks the same after its lamps and probe were off and on again.
 - `camera_doorway_check` (#1165) also passes at the passage between hall and court in bodies-yard.
+- T-GEN (§9, point 5).
 - Pictures in the running game, before and after, from inside, from the street, from behind and from above.
 
 **The trial, 2026-12-29** (running game, macOS, on #1147 with walls at 3.0 m; not committed). Rooms 1 and 9 with the slab, at 08:00 and
@@ -211,3 +223,15 @@ before review in a test world of thirty such rooms on one street, all visited: f
 
 - Whether a thrown thing's arc passes through a ceiling: the world decides the arc, and it knows none.
 - What the lamps cost in frame time (§6).
+
+## 9. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | none in the code. Which rooms get a ceiling follows from tags in the pack's file and, for the closing from below, from "art stands over a place without a ceiling". House and park numbers in this text are places of two bundled worlds |
+| 2. Numbers | all in `places/shells.yaml`: wall height, the ceiling's height and thickness, and every field of `lamps`. #1147's tolerances (0.5 mm, 2 mm, 2 cm) are geometry of the cut and no property of a world |
+| 3. Kinds | any place no depiction draws, in any world, with any pack that asks for a ceiling. No edit for a new world |
+| 4. Data | both shipped packs state their own values; a world's art stays in its depiction |
+| 5. Proof | T-GEN: a made-up world with one room behind a house front, one hall and one open court, keys, names and tags of its own, and a small pack of its own: ceiling 4.2 m high and 0.2 m thick, `spacing_m` 3, `at_most` 3. The room is free of brick, the ceiling lies at 4.2 m, three lamps hang in the hall and none in the court. The first of these checks is added to #1147. It fails if a place number, 3 m or 8 is written into the code |
+| 6. No abstraction | `form` and `kind` accept one value each today and refuse the others by name |
+| 7. Changed by the condition | slab thickness, most lamps, clearance, fade and linger were fixed in the draft and are fields now; the shop window's lamp gets a computed range |
