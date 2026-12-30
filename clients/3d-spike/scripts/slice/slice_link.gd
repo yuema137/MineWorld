@@ -857,7 +857,8 @@ func press_e() -> void:
 
 
 ## The point of what the body stands on at `at`: a carriageway below its place's floor, a doorstep above it. `at` where
-## nothing is drawn within PUT_SEARCH_M.
+## nothing is drawn within PUT_SEARCH_M. It asks the physics, which knows a collider only some frames after it was made: in
+## the frame in which the town is drawn this answers `at`, or what stood there before.
 func _stands_at(at: Vector3) -> Vector3:
 	if world_root == null or not world_root.is_inside_tree():
 		return at

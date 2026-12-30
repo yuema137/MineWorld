@@ -56,6 +56,7 @@ class Slope extends SliceDepiction:
 var _fails := 0
 var _boulders := 0
 var _in_rooms := 0
+var _passages := 0
 
 
 func _init() -> void:
@@ -74,10 +75,12 @@ func _run() -> void:
 		w.open_doors()
 		for i in 3:
 			await physics_frame
+		_passages_open(world, w)
 		_floors_are_ground(world, w)
 		if world == WORLD:
 			_things_stand(w)
 		w.stage.free()
+	_check(_passages > 0, "passages through closed doors were measured", "none")
 	print("things_on_ground_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -136,6 +139,15 @@ class Ground:
 	func at(k: int) -> Vector2:
 		@warning_ignore("integer_division")
 		return Vector2(corner.x + (k / nz + 0.5) * STEP_M, corner.z + (k % nz + 0.5) * STEP_M)
+
+
+## Every closed door the layout has bound a place behind is open, so that its passage is among what is measured.
+func _passages_open(world: String, w: RecordedWorld) -> void:
+	var behind := w.layout.drawn_as.keys().filter(func(place: String) -> bool:
+		return w.layout.drawn_as[place] == SliceLayout.SHELL and w.layout.door_of(place) != [])
+	var shut := behind.filter(func(place: String) -> bool: return not w.shell_doors.opened.has(place))
+	_passages += behind.size()
+	_check(shut.is_empty(), "%s: the %d closed doors with a place behind them are open" % [world, behind.size()], str(shut))
 
 
 func _floors_are_ground(world: String, w: RecordedWorld) -> void:
