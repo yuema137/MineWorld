@@ -888,6 +888,49 @@ fn food_nobody_eats_at_this_hour_gives_the_agenda_back() {
     }
 }
 
+/// The same measure as the draw's: food that scores a little under staying, but in its band, keeps the agenda out;
+/// food just under the band gives it back.
+#[test]
+fn food_keeps_the_agenda_out_as_long_as_it_could_be_drawn_instead_of_staying() {
+    let observation = Errand {
+        agenda: Some(STREET),
+        sells: true,
+        ..Errand::hungry(12 * 3_600, 900)
+    }
+    .build();
+    let scored = |stay: u32| {
+        let mut settings = Settings::defaults();
+        settings.base.stay = stay;
+        let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+        context.hosted(&settings.commute, PACE);
+        let scored = crate::score::score_all(&context, &settings);
+        let best = |wanted: fn(&Choice) -> bool| {
+            let scores = scored.iter().filter(|entry| wanted(&entry.choice));
+            scores.map(|entry| entry.score).max().unwrap_or(0)
+        };
+        let food = best(|choice| matches!(choice, Choice::Eat(_) | Choice::Errand(_)));
+        let floor = u64::from(best(|choice| *choice == Choice::Stay))
+            * (1_000 - u64::from(settings.top_band))
+            / 1_000;
+        (food, floor, best(|choice| *choice == Choice::Agenda) > 0)
+    };
+    let (mut below_staying, mut under_the_band) = (0, 0);
+    for stay in (100..=1_000).step_by(10) {
+        let (food, floor, agenda) = scored(stay);
+        assert_eq!(
+            agenda,
+            u64::from(food) < floor,
+            "stay {stay}: food {food}, band from {floor}"
+        );
+        below_staying += i32::from(!agenda && food < stay);
+        under_the_band += i32::from(agenda);
+    }
+    assert!(
+        below_staying > 0 && under_the_band > 0,
+        "both sides are met"
+    );
+}
+
 /// S35 N-i §2.1 rule 1, the agenda walk: with `needs` disclosed, heading for a habit (the street) that would
 /// no longer fit before a punctual shift elsewhere (13:00, no way to work disclosed: a two-hour lead) sets out
 /// for the shift instead. Without `needs` the agenda walk is as before (I-Nc-1).
