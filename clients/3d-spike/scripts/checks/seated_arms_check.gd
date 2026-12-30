@@ -122,6 +122,11 @@ func _pair(right_id: String, left_id: String) -> void:
 	await _wait(1.0)
 	a.set_meta("settled", true)
 	_still(a, ["Left", "Right"], "beside a seat 1.6 m away")
+	b.body.stand()
+	await b.body.sit_on(SEAT, true, SEAT)
+	while b.body.seat.moving():
+		await process_frame
+		_still(a, ["Left", "Right"], "while somebody sits down 1.6 m away")
 	b.global_position = Vector3(APART, 0.0, 0.0)
 	b.rotation.y = PI
 	await _wait(0.5)
