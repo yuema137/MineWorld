@@ -401,6 +401,7 @@ def told(
         [
             "WHERE I AM",
             f"Place: {situation.place}",
+            *situation.signs,
             f"People here: {people}",
             f"I can talk to: {talk}",
             *_floor(situation),

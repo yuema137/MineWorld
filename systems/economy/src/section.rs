@@ -21,6 +21,7 @@ use crate::component::MAX_KEEPERS;
 use crate::event::{Funded, Listed, ReferenceDeclared, ShopOpened};
 use crate::hours::Hours;
 use crate::money::{is_holder, price_in_range};
+use crate::sign::GoodsTimes;
 use crate::system::EconomySystem;
 
 /// Money and selling: what this person or organization has when the world begins and what it offers
@@ -35,6 +36,7 @@ use crate::system::EconomySystem;
 ///     keepers: [felix]              # people who may change its prices while in the shop
 ///     hours:                        # optional: when it sells, daily; left out, always open
 ///       - { from: "06:00", until: "23:00" }
+///     goods_at: ["13:00"]           # optional: when its sign says new goods arrive; [] when none do
 /// economy: { wallet: 20000, asks: { flowers: 450 } }    # a person, selling for itself
 /// economy: { reference: 300 }                           # an item kind: its typical worth
 /// ```
@@ -89,6 +91,14 @@ pub struct AuthoredShop {
     /// keeper needs to be there. Outside its hours every way of buying is refused `shop-closed`.
     #[serde(default)]
     hours: Option<Hours>,
+    /// When the shop's sign says new goods arrive, every day: up to 24 times "HH:MM", or `[]` for "No new goods are
+    /// expected". Read only in a world with `goods_seen: on`, where a shop that never closes must write it. `mineworld
+    /// validate` compares it with the ends of the shifts that make goods for this organization.
+    #[serde(default)]
+    goods_at: Option<GoodsTimes>,
+    /// The sign may differ from the shifts: a world that wants a wrong sign says so here.
+    #[serde(default)]
+    sign_may_be_wrong: bool,
 }
 
 impl AuthoredEconomy {
@@ -285,6 +295,8 @@ fn seed_shop(
                 operator,
                 keepers,
                 shop.hours.clone(),
+                shop.goods_at.clone(),
+                shop.sign_may_be_wrong,
             )),
             Visibility::Public,
         )

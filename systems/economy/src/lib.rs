@@ -7,7 +7,7 @@
 //! configures  configure/economy.yaml   the world's one currency (ARC-111)
 //! section     economy              a person's or organization's `economy: { wallet }`; a person may
 //!                                  add `asks`, an organization `shop: { at, prices, keepers,
-//!                                  hours }`; an item kind carries `{ reference }` only (ARC-112,
+//!                                  hours, goods_at }`; an item kind carries `{ reference }` only (ARC-112,
 //!                                  ARC-113); `hours` optional daily sales intervals (ARC-364)
 //! emits       currency-declared    at genesis, from the configuration; SystemInternal
 //!             funded               at genesis: a holder's opening balance; visible to the holder
@@ -47,12 +47,16 @@
 //!             prices-restored      that happening ended, public
 //! owns        one `price-book`     the configured modifiers, when configured
 //!               Process
+//! hears       person-entered-place, and inventory's facts of goods coming and going: where `goods_seen` is on
+//!                                  (ARC-424, `src/shelf.rs`)
+//! emits       goods-seen           what somebody in an open shop could buy there: to them alone
+//! owns        one `shelf` Process  what is on sale in each shop, to tell a change by, where `goods_seen` is on
 //! discloses   Wallet, wealth       to the holder only (ARC-114)
 //!             currency             to every living Person, about itself (ARC-111)
 //!             asks                 a person seller's asks, available or not, to whoever perceives it
 //!             the shop's listing   to whoever perceives its place: operator, prices, stock
-//! teaches     price-at, i-bought, i-was-paid   what a person learns from perceiving a sale, a new price,
-//!                                  a payment to them (ARC-405, `src/lesson.rs`)
+//! teaches     price-at, i-bought, i-was-paid, looked-at, on-sale-at   what a person learns from perceiving a
+//!                                  sale, a new price, a payment to them, a shelf (ARC-405, `src/lesson.rs`)
 //! depends on  inventory, presence
 //! ```
 //!
@@ -89,6 +93,8 @@ pub mod money;
 pub mod occasion;
 pub mod postage;
 pub mod proposal;
+pub mod shelf;
+pub mod sign;
 pub mod system;
 
 pub use action::{
@@ -101,15 +107,16 @@ pub use component::{
     ShopStock, StockedShop, Wallet, Wealth,
 };
 pub use configuration::{
-    Currency, EconomyConfiguration, Permille, PriceModifier, ResolvedModifier, SymbolAt,
+    Currency, EconomyConfiguration, GOODS_SEEN_KINDS_MAX, GoodsSeenKinds, Permille, PriceModifier,
+    ResolvedModifier, SymbolAt,
 };
 pub use currency::{CurrencyProcess, CurrencyRecord, MONEY, ReferenceLine, Unit, Units};
 // `event::Listed` (the fact `listed`) is reached through its module: the crate root's `Listed` is the
 // shop listing's line, which other packs already read (S31-c §5.9).
 pub use event::{
-    CurrencyDeclared, DeductionUnpaid, EconomyConfigured, Funded, MoneyTransferred, PriceProposed,
-    PriceSet, PricesAdjusted, PricesRestored, ProposalAccepted, ProposalDeclined, ProposalTerms,
-    ProposalWithdrawn, ReferenceDeclared, ShopOpened, Sold, WageUnpaid, Withdrawn,
+    CurrencyDeclared, DeductionUnpaid, EconomyConfigured, Funded, GoodsSeen, MoneyTransferred,
+    PriceProposed, PriceSet, PricesAdjusted, PricesRestored, ProposalAccepted, ProposalDeclined,
+    ProposalTerms, ProposalWithdrawn, ReferenceDeclared, ShopOpened, Sold, WageUnpaid, Withdrawn,
 };
 pub use haggle::{AcceptProposal, DeclineProposal, ProposePrice, WithdrawProposal};
 pub use hours::{Hours, HoursError, MAX_OPENINGS, Opening};
@@ -120,4 +127,6 @@ pub use proposal::{
     Proposals, ProposalsView,
 };
 pub use section::{AuthoredEconomy, AuthoredShop};
+pub use shelf::{OnSale, ShelfProcess};
+pub use sign::{GoodsTimes, MAX_GOODS_TIMES, Sign};
 pub use system::EconomySystem;

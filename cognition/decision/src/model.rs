@@ -113,6 +113,17 @@ pub enum Lattice {
     Off,
 }
 
+/// Whether a Person has somewhere to turn for a want that only things from a shop can serve, as far as they know: for a
+/// host's report, never for a decision (`ARC-424`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outlook {
+    /// The want, as the model's decision list names it.
+    pub want: String,
+    /// `Some(true)`: they act on the want, and know of nothing that could serve it. [`None`]: people in this world do not
+    /// remember what they found, so they cannot know.
+    pub nowhere: Option<bool>,
+}
+
 /// An in-process decision model: what a seat attempts, as a pure function of what it is given.
 ///
 /// `&self`, no interior mutability (each model crate's `clippy.toml`), no clock, and no randomness but
@@ -164,6 +175,12 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     fn lattice(&self, _parameters: &Self::Parameters) -> Lattice {
         Lattice::On
     }
+
+    /// The [`Outlook`] of each want this model serves from shops; none unless the model says otherwise. A pure function of
+    /// what the Person perceives, which changes nothing.
+    fn outlook(&self, _parameters: &Self::Parameters, _consult: &Consult<'_>) -> Vec<Outlook> {
+        Vec::new()
+    }
 }
 
 /// The object-safe form a host holds per seat: a model with its decoded parameters.
@@ -185,6 +202,11 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::lattice`] with this seat's parameters.
     fn lattice(&self) -> Lattice;
+
+    /// [`DecisionModel::outlook`] with this seat's parameters.
+    fn outlook(&self, _consult: &Consult<'_>) -> Vec<Outlook> {
+        Vec::new()
+    }
 }
 
 /// `SeatModel` stays object-safe: a host holds `Arc<dyn SeatModel>`, and this line stops compiling first.
@@ -248,6 +270,10 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
 
     fn lattice(&self) -> Lattice {
         self.model.lattice(&self.parameters)
+    }
+
+    fn outlook(&self, consult: &Consult<'_>) -> Vec<Outlook> {
+        self.model.outlook(&self.parameters, consult)
     }
 }
 

@@ -51,6 +51,11 @@ pub const KEEPER_DUPLICATE: RejectionCode = RejectionCode::from_static("economy-
 /// More than eight keepers in one shop.
 pub const KEEPERS_TOO_MANY: RejectionCode = RejectionCode::from_static("economy-keepers-too-many");
 
+/// `goods_seen` is on, and a shop that never closes does not say when new goods arrive: whoever found nothing there would
+/// never have a reason to look again (`ARC-424`).
+pub const SIGN_SAYS_NOTHING: RejectionCode =
+    RejectionCode::from_static("economy-sign-says-nothing");
+
 /// The refusal carrying `code`, with no detail.
 pub(crate) const fn refusal(code: RejectionCode) -> Rejection {
     Rejection::System { code, detail: None }

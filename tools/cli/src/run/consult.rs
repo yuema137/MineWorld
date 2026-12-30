@@ -58,6 +58,7 @@ impl Consult<'_> {
         };
         if self.asks.model {
             begun.occasions.decided(self.k, self.at);
+            tally.outlooks.saw(self.k, self.at, model.outlook(&asked));
         }
         // A seat with scheduled acts runs its band first (§4.2); a walk is movement's (ARC-391).
         // The band's index when a scheduled act, not the model, made the request.

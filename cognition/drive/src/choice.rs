@@ -9,6 +9,8 @@
 //!   a place to `stay` in, here    nothing after it in this list is tried; a weaker motive is, but not its walks
 //!   where an entry's walk leads   I try its other places, then as above: the stronger motive would bring a walk for a
 //!                                weaker one back here
+//!   nothing for me there         a list that buys leads to no shop where I found nothing I could eat and pay for, until
+//!                                it opens again, its sign announces goods, or I have the money (`ARC-424`)
 //!   my hands are full            a list that buys walks nowhere: no shop could sell me anything
 //!   the first entry offered      do it; of several foods the one that takes away most hunger; ties by a hash of
 //!                                (seed, person, option), which holds no instant
@@ -147,13 +149,13 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
                 if list.contains(&Entry::Buy) && view.hands_full {
                     continue; // no shop can serve this want, and I know it here: it leads nowhere
                 }
-                staying |= filters.keeps_me_here(view);
+                staying |= filters.keeps_me_here(list, view);
                 if staying {
                     break;
                 }
                 // Here, where this entry would lead: from outside it would bring me back, so nothing I want less, or
                 // less directly, may walk me away. Without this I pass the door for ever.
-                staying = filters.matches_here(view);
+                staying = filters.matches_here(list, view);
             }
             if let Some(act) = option(entry, list, seed, me, view) {
                 return Some(act);
@@ -161,6 +163,36 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
         }
     }
     None
+}
+
+/// Of each want whose list buys: whether I act on it and know of nothing that could serve it now (`ARC-424`). No entry offers
+/// anything, and I am not in a shop I have yet to look round. A sleeper acts on nothing.
+pub fn outlook(
+    choice: &Choice,
+    seed: Seed,
+    me: EntityId,
+    view: &View,
+) -> Vec<(Motive, Option<bool>)> {
+    let acting = candidates(choice, view);
+    // Whoever eats is offered no second bite meanwhile.
+    let holding = view
+        .held
+        .keys()
+        .any(|item| view.nourishing.contains_key(item));
+    Motive::ALL
+        .into_iter()
+        .filter(|motive| choice.serves.of(*motive).contains(&Entry::Buy))
+        .map(|motive| {
+            let list = choice.serves.of(motive);
+            let served = |entry: &Entry| {
+                option(entry, list, seed, me, view).is_some()
+                    || matches!(entry, Entry::WalkTo(filters) if filters.matches_here(list, view))
+            };
+            let acts = !view.asleep && acting.iter().any(|(wanted, _)| *wanted == motive);
+            let nowhere = acts && !holding && !list.iter().any(served);
+            (motive, view.shops_have_signs.then_some(nowhere))
+        })
+        .collect()
 }
 
 fn rank(choice: &Choice, view: &View, motive: Motive) -> Rank {
@@ -186,7 +218,7 @@ fn candidates(choice: &Choice, view: &View) -> Vec<(Motive, u8)> {
 fn engaged(choice: &Choice, view: &View) -> Option<(Motive, u8)> {
     let together = (view.taking_part || view.conversing)
         .then(|| {
-            strongest(choice, view, |entry| {
+            strongest(choice, view, |_, entry| {
                 matches!(entry.act(), ACCEPT | "join-group-activity" | "invite")
             })
         })
@@ -201,19 +233,28 @@ fn engaged(choice: &Choice, view: &View) -> Option<(Motive, u8)> {
 
 /// The strongest motive my walk serves: the one that would choose where, or to whom, it goes.
 fn walk_serves(choice: &Choice, view: &View) -> Option<Motive> {
-    strongest(choice, view, |entry| match entry {
-        Entry::WalkTo(filters) => view.heading.is_some_and(|to| filters.matches(view, to)),
+    strongest(choice, view, |list, entry| match entry {
+        Entry::WalkTo(filters) => view
+            .heading
+            .is_some_and(|to| filters.matches(list, view, to)),
         Entry::Approach => view.approaching.is_some(),
         _ => false,
     })
 }
 
 /// The strongest motive I have whose list holds an entry that passes `test`.
-fn strongest(choice: &Choice, view: &View, test: impl Fn(&Entry) -> bool) -> Option<Motive> {
+fn strongest(
+    choice: &Choice,
+    view: &View,
+    test: impl Fn(&[Entry], &Entry) -> bool,
+) -> Option<Motive> {
     Motive::ALL
         .into_iter()
         .filter(|motive| view.bands.of(*motive).is_some())
-        .filter(|motive| choice.serves.of(*motive).iter().any(&test))
+        .filter(|motive| {
+            let list = choice.serves.of(*motive);
+            list.iter().any(|entry| test(list, entry))
+        })
         .min_by_key(|motive| rank(choice, view, *motive))
 }
 
@@ -222,7 +263,7 @@ fn awaiting(choice: &Choice, view: &View) -> Option<Motive> {
     if !view.waiting() {
         return None;
     }
-    strongest(choice, view, |entry| matches!(entry, Entry::Invite(_)))
+    strongest(choice, view, |_, entry| matches!(entry, Entry::Invite(_)))
 }
 
 /// The option `entry` of `list` names that is open to me now, if any.
@@ -270,7 +311,7 @@ fn option(entry: &Entry, list: &[Entry], seed: Seed, me: EntityId, view: &View) 
         }
         Entry::WalkTo(filters) => {
             view.offers.iter().find(|offer| offer.act == "walk-to")?;
-            first(seed, me, filters.destinations(view), |place| {
+            first(seed, me, filters.destinations(list, view), |place| {
                 place.entity_id().raw()
             })
             .map(Act::WalkTo)

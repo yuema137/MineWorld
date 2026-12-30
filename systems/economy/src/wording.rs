@@ -12,6 +12,8 @@
 //! withdrawn           I took {0} off sale at {1}.  /  {0} took {1} off sale …  /  {0} was taken off sale at {1}.
 //! wage-unpaid         My employer could not pay me {0} for my shift.  /  {0} was not paid {1} for a shift.
 //! deduction-unpaid    I could not pay the {0} deducted from my pay.   /  {0} could not pay the {1} deducted.
+//! goods-seen          On sale here: {0} for {1}, {2} for {3}.  /  … and 4 more kinds.  /  Nothing is on sale here.
+//!                     as many kinds as one line holds; nothing to whoever keeps the shop, who is told of none
 //! buy (offer)         buy one {0} for {1} here  /  buy one {0} for {1} from {2}
 //! ```
 //!
@@ -22,8 +24,8 @@
 //! Facts only (I-FR-8).
 
 use mineworld_contracts::{
-    Affordance, EntityId, EntityRole, EntityType, EventEnvelope, EventRecord, ItemId, PlaceId,
-    Wording, WordingRef,
+    Affordance, EntityId, EntityRole, EntityType, EventEnvelope, EventRecord, ItemId,
+    MAX_WORDING_BYTES, PlaceId, Wording, WordingRef,
 };
 use mineworld_kernel::WorldRead;
 use mineworld_sdk::wording::words;
@@ -31,10 +33,12 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::action::Buy;
+use crate::component::Shop;
 use crate::currency::MONEY;
 use crate::event::{
-    DeductionUnpaid, Listed, MoneyTransferred, PriceSet, Sold, WageUnpaid, Withdrawn,
+    DeductionUnpaid, GoodsSeen, Listed, MoneyTransferred, PriceSet, Sold, WageUnpaid, Withdrawn,
 };
+use crate::shelf::OnSale;
 
 pub(crate) fn decode<E: mineworld_contracts::Event + DeserializeOwned>(
     record: &EventRecord,
@@ -220,6 +224,38 @@ fn withdrawn(
     })
 }
 
+/// A shelf in one sentence: as many kinds as it holds, and how many it leaves out.
+fn goods_seen(seen: &GoodsSeen, observer: EntityId, world: &WorldRead<'_>) -> Option<Wording> {
+    let kept = world
+        .component::<Shop>(seen.place().entity_id())
+        .is_some_and(|shop| shop.kept_by(observer));
+    if kept {
+        return None;
+    }
+    if seen.kinds() == 0 {
+        return words("Nothing is on sale here.", Vec::new());
+    }
+    let left_out = |stated: usize| match seen.kinds() as usize - stated {
+        0 => ".".to_owned(),
+        1 => " and 1 more kind.".to_owned(),
+        more => format!(" and {more} more kinds."),
+    };
+    let mut says = Says::default();
+    let mut text = "On sale here:".to_owned();
+    for (index, line) in seen.on_sale().iter().enumerate() {
+        let comma = if index == 0 { "" } else { "," };
+        let next = format!("{comma} {{{}}} for {{{}}}", 2 * index, 2 * index + 1);
+        if text.len() + next.len() + left_out(index + 1).len() > MAX_WORDING_BYTES {
+            return says.done(text + &left_out(index));
+        }
+        text.push_str(&next);
+        says.put(kind(line.item()));
+        says.put(money(line.price()));
+    }
+    let end = left_out(seen.on_sale().len());
+    says.done(text + &end)
+}
+
 /// This pack's wording of `fact` for `observer`, or `None` for a kind it does not word yet (FR-2 words the rest).
 pub(crate) fn fact(
     fact: &EventEnvelope,
@@ -249,6 +285,7 @@ pub(crate) fn fact(
         "listed" => listed(fact, &decode(record)?, observer, world),
         "price-set" => price_set(fact, &decode(record)?, observer, world),
         "withdrawn" => withdrawn(fact, &decode(record)?, observer, world),
+        "goods-seen" => goods_seen(&decode(record)?, observer, world),
         "wage-unpaid" => {
             let unpaid: WageUnpaid = decode(record)?;
             let employee = unpaid.employee().entity_id();
@@ -323,6 +360,9 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
         }),
         sample_of(|ada, _, _, item, _| PriceSet::new(ada.entity_id(), item, 267, 240)),
         sample_of(|ada, _, _, item, _| Withdrawn::new(ada.entity_id(), item)),
+        sample_by(By::Shop, |_, _, _, item, place| {
+            GoodsSeen::new(place, vec![OnSale::new(item, 267)], 4)
+        }),
     ]
 }
 

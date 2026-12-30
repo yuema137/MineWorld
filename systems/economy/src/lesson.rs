@@ -6,11 +6,18 @@
 //!                      from sold, to everybody who perceived it, and from price-set
 //! economy.i-bought     (kind) = what I paid for one, and where or from whom, from sold, to the buyer
 //! economy.i-was-paid   (payer) = the amount, from money-transferred, to whoever was paid
+//! economy.looked-at    (shop) = how many kinds were on sale at this look, from goods-seen
+//! economy.on-sale-at   (kind, shop) = the price of one, from goods-seen
 //! ```
 //!
 //! While a happening has a shop's prices adjusted, `price-set` teaches nothing: it states the operator's
 //! ask, and a buyer pays another number ([`Shop::adjustments`]). `listed` and `withdrawn` teach nothing
-//! yet: what a shop has is the shop's goods, which is another lesson.
+//! yet: what a shop has is the shop's goods, which `goods-seen` teaches where it is on (`ARC-424`).
+//!
+//! **One look, whole or not.** A kind that is gone states nothing, so its old row stays: "it was there once". A row belongs to
+//! the last look when it was taught by the same fact as [`LOOKED_AT`]. Whoever holds fewer rows of that look than it counts
+//! has forgotten one or was never told of it, and does not know that there was nothing else.
+//! Neither slot has words yet: how such rows are shown to a reader is not decided (`person-memory.md` G-PM-8).
 
 use mineworld_contracts::{
     EntityId, EntityRole, EntityType, Event, EventEnvelope, EventTypeId, SystemId, Wording,
@@ -23,7 +30,7 @@ use mineworld_presence::lesson::{
 use mineworld_sdk::wording::words;
 
 use crate::component::Shop;
-use crate::event::{MoneyTransferred, PriceSet, Sold};
+use crate::event::{GoodsSeen, MoneyTransferred, PriceSet, Sold};
 use crate::system::EconomySystem;
 use crate::wording::{decode, money, party};
 
@@ -35,6 +42,10 @@ pub const PRICE_AT: SlotId = SlotId::from_static("economy.price-at");
 /// is another value, and the row's days start again: bread bought on eight days, at two shops in turn, is
 /// held as if bought on one. [`PRICE_AT`] has a row for each shop and keeps counting there.
 pub const I_BOUGHT: SlotId = SlotId::from_static("economy.i-bought");
+/// How many kinds were on sale the last time I looked at a shop's shelf, those not listed included. 0: nothing for me.
+pub const LOOKED_AT: SlotId = SlotId::from_static("economy.looked-at");
+/// What one of a kind cost where I saw it on sale.
+pub const ON_SALE_AT: SlotId = SlotId::from_static("economy.on-sale-at");
 /// What somebody paid me.
 pub const I_WAS_PAID: SlotId = SlotId::from_static("economy.i-was-paid");
 
@@ -44,7 +55,7 @@ impl LessonProvider for EconomySystem {
     }
 
     fn slots(&self) -> Vec<SlotDeclaration> {
-        [PRICE_AT, I_BOUGHT, I_WAS_PAID]
+        [PRICE_AT, I_BOUGHT, I_WAS_PAID, LOOKED_AT, ON_SALE_AT]
             .into_iter()
             .map(SlotDeclaration::ordinary)
             .collect()
@@ -55,6 +66,7 @@ impl LessonProvider for EconomySystem {
             Sold::EVENT_TYPE,
             PriceSet::EVENT_TYPE,
             MoneyTransferred::EVENT_TYPE,
+            GoodsSeen::EVENT_TYPE,
         ]
     }
 
@@ -77,6 +89,8 @@ impl LessonProvider for EconomySystem {
                 .and_then(|moved| paid(&moved, learner))
                 .into_iter()
                 .collect()
+        } else if *kind == GoodsSeen::EVENT_TYPE {
+            decode(fact.payload()).map_or_else(Vec::new, |seen| looked(&seen))
         } else {
             Vec::new()
         }
@@ -212,6 +226,27 @@ fn repriced(
     // The fact is about the seller and whoever set the price.
     let mine = fact.subjects().contains(&learner);
     price_at(set.item().entity_id(), seller, set.to(), learner, mine)
+}
+
+/// A look: how much there was, and each kind stated with its price.
+fn looked(seen: &GoodsSeen) -> Vec<Lesson> {
+    let shop = Referent::Entity(seen.place().entity_id());
+    let look = Lesson {
+        subject: shop.clone(),
+        slot: LOOKED_AT,
+        key: None,
+        value: LessonValue::of(&seen.kinds()),
+        source: LessonSource::Witnessed,
+    };
+    core::iter::once(look)
+        .chain(seen.on_sale().iter().map(|kind| Lesson {
+            subject: Referent::Entity(kind.item().entity_id()),
+            slot: ON_SALE_AT,
+            key: Some(shop.clone()),
+            value: LessonValue::of(&kind.price()),
+            source: LessonSource::Witnessed,
+        }))
+        .collect()
 }
 
 fn paid(moved: &MoneyTransferred, learner: EntityId) -> Option<Lesson> {

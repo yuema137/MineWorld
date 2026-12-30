@@ -85,6 +85,7 @@ mod run;
 mod schedule_report;
 mod scheduled;
 mod serve;
+mod signs;
 
 // Where `run` and `replay` find it since it moved beside `persisted` (step-12 D-SD1).
 pub(crate) use serve::saved_genesis;
@@ -906,6 +907,8 @@ fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
     let settlement = pack.require_settlement().map_err(described)?;
     // A town's far field fills its slots with the declared places (ARC-107, S29-c).
     pack.check_far_field_slots(roots).map_err(described)?;
+    // Where shops have signs, a sign is what the shifts make true (ARC-424).
+    signs::check(&loaded.world().read())?;
 
     println!("{} ({})", pack.name(), pack.id());
     println!("  systems    {}", listed(pack.systems()));

@@ -1,0 +1,10 @@
+provisions:
+  lateness-fines:
+    title: Fines for lateness
+    in_force: false
+    electorate: { tag: resident }
+    quorum: 3
+    pass_permille: 501
+    voting_minutes: 2400
+ballots:
+  - { provision: lateness-fines, change: enact, day: 1, at: "07:00" }

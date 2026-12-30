@@ -360,9 +360,11 @@ A shop, as its operator authors it: where it is, what it sells at what price, an
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `at` | [EntityKey](#section-economy-entitykey) | yes | — | — | The place the shop is in: a place key. |
+| `goods_at` | [GoodsTimes](#section-economy-goodstimes) | no | `null` | — | When the shop's sign says new goods arrive, every day: up to 24 times "HH:MM", or `[]` for "No new goods are expected". Read only in a world with `goods_seen: on`, where a shop that never closes must write it. `mineworld validate` compares it with the ends of the shifts that make goods for this organization. |
 | `hours` | [Hours](#section-economy-hours) | no | `null` | — | When the shop sells, every day: up to 8 intervals `{ from: "HH:MM", until: "HH:MM" }`, each open from `from` up to but not including `until`; an interval whose `until` is earlier runs past midnight. Leave it out and the shop is always open; `[]` closes it all day. An empty interval (`from` = `until`) or two that overlap are refused, naming the interval's index. Unattended: no keeper needs to be there. Outside its hours every way of buying is refused `shop-closed`. |
 | `keepers` | list of [EntityKey](#section-economy-entitykey) | no | `[]` | — | The people who may list, re-price and withdraw the shop's goods while standing in it: person keys, each once, at most 8. Without keepers the shop keeps its opening prices. |
 | `prices` | mapping: each key matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`, each value is whole number (at least 1) | yes | — | — | What it sells: an item key, then its asking price in minor units, 1 to 10^12. These are the organization's asks. |
+| `sign_may_be_wrong` | true or false | no | `false` | — | The sign may differ from the shifts: a world that wants a wrong sign says so here. |
 
 <a id="section-economy-entitykey"></a>
 
@@ -371,6 +373,14 @@ A shop, as its operator authors it: where it is, what it sells at what price, an
 An authoring key: the name of a file in people/, places/, items/ or organizations/ without .yaml. 1 to 64 lowercase letters, digits, - and _, not starting or ending with - or _.
 
 **Type:** text. **Bounds:** 1 to 64 characters; matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`.
+
+<a id="section-economy-goodstimes"></a>
+
+#### `GoodsTimes`
+
+The times of day at which new goods arrive, "HH:MM", each once. [] says that no new goods are expected.
+
+**Type:** list of [TimeOfDay](#section-economy-timeofday). **Bounds:** at most 24 entries; no entry twice.
 
 <a id="section-economy-hours"></a>
 

@@ -3,14 +3,14 @@
 use mineworld_contracts::{
     ActionRequest, EntityId, EntityType, EventEnvelope, Observation, PersonId, WorldTime,
 };
-use mineworld_decision::{Consult, DecisionModel, Lattice, Occasions, PerHour, Seed};
+use mineworld_decision::{Consult, DecisionModel, Lattice, Occasions, Outlook, PerHour, Seed};
 use mineworld_group_activity::Invite;
 use mineworld_movement::{Destination, Move};
 use mineworld_rule_controller::act::{head_for, request, walk_to};
 use mineworld_rule_controller::read::addresses;
 use serde_json::Value;
 
-use crate::choice::{Act, choose};
+use crate::choice::{Act, choose, outlook};
 use crate::parameters::DriveParameters;
 use crate::view::{View, item_named};
 
@@ -48,6 +48,22 @@ impl DecisionModel for Drive {
 
     fn lattice(&self, parameters: &DriveParameters) -> Lattice {
         parameters.consult.lattice
+    }
+
+    fn outlook(&self, parameters: &DriveParameters, consult: &Consult<'_>) -> Vec<Outlook> {
+        let seen = consult.observation;
+        outlook(
+            &parameters.choice,
+            consult.seed,
+            seen.observer(),
+            &View::of(seen, parameters.choice.takes_company_from),
+        )
+        .into_iter()
+        .map(|(motive, nowhere)| Outlook {
+            want: motive.slug().to_owned(),
+            nowhere,
+        })
+        .collect()
     }
 }
 
