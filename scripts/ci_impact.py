@@ -159,7 +159,12 @@ SEAT3D_PATHS: dict[str, tuple[str, ...]] = {
         "clients/3d-spike/scripts/slice/seating.gd", "clients/3d-spike/scripts/slice/player_seat.gd",
         "clients/3d-spike/scripts/slice/clip_contact.gd", "clients/3d-spike/scripts/slice/furnishings.gd",
         "clients/3d-spike/scripts/slice/client_bodies.gd", "clients/3d-spike/scripts/slice/cast_binding.gd",
-        "clients/3d-spike/scripts/slice/character_slot.gd",
+        "clients/3d-spike/scripts/slice/character_slot.gd", "clients/3d-spike/scripts/slice/figures.gd",
+    ),
+    "what draws the chairs, stools and benches: the models, their loading, where and how they stand, the plain boxes": (
+        "clients/3d-spike/scripts/props.gd", "clients/3d-spike/scripts/slice/settle.gd",
+        "clients/3d-spike/scripts/slice/dressing.gd", "clients/3d-spike/scripts/build.gd",
+        "clients/3d-spike/assets/models/",
     ),
     "the station's pieces: the depot's bench rows a seated body rests on are built there (pieces.gd)": (
         "clients/3d-spike/scripts/station/",
