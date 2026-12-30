@@ -12,8 +12,8 @@ no server code, so the binary is the base's. The worlds were `worlds/<world>` at
 
 | File | sha256 | Bytes |
 | --- | --- | --- |
-| `market-town/world.sqlite` | `d633c25af6408316cc0fa9bf541b0c54200c005179e2562feebd33b415863707` | 1 519 616 |
-| `social-cafe/world.sqlite` | `95b335354fcacbcb97f8c42f6ad7c6ee9cb00d622b376522d3cfcca14efbd7b4` | 749 568 |
+| `market-town/world.sqlite` | `9104ffc8757ef6fbd78f58e8e5dd62049ed23b94e6198d03702b5b6a873a84d5` | 1 515 520 |
+| `social-cafe/world.sqlite` | `087b268520b498cab426506ccb2c4dc22d9dcd4bb79cd14c2c77b15924e4768c` | 745 472 |
 
 How each was made, `<world>` being `market-town` or `social-cafe`:
 
@@ -105,3 +105,10 @@ those merged before it in the same sitting, #1087 included, on main `204ae6ecb`,
 included, SIGINT after 80 s, exit 0; the checkpoint printed `0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was
 copied. `integrity_check` on a second copy: ok. The visitor's last `person-entered-place` is `apartments` at 07:08:27. Hash above
 (previous `3dc38725…`). Hand edits: none.
+
+**Both re-recorded 2026-12-29 by #1105 on its merge with main `df6277eb3` (#977).** The saves are refused: `bodies` is v14 (`ARC-75`
+amendment 3), and both worlds install it. Build: the `mineworld` release binary of `fix/920-round-people`, for the first time on Linux
+x86-64 (Ubuntu 24.04), not on macOS. Same command as FR-1's, `--time-scale 12` included, SIGINT after 80 s, exit 0; for each the
+checkpoint printed `0|0|0` and left a single file, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. In both
+the visitor's last `person-entered-place` is `apartments` at 07:06:11, read from the save's own facts (entity 20). The 07:08:27 that
+earlier entries give is Erin's. Hashes above (previous `d633c25a…`, `95b33535…`). Hand edits: none.

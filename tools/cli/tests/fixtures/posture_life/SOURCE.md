@@ -134,3 +134,9 @@ parameter, `own_home_only`, off here, so the genesis fact that states the sectio
 line moved (11 414 facts, fingerprint `7b3dd9cc37c6e04e` → `e0305cab454432a9`); every other line is unchanged, so no
 decision moved. Lakeside's and Social Café's files came out byte-identical. Written by the test's own writer
 (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-29 (all three; PR #1105, `ARC-75` amendment 3; bodies v14).** A route goes round a person as the round
+body they are and no longer round a square, so people take other ways and their days move: consults Market Town 3 942 → 3 920
+and Social Café 4 693 → 4 585; Lakeside keeps its 4 319 and gains five facts (10 187 → 10 192); `stopped-short` 43 → 49 in Market Town
+and 101 → 89 in Social Café. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`) on Linux x86-64, on the merge with main
+`df6277eb3` (#977 included). Nothing posture-related changed, so the posture-withheld independence check was not repeated.

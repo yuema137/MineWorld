@@ -7,7 +7,7 @@ Both files were written by the `mineworld` binary built from `origin/main @ bdb8
 | File | sha256 | What |
 | --- | --- | --- |
 | `world.sqlite` | `7c0ef090d23f736c1bdfa872a2eae4af89f8c1f74bd685c3d642dcd02fe11140` (999 424 bytes) | A genesis-only Market Town save (220 facts): its `sleep-interactions-configured` fact and its `sleep` v1 composition are the earlier build's own bytes. N2-I14: the N2 binary refuses it by name as configuration drift |
-| `run-seed-7-days-2.txt` | `4e58d55ad82b9e8269cd5d170454ee19d09c00f45f56c868980fe3231a4a8ec5` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
+| `run-seed-7-days-2.txt` | `75ecbe45e1673183b7ec13004e2bcbcee8f87d859deeda3889e9a37b2f5cf7a5` | `mineworld run worlds/market-town --headless --seed 7 --days 2`'s summary without its first line (the save path), its `history` line (a fingerprint of every fact, which the changed configuration fact moves) and its `wall` line. N2-I1b: the N2 binary prints the same lines |
 
 How `world.sqlite` was made:
 
@@ -121,3 +121,9 @@ eleven lines; every other line is unchanged and no decision moved. Captured by t
 `763cba136`, the same three lines removed; the test passes at `872935878`. The sha256 is the table's (previous
 `7939d0f3…`). The world.sqlite save is unchanged. It holds `group-activity` 3, which this build no longer reads (it is 4);
 the test expects a refusal and still finds the sleep drift named.
+
+**Re-recorded 2026-12-29 (PR #1105, `ARC-75` amendment 3; bodies v14).** A route goes round a person as the round body they
+are and no longer round a square, so people take other ways, meet at other times, and every resident's day moves: consults
+2 570 → 2 504, lines 425 → 361, walks 603 → 605, `arrived` 4 402 → 4 647, `gave-way` 269 → 206; no walk is refused `no-route` any more
+(2 before). Captured by the same command from this branch's binary, the same three lines removed; the sha256 is the
+table's (previous `4e58d55a…`). The world.sqlite save is unchanged.
