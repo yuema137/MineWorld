@@ -187,3 +187,61 @@ def test_a_started_food_is_one_bounded_line_named_from_the_catalogue() -> None:
         [{"item": {"entity": "99999", "entity_type": "item"}, "left": 1, "of": 2}],
     ]:
         assert "Food I have started" not in user_text(_opened(raw, broken))
+
+
+WHY = "I may not moor here: the quay is not mine, and nobody of {0} has let me."
+
+
+def refused(action: str, more: dict[str, Any] | None = None) -> dict[str, Any]:
+    offer = {
+        "action_type": action,
+        "target": None,
+        "available": False,
+        "unavailable_reason": {"system": {"code": "not-my-quay", "detail": None}},
+        "requirement": {
+            "place": "any",
+            "requires_line_of_access": False,
+            "requires_target_available": False,
+            "within_range": None,
+        },
+    }
+    return {**offer, **(more or {})}
+
+
+def test_a_refused_offer_that_says_why_is_one_line_about_the_place() -> None:
+    """An action of no pack that ships: the reader goes by the form of the offer, not by its name (`ARC-416`)."""
+    raw = recorded("commute-late")
+    before = user_text(raw)
+    words = {
+        "text": WHY,
+        "refs": [{"entity": {"id": raw["self_location"]["place"]["entity"], "as": "place"}}],
+    }
+    raw["affordances"] += [
+        refused("moor", {"wording": words}),
+        refused("moor-until", {"wording": words}),
+        refused("anchor"),
+        refused("sell", {"wording": {"text": "sell one net", "refs": []}, "payload": {"net": 1}}),
+        refused(
+            "wave",
+            {
+                "wording": {"text": "wave to the harbour master", "refs": []},
+                "target": raw["self_location"]["place"]["entity"],
+            },
+        ),
+        refused(
+            "mend",
+            {
+                "wording": {"text": "mend the net", "refs": []},
+                "available": True,
+                "unavailable_reason": None,
+            },
+        ),
+    ]
+    after = user_text(raw).split("\n")
+    added = [line for line in after if line not in before.split("\n")]
+    assert len(added) == 1
+    assert added[0].startswith("I may not moor here: the quay is not mine, and nobody of ")
+    assert "{0}" not in added[0]
+    place = next(i for i, line in enumerate(after) if line.startswith("Place: "))
+    assert after.index(added[0]) == place + 1
+    assert "\n".join(line for line in after if line != added[0]) == before

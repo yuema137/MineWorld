@@ -61,6 +61,17 @@ impl SystemPack for SleepSystem {
         crate::wording::offer(offer)
     }
 
+    /// Why somebody else's home is no bed; every other refusal stays unworded.
+    fn word_refusal(
+        &self,
+        rejection: &Rejection,
+        _request: mineworld_sdk::wording::RefusedRequest<'_>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::refusal(rejection)
+    }
+
     fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
         crate::wording::samples()
     }
@@ -114,7 +125,8 @@ impl System for SleepSystem {
     /// `sleep`: 1. the payload decodes — `PreconditionFailed` otherwise; 2. the actor is a living
     /// Person and there is no target — `NoSupportedInteraction`; 3. not already asleep — `Busy`;
     /// 4. located — `PreconditionFailed`; 5. `for` within the bounds in force for the actor there —
-    /// [`OUT_OF_BOUND`], naming them; 6. sleep is allowed there (`src/place.rs`) — `PermissionDenied`;
+    /// [`OUT_OF_BOUND`], naming them; 6. sleep is allowed there (`src/place.rs`) — `PermissionDenied`, or
+    /// [`NOT_MY_HOME`](crate::NOT_MY_HOME) for a home that is not theirs to sleep in;
     /// 7. not saying a line (conversation's `is_speaking`, CC-d) — `Busy`. 6 before 7 is LT-s's order
     /// (`pr-lt-s-sleep-home.md` §7.1).
     ///

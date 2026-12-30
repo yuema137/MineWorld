@@ -1039,6 +1039,9 @@ msgstr "请求过于频繁"
 msgid "reason.sleep-for-out-of-bound"
 msgstr "这个时长在此处超出范围"
 
+msgid "reason.not-my-home"
+msgstr "这不是你的家，住在这里的人也没有请你留下"
+
 msgid "reason.not-for-sale"
 msgstr "这个不出售"
 

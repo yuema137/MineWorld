@@ -24,7 +24,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use headless::{Tables, fresh, mineworld, stderr};
-use mineworld_contracts::{ActionResult, EntityId, EventEnvelope, Rejection, WorldTime};
+use mineworld_contracts::{
+    ActionResult, EntityId, EventEnvelope, Rejection, RejectionCode, WorldTime,
+};
 use mineworld_persistence::format;
 use mineworld_server::WireObservation;
 use serde_json::{Value, json};
@@ -100,12 +102,16 @@ fn record(observation: &WireObservation, subject: EntityId, kind: &str) -> Optio
 }
 
 async fn refused_a_bed(client: &mut Client, who: EntityId) {
+    let not_my_home = Rejection::System {
+        code: RejectionCode::from_static("not-my-home"),
+        detail: None,
+    };
     assert_eq!(
         sleep_refusal(&client.observation().await),
-        Some(Rejection::PermissionDenied)
+        Some(not_my_home.clone())
     );
     let (_, result) = client.submit(sleep(who)).await;
-    assert_eq!(result, ActionResult::Rejected(Rejection::PermissionDenied));
+    assert_eq!(result, ActionResult::Rejected(not_my_home));
 }
 
 /// How many `invited-to-stay` a person perceived, over a whole save.

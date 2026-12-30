@@ -36,6 +36,14 @@ const PEOPLE: [(&str, Option<&str>); 5] = [
 /// `configure/sleep.yaml` with the rule on everywhere and nothing else said.
 pub const OWN_HOME_ONLY: &str = r#"{ "parameters": [ { "own_home_only": true } ] }"#;
 
+/// The refusal of a bed in somebody else's home.
+pub fn not_my_home() -> Rejection {
+    Rejection::System {
+        code: mineworld_sleep::NOT_MY_HOME,
+        detail: None,
+    }
+}
+
 /// The packs of this world: those of every test world, and `home`.
 pub fn composed() -> (World, Vec<Box<dyn PerceptionProvider>>) {
     let (mut world, mut providers) = super::compose(true);

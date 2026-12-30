@@ -15,15 +15,16 @@ mod support;
 
 use std::path::Path;
 
-use mineworld_contracts::{ActionRecord, ActionResult, Rejection, WorldTime};
+use mineworld_contracts::{Action, ActionRecord, ActionResult, Rejection, WorldTime};
 use mineworld_conversation::{Spoke, Talk, Utterance};
 use mineworld_home::HomeSystem;
 use mineworld_kernel::{System, SystemIdentity};
 use mineworld_presence::PresenceSystem;
+use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions::{InteractionSection, Section};
 use mineworld_sleep::{Sleep, SleepSystem, SleepUntil};
 use serde::Deserialize;
-use support::homes::{self, OWN_HOME_ONLY, offer_refusal};
+use support::homes::{self, OWN_HOME_ONLY, not_my_home, offer_refusal};
 use support::{Town, accepted, facts_of, record};
 
 const HOMES: [&str; 5] = ["ash-flat", "birch-flat", "loft", "cabin", "street"];
@@ -35,6 +36,11 @@ const MORNING: WorldTime = WorldTime::from_seconds(7 * 3_600);
 /// Whether `who` may sleep at `place`: the one verdict that dispatch and offer give for `sleep` and for
 /// `sleep-until`. Panics when any two of the four differ, or a refusal is not the place's.
 fn may_sleep(section: Option<(&str, &str)>, who: &str, place: &'static str) -> bool {
+    refusal(section, who, place).is_none()
+}
+
+/// Why `who` may not sleep at `place`, by the same four; [`None`] when they may.
+fn refusal(section: Option<(&str, &str)>, who: &str, place: &'static str) -> Option<Rejection> {
     let requests: [ActionRecord; 2] = [record(&Sleep::new(60)), record(&SleepUntil::new(MORNING))];
     let mut verdicts = Vec::new();
     for request in requests {
@@ -43,25 +49,23 @@ fn may_sleep(section: Option<(&str, &str)>, who: &str, place: &'static str) -> b
             offer_refusal::<Sleep>(&town, who),
             offer_refusal::<SleepUntil>(&town, who),
         ] {
-            assert!(
-                matches!(refusal, None | Some(Rejection::PermissionDenied)),
-                "{who} at {place}: {refusal:?}"
-            );
-            verdicts.push(refusal.is_none());
+            verdicts.push(refusal);
         }
         let actor = town.person(who);
         let (result, _) = town.submit(actor, None, request);
         match result {
-            ActionResult::Accepted { .. } => verdicts.push(true),
-            ActionResult::Rejected(Rejection::PermissionDenied) => verdicts.push(false),
-            other => panic!("{who} at {place}: {other:?}"),
+            ActionResult::Accepted { .. } => verdicts.push(None),
+            ActionResult::Rejected(refusal) => verdicts.push(Some(refusal)),
+            ActionResult::Unavailable => panic!("sleep is enabled"),
         }
     }
     assert!(
-        verdicts.iter().all(|verdict| *verdict == verdicts[0]),
+        verdicts.iter().all(|verdict| *verdict == verdicts[0])
+            && [None, Some(Rejection::PermissionDenied), Some(not_my_home())]
+                .contains(&verdicts[0]),
         "{who} at {place}: offers and dispatch differ: {verdicts:?}"
     );
-    verdicts[0]
+    verdicts.remove(0)
 }
 
 /// The people who may sleep at each of [`HOMES`].
@@ -96,6 +100,78 @@ fn on_a_person_sleeps_in_their_own_residential_home_alone() {
         table(Some((OWN_HOME_ONLY, "[]"))),
         [vec!["ann", "bea"], vec!["ben"], vec![], vec![], vec![]]
     );
+}
+
+/// Only somebody else's home is refused by whose home it is, an empty one like a neighbour's. The street, a home that is
+/// no bed, a rule that forbids and a world without the parameter answer as they always did.
+#[test]
+fn only_a_home_that_is_not_theirs_is_refused_by_its_own_name() {
+    let on = Some((OWN_HOME_ONLY, "[]"));
+    let denied = Some(Rejection::PermissionDenied);
+    let expected = [
+        ("ash-flat", Some(not_my_home())),
+        ("birch-flat", None),
+        ("loft", Some(not_my_home())),
+        ("cabin", denied.clone()),
+        ("street", denied.clone()),
+    ];
+    for (place, reason) in expected {
+        assert_eq!(refusal(on, "ben", place), reason, "ben at {place}");
+    }
+    assert_eq!(refusal(None, "ben", "street"), denied);
+    let forbidden = r#"{
+      "rules": [ { "action": "sleep", "effect": "forbid" } ],
+      "parameters": [ { "own_home_only": true } ]
+    }"#;
+    assert_eq!(refusal(Some((forbidden, "[]")), "ben", "ash-flat"), denied);
+}
+
+/// The refused offer of `sleep` and the refused request say why, once, and nothing else is worded.
+#[test]
+fn a_person_refused_a_strangers_bed_reads_why() {
+    const WHY: &str = "I may not sleep here: this is not my home, and nobody who lives here has asked me to stay.";
+    let town = homes::town(
+        Some((OWN_HOME_ONLY, "[]")),
+        &[("ben", "ash-flat"), ("dee", "cabin")],
+    );
+    let read = town.world.read();
+    for (who, reason, why) in [
+        ("ben", not_my_home(), Some(WHY)),
+        ("ann", Rejection::PermissionDenied, None),
+        ("dee", Rejection::PermissionDenied, None),
+    ] {
+        let person = town.person(who);
+        let offers: Vec<Option<String>> = town
+            .observation(who)
+            .affordances()
+            .iter()
+            .filter(|offer| offer.target().is_none())
+            .filter(|offer| offer.unavailable_reason() == Some(&reason))
+            .map(|offer| {
+                SleepSystem
+                    .word_offer(offer, person, &read)
+                    .map(|wording| wording.text().to_owned())
+            })
+            .collect();
+        assert_eq!(
+            offers.len(),
+            2,
+            "{who}: sleep and sleep-until, both refused"
+        );
+        let said: Vec<&str> = offers.iter().flatten().map(String::as_str).collect();
+        assert_eq!(said, Vec::from_iter(why), "{who}");
+        let request = mineworld_sdk::wording::RefusedRequest {
+            action_type: &Sleep::ACTION_TYPE,
+            target: None,
+            payload: None,
+        };
+        let answered = SleepSystem.word_refusal(&reason, request, person, &read);
+        assert_eq!(
+            answered.as_ref().map(|wording| wording.text()),
+            why,
+            "{who}"
+        );
+    }
 }
 
 /// I-s-4: a rule makes the cabin a guesthouse, where everybody sleeps, and another forbids `ash-flat` even
@@ -139,7 +215,7 @@ fn a_region_may_hold_the_rule_alone() {
 #[test]
 fn mid_line_a_strangers_home_is_refused_for_the_place_and_ones_own_for_the_line() {
     for (speaker, listener, refusal) in [
-        ("ben", "ann", Rejection::PermissionDenied),
+        ("ben", "ann", not_my_home()),
         ("ann", "ben", Rejection::Busy),
     ] {
         let mut town = homes::town(

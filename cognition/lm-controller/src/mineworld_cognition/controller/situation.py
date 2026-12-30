@@ -207,6 +207,9 @@ class Situation(CognitionModel):
     """When my alarm rings, while I sleep and sleep discloses it (to the sleeper only)."""
     sleep_offered: bool = False
     """Whether sleep offers me `sleep` now (S35 N-e): the act takes `minutes`, so its offer is never complete."""
+    refused_here: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """Why I may not do something here, in the words of the pack that refuses it: `I may not sleep here: this is not my
+    home, …` (`ARC-416`). Empty, and left out of the log, when no refused offer says why."""
     end_with: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
     """The people conversation offers me `end-conversation` with now, by label (pr-conversation-closings G1): the
     partners of my running, unparted conversations. Empty, and left out of the log, when none is offered."""
@@ -351,6 +354,7 @@ class Situation(CognitionModel):
             sleep_offered=any(
                 a.action_type == SLEEP and a.available for a in observation.affordances
             ),
+            refused_here=_refused_here(observation, names, kinds),
             governance=_governance(ballots, names),
             invited=_invited(observation, labels, names),
             speaking=speaking,
@@ -412,6 +416,24 @@ def _talk_after(
         if me_speaking or speaking_until(observation, target) is not None:
             found.append(label)
     return tuple(found)
+
+
+def _refused_here(
+    observation: Observation, names: NameBook, kinds: dict[EntityId, str]
+) -> tuple[str, ...]:
+    """The sentences of the refused offers that say why. An offer worded as something to choose carries its payload, so a
+    refused one with words, no payload and nobody it is directed at can only be saying why it is refused. No action and
+    no reason is named here."""
+    return tuple(
+        dict.fromkeys(
+            worded.read(affordance.wording, names, kinds).text
+            for affordance in observation.affordances
+            if not affordance.available
+            and affordance.payload is None
+            and affordance.target is None
+            and affordance.wording is not None
+        )
+    )
 
 
 def _payload_person(payload: JsonValue, labels: dict[EntityId, str], names: NameBook) -> str | None:

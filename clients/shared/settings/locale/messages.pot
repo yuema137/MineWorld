@@ -1376,6 +1376,10 @@ msgstr ""
 msgid "reason.sleep-for-out-of-bound"
 msgstr ""
 
+#. this is not your home, and nobody who lives here has asked you to stay
+msgid "reason.not-my-home"
+msgstr ""
+
 #. that is not for sale
 msgid "reason.not-for-sale"
 msgstr ""
