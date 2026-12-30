@@ -33,7 +33,7 @@ def test_a_cut_is_accepted_only_past_the_hip_range_or_out_of_reach() -> None:
     assert is_cut(seat(0.45, HANA, cut=True, unreached=True))
     # a set that reaches the seat it takes: a recorded reach cut is refused
     assert not is_cut(seat(0.45, {"chair": 0.46, "stool": 0.48}, cut=True, unreached=True))
-    # on a seat above the midpoint the stool set is judged
+    # on a seat above both reaches too
     assert is_cut(seat(0.6893, HANA, cut=True, unreached=True))
     # no recorded reach or take order: not cut (unmeasured never cuts)
     assert not is_cut({"cut": True, "unreached": True, "height_m": 0.45, "reach_m": HANA})
@@ -43,6 +43,8 @@ def test_the_stool_set_only_at_or_above_the_midpoint() -> None:
     assert set_for(seat(0.45, HANA)) == "chair"
     assert set_for(seat(0.47, HANA)) == "stool"
     assert set_for(seat(0.5, {"chair": 0.4, "stool": 0.6})) == "stool"
+    # out of its reach the feet hang whatever the set: the lowest take, not the half-standing one (#1169)
+    assert set_for(seat(0.6893, HANA)) == "chair"
     assert set_for(seat(0.499, {"chair": 0.4, "stool": 0.6})) == "chair"
     # the higher take is the takes' fact: reaches a hair apart in the other order still put a seat well below
     # their midpoint on the chair set (ines-duarte's 0.4899 / 0.4901, either way round, at the 0.4475 m bench)

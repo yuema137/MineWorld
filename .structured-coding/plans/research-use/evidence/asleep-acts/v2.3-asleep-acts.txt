@@ -1,0 +1,51 @@
+Market Town, 13 sessions
+accepted acts chosen while asleep 69
+    54  chosen | walk-to | upcoming
+    15  overcome | walk-to | upcoming
+sleeps, by beginning and end
+    54  chosen | acted
+    10  chosen | addressed
+   139  chosen | alarm
+    38  chosen | asleep at the end of the session
+    15  overcome | acted
+     2  overcome | addressed
+    64  overcome | alarm
+    12  overcome | asleep at the end of the session
+collapses ended before the alarm: 17 median minutes slept 281 median minutes left 286
+shifts ended 195 | rebuilt time at work differs from the record by over 2 minutes: 0
+    22  recorded absent | attended absent
+    31  recorded late | attended late
+     4  recorded on time | attended absent
+    14  recorded on time | attended late
+   124  recorded on time | attended on time
+  asleep at the start and awake later in the shift: minutes late, median 392.0 max 392
+hours at work 910, of them asleep 93 (10%)
+wages 16153, of them for time asleep 1650 (10%)
+{'fell asleep at work after the start': 0, 'of them overcome': 0, 'asleep at the start, overcome': 18}
+
+30 people, 2 sessions
+accepted acts chosen while asleep 23
+    13  chosen | wake | upcoming
+     8  chosen | walk-to | upcoming
+     1  overcome | talk | upcoming
+     1  overcome | walk-to | upcoming
+sleeps, by beginning and end
+     8  chosen | acted
+     9  chosen | addressed
+   207  chosen | alarm
+    13  chosen | asked
+    25  chosen | asleep at the end of the session
+     2  overcome | acted
+     8  overcome | alarm
+     1  overcome | asleep at the end of the session
+collapses ended before the alarm: 2 median minutes slept 304.0 median minutes left 263.0
+shifts ended 100 | rebuilt time at work differs from the record by over 2 minutes: 0
+    19  recorded absent | attended absent
+    32  recorded late | attended late
+     1  recorded on time | attended absent
+    12  recorded on time | attended late
+    36  recorded on time | attended on time
+  asleep at the start and awake later in the shift: minutes late, median 364.0 max 425
+hours at work 605, of them asleep 72 (12%)
+wages 20882, of them for time asleep 2415 (12%)
+{'fell asleep at work after the start': 5, 'of them chosen': 5, 'asleep at the start, chosen': 9, 'of them overcome': 0, 'asleep at the start, overcome': 4}

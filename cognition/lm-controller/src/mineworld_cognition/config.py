@@ -13,12 +13,14 @@ from __future__ import annotations
 import ipaddress
 import re
 import tomllib
+from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Annotated, Literal, Self, cast
 from urllib.parse import urlsplit
 
 from mineworld_sdk.attributes import parse_locale
-from mineworld_sdk.wire.ids import JsonValue
+from mineworld_sdk.wire.ids import ActionTypeId, ActionTypeIdField, JsonValue
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -368,6 +370,23 @@ SeatLocale = Annotated[str, AfterValidator(parse_locale)]
 """A seat's locale, as a person types it and normalised (`zh-Hans` → `zh_Hans`; S30-k §5.1)."""
 
 
+@cache
+def default_acts_after_words() -> tuple[ActionTypeId, ...]:
+    """The `acts_after_words` of `controller/defaults.toml`: kinds that packs own are data here, never code."""
+    data = files("mineworld_cognition").joinpath("controller", "defaults.toml").read_bytes()
+    return tuple(tomllib.loads(data.decode())["controller"]["acts_after_words"])
+
+
+def _each_once(kinds: list[ActionTypeId]) -> list[ActionTypeId]:
+    twice = sorted({kind for kind in kinds if kinds.count(kind) > 1})
+    if twice:
+        raise ValueError(f"named more than once: {', '.join(twice)}")
+    return kinds
+
+
+ActKinds = Annotated[list[ActionTypeIdField], AfterValidator(_each_once)]
+
+
 class ControllerConfig(ConfigModel):
     """The `[controller]` table: the consult's bounds and the seat's timing (pr-s10-p6 §5.13)."""
 
@@ -450,6 +469,23 @@ class ControllerConfig(ConfigModel):
             " the requests one step allows, 5."
         ),
     )
+    acts_after_words: ActKinds = Field(
+        default_factory=lambda: list(default_acts_after_words()),
+        description=(
+            "The kinds of act that take the person out of the conversation, such as setting out. Chosen beside words, one"
+            " waits until the words are settled; and what was held for an earlier line is stale after it. A list given"
+            " here replaces the default whole. A world with a pack of its own names that pack's acts here. A kind that"
+            " is malformed or named twice is refused at start; one that the world never offered is listed at the end."
+        ),
+    )
+    held_act_minutes: Annotated[int, Field(ge=1, le=120)] = Field(
+        default=10,
+        description=(
+            "World minutes after the end of the person's own line within which an act that had to wait for that end is"
+            " still done, from 1 to 120; later it lapses, and the person is told so. It matters after a lost connection."
+            " In a lockstep run the first step after the line counts, however late. The default is ours, not measured."
+        ),
+    )
     answer_tokens: Annotated[int, Field(ge=128, le=2048)] = Field(
         default=256,
         description=(
@@ -471,6 +507,14 @@ class ControllerConfig(ConfigModel):
             "Whether the person may say why they do something, and is shown it again later (`ARC-402`): when that walk"
             " ends, beside an item they still hold, and beside the memory of the act. It stays in the seat's own memory."
             " `false`, the default, asks for no reason and keeps the request byte for byte."
+        ),
+    )
+    feeling_change: bool = Field(
+        default=False,
+        description=(
+            "Whether the line that tells a changed feeling also says what it was before (`ARC-401`), as in `Hunger: hungry"
+            " (before: famished)`: the word at the seat's previous observation. A feeling that was not shown then has none."
+            " `false`, the default, tells the new word alone and keeps the request byte for byte."
         ),
     )
     notice_told: bool = Field(
@@ -624,6 +668,12 @@ class ControllerOverrides(ConfigModel):
     words_with_act: bool | None = Field(
         default=None, description="Overrides `[controller]` words_with_act for this seat."
     )
+    acts_after_words: ActKinds | None = Field(
+        default=None, description="Overrides `[controller]` acts_after_words for this seat."
+    )
+    held_act_minutes: Annotated[int, Field(ge=1, le=120)] | None = Field(
+        default=None, description="Overrides `[controller]` held_act_minutes for this seat."
+    )
     answer_tokens: Annotated[int, Field(ge=128, le=2048)] | None = Field(
         default=None, description="Overrides `[controller]` answer_tokens for this seat."
     )
@@ -632,6 +682,9 @@ class ControllerOverrides(ConfigModel):
     )
     keep_reasons: bool | None = Field(
         default=None, description="Overrides `[controller]` keep_reasons for this seat."
+    )
+    feeling_change: bool | None = Field(
+        default=None, description="Overrides `[controller]` feeling_change for this seat."
     )
     notice_told: bool | None = Field(
         default=None, description="Overrides `[controller]` notice_told for this seat."

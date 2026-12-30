@@ -372,7 +372,7 @@ fn a_world_that_misuses_the_pack_is_refused_by_name() {
         (
             "licence",
             Some("^0.1"),
-            "  license: MIT\n",
+            "  license: LicenseRef-MITNC-1.0\n",
             "  license: GPL-3.0-only\n",
             vec![
                 "GPL-3.0-only".to_owned(),
