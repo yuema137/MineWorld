@@ -249,8 +249,7 @@ fn no_wait_for_room_can_end_a_walk_by_itself() {
     assert!(longest < fewest, "{longest} s of {fewest} waits");
 }
 
-/// In a world that states 0 the walker goes in the same second, as before `ARC-427`: whoever was moved for this
-/// very stride does not stop it.
+/// In a world that states 0 the walker goes in the same second, as before `ARC-427`.
 #[test]
 fn a_wait_of_nothing_goes_in_the_same_second() {
     let mut plan = open_room(&[("walker", (1_000, 3_000)), ("idle", (3_000, 3_000))]);
@@ -275,7 +274,7 @@ fn a_wait_of_nothing_goes_in_the_same_second() {
                 "in the same second: {:?}",
                 found.after
             );
-            assert_eq!(found.waits(&yard, "walker"), None);
+            assert_eq!(found.stopped(&yard, "walker"), None, "and the whole way");
         }
     }
     assert!(asked >= 1, "located: the idle person was asked");
@@ -449,6 +448,65 @@ fn nobody_is_moved_into_the_stride_of_somebody_who_waits() {
             "gap {gap}: the room stayed free"
         );
     }
+}
+
+/// Everybody's own speed decides when they are where: at one speed for both, "first" would long have crossed the line
+/// that "second" takes at 1 900 mm/s; at 1 000 mm/s she is in the middle of it.
+#[test]
+fn a_slow_walker_is_still_there_when_a_fast_one_comes() {
+    let mut plan = open_room(&[("first", (3_200, 2_600)), ("second", (2_000, 3_000))]);
+    plan.gaits = vec![("first", 1_000), ("second", 1_900)];
+    let mut yard = Yard::new(&plan);
+    let (north, east) = (
+        yard.at("room", (3_200, 5_500)),
+        yard.at("room", (9_000, 3_000)),
+    );
+    walk_to(&mut yard, "first", north);
+    walk_to(&mut yard, "second", east);
+    let before = points(&yard, "room");
+    let found = second(&mut yard, "room", &plan, before);
+    assert_eq!(found.waits(&yard, "second"), Some(1));
+}
+
+/// The world lets them wait five seconds; "walker" sets out somewhere else after one, and goes at once.
+#[test]
+fn a_new_walk_does_not_wait_for_the_room_the_old_one_asked_for() {
+    let mut plan = open_room(&[("walker", (2_000, 3_000)), ("idle", (3_000, 3_000))]);
+    plan.make_room_wait = Some(5);
+    let mut yard = Yard::new(&plan);
+    let (east, west) = (
+        yard.at("room", (9_000, 3_000)),
+        yard.at("room", (500, 3_000)),
+    );
+    walk_to(&mut yard, "walker", east);
+    let before = points(&yard, "room");
+    let asked = second(&mut yard, "room", &plan, before);
+    assert_eq!(asked.waits(&yard, "walker"), Some(5), "located");
+    walk_to(&mut yard, "walker", west);
+    let before = points(&yard, "room");
+    assert!(second(&mut yard, "room", &plan, before).went("walker"));
+}
+
+/// Somebody who waits for room can be shoved like anybody else.
+#[test]
+fn whoever_waits_can_be_shoved() {
+    let mut plan = open_room(&[
+        ("walker", (2_000, 3_000)),
+        ("idle", (3_000, 3_000)),
+        ("player", (2_000, 2_400)),
+    ]);
+    plan.make_room_wait = Some(5);
+    let mut yard = Yard::new(&plan);
+    let east = yard.at("room", (9_000, 3_000));
+    walk_to(&mut yard, "walker", east);
+    let before = points(&yard, "room");
+    let asked = second(&mut yard, "room", &plan, before);
+    assert_eq!(asked.waits(&yard, "walker"), Some(5), "located");
+    let walker = yard.people["walker"];
+    let shove = ActionRecord::new::<Shove>(encode(&Shove {}));
+    let shoved = yard.submit_at("player", shove, walker);
+    assert!(shoved.accepted(), "{:?}", shoved.result);
+    assert_eq!(yard.point("walker"), Some((2_000, 3_500)));
 }
 
 /// A player steers step by step: a `move` into the way of somebody idle pushes them in the same second and is not held,

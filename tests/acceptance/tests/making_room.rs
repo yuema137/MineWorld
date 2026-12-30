@@ -288,6 +288,8 @@ fn saved(name: &str, cut: Option<usize>) -> (Vec<[(i32, i32); 2]>, Vec<usize>) {
     let open = || Box::new(SqliteBackend::open(&file, Durability::ProcessCrash).expect("opens"));
     let (mut trail, mut waits) = (Vec::new(), Vec::new());
     for second in 0..18 {
+        // The state itself is saved, so that a world opened again reads it and does not work it out from the facts.
+        let _ = world.checkpoint().expect("saves");
         if cut == Some(second) {
             drop(world);
             let composed = pack.compose().expect("composes").world;
