@@ -1,0 +1,44 @@
+# Lantern Quay — a test-only World Pack (`pr-ready-for-bed.md`, AC-RB-5, AC-RB-6 and AC-RB-10): not a reference world.
+#
+# It proves that going to bed by a body's own sleepiness does not depend on a bundled town. `needs` runs the
+# three-process model and nobody is ever overcome by sleep, so every sleep here is a chosen one. Ilse and Pavel
+# spend their days on the quay and have nothing to be on time for; Rune works at the net loft from 22:00 to 06:00.
+#
+# Nothing in any crate names this world; `tools/cli/tests/ready_for_bed.rs` reads it by path.
+
+world:
+  id: lantern-quay
+  name: Lantern Quay
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - sleep
+  - needs
+
+configure:
+  - needs
+
+places:
+  - cottage
+  - net-loft
+  - quay
+
+population:
+  - ilse
+  - pavel
+  - rune
+
+seats:
+  - ilse
+  - pavel
+  - rune
+
+begins: "07:00"

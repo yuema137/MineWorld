@@ -44,6 +44,8 @@ fn here() -> Location {
 struct View {
     at: i64,
     needs: Option<(u16, u16)>,
+    /// My sleepiness apart from having just woken, where the body discloses it.
+    settled: Option<u16>,
     asleep: bool,
     bob_asleep: bool,
 }
@@ -55,13 +57,21 @@ impl View {
             json!({ "shortest_minutes": 15, "longest_minutes": 840 }),
         )];
         if let Some((hunger, tiredness)) = self.needs {
+            let mut payload = json!({
+                "hunger": hunger, "tiredness": tiredness,
+                "rates": { "rest_per_hour": 125 },
+                "nourishment": [{ "item": { "entity": "7", "entity_type": "item" }, "hunger": 400 }],
+            });
+            if let Some(settled) = self.settled {
+                payload["tiredness_model"] = json!("three-process");
+                payload["sleepiness"] = json!({
+                    "kss_tenths": 90, "settled_kss_tenths": settled, "word": "fighting-sleep",
+                });
+            }
             mine.push(
                 serde_json::from_value(json!({
                     "entity": ME.to_string(), "component_type": "needs", "schema_version": 1,
-                    "payload": { "hunger": hunger, "tiredness": tiredness,
-                                 "rates": { "rest_per_hour": 125 },
-                                 "nourishment": [{ "item": { "entity": "7", "entity_type": "item" },
-                                                   "hunger": 400 }] },
+                    "payload": payload,
                 }))
                 .expect("a record"),
             );
@@ -113,6 +123,7 @@ fn view(at: i64, needs: Option<(u16, u16)>) -> View {
     View {
         at,
         needs,
+        settled: None,
         asleep: false,
         bob_asleep: false,
     }
@@ -182,6 +193,60 @@ fn a_tired_person_at_night_scores_sleep_above_staying_and_mostly_sleeps() {
         score_of(&rested, |choice| matches!(choice, Choice::Sleep(_))),
         0
     );
+}
+
+/// `pr-ready-for-bed.md` D2: by the body's own sleepiness bed is a choice at any hour and only from the level, for a
+/// usual sleep; both are the list's to set. The felt 9.0 of somebody just woken is no tiredness (AC-RB-4).
+#[test]
+fn where_the_body_tells_its_sleepiness_bed_goes_by_the_settled_one() {
+    let bed = |text: &str, at: i64, settled: u16| -> Option<u16> {
+        let mut deserializer = serde_json::Deserializer::from_str(text);
+        let parameters = MotivatedParameters::decode(&mut deserializer).expect("accepted");
+        let mut seen = view(at, Some((0, 454)));
+        seen.settled = Some(settled);
+        crate::explain(parameters.settings(), &seen.build())
+            .expect("the observer is in it")
+            .iter()
+            .find_map(|entry| match entry.choice {
+                Choice::Sleep(minutes) => Some(minutes),
+                _ => None,
+            })
+    };
+    for at in [NIGHT, 7 * 3_600, 14 * 3_600] {
+        assert_eq!(bed("{}", at, 55), None, "at {at}");
+        assert_eq!(bed("{}", at, 56), Some(480), "at {at}");
+    }
+    let other = r#"{"usual_sleep_minutes": 400, "ready_for_bed": {"from_kss_tenths": 62}}"#;
+    assert_eq!(bed(other, NIGHT, 61), None);
+    assert_eq!(bed(other, NIGHT, 62), Some(400));
+    // Ready for bed, sleep beats staying up, as it does by tiredness.
+    let mut ready = view(NIGHT, Some((0, 454)));
+    ready.settled = Some(66);
+    let entries = scored(&ready.build());
+    let sleep = score_of(&entries, |choice| matches!(choice, Choice::Sleep(_)));
+    assert!(
+        sleep > score_of(&entries, |choice| *choice == Choice::Stay),
+        "{entries:?}"
+    );
+}
+
+/// D3: `motivated` names the curves this body makes idle, and its two new settings where they are.
+#[test]
+fn a_curve_the_body_makes_idle_is_named() {
+    let unread = |text: &str, settled: Option<u16>| {
+        let mut deserializer = serde_json::Deserializer::from_str(text);
+        let parameters = MotivatedParameters::decode(&mut deserializer).expect("accepted");
+        let mut seen = view(NIGHT, Some((0, 454)));
+        seen.settled = settled;
+        mineworld_decision::DecisionModel::unread(&crate::Motivated, &parameters, &seen.build())
+    };
+    let drawn = r#"{"curve": {"sleep_from": [[0, 500], [1439, 500]]}, "usual_sleep_minutes": 400}"#;
+    let told = unread(drawn, Some(30)).expect("a sentence");
+    assert!(told.starts_with("curve sleep_from not read"), "{told}");
+    let told = unread(drawn, None).expect("a sentence");
+    assert!(told.starts_with("usual_sleep_minutes not read"), "{told}");
+    assert_eq!(unread("{}", Some(30)), None);
+    assert_eq!(unread("{}", None), None);
 }
 
 #[test]

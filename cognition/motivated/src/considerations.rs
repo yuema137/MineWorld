@@ -4,6 +4,7 @@
 
 use mineworld_contracts::Tag;
 use mineworld_rule_controller::needs::Felt;
+use mineworld_rule_controller::ready::past_ready;
 use mineworld_weather::day::Condition;
 
 use crate::options::{self, Choice, Context, Door};
@@ -190,7 +191,8 @@ fn needs_considerations(
                 Some(Role::Home) => vec![pressure(
                     context,
                     settings,
-                    i64::from(felt.tiredness) + i64::from(settings.homeward),
+                    felt,
+                    i64::from(settings.homeward),
                 )],
                 _ => Vec::new(),
             }
@@ -198,17 +200,24 @@ fn needs_considerations(
         // Against the two-process threshold, as sleep reads it (SD-Nc3-2): raw tiredness rises all day, so read
         // alone it cancels the evening's sociability (#686; operator ruling 2026-12-06).
         Choice::Greet(_) | Choice::Approach(_) | Choice::Invite(_) | Choice::Wander => {
-            let (_, pressing) = pressure(context, settings, i64::from(felt.tiredness));
+            let (_, pressing) = pressure(context, settings, felt, 0);
             vec![(Consideration::Wakeful, 1_000 - pressing)]
         }
         _ => Vec::new(),
     }
 }
 
-/// `pressure` at `tiredness`: its margin over the upper threshold `sleep_from` at this minute of the day.
-fn pressure(context: &Context<'_>, settings: &Settings, tiredness: i64) -> (Consideration, u32) {
+/// `pressure` at my points past "ready for bed" (`ARC-425`) plus `more`: where my body does not tell how sleepy I
+/// am, the margin of my tiredness over the upper threshold `sleep_from` at this minute of the day.
+fn pressure(
+    context: &Context<'_>,
+    settings: &Settings,
+    felt: &Felt,
+    more: i64,
+) -> (Consideration, u32) {
     let minute = context.now.rem_euclid(86_400) / 60;
-    let margin = tiredness - i64::from(settings.curves.sleep_from.at(minute));
+    let level = i64::from(settings.curves.sleep_from.at(minute));
+    let margin = past_ready(felt, &settings.ready_for_bed, level) + more;
     (Consideration::Pressure, settings.curves.pressure.at(margin))
 }
 
@@ -283,10 +292,11 @@ fn by_choice(
         // The two-process model's upper threshold holds both the hour and the need, so `pressure` replaces
         // `rested` × `tired`, which would count each twice (`pr-s35-nc3` SD-Nc3-2). `Sleep` is offered only
         // with needs disclosed.
-        Choice::Sleep(_) => {
-            let tiredness = context.felt.as_ref().map_or(0, |felt| felt.tiredness);
-            vec![pressure(context, settings, i64::from(tiredness))]
-        }
+        Choice::Sleep(_) => context
+            .felt
+            .iter()
+            .map(|felt| pressure(context, settings, felt, 0))
+            .collect(),
         Choice::Greet(person) | Choice::Approach(person) | Choice::Invite(person) => {
             let (familiarity, regard) = familiarity_regard(*person);
             vec![sociable, lonely, familiarity, regard]

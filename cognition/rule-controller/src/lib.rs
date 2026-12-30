@@ -193,6 +193,8 @@ pub mod price;
 /// Observation readers shared by the decision models: what an observation discloses, decoded once
 /// (`pr-dl-b-motivated.md` SD-DLb-1).
 pub mod read;
+/// "Ready for bed", for both controllers (`ARC-425`).
+pub mod ready;
 
 pub use model::{Rule, RuleParameters};
 pub use paced::PacedRuleController;
@@ -226,6 +228,8 @@ mod boss_tests;
 
 #[cfg(test)]
 mod needs_tests;
+#[cfg(test)]
+mod ready_tests;
 
 #[cfg(test)]
 mod fetch_tests;

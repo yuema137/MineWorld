@@ -12,11 +12,12 @@
 
 use core::fmt;
 
-use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope};
+use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, Observation};
 use mineworld_decision::{Consult, DecisionModel, ModelParameters, PerHour};
 use schemars::JsonSchema;
 use serde::de::{Error as DeError, MapAccess, Visitor};
 use serde::{Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::PacedRuleController;
 use crate::boss::Boss;
@@ -123,5 +124,13 @@ impl DecisionModel for Rule {
         fact: &EventEnvelope,
     ) -> Option<mineworld_contracts::WorldTime> {
         crate::read::addresses(observer, fact)
+    }
+
+    fn unread(
+        &self,
+        parameters: &RuleParameters,
+        observation: &Observation<Value>,
+    ) -> Option<String> {
+        parameters.needs.unread(observation)
     }
 }

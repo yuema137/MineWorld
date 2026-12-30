@@ -19,6 +19,7 @@ use mineworld_relationships::Acquaintances;
 use mineworld_rule_controller::commute::{self, Commute, Mode};
 use mineworld_rule_controller::fetch;
 use mineworld_rule_controller::needs::{self, Felt};
+use mineworld_rule_controller::ready::past_ready;
 use mineworld_rule_controller::rest::{self, Rest, Seat};
 use mineworld_rule_controller::{act, boss, governance, read};
 use mineworld_schedule::Agenda;
@@ -271,6 +272,9 @@ impl<'a> Context<'a> {
 /// two-process model's (`pr-s35-nc3` SD-Nc3-3): until my tiredness, falling at my disclosed rate, meets
 /// `wake_at`; bounded by the world's sleep bounds and, when a commute policy is given, by a punctual part's
 /// leave-by (`needs::sleep_minutes_until`, SD-Nc-4).
+///
+/// Where my body discloses how sleepy I am apart from having just woken (`ARC-425`), sleep is a choice only once I
+/// am ready for bed, and lasts as long as I usually sleep: nobody predicts when such a body is rested.
 fn sleep_for(
     observation: &Observation<Value>,
     settings: &Settings,
@@ -282,13 +286,21 @@ fn sleep_for(
         return None;
     }
     let minute = observation.at().seconds().rem_euclid(86_400) / 60;
-    let until = two_process::minutes_to_wake(
-        felt.tiredness,
-        felt.rates.rest_per_hour,
-        minute,
-        &settings.curves.wake_at,
-        two_process::DAY_MINUTES,
-    );
+    let until = if felt.settled_kss_tenths().is_some() {
+        let level = i64::from(settings.curves.sleep_from.at(minute));
+        if past_ready(felt, &settings.ready_for_bed, level) < 0 {
+            return None;
+        }
+        i64::from(settings.usual_sleep_minutes)
+    } else {
+        two_process::minutes_to_wake(
+            felt.tiredness,
+            felt.rates.rest_per_hour,
+            minute,
+            &settings.curves.wake_at,
+            two_process::DAY_MINUTES,
+        )
+    };
     needs::sleep_minutes_until(observation, felt, true, commute, Some(until))
 }
 

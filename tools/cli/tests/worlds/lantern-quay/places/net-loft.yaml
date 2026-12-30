@@ -1,0 +1,7 @@
+tags: [workshop]
+note: Where nets are mended at night. Nobody may sleep here.
+
+passages:
+  - to: quay
+    here: { x: 0, y: 2000 }
+    there: { x: 20000, y: 4000 }

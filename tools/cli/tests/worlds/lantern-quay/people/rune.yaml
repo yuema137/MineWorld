@@ -1,0 +1,10 @@
+# Mends nets from 22:00 to 06:00 and has to be there on time.
+routine:
+  - { from: "06:00", place: cottage, label: home }
+  - { from: "22:00", place: net-loft, label: work, punctual: true }
+
+location:
+  place: cottage
+  position: { x: 1000, y: 5000 }
+
+needs: { tiredness: 40 }

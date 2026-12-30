@@ -151,10 +151,12 @@ The motivated model's parameters; a key it does not take, or a value outside its
 | `governance` | [GovernancePolicy](#decisions-governancepolicy) | no | — | — | How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`). |
 | `homeward` | whole number | no | — | 0 to 600 | The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2). |
 | `pricing` | [Pricing](#decisions-pricing) | no | — | — | How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`). |
+| `ready_for_bed` | [ReadyForBed](#decisions-readyforbed) | no | — | — | When a person is ready for bed where their body tells how sleepy they are: `rule`'s block (`ARC-425`). Elsewhere `sleep_from` says it. |
 | `reply_floor` | whole number | no | — | 0 to 1000 | Per mille, 0 … 1 000: the least chance an addressed person replies. |
 | `roles` | [Roles](#decisions-roles) | no | — | — | The tags each role names. |
 | `social_need_hours` | whole number | no | — | 1 to 72 | Hours without contact at which loneliness reaches its top, 1 … 72. |
 | `top_band` | whole number | no | — | 0 to 500 | Out of 1 000 (per mille), 0 … 500: the band a draw chooses from. |
+| `usual_sleep_minutes` | whole number | no | — | 15 to 840 | Minutes, 15 … 840: how long a person means to sleep where their body tells how sleepy they are; `rule`'s setting (`ARC-425`). Elsewhere `wake_at` says when a sleeper wakes. |
 
 <a id="decisions-models-price-reporter-parameters"></a>
 
@@ -238,6 +240,17 @@ The base weight of each kind of choice, per mille (§5.4).
 | `stay-seated` | whole number | no | — | 0 to 1000 | Stay seated where my day keeps me, in a world with `posture` (S34-d1, Q-S34d1-2): by default the same weight as `sit` (the operator's ruling, 2026-11-27), and a decision list may set it apart. |
 | `vote` | whole number | no | — | 0 to 1000 | Vote on an open ballot by my stance, in a world with `governance` (`ARC-380`): the yes or no is the stance's; this weight makes a seat vote promptly. |
 | `wander` | whole number | no | — | 0 to 1000 | Wander to a point nearby. |
+
+<a id="decisions-before"></a>
+
+#### `Before`
+
+One point of the evening before bed: so many tenths under the level are so many points under "ready".
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `points` | whole number | yes | — | 1 to 1000 | Points under "ready", 1 … 1 000; 60 are an hour of an ordinary evening. |
+| `tenths` | whole number | yes | — | 1 to 80 | Tenths of a KSS under `from_kss_tenths`, 1 … 80. |
 
 <a id="decisions-boss"></a>
 
@@ -443,9 +456,11 @@ One motive.
 | `fetch_from` | whole number | no | — | 1 to 1000 | Hunger at which a person holding nothing nourishing goes for food, 1 … 1 000. |
 | `free_hand` | list of [FreeHand](#decisions-freehand) | no | — | at most 4 entries | How a hungry person whose hands are full in front of food frees one, tried in order, at most four steps (`drink`, `eat`, `put-down`, `give`; S35 N-h R1, Q-Nh-2). Empty turns the step off. |
 | `night` | [Night](#decisions-night) | no | — | — | The hours a tired person goes to bed in. |
+| `ready_for_bed` | [ReadyForBed](#decisions-readyforbed) | no | — | — | When this person is ready for bed where their body tells how sleepy they are (`ARC-425`); elsewhere `tired_from` and `exhausted_from` say it. |
 | `shop_tags` | list of text | no | — | at most 8 entries | The tags of a place that sells, as the world tags its places; at most 8. A doorway to a place carrying any of them is where food is fetched from. |
 | `sleep_until` | [SleepUntil](#decisions-sleepuntil) | no | — | — | `night-end` (sleep from bedtime to the next end of the night, even when exhaustion sent me to bed before it began) or `rested`. |
 | `tired_from` | whole number | no | — | 1 to 1000 | Tiredness at which bed is chosen inside the night, 1 … 1 000. |
+| `usual_sleep_minutes` | whole number | no | — | 15 to 840 | Minutes, 15 … 840: how long this person means to sleep where their body tells how sleepy they are and the night's end does not set the length. A habit, not knowledge of the body. The default, 480, is the middle of the 7 to 9 hours recommended for adults (Hirshkowitz et al. 2015, *Sleep Health*). |
 | `wake_for_commute` | true or false | no | — | — | Whether to sleep no longer than the departure for a punctual next part allows. |
 | `wake_spread_minutes` | whole number | no | — | 0 to 240 | Minutes, 0 … 240: a sleep that runs to the night's end runs on by a seeded per-person offset up to this, so a town does not wake all at once (operator ruling 2026-11-30; BLS ATUS Table A-3, 2023: 66.6 % asleep at 06:00, 42.9 % at 07:00, 23.8 % at 08:00). 0, the default, wakes everyone at `night.until`, as before. |
 
@@ -756,6 +771,18 @@ The whole block: how a seat prices what it sells, and how it chooses what it buy
 | --- | --- | --- | --- | --- | --- |
 | `buy` | [Buy](#decisions-buy) | no | — | — | How a seat chooses among offers to buy one kind. |
 | `sell` | [Sell](#decisions-sell) | no | — | — | How a seat prices its own asks, and a shop's it keeps. |
+
+<a id="decisions-readyforbed"></a>
+
+#### `ReadyForBed`
+
+When a person is ready for bed, where their body discloses `settled_kss_tenths`. Every key may be omitted and keeps its default.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `before` | list of [Before](#decisions-before) | no | — | 1 to 8 entries | The hours before bed: points under "ready" for tenths under the level, straight lines between them. Both numbers rise from entry to entry; nothing falls below the last. By default 100 points an hour and 40 minutes before bed on an ordinary evening, and 300 five hours before. |
+| `from_kss_tenths` | whole number | no | — | 10 to 90 | The sleepiness, without the inertia of a recent waking, from which a person is ready for bed: tenths of the Karolinska Sleepiness Scale, 10 … 90. The default, 56, is the published level of falling asleep, `S + C + U` = 8.38, on that scale (Ingre et al. 2014, *PLOS ONE* 9:e108679). A person sent to bed far under it lies down before their body would fall asleep; a world whose bodies refuse that would refuse them. |
+| `past_points_per_tenth` | whole number | no | — | 0 to 100 | Points for each tenth above the level, 0 … 100. The default, 9, goes on as the last stretch before the level rose. |
 
 <a id="decisions-roles"></a>
 

@@ -290,6 +290,9 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
         scale: NonZeroU32::MIN,
     };
 
+    let decided = resolved
+        .clause(decisions::SERVER_FALLBACK)
+        .unwrap_or_default();
     let recent = config.recent_events;
     let host = WorldHost::spawn(config, move || {
         let seats = SeatRoster::new(pack.seats().iter().cloned());
@@ -299,8 +302,12 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                 let running = pack.load(epoch).map_err(HostError::build)?.into_running();
                 let own_will = decisions::own_will(&running.world);
                 let events = PackEventPerception::seeded(&running.world);
+                let perception = PackPerception::new(running.providers, running.wordings);
+                if town {
+                    decisions::say_unread(&resolved, &running.world, &perception);
+                }
                 let hosted = HostedWorld::new(running.world)
-                    .perceiving(PackPerception::new(running.providers, running.wordings))
+                    .perceiving(perception)
                     .perceiving_events(events);
                 (hosted, own_will)
             }
@@ -312,6 +319,9 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
                 }
                 let own_will = decisions::own_will(persisted.world());
                 let events = PackEventPerception::seeded(persisted.world());
+                if town {
+                    decisions::say_unread(&resolved, persisted.world(), &perception);
+                }
                 let hosted = HostedWorld::persisted(persisted, recent)?
                     .perceiving(perception)
                     .perceiving_events(events)
@@ -412,12 +422,7 @@ pub async fn serve(request: ServeRequest) -> Result<(), String> {
         tallies.len(),
         if town {
             // The decisions clause only when a list is in effect (`MODULE_SPEC.md` §4.1 rule 7).
-            format!(
-                " (town: seed {seed}, cadence {cadence} wall s{})",
-                resolved
-                    .clause(decisions::SERVER_FALLBACK)
-                    .unwrap_or_default()
-            )
+            format!(" (town: seed {seed}, cadence {cadence} wall s{decided})")
         } else {
             String::new()
         },

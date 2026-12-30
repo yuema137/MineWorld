@@ -90,6 +90,52 @@ fn a_seven_o_clock_riser_feels_each_word_at_the_fixtures_minute() {
     assert!((15 * 60 + 35..=15 * 60 + 50).contains(&drowsy), "{drowsy}");
 }
 
+/// `pr-ready-for-bed.md` D1 (AC-RB-4; `ARC-425`): beside the felt KSS the record says how sleepy she is apart from
+/// having just woken. After a night she is groggy and yet not ready for bed before the evening; woken after two
+/// hours of it she is ready at once.
+#[test]
+fn the_settled_sleepiness_leaves_out_having_just_woken() {
+    let level = mineworld_rule_controller::ready::ReadyForBed::default().from_kss_tenths;
+    let read = |town: &Town| {
+        let record = record(town);
+        let of = |key: &str| {
+            u16::try_from(record["sleepiness"][key].as_u64().expect("awake: a KSS"))
+                .expect("tenths")
+        };
+        (of("kss_tenths"), of("settled_kss_tenths"))
+    };
+    let slept = |minutes: u16| {
+        let mut town = Town::begun_at(Kind::ThreeProcess, WorldTime::from_seconds(WAKING));
+        town.pass_to(WorldTime::from_seconds(23 * HOUR));
+        assert!(read(&town).1 >= level, "ready at 23:00: {:?}", read(&town));
+        assert!(accepted(&town.sleep("ana", minutes)));
+        let up = 23 * HOUR + i64::from(minutes) * 60;
+        town.pass_to(WorldTime::from_seconds(up));
+        (town, up)
+    };
+    let (mut town, up) = slept(480);
+    let (felt, settled) = read(&town);
+    assert!(
+        felt > settled + 10,
+        "groggy at 07:00: {felt} against {settled}"
+    );
+    for quarter in 0..52 {
+        town.pass_to(WorldTime::from_seconds(up + quarter * 900));
+        let (_, settled) = read(&town);
+        assert!(
+            settled < level,
+            "{} minutes after waking: {settled}",
+            quarter * 15
+        );
+    }
+    let (town, _) = slept(120);
+    assert!(
+        read(&town).1 >= level,
+        "01:00 after two hours: {:?}",
+        read(&town)
+    );
+}
+
 /// T-3 (M-14, N3): asleep, the record carries no sleepiness and no sleepiness word; awake or asleep,
 /// no `tiredness` word ever, while the numeric tiredness stays disclosed and the model is named.
 #[test]

@@ -87,4 +87,8 @@ impl SeatModel for LeavesOwnWill {
     fn lattice(&self) -> Lattice {
         self.model.lattice()
     }
+
+    fn unread(&self, observation: &Observation<Value>) -> Option<String> {
+        self.model.unread(observation)
+    }
 }
