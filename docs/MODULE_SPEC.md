@@ -3565,18 +3565,18 @@ punctual part comes first, and otherwise the shift's next start at the workplace
 (`ARC-360` item 6).
 
 **Obligations, needs, habits (S35 N-i; `pr-s35-ni-food-errand.md` §2.1).** Both `rule` and `motivated` decide in
-this order. An *obligation* is a punctual next part of the day, or my disclosed shift while it is in force.
-A walk for food fits only when I am not late for a shift in force that I have not reached, and, with a punctual
-next part ahead, `now + 2·pace + 2·travel(shop) + lead(next part) ≤ its start`; `travel` is the walk's estimate at my
+this order. An *obligation* is a punctual next part of the day, or my disclosed shift while it is in force. A walk
+for food fits only when I am not late for a shift in force that I have not reached, and, with a punctual next part
+ahead, `now + 2·pace + 2·travel(shop) + lead(next part) ≤ its start`; `travel` is the walk's estimate at my
 disclosed speed, or the commute's cap where no way is disclosed. With `commute.mode: at-boundary`, a punctual next
 part does not restrict it. Where `needs` is disclosed, a walk to the agenda's place goes instead to the shift in
 force I have not reached, or to the punctual next part that the walk would make me late for. `motivated` offers a
 walk to `nearest_food`'s shop, weighed as eating, when hunger is at or above its own `fetch_from` (1 … 1 000,
 default 600, the same as `rule`'s), nothing nourishing is held and no food is offered here; from that hunger on,
-while food is within reach, no shift is in force and eating scores within `top_band` of `stay` (it could be chosen instead of
-staying put), it does not offer the agenda; at an hour nobody eats the agenda is back, and with it the way home. A shop beyond the disclosed ways
-is not known to the person. A punctual part that is not a shift counts as a habit while it is in force, because
-`agenda` discloses the flag of the next part only.
+while food is within reach, no shift is in force and eating scores within `top_band` of `stay` (it could be chosen
+instead of staying put), it does not offer the agenda; at an hour nobody eats the agenda is back, and with it the
+way home. A shop beyond the disclosed ways is not known to the person. A punctual part that is not a shift counts as
+a habit while it is in force, because `agenda` discloses the flag of the next part only.
 
 None of these bands takes a draw, and each returns at once when its
 record is not disclosed, so a world without `needs` and `sleep` decides exactly as before.
