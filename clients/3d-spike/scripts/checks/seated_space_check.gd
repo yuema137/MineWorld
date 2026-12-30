@@ -4,14 +4,16 @@ extends SceneTree
 ##
 ##   godot --headless --fixed-fps 60 --path clients/3d-spike --script res://scripts/checks/seated_space_check.gd [-- --record]
 ##
-## The worlds of WORLDS are drawn from their recorded observations. The town's figure and every body of the cast whose files
-## are here (`SKIP` when none is) sit on the first seat of each kind, as a person who took it a while ago. Each is judged against
+## Every recorded world is drawn from its observations. The town's figure and every body of the cast whose files are here
+## (`SKIP` when none is) sit on the first seat of each kind (`_kind`), as a person who took it a while ago. Each is judged against
 ## everything drawn there by the one rule for what a seated body may touch, `SliceClipContact.judge_against`: no
 ## part deeper than `item.overlap.parts` in any drawn mesh; hips and thighs rest on the seat.
 ##
 ## What is wrong today stands in FIXTURE: one row per seat, body, part of the body and thing it is in, with the depth. A
 ## case without a row fails, one more than NEAR_MM deeper than its row, and a row that is gone or as much less deep: it is
-## to be recorded again, or taken out. The list is no permission: every row is a fault to repair.
+## to be recorded again, or taken out. A row that is itself no more than NEAR_MM over the bound may be gone without a word:
+## another machine measures it just under. The list is no permission: every row is a fault to repair.
+## FIXTURE also names the seats without a drawn seated pose, where nobody can be judged: one more or one less fails.
 ##
 ## A depth is the way to the thing's nearest drawn face, so in a thin board at most half its thickness, and where two parts
 ## of a thing overlap less than the way out. A thing wholly lower than `SliceClipContact.LOWEST_SEAT` counts as floor.
@@ -19,14 +21,14 @@ extends SceneTree
 ## Before that the figure sits among boxes that are drawn into its place one after the other (`_catches`): the rule must
 ## find each.
 ##
-## Prints a `ROW` for each case as it is measured; with `--record` they are not compared. Prints `[FAIL] …` lines and `seated_space_check: PASS|FAIL`; exits non-zero on a
-## failure.
+## Prints which seats are judged (`SEAT`), those without a pose (`BARE`) and a `ROW` for each case as it is measured; with
+## `--record` they are not compared. Prints `[FAIL] …` lines and `seated_space_check: PASS|FAIL`; exits non-zero on a failure.
 
 const FIXTURE := "res://../../tools/cli/tests/fixtures/seated-space.json"
 const NEAR_MM := 2.0
 const SHELLS := "Shells"
-## World -> its seats without a drawn seated pose: nobody is drawn sitting there. Market Town's seats are Social Café's.
-const WORLDS := {"social-cafe": ["park-bench-east", "park-bench-west"], "lakeside": []}
+## A piece of furniture whose middle is nearer than this to the hips, seen from above, belongs to the kind of a seat.
+const ROUND_M := 0.9
 ## Part of the body -> how the names of its bones end, the first that fits.
 const PARTS := {"thigh": ["UpperLeg"], "foot": ["Foot", "Toes"], "shin": ["LowerLeg"], "arm": ["UpperArm", "LowerArm"],
 	"hand": ["Hand", "Metacarpal", "Proximal", "Intermediate", "Distal"]}
@@ -41,6 +43,10 @@ const IN_THE_WAY := {
 
 var _fails := 0
 var _rows: Array[Dictionary] = []
+## Kind of seat -> the seat that is judged for it.
+var _kinds := {}
+## The seats without a drawn seated pose.
+var _bare := {}
 ## Whether the rule was tried on IN_THE_WAY.
 var _caught := false
 ## Whether a place drawn as a shell stood round one of the seats.
@@ -60,14 +66,17 @@ func _run() -> void:
 		# one body with its files is enough for a pull request's run (#720), so this is no `SKIP`; none is
 		print("%sno files here for %s" % ["SKIP: " if got["bodies"].size() < 2 else "", ", ".join(missing)])
 	var judged := 0
-	for world: String in WORLDS:
+	for world in RecordedWorld.all():
 		judged += await _world(world, got["bodies"])
 	if judged == 0:
 		_fail("no body was judged")
 	if not _shells:
 		_fail("no shell's walls were among what was judged")
 	if not OS.get_cmdline_user_args().has("--record"):
-		_compare(JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))["known"], missing)
+		var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
+		_compare(fixture["known"], missing)
+		if _bare.keys() != fixture["without_a_pose"]:
+			_fail("the seats without a drawn seated pose are %s, the fixture says %s" % [_bare.keys(), fixture["without_a_pose"]])
 	print("seated_space_check: %s (%d bodies on seats, %d known cases)" % ["PASS" if _fails == 0 else "FAIL", judged,
 		_rows.size()])
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -75,14 +84,12 @@ func _run() -> void:
 
 ## Seats the `bodies` in `world`; how many were judged.
 func _world(world: String, bodies: Array) -> int:
-	var w := RecordedWorld.draw(world, root)
+	var w := RecordedWorld.draw(world, root, RecordedWorld.PLAIN_FAR_FIELD)
 	for i in 3:
 		await physics_frame
 	var contact := SliceClipContact.new()
 	var seats := _seats(world, w)
-	var near := _roots(w.drawn)
 	for seat in seats:
-		seat["solid"] = SliceClipContact.solids(near, seat["at"], (seat["at"] as Vector3).y)
 		_shells = _shells or seat["solid"]["owner"].any(func(owner: String) -> bool: return owner.begins_with(SHELLS + "/"))
 	var judged := 0
 	for b: Array in bodies:
@@ -136,32 +143,47 @@ func _catches(contact: SliceClipContact, npc: NPC, seat: Dictionary) -> void:
 		box.free()
 
 
-## The first seat of each kind in `w` that somebody is drawn sitting on: { key, at, yaw, height }.
+## The first seat of each kind not met yet that somebody is drawn sitting on in `w`: { key, at, yaw, height, solid }.
 func _seats(world: String, w: RecordedWorld) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var seating := SliceSeating.new(SlicePack.select().dir, world)
-	var kinds := {}
-	var bare := {}
+	var near := _roots(w.drawn)
 	for o in w.seen:
 		var points: Array = w.furnishings.sit_points.get(o.place(), [])
 		for p: Dictionary in points:
 			var key := String(p["key"])
 			var pose := seating.pose_of(MineWorldSitRule.tags_of(o), points, key)
 			if pose.is_empty():
-				bare[key.get_slice(".", 0)] = true
+				var seat_of := "%s %s" % [world, key.get_slice(".", 0)]
+				if not _bare.has(seat_of):
+					print("BARE ", seat_of)
+				_bare[seat_of] = true
 				continue
-			var kind := key.get_slice(".", 0).trim_suffix("-north").trim_suffix("-south")
-			for piece: Dictionary in w.furnishings.rows[o.place()]:
-				if piece["key"] == pose["prop"]:
-					kind = piece["kind"]
-			if kinds.has(kind):
+			var at := w.layout.to_scene(o.place(), {"x": pose["pelvis"].x, "y": pose["pelvis"].y})
+			var kind := _kind(key, pose["prop"], w.furnishings.rows.get(o.place(), []), at)
+			if _kinds.has(kind):
 				continue
-			kinds[kind] = true
-			out.append({"key": key, "at": w.layout.to_scene(o.place(), {"x": pose["pelvis"].x, "y": pose["pelvis"].y}),
-				"yaw": MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI, "height": pose["seat_height_m"]})
-	if bare.keys() != WORLDS[world]:
-		_fail("%s: seats without a drawn seated pose are %s, WORLDS says %s" % [world, bare.keys(), WORLDS[world]])
+			_kinds[kind] = "%s %s" % [world, key]
+			print("SEAT %s: %s" % [_kinds[kind], kind])
+			out.append({"key": key, "at": at, "yaw": MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI,
+				"height": pose["seat_height_m"], "solid": SliceClipContact.solids(near, at, at.y)})
 	return out
+
+
+## What makes two seats alike: the kind of the piece one sits on, or the seat's own key where it is none of the place's
+## furniture (`rows`), and which other kinds stand within ROUND_M of the hips at `at`.
+func _kind(key: String, prop: String, rows: Array, at: Vector3) -> String:
+	var own := key.get_slice(".", 0)
+	var beside := {}
+	for piece: Dictionary in rows:
+		var to: Vector3 = piece["at"] - at
+		if piece["key"] == prop:
+			own = piece["kind"]
+		elif Vector2(to.x, to.z).length() < ROUND_M:
+			beside[piece["kind"]] = true
+	var kinds := beside.keys()
+	kinds.sort()
+	return "%s beside %s" % [own, kinds]
 
 
 ## What is drawn under `drawn`: the furniture place by place, so that each piece is named, and everything else.
