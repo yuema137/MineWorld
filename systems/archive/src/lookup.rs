@@ -8,12 +8,12 @@
 //! ```
 
 use mineworld_contracts::{
-    Action, ActionTypeId, Component, ComponentSchemaVersion, ComponentTypeId, EntityId, EntityType,
-    LifecycleState, PersonId, PlaceId, ProcessId, ProcessTypeId, Rejection, RejectionCode,
-    SimDuration, SystemId, WorldTime,
+    Action, ActionTypeId, EntityId, EntityType, LifecycleState, PersonId, PlaceId, ProcessId,
+    ProcessTypeId, Rejection, RejectionCode, SimDuration, SystemId, WorldTime,
 };
 use mineworld_kernel::{
-    Emission, KernelError, Process, ProcessKind, ProcessStart, SystemIdentity, WorldRead, WorldView,
+    Emission, KernelError, Process, ProcessKind, ProcessStart, SystemIdentity, WorldRead,
+    WorldView, owned_component,
 };
 use mineworld_presence::Presence;
 use serde::{Deserialize, Serialize};
@@ -62,11 +62,12 @@ pub struct LookingUp {
     process: ProcessId,
 }
 
-impl Component for LookingUp {
-    const COMPONENT_TYPE: ComponentTypeId = ComponentTypeId::from_static("looking-up");
-    const OWNER: SystemId = ArchiveSystem::ID;
-    const SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(1);
-}
+owned_component!(
+    component = LookingUp,
+    owner = ArchiveSystem,
+    component_type = "looking-up",
+    schema_version = 1,
+);
 
 /// The kind of process a look-up is.
 #[derive(Debug)]
@@ -190,7 +191,8 @@ pub(crate) fn start(
             collection: began.collection,
             process,
         },
-    )
+    )?;
+    Ok(())
 }
 
 fn later(now: WorldTime, seconds: i64) -> WorldTime {

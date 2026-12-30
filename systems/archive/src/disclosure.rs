@@ -1,10 +1,9 @@
 //! What this pack lets a Person see and do where they are: the offers, and two records.
 
 use mineworld_contracts::{
-    Component, ComponentRecord, ComponentSchemaVersion, ComponentTypeId, EntityId, EntityType,
-    PlaceId, Rejection, SpatialRequirement, SystemId, WorldTime,
+    ComponentRecord, EntityId, EntityType, PlaceId, Rejection, SpatialRequirement, WorldTime,
 };
-use mineworld_kernel::{SystemIdentity, WorldRead};
+use mineworld_kernel::{WorldRead, owned_component};
 use mineworld_presence::Offer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -45,11 +44,12 @@ pub struct HeadingHere {
     pub last_filed: Option<WorldTime>,
 }
 
-impl Component for CollectionsHere {
-    const COMPONENT_TYPE: ComponentTypeId = ComponentTypeId::from_static("collections-here");
-    const OWNER: SystemId = ArchiveSystem::ID;
-    const SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(1);
-}
+owned_component!(
+    component = CollectionsHere,
+    owner = ArchiveSystem,
+    component_type = "collections-here",
+    schema_version = 1,
+);
 
 /// What others see of somebody's look-up: in which collection. Neither the heading nor what is found.
 #[derive(Serialize)]
