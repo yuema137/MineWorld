@@ -6,6 +6,7 @@ use mineworld_contracts::{
     PerceivedEntity, PersonId, PlaceId, ProcessId, SimDuration, WorldTime,
 };
 use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_decision::Draw;
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
 
@@ -122,7 +123,12 @@ fn told(lines: usize, first_at: i64, day: Option<&DisclosedAgenda>) -> Vec<Optio
             let history = history(&said[..n]);
             let seen = seen(ME, SINCE + 3_600, day, &history);
             Conversation::default()
-                .answer(&seen, &history, EntityId::from_raw(ODA))
+                .answer(
+                    &seen,
+                    &history,
+                    EntityId::from_raw(ODA),
+                    (&Draw::new(7, &seen), 0),
+                )
                 .map(|said| said.as_str().to_owned())
         })
         .collect()
@@ -151,6 +157,46 @@ fn one_thing_for_each_line_and_then_nothing() {
     );
 }
 
+/// Told everything, I greet back whoever speaks to me after a silence of theirs, and only then: their next line gets
+/// nothing. How long a silence is the block's, and whoever tells nothing never answers.
+#[test]
+fn whoever_comes_back_is_greeted_and_told_nothing_twice() {
+    let block = |tells: Value| -> Conversation {
+        serde_json::from_value(json!({
+            "greetings": ["Moin."], "tells": tells, "greets_again_after_s": 40,
+        }))
+        .expect("a block")
+    };
+    let answers = |block: &Conversation, silence: i64| -> Vec<Option<String>> {
+        let last = SINCE + 100;
+        // Each line lasts a second.
+        let said = [
+            line(ODA, SINCE, "Eins?"),
+            line(ODA, last, "Zwei?"),
+            line(ODA, last + 1 + silence, "Moin!"),
+            line(ODA, last + 1 + silence + 2, "Und?"),
+        ];
+        (3..=4)
+            .map(|n| {
+                let history = history(&said[..n]);
+                let seen = seen(ME, last + 200, Some(&day(true)), &history);
+                block
+                    .answer(
+                        &seen,
+                        &history,
+                        EntityId::from_raw(ODA),
+                        (&Draw::new(7, &seen), 0),
+                    )
+                    .map(|said| said.as_str().to_owned())
+            })
+            .collect()
+    };
+    let one = block(json!(["{label}."]));
+    assert_eq!(answers(&one, 40), [some("Moin."), None]);
+    assert_eq!(answers(&one, 39), [None, None]);
+    assert_eq!(answers(&block(json!([])), 40), [None, None]);
+}
+
 /// A sentence with nothing to fill it is left out and the next moves up; without an agenda every line counts.
 #[test]
 fn a_sentence_that_cannot_be_filled_is_left_out() {
@@ -176,7 +222,12 @@ fn the_count_begins_with_the_part_of_the_day_and_is_each_speaker_s() {
     let seen = seen(ME, SINCE + 60, Some(&day), &history);
     let answer = |to: u64| {
         Conversation::default()
-            .answer(&seen, &history, EntityId::from_raw(to))
+            .answer(
+                &seen,
+                &history,
+                EntityId::from_raw(to),
+                (&Draw::new(7, &seen), 0),
+            )
             .map(|said| said.as_str().to_owned())
     };
     assert_eq!(answer(ODA), some(NOW_SENTENCE));
@@ -280,6 +331,8 @@ fn a_sentence_that_cannot_be_said_is_refused_by_name() {
         (json!({ "greetings": ["Hello, {label}."] }), "only a tell"),
         (json!({ "answers_percent": 101 }), "not 101"),
         (json!({ "answer_percent": 10 }), "answer_percent"),
+        (json!({ "greets_again_after_s": 0 }), "1 … 86400"),
+        (json!({ "greets_again_after_s": 86_401 }), "not 86401"),
     ] {
         let refused = serde_json::from_value::<RuleConversation>(block.clone())
             .expect_err(&block.to_string())

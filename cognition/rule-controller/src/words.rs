@@ -5,17 +5,20 @@
 //! ```text
 //! count    the lines I remember from this speaker that began at or after my agenda's `since`
 //!          (no agenda: every line I remember from them)
-//! answer   the count-th tell that can be filled; past the last one, nothing
+//! answer   the count-th tell that can be filled; past the last one, a greeting for a line that opens a new talk
+//!          (they had said nothing to me for `greets_again_after_s`), else nothing
 //! ```
 //!
 //! Every sentence is a setting of the decision list. The names a sentence may hold in braces are the parts of a
 //! disclosed agenda; no word that was heard enters an answer, so an answer cannot quote. Shared by `rule` and
-//! `motivated`. No draw is taken for an answer and nothing is kept between consults (`ARC-27`).
+//! `motivated`. No draw is taken for a tell and nothing is kept between consults (`ARC-27`).
 
 use std::borrow::Cow;
 
 use mineworld_contracts::{EntityId, Observation, WorldTime};
-use mineworld_conversation::{ConversationHistory, UTTERANCE_MAX_BYTES, Utterance};
+use mineworld_conversation::{
+    CONVERSATION_GAP, ConversationHistory, UTTERANCE_MAX_BYTES, Utterance,
+};
 use mineworld_decision::Draw;
 use mineworld_schedule::{DisclosedAgenda, LABEL_MAX_BYTES, TimeOfDay};
 use schemars::JsonSchema;
@@ -47,6 +50,9 @@ const DEFAULT_TELLS: [&str; 3] = [
     "After that: {next_label}, from {next_from}.",
     "That is all I have to tell at the moment.",
 ];
+
+/// The bounds of [`Conversation::greets_again_after_s`], in world seconds: those of conversation's own `gap`.
+const GREETS_AGAIN_AFTER_S: std::ops::RangeInclusive<u32> = 1..=86_400;
 
 /// The default of [`RuleConversation::answers_percent`]: below 100, so that an exchange can end and people get
 /// on with their day. *Reactive*: a chance per line, never converted (`ARC-392`).
@@ -206,6 +212,11 @@ pub struct Conversation {
     /// A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda.
     #[schemars(length(max = 8))]
     tells: Vec<Sentence>,
+    /// When I have told them everything: a line of theirs after at least this many world seconds in which they said
+    /// nothing to me opens a new talk, and I greet them back. 1 … 86 400; by default the silence that ends a
+    /// conversation, 300.
+    #[schemars(range(min = 1, max = 86_400))]
+    greets_again_after_s: u32,
 }
 
 impl Default for Conversation {
@@ -213,6 +224,8 @@ impl Default for Conversation {
         Self {
             greetings: DEFAULT_GREETINGS.map(Sentence::shipped).to_vec(),
             tells: DEFAULT_TELLS.map(Sentence::shipped).to_vec(),
+            greets_again_after_s: u32::try_from(CONVERSATION_GAP.seconds())
+                .expect("a gap within a day"),
         }
     }
 }
@@ -235,13 +248,18 @@ impl Conversation {
         self.greetings.get(index)?.filled(None)
     }
 
-    /// What I answer the newest line of `speaker` in `history`, or nothing when I have told them everything.
+    /// What I answer the newest line of `speaker` in `history`. When I have told them everything: a greeting, chosen by
+    /// `draw` at index `n`, if their line opens a new talk, else nothing.
     pub fn answer(
         &self,
         observation: &Observation<Value>,
         history: &ConversationHistory,
         speaker: EntityId,
+        (draw, n): (&Draw, u64),
     ) -> Option<Utterance> {
+        if self.tells.is_empty() {
+            return None;
+        }
         let agenda = disclosed_agenda(observation);
         let since = agenda.as_ref().map(|disclosed| disclosed.agenda.since());
         let told = history
@@ -256,6 +274,26 @@ impl Conversation {
             .iter()
             .filter_map(|tell| tell.filled(agenda.as_ref()))
             .nth(nth)
+            .or_else(|| {
+                self.opens_a_talk(history, speaker)
+                    .then(|| self.greeting(draw, n))?
+            })
+    }
+
+    /// Whether the newest line of `speaker` comes after a silence of theirs, or is the first I remember.
+    fn opens_a_talk(&self, history: &ConversationHistory, speaker: EntityId) -> bool {
+        let mut theirs = history
+            .heard()
+            .iter()
+            .rev()
+            .filter(|heard| heard.speaker().entity_id() == speaker);
+        match (theirs.next(), theirs.next()) {
+            (Some(newest), Some(before)) => {
+                newest.at().seconds() - before.until().seconds()
+                    >= i64::from(self.greets_again_after_s)
+            }
+            (newest, _) => newest.is_some(),
+        }
     }
 }
 
@@ -304,6 +342,8 @@ struct RawWords {
     greetings: Option<Vec<Sentence>>,
     #[serde(default)]
     tells: Option<Vec<Sentence>>,
+    #[serde(default)]
+    greets_again_after_s: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -315,17 +355,21 @@ struct RawRule {
     greetings: Option<Vec<Sentence>>,
     #[serde(default)]
     tells: Option<Vec<Sentence>>,
+    #[serde(default)]
+    greets_again_after_s: Option<u32>,
 }
 
 /// The block `greetings` and `tells` make, a list that was not written keeping its default.
 fn words(
     greetings: Option<Vec<Sentence>>,
     tells: Option<Vec<Sentence>>,
+    greets_again_after_s: Option<u32>,
 ) -> Result<Conversation, String> {
     let default = Conversation::default();
     let read = Conversation {
         greetings: greetings.unwrap_or(default.greetings),
         tells: tells.unwrap_or(default.tells),
+        greets_again_after_s: greets_again_after_s.unwrap_or(default.greets_again_after_s),
     };
     if !(1..=GREETINGS_AT_MOST).contains(&read.greetings.len()) {
         return Err(format!(
@@ -345,13 +389,21 @@ fn words(
             read.tells.len()
         ));
     }
+    if !GREETS_AGAIN_AFTER_S.contains(&read.greets_again_after_s) {
+        return Err(format!(
+            "'greets_again_after_s' is {} … {} world seconds, not {}",
+            GREETS_AGAIN_AFTER_S.start(),
+            GREETS_AGAIN_AFTER_S.end(),
+            read.greets_again_after_s
+        ));
+    }
     Ok(read)
 }
 
 impl<'de> Deserialize<'de> for Conversation {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = RawWords::deserialize(deserializer)?;
-        words(raw.greetings, raw.tells).map_err(D::Error::custom)
+        words(raw.greetings, raw.tells, raw.greets_again_after_s).map_err(D::Error::custom)
     }
 }
 
@@ -366,7 +418,8 @@ impl<'de> Deserialize<'de> for RuleConversation {
         }
         Ok(Self {
             answers_percent,
-            words: words(raw.greetings, raw.tells).map_err(D::Error::custom)?,
+            words: words(raw.greetings, raw.tells, raw.greets_again_after_s)
+                .map_err(D::Error::custom)?,
         })
     }
 }
