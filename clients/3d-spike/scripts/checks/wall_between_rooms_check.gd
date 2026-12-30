@@ -11,10 +11,11 @@ extends SceneTree
 ## 1. Layout: joined floors are one wall apart, the doorway points opposite each other; a place keeps the origin it was
 ##    first drawn with; the doorways out of line are named with their distance.
 ## 2. Drawing: no wall stands in the open floor of another room, no two faces lie in one plane, a wall's opening is where
-##    the doorway is, and there is ground all the way through.
+##    the doorway is, drawn and invisible, and there is ground all the way through.
 ## 3. Crossing, through the slice's own link with a made-up server that lets nobody stand nearer to an edge than a body's
 ##    radius: asked for at the near edge, once each way, reported on a floor always; refused, and turned round in the
-##    strip; through a doorway out of line the body is put where the server has it.
+##    strip; let across long before the new place is seen, it waits at the end of the strip; through a doorway out of line
+##    the body is put where the server has it.
 ## 4. The bundled worlds, from their recorded places: the same as 2.
 ##
 ## Prints `[FAIL] …` lines and `wall_between_rooms_check: PASS|FAIL`; exits non-zero on a failure.
@@ -53,12 +54,13 @@ func _run() -> void:
 	await _check_crossing()
 	await _check_refused()
 	await _check_turned()
+	await _check_not_seen_yet()
 	await _check_out_of_line()
 	PlaceWall.thickness = usual
 	for world in RecordedWorld.all():
 		await _check_world(world, false)
 		await _check_world(world, true)
-	var parts := 5 + RecordedWorld.all().size() * 2
+	var parts := 6 + RecordedWorld.all().size() * 2
 	_check(_through == parts, "all %d parts of the check came to their end" % parts, "%d did" % _through)
 	print("wall_between_rooms_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
@@ -112,6 +114,8 @@ func _check_layout_and_drawing() -> void:
 			some[place] = drawn[place]
 		_check_faces("%s and %s" % pair, some, _ground(stage))
 		_check_inside("%s and %s" % pair, some, layout, 0)
+		_check_way("%s and %s" % pair, some, layout, pair[0], pair[1])
+		_check_way("%s and %s" % pair, some, layout, pair[1], pair[0])
 	_check_ground(layout, "press-hall", "paint-hall", true)
 	_check_ground(layout, "paint-hall", "drying-loft", true)
 	stage.queue_free()
@@ -145,6 +149,9 @@ class Server extends MineWorldClient:
 	var open: Array = []
 	var answered: Variant = null
 	var waits := 0
+	## How many steps the server's yes is ahead of the first look at the new place, and how many are left.
+	var unseen_for := 0
+	var unseen := 0
 
 	func submit(_action: String, _target: Variant = null, payload: Variant = {}, _at: Variant = null) -> String:
 		var to: Dictionary = payload["to"]
@@ -196,11 +203,13 @@ func _answer(w: Dictionary) -> void:
 		var let: bool = asked[1] == server.place or asked[1] != server.closed
 		last = "act-" + token
 		if let:
+			if asked[1] != server.place:
+				server.unseen = server.unseen_for
 			server.place = asked[1]
 			server.at = _fits(asked[1], asked[2])
 		link._on_resolved(token, last, {"accepted": {}} if let else {"rejected": "permission_denied"})
 	server.answered = last
-	if not open.is_empty():
+	if not open.is_empty() and server.unseen == 0:
 		server.latest = _seen(server.place, server.at, last)
 		link._on_observed(server.latest)
 
@@ -227,7 +236,11 @@ func _walk(w: Dictionary, way: Vector3, steps: int, late := 4) -> Array[Vector3]
 		player.global_position += way * STEP_M
 		link._physics_process(1.0 / 60.0)
 		server.waits = server.waits + 1 if not server.open.is_empty() else 0
-		if server.waits > late:
+		if server.unseen > 0:
+			server.unseen -= 1
+			if server.unseen == 0:
+				link._on_observed(_seen(server.place, server.at, server.answered))
+		elif server.waits > late:
 			_answer(w)
 		elif _steps % SEEN_EVERY == 0:
 			link._on_observed(_seen(server.place, server.at, server.answered))
@@ -313,6 +326,31 @@ func _check_turned() -> void:
 	_through += 1
 
 
+## Let across, but the new place is seen only half a second later: there is no floor to walk on to yet, so the body waits at
+## the end of the strip, and walks on once it is seen.
+func _check_not_seen_yet() -> void:
+	var w := _begin("press-hall", Vector2(6000, 2000))
+	var server: Server = w["server"]
+	server.unseen_for = 30
+	var guard := 0
+	while server.unseen == 0 and guard < 200:
+		_walk(w, Vector3.RIGHT, 1)
+		guard += 1
+	var stood := _walk(w, Vector3.RIGHT, 29)
+	_check(guard < 200 and server.unseen == 1, "let across, the new place not seen yet", "%d steps, %d left" % [guard, server.unseen])
+	_check(stood[-1].x > 7.0 + THICK * 0.5 and stood.all(func(p: Vector3) -> bool: return p.x <= 7.0 + THICK + SAME_M),
+		"it walks through the strip and waits at its end", "at %s" % stood[-1])
+	server.unseen_for = 0
+	stood = _walk(w, Vector3.RIGHT, 40)
+	_check((w["link"] as SliceLink).here == "paint-hall" and stood[-1].x > 7.0 + THICK + 0.5, "and walks on once it is seen",
+		"%s at %s" % [(w["link"] as SliceLink).here, stood[-1]])
+	_check(server.crossings() == 1 and _off_floor(w).is_empty() and (w["link"] as SliceLink).correction.history.is_empty(),
+		"with one crossing and no correction", "%d %s %s" % [server.crossings(), _off_floor(w), (w["link"] as SliceLink).correction.history])
+	(w["stage"] as Node).queue_free()
+	await _settle()
+	_through += 1
+
+
 func _check_out_of_line() -> void:
 	var w := _begin("press-hall", Vector2(6000, 2000))
 	var link: SliceLink = w["link"]
@@ -351,6 +389,7 @@ func _check_world(world: String, plainly: bool) -> void:
 			_check(w.layout.in_line(place, g), "%s: the doorway from %s to %s is in line" % [world, place, g.to],
 				str(w.layout.askew))
 			_check_ground(w.layout, place, g.to, false)
+			_check_way(world, drawn, w.layout, place, g.to, false)
 	print("  %s: %d plainly drawn places, %d doorways with a wall between the floors" % [world, drawn.size(), ways])
 	w.stage.queue_free()
 	await _settle()
@@ -427,7 +466,7 @@ func _check_faces(label: String, drawn: Dictionary, ground: Array, laid_over := 
 	_check(found.is_empty(), "%s: no two faces lie in one plane" % label, "%d do: %s" % [found.size(), "; ".join(found.slice(0, 4))])
 
 
-## From a step before the edge to a step behind the wall there is ground at every point, and no wall across it.
+## From a step before the edge to a step behind the wall there is ground at every point.
 func _check_ground(layout: SliceLayout, a: String, b: String, say: bool) -> void:
 	for g in layout.gaps(a):
 		if g.to != b:
@@ -445,6 +484,38 @@ func _check_ground(layout: SliceLayout, a: String, b: String, say: bool) -> void
 				points += 1
 				holes += 1 if hit.is_empty() or absf((hit["position"] as Vector3).y - p.y) > 0.2 else 0
 		_check(holes == 0, "from %s to %s: ground at all %d points of the way" % [a, b, points], "%d have none" % holes, say)
+
+
+## From 0.1 m before the edge to 0.1 m behind the wall, 1 m up, nothing stands across the way from `a` to `b`: neither what
+## is drawn of the two places nor their invisible walls.
+func _check_way(label: String, drawn: Dictionary, layout: SliceLayout, a: String, b: String, say := true) -> void:
+	for g in layout.gaps(a):
+		if g.to != b:
+			continue
+		var ends := []
+		for past: float in [-0.1, PlaceWall.thickness + 0.1]:
+			ends.append((layout.origins[a] as Vector3) + SliceLayout._across(g.here + g.out * (g.inside + past)) + Vector3.UP)
+		var across := PackedStringArray()
+		for place: String in [a, b]:
+			for box: AABB in drawn.get(place, []):
+				if box.intersects_segment(ends[0], ends[1]):
+					across.append("drawn of %s at %s" % [layout.tags[place], box])
+			for box: AABB in _unseen(place, layout):
+				if box.intersects_segment(ends[0], ends[1]):
+					across.append("an invisible wall of %s at %s" % [layout.tags[place], box])
+		_check(across.is_empty(), "%s: the way from %s to %s is open" % [label, layout.tags[a], layout.tags[b]], "; ".join(across), say)
+
+
+## The scene boxes that hold the body in `place`.
+static func _unseen(place: String, layout: SliceLayout) -> Array:
+	var node := SliceClientBodies.build(place, layout.shapes[place], layout.passages.get(place, []), layout)
+	var out := []
+	for body: StaticBody3D in node.get_children():
+		if body.collision_layer == Build.LAYER_DISCLOSED:
+			var size := ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size
+			out.append(AABB(body.position - size * 0.5, size))
+	node.free()
+	return out
 
 
 static func _way(a: String, b: String) -> Array:

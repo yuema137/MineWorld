@@ -144,14 +144,24 @@ the origin set again at a second doorway (5); no ground in the strip (4); the cr
 
 **Measured on macOS, 2026-12-30** (`wall_between_rooms_check`, from the recorded places, every world with its art and without):
 
-| World, drawn without its art | Places drawn plainly | Doorways with a wall between | Walls in another room's floor |
+| World, drawn without its art | Places drawn plainly | Doorways with a wall between | Pairs of rooms where a wall of one stands in the other's floor |
 | --- | --- | --- | --- |
-| Social Café | 9 | 16, all in line | 0 (was 10) |
-| Market Town | 9 | 16, all in line | 0 (was 10) |
-| `bodies-yard` | 2 | 2, all in line | 0 (was 2) |
-| Lakeside | 10 | 18, all in line | 6 pairs of rooms, named (was 21 walls): cottages, boathouse, bakery and square, whose floors the data lays edge to edge |
+| Social Café | 9 | 16, all in line | 0 (was 8) |
+| Market Town | 9 | 16, all in line | 0 (was 8) |
+| `bodies-yard` | 2 | 2, all in line | 0 (was 1) |
+| Lakeside | 10 | 18, all in line | 3 (was 14): cottages, boathouse, bakery and square, whose floors the data lays edge to edge |
 | `commute-town` | 0 (it discloses no floors) | 0 | 0 |
+
+*Correction (review of #1282, N1).* §1 counted "walls": 10, 10, 2 and 21. The table counts pairs of rooms, with one script on the old and the new client. The check counts each direction for itself
+(a wall of A in B, a wall of B in A): 12, 12, 2 and 28 before, 0, 0, 0 and 6 now. Why §1 found fewer is not known.
 
 With their art, Social Café and Market Town draw three plain rooms behind house doors and none joined by a plain doorway: nothing changes there.
 Passed too: `same_places_check`, `shell_door_walls_check`, `doorway_hold_check`. Planted so far and caught: the thickness left out of the gap; 0.4 m
 assumed on the far side. The other twelve run hosted.
+
+**After the review of #1282.** The check did not see a wall across the way (difference 6 undone stayed PASS) and had no case in which the yes comes long before the new place is seen. Both are in now: a line
+through every doorway, 1 m up, against what is drawn and against the invisible walls; and a yes half a second ahead of the first look, in which the body waits at the end of the strip. Three more mistakes to
+plant: the body walks on; the invisible wall closes the doorway; the ground between is laid again and again (the reviewer's).
+
+**It lands after #1263** (ceilings). Git will not show these at the join, and each needs a check that goes red: #1263 reads `SliceClientBodies.WALL_THICKNESS`, which is gone; its ceilings reach a whole wall out,
+so two would lie in one plane over a shared wall; its doorway rows put the sill a whole wall out.
