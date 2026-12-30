@@ -31,6 +31,16 @@ from typing import cast
 import yaml
 
 from town_data import Node, Spec, Table, TownRefused, load_spec, load_tables
+from town_food import (
+    Adult,
+    Dealt,
+    FirstFood,
+    Food,
+    deal,
+    foods_on_sale,
+    main_food,
+    read_settings,
+)
 from town_geometry import (
     Doc,
     check_walks,
@@ -43,6 +53,7 @@ from town_geometry import (
 )
 from town_occupancy import landing_limit
 from town_people import (
+    Economy,
     Resident,
     organizations,
     persona,
@@ -144,6 +155,7 @@ def generate(
         day = routine(person, home, tables, food, rng)
         phrase = _home_phrase(town_plan, home, docs)
         person_docs[person.key] = _person(person, day, persona(person, names, phrase), produces)
+    groceries = _first_food(spec, tables, town_plan, economy, people, person_docs, seed)
     _place_people(person_docs, docs)
 
     if occupancy == "ibc":
@@ -169,7 +181,7 @@ def generate(
         spec, base, world_id, docs, person_docs, orgs, header
     )
     files[PurePosixPath("decisions.yaml")] = (base / "decisions.yaml").read_bytes()
-    report = _report(town_plan, docs, people, bound)
+    report = _report(town_plan, docs, people, bound) + groceries
     return Town(dict(sorted(files.items())), report)
 
 
@@ -196,6 +208,48 @@ def _person(
     doc["persona"] = who
     doc["needs"] = copy.deepcopy(NEEDS)
     return doc
+
+
+def _first_food(
+    spec: Spec,
+    tables: Mapping[str, Table],
+    town_plan: TownPlan,
+    economy: Economy,
+    people: Sequence[Resident],
+    docs: Mapping[str, Doc],
+    seed: int,
+) -> str:
+    """Everyone's `holdings`: the first groceries of their household (`town_food.py`). Returns the report's lines."""
+    settings = read_settings(tables["groceries"], spec)
+    foods = foods_on_sale(spec, town_plan.workplaces, economy)
+    adults = [Adult(person.key, economy.kcal_per_day) for person in people]
+    main = main_food(foods, adults, settings)
+    rng = random.Random(f"first-food:{seed}:{len(people)}")
+    dealt: dict[str, Dealt] = {}
+    for household in town_plan.households:
+        members = [a for a, p in zip(adults, people, strict=True) if p.household == household]
+        money = sum(cast(int, cast(Node, docs[a.key]["economy"])["wallet"]) for a in members)
+        given = deal(members, money, foods, main, settings, rng)
+        dealt[household.home] = given
+        for key, holdings in given.holdings.items():
+            if holdings:
+                docs[key]["holdings"] = holdings
+    return _groceries_report(dealt, main, settings)
+
+
+def _groceries_report(dealt: Mapping[str, Dealt], main: Food, settings: FirstFood) -> str:
+    drawn = [given.days for given in dealt.values()]
+    capped = sum(1 for given in dealt.values() if given.capped)
+    lines = [
+        f"  first food: {main.kind} ({main.kcal} kcal); days drawn {min(drawn):.2f} to {max(drawn):.2f}",
+        f"  first food, households kept below their days by {settings.items_most} items a person: {capped}",
+    ]
+    lines += [
+        f"  first food, too poor for {settings.days_least:g} days at home: {home} ({', '.join(given.short)})"
+        for home, given in dealt.items()
+        if given.short
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def _place_people(people: dict[str, Doc], docs: Mapping[str, Doc]) -> None:

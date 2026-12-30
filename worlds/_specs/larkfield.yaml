@@ -98,6 +98,11 @@ food:
     corner-store: { produces: { apple: 12, bread: 33, milk: 6, juice: 6 }, source: market-town }
     station-news: { produces: { newspaper: 8 }, source: market-town }
 
+# Where the first groceries come from: the foods these shops sell, with `days`, `items_most` and the share eaten at
+# home from tools/worldgen/data/groceries.yaml (pr-day-one-residents.md §4.1). A town may state its own numbers here,
+# each `{ value, source }`.
+first_food: { shops: [store] }
+
 # Market Town's configuration, copied, its place keys renamed to Larkfield's.
 configure:
   copy: [calendar, weather, happenings, economy, sleep, needs]

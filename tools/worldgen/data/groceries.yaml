@@ -1,0 +1,49 @@
+# How much food a resident has on the first morning (pr-day-one-residents.md §2.1, §4.1). Hand-read. Each number is
+# a setting: a town's spec may state its own under `first_food`. The foods themselves, their energy and their prices
+# are the town's shops', never written here. `mineworld validate --residents TAG --first-food FILE` reads this same
+# file, so the generator and the check cannot disagree.
+format: 1
+table: groceries
+sources:
+  ers-away-from-home-2011:
+    cite: "U.S. Department of Agriculture, Economic Research Service, Charts of Note, 5 July 2016 (J. Guthrie, B.-H. Lin): share of calories obtained away from home, people age 2 and older, 34 percent in 2011-12; the figure of its report EIB-196 (2018)"
+    url: https://www.ers.usda.gov/data-products/charts-of-note/79054
+    read: '2026-12-29'
+    status: read
+  ers-foodaps-2017:
+    cite: "U.S. Department of Agriculture, Economic Research Service, Amber Waves, August 2017, USDA's FoodAPS: households that acquired food from large grocery stores and supermarkets did so 2.8 times per week"
+    url: https://www.ers.usda.gov/amber-waves/2017/august/usda-s-foodaps-providing-insights-into-u-s-food-demand-and-food-assistance-programs
+    read: '2026-12-24'
+    status: read
+  authored:
+    cite: "A modelling choice of pr-day-one-residents.md §4.1, stated with its reason in the entry's note; not data"
+    url: .structured-coding/plans/research-use/pr-day-one-residents.md
+    read: '2026-12-29'
+    status: authored
+  inventory:
+    cite: "MineWorld, systems/inventory/src/admit.rs, PERSON_CAPACITY"
+    url: systems/inventory/src/admit.rs
+    read: '2026-12-29'
+    status: read
+first_food:
+  at_home:
+    source: ers-away-from-home-2011
+    note: "share of a day's energy eaten at home, 0 to 1: what is not eaten away from home, 1 - 0.34"
+    value: 0.66
+  days_least:
+    source: authored
+    note: "days of eating at home that everybody can count on: nobody starts with less than one"
+    value: 1.0
+  days_most:
+    source: ers-foodaps-2017
+    note: "days from one shopping to the next, 7 / 2.8; households are drawn evenly from days_least to here"
+    value: 2.5
+  items_most:
+    source: authored
+    note: "items a person starts with at most: two of the six a person can hold stay free for what they buy"
+    value: 4
+values:
+  person_holds:
+    source: inventory
+    note: items one person can hold, all kinds together; the ceiling of items_most
+    value: 6

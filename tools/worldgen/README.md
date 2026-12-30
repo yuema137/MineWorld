@@ -3,7 +3,8 @@
 ## Town generator
 
 `town.py` builds a connected town World Pack from a short spec and cited data tables: households from the Census,
-homes from ACS and RECS, jobs and wages from BLS, names from Census name lists, days from ATUS. Every system,
+homes from ACS and RECS, jobs and wages from BLS, names from Census name lists, days from ATUS, and a first day or two of food for every
+household from the town's own shop. Every system,
 item and configuration comes from the spec's `base` pack (Market Town for Larkfield).
 
 ```sh
