@@ -1,7 +1,19 @@
 # PR S36-P7: feet and edges (presentation only)
 
-**Lifecycle:** `DRAFT`, revision 3 (2026-12-27; the red team found revision 2 ready, with four edits, E1 to E4). No implementation before a
-`DESIGN FROZEN` header from the operator and a filled execution contract (§12).
+## DESIGN FROZEN (operator approved 2026-12-29, item 29)
+
+- **Approval, in the operator's words:** "全部同意" (all agreed), and on the progress page that holds this item: "方向基本都同意，但是要注意generic
+  不要hardcode" (I agree with the direction of basically all of it, but mind that it is generic, do not hardcode).
+- **29a:** delivery A is built first. The operator sees a film of it and then decides whether delivery B is worth it.
+  **Delivery B (commits 3 to 5) is therefore not authorised yet.**
+- **29b:** bad feet may stop a merge on level ground and at kerbs only, each from the day it has no errors. Stairs and
+  uneven ground are still only recorded.
+- **Earlier rulings it changes:** Q-S36-P4-3 (the course becomes a gate after a follow-up) and Q-S36-P4b-2 (the street's
+  straddles become a gate with the courses). Both now hold for level ground and kerbs, as 29b says. Q-S36-P4-5 and
+  Q-S36-P4b-1 (the jog's foot is not held) stay as they are.
+
+**Revision:** 4 (2026-12-29): frozen; §1.1 says what has been built since revision 3, §7.1 how the operator's condition is
+met, §12 is the contract of delivery A, §13 the answers. Nothing else changed.
 
 **Issue:** #1002, option 3. **Builds on:** `pr-s36-p4-foot-grounding.md`, `pr-s36-p4b-colliders-jog.md`, `DEP-144`.
 **Depends on:** #1018 (the repaired course check) and #1019 (the gait blend). Every number in §2 is measured with both.
@@ -18,6 +30,22 @@ there. So two things go wrong at a kerb:
   the highest ground under any of nine points of the sole and lifts the whole foot, about 100 mm above the road.
 
 After this PR a foot goes over a kerb or a door step and lands wholly on one side of it. Stairs improve in part (§5.3).
+
+## 1.1 What has been built since revision 3
+
+Two repairs of other faults do part of delivery A in their own way. They came first, so delivery A starts from them and
+does not build a second mechanism beside them.
+
+| Part of delivery A | By | State |
+| --- | --- | --- |
+| A swinging foot is raised before it reaches an edge (§5.4, upward) | #1135 (#1020) | A look 50 ms ahead along the foot's way, and a foot deeper than `step_deep_m` is raised at once. It is not the curve of §5.4 |
+| The hips do not fall in one frame (§5.6, delivery A) | #1164 | They follow the ground with a limited rate, not with the rule of the foot that stood last |
+| The checks (commit 1) | both | `step_walk_check.gd` walks steps and slopes and counts how long a foot is in the ground; `feet_record.json` keeps the course's and the street's faults per person |
+
+**So commit 1 begins by counting again** with both on `main`: the rows of §2, and AC-1 to AC-3. Where a criterion holds
+already, nothing is built for it. Where one does not, commit 2 replaces the look-ahead by the curve of §5.4, or the hips'
+rate by the rule of §5.6. It never adds one on top of the other. The counts of §2 are older and stay as the record of
+what the operator was shown.
 
 ## 2. Measured
 
@@ -252,6 +280,19 @@ file.
 - **I-P7-5.** No number is set for a single body. Every tunable has its reason in `foot_grounding.json`.
 - **I-P7-6.** No tolerance is loosened.
 
+### 7.1 Generic, nothing hardcoded
+
+- **No name.** The planner knows no person, body, place, world or clip name. The clips it plans for are those that the
+  body's own table lists (§5.1). A step is any change of the ground's height under a sole, whatever it belongs to.
+- **Every number is a parameter** in `foot_grounding.json`, with its unit and its source or reason, next to those that
+  are there: how far ahead a foot looks, the least drawn frames per step (§5.9: 6), and for delivery B the share of the
+  foot's length that makes an edge (§5.3: a quarter), the furthest shift (half a shoe) and the spacing of the search.
+  Lengths that depend on the body (sole, leg, stance place) are read from the body.
+- **People from other packs** get their table by the same tool, or are measured when they are built (§5.1).
+- **Proof:** the checks also run on a stage that belongs to no bundled world: another kerb height, another tread, a kerb
+  at a slant, and a person of 1.30 m, with a value of the look-ahead that stands in no file. The check fails when a
+  number or one of the bundled worlds' heights is written into the code (a planted fault shows it).
+
 ## 8. What this changes in the frozen S36-P4
 
 | Frozen point | What P7 changes | Delivery |
@@ -261,7 +302,7 @@ file.
 | `DEP-144`: the solver "corrects millimetres, never centimetres" | It lifts a swinging foot over a kerb and moves a landing by up to 220 mm. `DEP-144` gets a dated note with the reason. | A, B |
 | **Q-S36-P4-5** (operator: no foot locking for the jog; repair its speed first) | Kept. The jog's landing is not moved or held. | none |
 | **Q-S36-P4b-1** (operator: repair the jog clip's timing first; foot locking last) | Kept, for the same reason | none |
-| **Q-S36-P4-3** (operator: the course becomes a gate after a follow-up with stair and kerb clips, **or with a placement that steps the body**) | Not changed: this is such a placement. Which stretches become a gate, and when, is §13, question 2 | after B |
+| **Q-S36-P4-3** (operator: the course becomes a gate after a follow-up with stair and kerb clips, **or with a placement that steps the body**) | This is such a placement. Level ground and kerbs become a gate, each from the day it has no errors (29b) | level ground A, kerbs B |
 | **Q-S36-P4b-2** (operator: the street's straddles become a gate together with the courses) | The same | after B |
 
 ## 9. Commits
@@ -293,7 +334,7 @@ Work can stop after commit 2. That is delivery A, a merge of its own.
   foot-frames of walking people are **both 0**: a step crosses the sole (440 on High Street and 92 on the course
   today), and today's check, which measures how far the foot hangs from the ground. The first alone misses Vera's frame
   110: her toes have just left the kerb, no step crosses the sole any more, and the foot hangs 103 mm up. **"No errors" in
-  §13, question 2, means these two counts.** If 0 does not hold on High Street, work stops and the operator hears it.
+  29b means these two counts.** If 0 does not hold on High Street, work stops and the operator hears it.
 - **AC-5.** Landings, not frames. "No place found": **0 at kerbs and door steps**, on the course and on High Street. On
   stairs, of the landings that cross an edge, at most 34 % find no place, listed one by one; every other landing on
   stairs has the whole sole on one stair. Foot-frames given up as out of reach (`max_step_m`): not more than today (15 in
@@ -318,44 +359,34 @@ Work can stop after commit 2. That is delivery A, a merge of its own.
   crossings are counted at the start of commit 3. Corners are in neither count.
 - **Stairs** can still look hurried. Only clips or a slower pace repair that, and the pace belongs to the server.
 
-## 12. Execution contract
+## 12. Execution contract (delivery A)
 
-Filled at the freeze.
+- **Starts from** `main` with #1135 and #1164 merged, in a worktree of its own.
+- **May change:** `clients/3d-spike/scripts/foot_grounding.gd`, the new `foothold_planner.gd` if §1.1 shows that it is
+  needed, `foot_grounding.json`, `feet_record.json` (only downward), the feet's checks and tools in `clients/3d-spike/tools/`,
+  `tools/character_pipeline/` for the table of §5.1, `DEP-144`, `docs/PRESENTATION.md`.
+- **May not change:** the server, contracts, a person's path or speed, clips, the limits in `foot_grounding.json` that
+  judge a foot, and the jog's landing.
+- **Done when** AC-1, AC-2, AC-3, AC-8 and the mutants of AC-9 for delivery A hold on the exact head, the proof of §7.1
+  is in the suite, and the films of AC-10 (kerb, door step, stairs; before and after; the whole body) are on the progress
+  page.
+- **Then it stops.** The operator decides on delivery B.
+- **The gate of 29b** is switched on in the same PR for level ground if its count is 0. For kerbs "no errors" is AC-4,
+  which only delivery B can reach.
+- **Stops earlier and asks** if the cost breaks the rule of §6, if AC-1 cannot reach 0 at kerbs, or if a criterion would
+  have to be loosened.
 
-## 13. Questions for the operator
+## 13. The operator's answers (2026-12-29)
 
-**Q-P7-1. Should people's feet go over kerbs and door steps, and not through them?**
-Today a foot swings through the kerb, and sometimes a person stands on it by the toes with the rest of the foot in the
-air. We would build this in two parts:
+| Question | Answer |
+| --- | --- |
+| **Q-P7-1.** Should people's feet go over kerbs and door steps, and not through them? | Yes. First the first part, then a film, then the operator decides on the second |
+| **Q-P7-2.** Where may bad feet stop a change from being merged, and from when? | Level ground and kerbs only, each from the day it has no errors. Stairs and uneven ground are only recorded |
 
-1. The foot is lifted over the edge, and the body no longer drops suddenly there.
-2. The step is made a little shorter or longer, so that the whole foot lands on one side.
-
-After part 1 you see clips, and we decide with you whether part 2 is worth it. Where people are and how fast they walk
-does not change.
-
-*Price:*
-
-- Two rounds of work, and some computing time for each picture. How much is not known yet. If it breaks your 16.7 ms
-  limit, we stop and tell you.
-- In part 2, about one in seven of the steps that would land on a kerb's edge gets clearly shorter, by up to 22 cm. That
-  may look like a small stutter.
-- Stairs get better only in part: for about one in three steps that land on a stair's edge there is no good place, and
-  people still look hurried.
-- Bumpy ground, and people who stand still across an edge, stay as today. Running feet are lifted over edges but may
-  still land on them.
-
-*Recommended: yes, before we look for recorded stair walks.*
-
-**Q-P7-2. Where may bad feet stop a change from being merged, and from when?**
-You decided in October: after a follow-up that either records stair walks or places the feet on the steps. This work is the
-second of the two. We propose level ground and kerbs only, each as soon as it has no errors. Kerbs will get there only
-with part 2. Stairs and bumpy ground are still only recorded.
-
-*Price:* a change that makes feet worse there has to wait until it is repaired. If you say no, such a change can be
-merged and we only see it in the report.
-
-*Recommended: yes.*
+The operator was told the price: two rounds of work; some computing time for each picture, not measured yet, and a stop if
+it breaks the 16.7 ms limit; in the second part some steps up to 22 cm shorter, which may look like a small stutter; stairs
+better only in part; uneven ground and the jog's landing as today; and a change that makes feet worse has to wait until it
+is repaired.
 
 **Decided by us, not questions:** the swinging foot is judged, with the limit the planted foot already has; the cost is
 measured as in §6.
