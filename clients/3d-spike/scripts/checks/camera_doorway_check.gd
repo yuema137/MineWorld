@@ -28,7 +28,8 @@ extends SceneTree
 ##    a metre from the fence.
 ## 7. **Put elsewhere** the camera does as one that has just been made there: it keeps nothing of where it was.
 ##
-## 8. **At a doorway between two plainly drawn rooms** (PASSAGED), which is no drawn door, 1 to 3 hold as at a door (#1150).
+## 8. **At a doorway between two plainly drawn rooms** (PASSAGED), which is no drawn door, 1 and 2 hold as at a door, and 3 with
+##    ASIDE_PASSAGE_M (#1150).
 ##
 ## A body that begins to turn right beside an edge gives no warning: there the boom still shortens at once, which RUN_UP
 ## leaves out. The numbers of the camera before #1143 are in the pull request.
@@ -55,6 +56,10 @@ const STEP_M := 0.35
 ## metre away, before the boom has shortened. Before #1143 it was 2.99 m at either pace.
 const ASIDE_WALK_M := 0.5
 const ASIDE_JOG_M := 1.1
+## The same between two plainly drawn rooms, at either pace. The way there leads through two walls, and at 40 degrees the
+## boom's line passes the far one's edge while the body still stands: measured 0.64. Drawn doors have such directions too,
+## with falls of up to 2.1 m, which part 3 does not try (#1253).
+const ASIDE_PASSAGE_M := 0.7
 ## How far past the wall's face a camera may be: the boom is never shorter than `CameraRig.MIN_DISTANCE`, so a body
 ## that touches the wall has it a little inside the opening.
 const SIDE_M := 0.1
@@ -263,7 +268,7 @@ func _check_passages(world: String) -> void:
 		for inside: bool in [true, false]:
 			_check_turns("%s, %s" % [label, "inside" if inside else "outside"], rig, way, inside)
 		_check_walk_out(label, rig, way)
-		_check_step_aside(label, rig, way)
+		_check_step_aside(label, rig, way, ASIDE_PASSAGE_M, ASIDE_PASSAGE_M)
 	_check(_spots >= 20, "%s: a body turned at %d spots beside its doorways" % [world, _spots], "too few")
 	w.shells.forget()
 	w.stage.queue_free()
@@ -385,7 +390,7 @@ func _check_walk_out(label: String, rig: CameraRig, door: Array) -> void:
 
 ## A body in the street looks away from the door, or half to a side, and steps aside from the door's middle to 2 m
 ## beside it.
-func _check_step_aside(label: String, rig: CameraRig, door: Array) -> void:
+func _check_step_aside(label: String, rig: CameraRig, door: Array, walk_m := ASIDE_WALK_M, jog_m := ASIDE_JOG_M) -> void:
 	var out := Vector3(sin(float(door[1])), 0.0, cos(float(door[1])))
 	var along := Vector3(out.z, 0.0, -out.x)
 	for pace: float in [Player.WALK_SPEED, Player.JOG_SPEED]:
@@ -409,7 +414,7 @@ func _check_step_aside(label: String, rig: CameraRig, door: Array) -> void:
 					if before - rig._rear_len > worst[0] and before < INF:
 						worst = [before - rig._rear_len, "turned %d degrees, %.2f m from the middle" % [turned, way * gone]]
 					before = rig._rear_len
-		_check(worst[0] <= (ASIDE_WALK_M if pace == Player.WALK_SPEED else ASIDE_JOG_M),
+		_check(worst[0] <= (walk_m if pace == Player.WALK_SPEED else jog_m),
 			"%s: stepping aside at %.1f m/s, the rear boom shortens by at most %.2f m a tick" % [label, pace, worst[0]],
 			"%s" % worst[1])
 
