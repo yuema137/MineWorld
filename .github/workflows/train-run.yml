@@ -1,0 +1,31 @@
+name: train-run
+on:
+  push:
+    branches: ["train-run/**"]
+permissions:
+  contents: read
+jobs:
+  moves-nothing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, path: head }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, path: base, ref: a003fc3d0e965abfe4b184f2eb5b8ee17a4f903f }
+      - run: cd base && cargo build --release -p mineworld-cli --target-dir ../t-base 2>&1 | tail -1
+      - run: cd head && cargo build --release -p mineworld-cli --target-dir ../t-head 2>&1 | tail -1
+      - run: |
+          (cd base && python3 scripts/ci_parity.py record --binary ../t-base/release/mineworld --out ../base.txt)
+          (cd head && python3 scripts/ci_parity.py record --binary ../t-head/release/mineworld --out ../head.txt)
+      - run: |
+          grep -vE '^(commit|binary|cpu)' base.txt > b.txt; grep -vE '^(commit|binary|cpu)' head.txt > h.txt
+          wc -l b.txt h.txt; diff b.txt h.txt && echo "RECORDS EQUAL"
+      - if: always()
+        run: |
+          for w in head/worlds/*/; do n=$(basename "$w")
+            (cd base && ../t-base/release/mineworld run "worlds/$n" --headless --seed 7 --days 2 --save "../s-$n" --packs entities --packs presentation/mineworld-default > /dev/null) || (cd base && ../t-base/release/mineworld run "worlds/$n" --headless --seed 7 --days 2 --save "../s-$n" 2>&1 | tail -3)
+            (cd head && ../t-head/release/mineworld run "worlds/$n" --headless --seed 7 --days 4 --save "../s-$n" --packs entities --packs presentation/mineworld-default 2>&1 | grep -E "resumed|refus|error|^history" | cut -c1-200 | sed "s/^/$n: /")
+            (cd base && ../t-base/release/mineworld run "worlds/$n" --headless --seed 7 --days 4 --save "../w-$n" --packs entities --packs presentation/mineworld-default 2>&1 | grep -E "^history" | sed "s/^/$n whole, base: /")
+          done
