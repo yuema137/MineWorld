@@ -1723,6 +1723,51 @@ requires `economy` (`postage-needs-economy`); a currency other than economy's is
 (`postage-currency-mismatch`). Every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
 
+**`configure/archive.yaml`** (`ARC-410`, `ARC-411`; *added 2026-12-29*, PR KB-1) is the `archive` pack's configuration: the
+public records that a Person can look up at a Place.
+
+```text
+collections:                          # 1 … 16, by key
+  town-records:
+    title: Town records               # 1 … 40 bytes
+    kept_at: [cafe]                   # 1 … 8 Places where it can be read
+    search_minutes: 2                 # optional, 0 … 60; the default is an assumption
+    reading_words_per_minute: 238     # optional, 50 … 1 000; the default is Brysbaert (2019), silent reading by adults
+    results: 5                        # optional, 1 … 10: entries read in one look-up
+    keep_entries: 1000                # optional, 1 … 5 000 for each heading
+    keep_versions: 8                  # optional, 1 … 8 of one entry, the current one included
+    headings:                         # 1 … 8, in the order they are offered
+      rules:   { title: Rules,         files: [governance.provisions] }
+      ballots: { title: Ballots,       files: [governance.ballots] }
+      hours:   { title: Opening hours, files: [economy.shop-hours] }
+```
+
+`files:` lists **topics**. A topic belongs to the pack that files it: a pack implements the trait `Filer` of the crate
+`mineworld-archive-filing` and is entered in that crate's extension catalog, which must be registered before the world is
+assembled (`ARC-62`). The archive names no topic and no pack. Refused at load, by name: a topic that no installed pack files
+(with the nearest known one); a topic whose pack the world does not enable; an unknown Place; one topic twice in a
+collection; a heading that files nothing; two collections with one title at one Place; a value out of its bounds.
+
+An entry comes only from a fact that everybody in the world may know: a `Public` fact of the filing pack, or a kind that the
+filer lists in `for_the_record()`. An entry never names a Person. The filing pack stays the owner of what the entry says. The
+archive keeps the words, and it states them as a quotation, never as a fact of the world.
+
+`look-up { collection, heading }` is offered at a Place where a collection is kept. It takes `search_minutes`, then the
+reading time of the entries at `reading_words_per_minute`, and it ends unread if the reader leaves the Place or falls asleep.
+The facts of the pack:
+
+| Fact | Payload | Audience |
+| --- | --- | --- |
+| `archive-configured`, `entry-filed` | the section; one version of one entry | SystemInternal |
+| `look-up-began` | `reader`, `place`, `collection`, `heading` | the reader only |
+| `looked-up` | `reader`, `collection`, `heading`, `matched` (entries on record when the look-up began), `shown` (how many were read) | the reader only |
+| `entry-read` | `reader`, `collection`, `heading`, `entry`, `version` (counted from 1), `said`: the version that was read, one fact for each entry | the reader only |
+| `look-up-ended` | `reader`, `collection`, `heading`, `reason`: `left` or `fell-asleep` | the reader only |
+
+Whoever is at the Place perceives the record `collections-here` (titles, headings, and when something was last added), and
+sees that a reader is looking something up, not what. Every field is in the generated
+[`docs/reference/configure.md`](reference/configure.md).
+
 A world without `configure:` loads exactly as before the key existed. A save remembers its
 configuration: resuming or replaying it against a World Pack whose configuration differs — changed,
 added or removed — is refused, naming the system (`ConfigurationDrift`). Only facts genesis states
