@@ -8,7 +8,8 @@
 //! loop         two saved runs with one scripted child are identical; the same child slowed (a model's latency,
 //!              a stall before reading a step) leaves an identical history (A-3); two submits at one instant
 //!              both dispatch (A-4b); a handback runs the fallback at the same instant; the child is shown
-//!              exactly the facts `mineworld perceived` exports for its seat (§4.3)
+//!              exactly the facts `mineworld perceived` exports for its seat (§4.3); what is on record reads as it
+//!              does for `rule` and for a client (`records/mod.rs`)
 //! ```
 //!
 //! The child is `tests/lockstep/stub_child.py`, standard library only, run with `-I` by the workspace's
@@ -21,6 +22,7 @@
 //! `worlds/ballot-room/configure`, `worlds/ballot-room/people`, `worlds/ballot-room/places`.
 
 mod headless;
+mod records;
 mod support;
 
 use std::path::{Path, PathBuf};
@@ -458,6 +460,25 @@ fn a_handed_back_seat_votes_only_by_its_own_model() {
     };
     assert_eq!(ballot("handback"), 0);
     assert_eq!(ballot("vote-late"), 1);
+}
+
+/// `T-21` (`pr-kb1-archive.md` §8, `ARC-410`): a scripted seat looks something up where it is kept and is given what
+/// `rule` and a client on the wire are given, which `look_up.rs` holds to the same facts.
+#[test]
+#[ignore = "needs the Python workspace (uv sync --locked): run by the python layer, scripts/ci_layer.py"]
+fn a_scripted_seat_reads_what_is_on_record() {
+    let room = records::Room::new("lockstep-look-up");
+    let save = fresh("lockstep-look-up-save");
+    let (world, decisions) = (room.world(), room.decisions("decisions-ada-lm.yaml"));
+    succeeded(&hosted_in(
+        (&world, &decisions),
+        &save,
+        "1",
+        &["--mode", "take", "look-up", "--every", "40"],
+    ));
+    let hers = records::look_ups(&save, records::ADA);
+    assert!(!hers.is_empty(), "she looked nothing up");
+    records::each_is_that_look_up(&hers, "a scripted seat");
 }
 
 /// The stub's handback causes, cycled per handback (`stub_child.py` `CAUSES`).
