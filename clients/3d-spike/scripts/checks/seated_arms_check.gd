@@ -19,7 +19,6 @@ extends SceneTree
 const APART := 0.60
 const SEAT := 0.45
 const PAIRS := [["bob-achterberg", "otto-brandt"], ["vera-lindgren", "wes-calloway"], ["elin-berg", "bob-achterberg"]]
-const CAST := "../../presentation/mineworld-default/3D/characters/cast"
 
 var _fails := 0
 var _stage: Node3D
@@ -64,9 +63,7 @@ func _person(id: String, at: Vector3) -> NPC:
 	if id == ArmClearance.reference_id():
 		n = NPC.make(rng, NPC.Pose.STAND, Human.CANONICAL_HEIGHT, true)
 	else:
-		var file := ProjectSettings.globalize_path("res://").path_join(CAST).path_join(id).path_join("character.yaml")
-		n = NPC.make_body(rng, NPC.Pose.STAND, 0.0,
-			{"kind": "cast", "manifest": JSON.parse_string(FileAccess.get_file_as_string(file.simplify_path()))})
+		n = NPC.make_body(rng, NPC.Pose.STAND, 0.0, SliceCast.load_pack(SlicePack.select().dir).body_for(id))
 	_stage.add_child(n)
 	n.global_position = at
 	n.set_meta("id", id)

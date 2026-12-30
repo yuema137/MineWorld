@@ -33,7 +33,7 @@ const GAP := 0.01
 ## The reaches are written to a tenth of a millimetre: half of one, so that two people who fit exactly both see it.
 const ROUNDED := 0.00005
 ## How far a body without a table reaches to the side, metres: the plain town figure.
-const REACH_UNKNOWN := 0.35
+const PLAIN_HALF_WIDTH := 0.35
 
 var human: Human
 ## The seat set (`Human.SIT_SETS`) the table was baked on; on another one the arms stay as recorded.
@@ -103,7 +103,7 @@ static func beside(me: Human, side: String) -> Human:
 ## How far the arm on `side` of `h` reaches to the side, metres, when it is brought in by `share`.
 static func reach(h: Human, side: String, share: float) -> float:
 	if h.seated_arms == null or not h.seated_arms.arms.has(side):
-		return REACH_UNKNOWN
+		return PLAIN_HALF_WIDTH
 	return _between(h.seated_arms.arms[side]["reach"], share)
 
 
