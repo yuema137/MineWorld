@@ -136,6 +136,7 @@ static func _close(arrays: Array, kept: Array, at: Transform3D, hole: AABB) -> v
 		Vector2(hole.end.x, hole.end.z), Vector2(hole.position.x, hole.end.z)])
 	var back := at.affine_inverse()
 	var down := (at.basis.transposed() * Vector3.DOWN).normalized()
+	var turned := at.basis.determinant() < 0.0
 	for body in bodies:
 		var pieces: Array[PackedVector2Array] = Geometry2D.intersect_polygons(body, over)
 		for cavity in cavities:
@@ -147,7 +148,7 @@ static func _close(arrays: Array, kept: Array, at: Transform3D, hole: AABB) -> v
 			var of := Geometry2D.triangulate_polygon(piece)
 			for t in range(0, of.size(), 3):
 				var corners := [piece[of[t]], piece[of[t + 1]], piece[of[t + 2]]]
-				if (corners[1] - corners[0]).cross(corners[2] - corners[0]) > 0.0:
+				if ((corners[1] - corners[0]).cross(corners[2] - corners[0]) > 0.0) != turned:
 					corners.reverse()
 				for c: Vector2 in corners:
 					_add(kept, back * Vector3(c.x, top, c.y), down, c)

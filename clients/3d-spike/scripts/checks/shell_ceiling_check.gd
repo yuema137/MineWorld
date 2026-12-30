@@ -226,7 +226,7 @@ func _check_no_hollow(label: String, room: AABB, art: Array) -> void:
 				var f := [mi.global_transform * points[i], mi.global_transform * points[i + 1], mi.global_transform * points[i + 2]]
 				var box := AABB(f[0], Vector3.ZERO).expand(f[1]).expand(f[2]).grow(0.001)
 				if above.intersects(box):
-					faces.append([f, box, mi.name])
+					faces.append([f, box, mi.name, mi.global_transform.basis.determinant() < 0.0])
 	var hollow := {}
 	var over := 0
 	for x in GRID:
@@ -246,9 +246,9 @@ func _check_no_hollow(label: String, room: AABB, art: Array) -> void:
 			if first.is_empty():
 				continue
 			over += 1
-			# a front face is clockwise
+			# a front face is clockwise, a mirrored mesh's the other way round
 			var f: Array = first[0]
-			if (f[2] - f[0] as Vector3).cross(f[1] - f[0]).y > 0.0:
+			if ((f[2] - f[0] as Vector3).cross(f[1] - f[0]).y > 0.0) != first[3]:
 				hollow[first[2]] = hollow.get(first[2], 0) + 1
 	_check(hollow.is_empty(), "%s: open, and at %d of %d points under a house nobody looks into it" % [label, over, GRID * GRID],
 		"%s" % hollow)
