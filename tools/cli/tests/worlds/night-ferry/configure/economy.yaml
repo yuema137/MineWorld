@@ -1,0 +1,5 @@
+currency:
+  name: Krone
+  symbol: "kr"
+  exponent: 2
+  symbol_at: after

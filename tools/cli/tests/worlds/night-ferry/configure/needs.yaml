@@ -1,0 +1,3 @@
+parameters:
+  - tiredness_model: three-process
+    overcome_from_kss_tenths: 88

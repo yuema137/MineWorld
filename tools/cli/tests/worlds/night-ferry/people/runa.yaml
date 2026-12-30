@@ -1,0 +1,8 @@
+location:
+  place: car-deck
+  position: { x: 1000, y: 1000 }
+
+economy: { wallet: 30000 }
+holdings: { bun: 2, tea: 1 }
+
+needs: { tiredness: 40 }

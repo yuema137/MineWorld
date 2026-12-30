@@ -1,0 +1,3 @@
+tags: [drink]
+item: { category: drink, name: Tea }
+needs: { nourishment: { hunger: 40 } }

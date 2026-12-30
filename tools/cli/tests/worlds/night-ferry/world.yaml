@@ -1,0 +1,52 @@
+# Night Ferry — a test-only World Pack (`pr-asleep-acts.md` AC-AA-9 to 15 and 18): not a reference world.
+#
+# A ferry with a saloon, where people may sleep and where tea and buns are sold, and a car deck 90 m long. Nobody has a
+# routine or a seat that acts: `tools/cli/tests/asleep_acts.rs` makes every request itself. `needs` overcomes everybody by
+# sleep on the second night, at a level no other test world has. Nothing in any crate names this world.
+
+world:
+  id: night-ferry
+  name: Night Ferry
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - conversation
+  - schedule
+  - item
+  - inventory
+  - economy
+  - consumption
+  - sleep
+  - needs
+
+configure:
+  - economy
+  - needs
+
+organizations:
+  - galley
+
+places:
+  - car-deck
+  - saloon
+
+population:
+  - ola
+  - per
+  - runa
+
+items:
+  - bun
+  - tea
+
+seats:
+  - ola
+
+begins: "07:00"

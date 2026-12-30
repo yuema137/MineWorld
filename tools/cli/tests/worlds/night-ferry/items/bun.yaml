@@ -1,0 +1,3 @@
+tags: [food]
+item: { category: food, name: Bun }
+needs: { nourishment: { hunger: 300 } }

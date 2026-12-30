@@ -1,0 +1,10 @@
+tags: [business]
+note: Sells tea and buns in the saloon.
+
+holdings: { bun: 40, tea: 40 }
+
+economy:
+  wallet: 5000
+  shop:
+    at: saloon
+    prices: { bun: 370, tea: 210 }
