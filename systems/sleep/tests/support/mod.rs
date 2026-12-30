@@ -173,8 +173,8 @@ impl Town {
         Self::begin(assembled)
     }
 
-    /// flat-and-park with bodies in it, the flat's floor from `west` to 5 300 mm (a doorway keeps its distance from the edge): people there can be shoved,
-    /// and the wall at `west` stops them.
+    /// flat-and-park with bodies in it, the flat's floor from `west` to 5 300 mm (a doorway keeps its distance
+    /// from the edge): people there can be shoved, and the wall at `west` stops them.
     pub fn with_bodies(west: i32) -> Self {
         register_resolvers(vec![Box::new(BodiesSystem) as Box<dyn ArrivalResolver>]);
         mineworld_movement::register_wayfinders(vec![
