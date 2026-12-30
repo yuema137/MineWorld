@@ -318,6 +318,23 @@ Ascending by place, uses in the order of composition; at most 8 places, 4 uses e
 and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
 already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
 
+A third method speaks of the person's own state (`ARC-421`), and is empty by default too:
+
+```text
+own_state(person)         what this pack lets the person know about their own state, as whole sentences in the first
+                          person: OwnLine::state::<Wallet>("My money: {0}."), vouched for by a component the pack
+                          owns, or OwnLine::act::<Eat>("I am eating {0}."), by an action it provides.
+                          .about(people) when a sentence concerns others: told only while one of them is perceived
+```
+
+Presence joins the answers into `own-state` (`systems/presence/src/own_state.rs`), in the order in which the world composed
+the packs, told to that person about themself, never stored and never declared:
+
+```text
+[ { "words": Wording, "about": [ EntityId ] } ]          "about" is left out when the sentence is about the person told
+```
+At most 16 sentences (`OWN_LINES`), each within the bound of a wording; what is over is left out.
+
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
 
@@ -827,7 +844,8 @@ world:
   id: social-cafe          # required. Must equal the pack directory's name.
   name: Social Café        # required. For a person; no system reads it.
   version: 0.1.0           # optional to the loader; semver. Required by `packs validate` (ARC-53)
-  license: MIT             # optional to the loader; an SPDX expression. Required by `packs validate`
+  license: LicenseRef-MITNC-1.0   # optional to the loader; an SPDX expression, or this project's own
+                           # licence. Required by `packs validate`. Your world: your own choice
 
 mineworld: "^0.1"          # optional to the loader; the framework versions this world is authored
                            # for. When present, a framework outside it is refused by name
@@ -2972,7 +2990,8 @@ refused.
   changes only at such an instant or when the person eats, and its next change can be named exactly. The level, the reserve
   and everything the body does are unchanged.
 
-  **Usual meal times** (`systems/needs/src/usual_meals.rs`). Nobody starts with one, and no file can author one. A Person has
+  **Usual meal times** (`systems/needs/src/usual_meals.rs`). No World Pack can author one, and nobody
+  starts with one unless the run gives it (below). A Person has
   at most 8, each a second of the day and a strength 0 … 1 000. Eating acts within 60 min of a first act are one meal, which
   happened at that first act and counts from the act that brings it to `meal_counts_from_kcal`; what was eaten counts in
   full, whatever the reserve's cap discards. A meal within `meal_match_minutes` of a usual time (the nearest, on the 24 h
@@ -2981,13 +3000,20 @@ refused.
   without a meal loses that share of its strength, and is gone below 50. Misses are counted when the times are read and
   written at the next meal: no fact, no Process, no timer.
 
+  `mineworld run … --save DIR --usual-meals FILE` gives people usual meal times to begin with, for a world whose days are too few
+  to learn them in: `{ "from": "…", "people": { "ada": [["07:30", 877], ["18:05:30", 640]], "bo": [] } }`, a time of day and a
+  strength of 50 … 1 000 each. Every seat's Person must be named; an empty list is no habit. Genesis states one internal fact a
+  person, `usual-meals-given`; the save keeps it, and the times are then learned and lost like any others. The same command on the
+  same save goes on; other times for a world already begun, or any for one begun without, are refused, and so is a person whose hunger is no reserve
+  (`needs-usual-meals-no-reserve`).
+
   **The record** under `meal-swells` adds `felt_hunger` beside `hunger` (still the level); `words.hunger` and the `felt` entry follow
   the felt hunger. It is additive to schema 3, and a `level` record is unchanged. A usual meal time, or a swell to come, is
   disclosed to nobody, the person included. `motivation`'s `food` urge reads the felt hunger through `needs`' own function;
   a Controller that decides on the number `hunger` keeps reading the level.
 
-  **Saves.** `NeedsSystem` is version 5; the configured fact and `needs-interactions` are schema 5. `Needs` stores the usual
-  times only under `meal-swells` and keeps schema 3. Saves from earlier builds are refused as above.
+  **Saves.** `NeedsSystem` is version 6; the configured fact and `needs-interactions` are schema 5. `Needs` learns usual
+  times only under `meal-swells`; those a run gives are kept under `level` too, where nothing reads them. It keeps schema 3. Saves from earlier builds are refused as above.
 
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
@@ -3408,6 +3434,7 @@ models:
         precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
         keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
         unwanted_invitations: decline                                      # or ignore: leave them unanswered
+        takes_company_from: 1                                              # points of the wish for company, 1 … 1000; or as-sought
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
@@ -3426,7 +3453,16 @@ models:
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
-- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **Company that is offered** (`ARC-422`). When nothing was chosen, no motive is at or past its `act_from`, and the Person takes part
+  in no activity and is on no walk for food, sleep or quiet, an invitation they hold is accepted if their wish for company
+  (`motives`, `company`) is at least `takes_company_from`. The default of 1 is just above the middle of the social balance: they would
+  rather have more company than less. `as-sought`, or a value at or above the band `act_from` names, takes company only where they
+  would look for it too. It needs `accept-invitation` in the world's `company` list. Points together with
+  `unwanted_invitations: ignore` are refused at load: an invitation left open could be taken later, when nothing the Person is told of
+  has changed. The view keeps a yes or no, and only for somebody awake who holds an invitation. Who asks does not change.
+- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them. Of
+  several kinds one act offers, the one that takes away most hunger is taken, by the number the Person's own `needs` record states
+  for a whole unit of it (`ARC-426`). Each act is judged on its own: an apple in the hand is eaten before a loaf is bought.
 - **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
   before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
   world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
@@ -3479,7 +3515,7 @@ models:
   (`FilterMissing`). By default company goes to an open café or a park and stays, without knowing whether anybody is
   there: that is learned by going. Somebody sleepy at home stays there, also when no sleep is offered, as just after
   waking.
-- **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
+- **Ties** between equal options (two foods are equal only when they take away the same hunger): the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
   key is a stable id (place, activity, offer) and holds no instant.
 - **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown
   motive (`UnknownMotive`); a `serves` act the build does not install (`UnknownAct`); an `invite` without its `kind`
@@ -4574,7 +4610,7 @@ mineworld server <world> [--listen ADDRESS] [--invite TOKEN] [--agent SEAT]... [
                          [--packs DIR]...
 mineworld validate <world> [--packs DIR]...
 mineworld replay <world> --save DIR [--packs DIR]...
-mineworld run <world> --headless --seed N --days N [--save DIR] [--decisions FILE]
+mineworld run <world> --headless --seed N --days N [--save DIR [--usual-meals FILE]] [--decisions FILE]
                       [--seat-model SEAT=MODEL]... [--packs DIR]...
 mineworld decisions <world> [--decisions FILE] [--seat-model SEAT=MODEL]... [--json] [--packs DIR]...
 mineworld inspect <save-directory> [--last N]

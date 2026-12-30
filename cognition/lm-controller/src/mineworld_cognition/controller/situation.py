@@ -35,6 +35,7 @@ from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field, ValidationError
 
 from mineworld_cognition.backend.model import CognitionModel
+from mineworld_cognition.controller import own_state
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
 from mineworld_cognition.memory.names import NameBook, one_line, place_kind
@@ -55,7 +56,6 @@ NEEDS_COMPONENT = "needs"
 NEEDS_SCHEMAS = (2, 3)
 """The `needs` record schemas a food-energy reserve is read from: 2 (ARC-370) and 3, which is 2 plus
 `portions` on a kind's entry (ARC-375)."""
-OPENED_COMPONENT = "opened-units"
 ITEM_CATALOGUE = "item-catalogue"
 UNITS_COMPONENT = "units"
 ASLEEP_COMPONENT = "asleep"
@@ -77,6 +77,14 @@ class Person(CognitionModel):
     description: str = Field(default="", exclude_if=lambda value: value == "")
     """Who I see (S30-f §5.6): the person's `observed` attributes, composed from their own entity record; empty
     when none are disclosed, and then left out of the log so an older log reads the same."""
+
+    def marked(self, name: str) -> str:
+        """`name`, which is mine, as a list of people shows it: with a sleeper marked."""
+        return f"{name} (asleep)" if self.asleep else name
+
+    @property
+    def listed(self) -> str:
+        return self.marked(self.label)
 
 
 class Feeling(CognitionModel):
@@ -200,7 +208,10 @@ class Situation(CognitionModel):
     """My food-energy reserve, in a world whose hunger is one (ARC-370); `None` otherwise, and then left out
     of the log so an older log reads the same."""
     opened: tuple[OpenedFood, ...] = Field(default=(), exclude_if=lambda value: not value)
-    """The foods I have started eating (ARC-375); empty, and left out of the log, when none."""
+    """Only in rows from before `own_state`, which says it now: the foods I have started eating (ARC-375)."""
+    own_state: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What I know about my own state, in the packs' words (`own_state`, ARC-421); empty, and left out of the log, when
+    no pack says anything."""
     asleep_since: int | None = None
     """When I fell asleep, in world seconds, while sleep discloses me as asleep; `None` when I am awake."""
     alarm: int | None = None
@@ -228,6 +239,17 @@ class Situation(CognitionModel):
     out of the log, without the record."""
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
+
+    def listed(self, label: str) -> str:
+        """`label` as a list of people shows it."""
+        return next((person.listed for person in self.present if person.label == label), label)
+
+    def person_called(self, answer: str | None) -> str | None:
+        """The label of the person an answer names, by it or as the lists show it; any other answer as it came. The
+        label first: it may look like somebody else's with the mark."""
+        if any(person.label == answer for person in self.present):
+            return answer
+        return next((person.label for person in self.present if person.listed == answer), answer)
 
     def place_called(self, answer: str | None) -> Place | None:
         """The listed place an answer names: by its label, as the list shows it, or by its name with everything in brackets
@@ -273,10 +295,13 @@ class Situation(CognitionModel):
             key=lambda person: (person.label, person.entity),
         )
         talk_to: list[str] = []
+        can_talk_to: set[EntityId] = set()
         for affordance in observation.affordances:
             if affordance.action_type != TALK or not affordance.available:
                 continue
             label = None if affordance.target is None else labels.get(affordance.target)
+            if affordance.target is not None and label is not None:
+                can_talk_to.add(affordance.target)
             if label is not None and label not in talk_to:
                 talk_to.append(label)
         end_with: list[str] = []
@@ -345,7 +370,7 @@ class Situation(CognitionModel):
             walking=component(observation, WALKING_COMPONENT) is not None,
             feelings=_feelings(observation, locale),
             food_energy=_food_energy(observation),
-            opened=_opened(observation),
+            own_state=own_state.lines(observation, names, kinds, can_talk_to),
             asleep_since=None if my_sleep is None else my_sleep.since,
             alarm=None if my_sleep is None else my_sleep.alarm,
             sleep_offered=any(
@@ -641,37 +666,6 @@ def _food_energy(observation: Observation) -> FoodEnergy | None:
     if not (1 <= capacity <= KCAL_MAX and 1 <= use <= KCAL_MAX and 0 <= available <= capacity):
         return None
     return FoodEnergy(available_kcal=available, capacity_kcal=capacity, use_kcal_per_world_day=use)
-
-
-OPENED_MOST = 3
-"""The most started foods a situation carries: one prompt line's worth (ARC-375)."""
-
-PORTIONS_MAX = 100_000
-"""The most portions `inventory` divides a unit into (`MAX_PORTIONS`)."""
-
-
-def _opened(observation: Observation) -> tuple[OpenedFood, ...]:
-    """My started foods from inventory's `opened-units`, named by the first `item-catalogue` perceived; an
-    entry that does not read, or whose kind is not named, is left out. Bounds are checked; nothing is
-    computed."""
-    record = component(observation, OPENED_COMPONENT)
-    entries = record.get("opened") if isinstance(record, dict) else None
-    if not isinstance(entries, list):
-        return ()
-    names = item_names(observation)
-    found: list[OpenedFood] = []
-    for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        item = entry.get("item")
-        entity = item.get("entity") if isinstance(item, dict) else None
-        name = names.get(EntityId(entity)) if isinstance(entity, str) else None
-        left, of = whole(entry.get("left")), whole(entry.get("of"))
-        if name is None or left is None or of is None:
-            continue
-        if 1 <= left < of <= PORTIONS_MAX:
-            found.append(OpenedFood(name=name, left=left, of=of))
-    return tuple(found[:OPENED_MOST])
 
 
 def item_names(observation: Observation) -> dict[EntityId, str]:

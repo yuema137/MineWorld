@@ -16,6 +16,7 @@ that older decision logs parse.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Literal
 
@@ -42,10 +43,13 @@ from mineworld_cognition.memory.attribution import (
     value_words,
 )
 from mineworld_cognition.memory.retrieve import MemorySection, SectionLine, citable
+from mineworld_cognition.memory.short_names import ShortNames
 
 CITATION = re.compile(r"\[#[^\]]*\]")
 DELIMITERS = ("<<<", ">>>")
 WORDS_MAX_BYTES = 480
+_NUMBERED = re.compile(r" \(\d+\)$")
+"""What a second person of the same name has behind it in the list of who is here (`Situation.of`)."""
 
 QuoteOutcome = Literal[
     "resolved",
@@ -215,7 +219,9 @@ def validate(
     resolved and checked (B2 §3): `heard` is the words that triggered the answer (the trigger's), `locale` the seat's,
     which selects the stop list. A failing recall is left out of `recalls` and recorded in `quoted`; only a `fill` is
     `Unattributed` for it. `names_in` is everything the person was shown, for the name check; `None` leaves it off.
-    `gone` is the name of who spoke to me, when they are not here any more."""
+    `gone` is the name of who spoke to me, when they are not here any more. A person may be named as the page shows
+    them, with the mark of a sleeper."""
+    choice = choice.model_copy(update={"to": situation.person_called(choice.to)})
     if choice.act == "fill":
         proposal = _fill(choice, fillables)
         if isinstance(proposal, ContentFailure):
@@ -247,7 +253,9 @@ def validate(
         return claims
     delivered = proposal.delivered()
     spoken = None if delivered is None else value_words(delivered)
-    judged = _attributed(proposal, claims, memory, _Reading(value_words(heard), spoken, locale))
+    names = people_on(situation, memory, heard, locale)
+    reading = _Reading(value_words(heard), delivered, spoken, locale, names)
+    judged = _attributed(proposal, claims, memory, reading)
     if isinstance(proposal, Fill):
         return judged
     if delivered is not None:
@@ -428,8 +436,25 @@ class _Reading:
     said (`None` for an act that speaks nothing: C3 and C4 protect what is spoken), and the seat's locale."""
 
     heard: tuple[str, ...]
+    said: str | None
     spoken: tuple[str, ...] | None
+    """`value_words` of `said`."""
     locale: str
+    names: ShortNames
+
+    def fact(self, fact: str, text: str) -> FactWords:
+        """The fact as it is compared with `text`: a person `text` calls by their first name is called so in it (#785)."""
+        return FactWords.of(self.names.shorten(fact, text), self.heard, self.locale)
+
+
+def people_on(situation: Situation, memory: MemorySection, heard: str, locale: str) -> ShortNames:
+    """The people of the page whose first name alone names them: me, who is here, who spoke, and "People I know". Another
+    of that name is looked for in the page's lines and in the words `heard`, which the page may cut."""
+    here = Counter(_NUMBERED.sub("", person.label) for person in situation.present)
+    known = Counter(line.text.split(":", 1)[0] for line in memory.lines if line.level == "L3")
+    speaker = Counter([memory.speaker] if memory.speaker else [])
+    everyone = (here | known | speaker) + Counter([situation.me])
+    return ShortNames.of(everyone, (*(line.text for line in memory.lines), heard), locale)
 
 
 @dataclass(frozen=True)
@@ -529,18 +554,19 @@ def _check(number: int, claim: _Claim, memory: MemorySection, reading: _Reading)
             fact,
             f"{which}: its quote {why} of what someone told you; quote the line that states it",
         )
+    against = [
+        (line, reading.fact(claim.fact, line.text), value_words(line.text)) for line in named.lines
+    ]
     supporting = tuple(
-        line
-        for line in named.lines
-        if anchored(fact, value_words(line.text)) and not missing(fact, value_words(line.text))
+        (line, as_named)
+        for line, as_named, words in against
+        if anchored(as_named, words) and not missing(as_named, words)
     )
     if not supporting:
-        anchoring = [line for line in named.lines if anchored(fact, value_words(line.text))]
-        why = (
-            f"does not state {', '.join(missing(fact, value_words(anchoring[0].text)))}"
-            if anchoring
-            else "says nothing of it"
-        )
+        lacking = [
+            missing(as_named, words) for _, as_named, words in against if anchored(as_named, words)
+        ]
+        why = f"does not state {', '.join(lacking[0])}" if lacking else "says nothing of it"
         return _failed(
             claim,
             named,
@@ -548,14 +574,22 @@ def _check(number: int, claim: _Claim, memory: MemorySection, reading: _Reading)
             fact,
             f"{which}: the line you quoted {why}; quote the line that states it",
         )
-    unsaid = () if reading.spoken is None else missing(fact, reading.spoken)
+    unsaid = (
+        ()
+        if reading.said is None or reading.spoken is None
+        else missing(reading.fact(claim.fact, reading.said), reading.spoken)
+    )
     if unsaid:
         quoted = _quoted(claim, named, "fact_not_said")
         reason = f"{which}: your words do not say {', '.join(unsaid)}; cite only facts you state"
         return _Checked(quoted, (), frozenset(), ("fact_not_said", reason), unsafe=False)
-    tokens = tuple(dict.fromkeys(line.citation.token() for line in supporting))
+    tokens = tuple(dict.fromkeys(line.citation.token() for line, _ in supporting))
     outcome: QuoteOutcome = (
-        "no_value" if not fact.values else "traced" if named.traced else "resolved"
+        "no_value"
+        if not any(as_named.values for _, as_named in supporting)
+        else "traced"
+        if named.traced
+        else "resolved"
     )
     quoted = _quoted(claim, named, outcome, sources=tokens if named.traced else ())
     return _Checked(quoted, tokens, fact.values, None, unsafe=False)

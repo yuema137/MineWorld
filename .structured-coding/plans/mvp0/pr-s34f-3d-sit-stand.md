@@ -255,6 +255,10 @@ not fit it. Rejected for that reason (I-34f-7).
   the body as its reach on that set (the seat its seated pose sits on with the soles on the floor), the stool set is
   taken only at or above the two reaches' midpoint, and which take is the higher is read from the takes' recorded
   seated hips heights. A seat the chosen set does not reach is `cut` (D-s4-1's fallback).
+  **Added 2026-12-29** (coordinator, #1169): where the chosen set does not reach the floor, the lowest set is drawn; the
+  seat stays `cut`. Reason: the higher take is a body half standing with its weight on its feet. On the café's 0.69 m
+  stools, which no body reaches the floor from, it hung up to 13 cm over the seat, its sloping thighs on the stool's
+  front edge. The feet then hang as they stand on an ordinary 0.45 m chair (`FootGrounding.hanging`).
 - `sit_on(surface_y, animate := true)` and `stand(animate := true)`. `animate := false` jumps to `SitIdle`
   with the fit applied; the probe and the pose sheet use it for the at-rest checks.
 - The hips-over-seat value is measured once per body in `SitIdle`'s first frame and cached on the `Human`.

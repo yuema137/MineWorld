@@ -12,11 +12,13 @@ use std::collections::BTreeMap;
 
 use mineworld_consumption::{Drink, Eat, MealEnded, MealProcess};
 use mineworld_contracts::{
-    Causation, EntityId, EntityType, Event, EventEnvelope, ItemId, PersonId, Visibility, WorldTime,
+    Causation, EntityId, EntityType, Event, EventEnvelope, ItemId, PersonId, Visibility,
+    WordingRef, WorldTime,
 };
 use mineworld_inventory::{ItemsConsumed, PortionUsed};
 use mineworld_kernel::{ProcessKind, WorldRead};
 use mineworld_persistence::{Creation, Durability, PersistentWorld, SqliteBackend};
+use mineworld_presence::OwnState;
 use support::{HOLDINGS, Meal, Town, t};
 
 /// The meals running in `world`: (eater, started, expected end).
@@ -305,4 +307,53 @@ fn a_world_stopped_mid_meal_and_resumed_ends_the_meal_with_its_whole_extent() {
         serde_json::to_vec(&expected).expect("encodes"),
         "the resumed world's facts are the uninterrupted world's, byte for byte"
     );
+}
+
+/// What `who` is told about themself, with the last thing in it by its key.
+fn told(town: &Town, who: &str, at: i64) -> Vec<String> {
+    let seen = town.observation(who, t(at));
+    let mut texts = Vec::new();
+    for entity in seen.entities() {
+        for record in entity.components() {
+            let Ok(payload) = record.payload_for::<OwnState>() else {
+                continue;
+            };
+            assert_eq!(entity.id(), town.id(who), "told of oneself alone");
+            let state: OwnState = serde_json::from_value(payload.clone()).expect("decodes");
+            for line in state.0 {
+                if let [WordingRef::Kind(kind)] = line.words.refs() {
+                    let (key, _) = town
+                        .keys
+                        .iter()
+                        .find(|(_, id)| id.raw().to_string() == *kind)
+                        .expect("a kind of this town");
+                    texts.push(line.words.text().replace("{0}", key.as_str()));
+                }
+            }
+        }
+    }
+    texts.retain(|text| !text.starts_with("With me"));
+    texts
+}
+
+/// While the meal lasts the eater is told what they are eating or drinking: the last thing they took, by its own
+/// verb, and nothing once the meal is over. Whoever sits beside them is told nothing of it (`ARC-173`).
+#[test]
+fn what_i_am_eating_or_drinking_is_told_to_me_while_it_lasts() {
+    let mut town = Town::begun(true, &HOLDINGS);
+    assert!(told(&town, "alice", 0).is_empty());
+    let _eaten = town
+        .meal("alice", Meal::Eat, "croissant", None, 1)
+        .expect("answers");
+    assert_eq!(told(&town, "alice", 1), ["I am eating croissant."]);
+    let _drunk = town
+        .meal("alice", Meal::Drink, "coffee", None, 300)
+        .expect("answers");
+    assert_eq!(told(&town, "alice", 300), ["I am drinking coffee."]);
+    assert!(told(&town, "bob", 300).is_empty());
+
+    let _still = town.world.advance_to(t(1_200)).expect("advances");
+    assert_eq!(told(&town, "alice", 1_200), ["I am drinking coffee."]);
+    let _over = town.world.advance_to(t(1_201)).expect("advances");
+    assert!(told(&town, "alice", 1_201).is_empty(), "the meal is over");
 }

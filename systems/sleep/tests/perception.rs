@@ -148,3 +148,80 @@ fn offers_answer_as_dispatch_answers() {
         assert_eq!(result, ActionResult::Rejected(Rejection::Busy));
     }
 }
+
+const WAKES: &str = "Talking to somebody asleep wakes them.";
+
+/// Whom `who` is told that talk would wake; empty when they are told nothing of it.
+fn told(town: &Town, who: &str) -> Vec<mineworld_contracts::EntityId> {
+    let observation = town.observation(who);
+    let mut about = Vec::new();
+    for (whose, state) in records(&observation, "own-state") {
+        assert_eq!(whose, town.person(who), "told of oneself alone");
+        let state: mineworld_presence::OwnState =
+            serde_json::from_value(state.clone()).expect("decodes");
+        for line in state.0.iter().filter(|line| line.words.text() == WAKES) {
+            assert!(
+                about.is_empty() && !line.about.is_empty(),
+                "once, and about them"
+            );
+            about.clone_from(&line.about);
+        }
+    }
+    about
+}
+
+/// To ben, awake in her room, while she sleeps; not to her, nor in the street, nor once she is up. The hostel of the
+/// same people has the rule off, and nobody there is told it.
+#[test]
+fn that_talk_wakes_a_sleeper_is_told_to_whoever_is_awake_with_them() {
+    let mut town = Town::new(Kind::FlatAndPark);
+    assert_eq!(told(&town, "ben"), []);
+    assert!(accepted(&town.sleep("ana", 60).0));
+    assert_eq!(told(&town, "ben"), [town.person("ana")]);
+    assert_eq!((told(&town, "ana"), told(&town, "cy")), (vec![], vec![]));
+    assert!(accepted(&town.talk("ben", "ana").0));
+    assert!(town.asleep("ana").is_none(), "and so it was");
+    assert_eq!(told(&town, "ben"), []);
+
+    let mut hostel = Town::new(Kind::Hostel);
+    assert!(accepted(&hostel.sleep("ana", 60).0));
+    assert_eq!(told(&hostel, "ben"), []);
+}
+
+/// The rule of the place is told, whatever the place is called: here talk wakes nobody in the flat's region alone, or
+/// everywhere but there.
+#[test]
+fn the_rule_told_is_that_of_the_place() {
+    for (everywhere, flat) in [(true, false), (false, true)] {
+        let section = format!(
+            r#"{{ "parameters": [ {{ "woken_by_talk": {everywhere} }} ],
+                 "regions": {{ "flat": {{ "parameters": [ {{ "woken_by_talk": {flat} }} ] }} }} }}"#
+        );
+        let mut town = Town::configured(&section, "[]");
+        assert!(accepted(&town.sleep("ana", 60).0));
+        assert_eq!(told(&town, "ben").len(), usize::from(flat), "{section}");
+        assert!(accepted(&town.talk("ben", "ana").0));
+        assert_eq!(town.asleep("ana").is_none(), flat, "as it is told");
+    }
+}
+
+/// Ana sleeps through a talk by a setting of her own. Nobody can see that, so ben is told what holds for anybody, and
+/// his page does not say that she is another case.
+#[test]
+fn a_setting_for_one_person_changes_nothing_for_anybody_else() {
+    let heavy = r#"{ "parameters": [ { "actor": "heavy", "woken_by_talk": false } ] }"#;
+    let light = r#"{ "parameters": [ { "woken_by_talk": false },
+                                     { "actor": "heavy", "woken_by_talk": true } ] }"#;
+    let classes = r#"[ { "class": "heavy", "of": "person", "tag": "heavy" } ]"#;
+    for (section, expected) in [(heavy, 1), (light, 0)] {
+        let mut town = Town::configured_with_tag(section, classes, "ana", &["heavy"]);
+        assert!(accepted(&town.sleep("ana", 60).0));
+        assert_eq!(told(&town, "ben").len(), expected);
+        assert!(accepted(&town.talk("ben", "ana").0));
+        assert_eq!(
+            town.asleep("ana").is_none(),
+            expected == 0,
+            "her own setting decides"
+        );
+    }
+}

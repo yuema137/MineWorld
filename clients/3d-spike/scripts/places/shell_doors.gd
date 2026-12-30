@@ -16,8 +16,9 @@
 ## that region cut out of it: its shape is disabled, and boxes of the same body stand for the rest of it, so
 ## the wall beside the door stays solid (#973; a frontage's wall is one box many metres long). The passage is
 ## cut right through whatever it meets, along the door's normal. A shape that is no box, or stands at an
-## angle to the scene's axes, is switched off whole. An occluder that meets either region is hidden. Nothing
-## is moved or redrawn. The regions are sizes the client already declares; none is fitted to the art. A
+## angle to the scene's axes, is switched off whole. An occluder that meets either region is hidden. What is
+## drawn of the art inside the room is cut out of it (`_clear_room`): the frontage's solid mass begins a metre behind the
+## front, and without the cut its brick stands across the room and through whoever is there. Nothing is moved. The regions are sizes the client already declares; none is fitted to the art. A
 ## closed door's reveal has no floor, so one is drawn through it in the shell's floor style
 ## (`_threshold_floor`), as an enterable door's art draws its threshold. The art drawn wholly inside the passage box -- the leaf -- is hidden (`_hide_leaf`), so the door reads as open,
 ## as the world says it is; an authored place asset (3D-UP-2) later draws a real open door.
@@ -29,6 +30,8 @@ extends RefCounted
 
 ## A region is pulled in by this much on every side, so art that only touches it is left alone.
 const INSET := 0.02
+## The cut of a room (`cleared`) begins this far above its floor: the ground there stays, and no wall keeps a foot.
+const FLOOR_SKIN := 0.002
 
 ## place id -> how far it has been opened: 1 the passage only, 2 the passage and the drawn room.
 var opened := {}
@@ -43,6 +46,8 @@ var _floors: Array[Node3D] = []
 var _walls: Array[Node3D] = []
 ## The art meshes hidden inside a passage (`_hide_leaf`), shown again when the world instance changes.
 var hidden_meshes: Array[MeshInstance3D] = []
+## The art meshes a room was cut out of, each with the mesh it had, given back when the world instance changes.
+var cut_meshes := {}
 
 
 ## Opens every closed door a SHELL is bound behind, and widens an opening once its shell is drawn.
@@ -64,6 +69,7 @@ func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
 			regions.append(room)
 		var counts := _switch_off(root, regions, float(layout.door_of(place)[1]))
 		if room.has_volume():
+			_clear_room(layout.depiction.art if layout.depiction != null else [], room)
 			_room_walls(root, layout, shells, place, room)
 		var hidden := 0
 		if not opened.has(place):
@@ -100,6 +106,41 @@ func _hide_leaf(art: Array, box: AABB) -> int:
 				hidden_meshes.append(mi)
 				hidden += 1
 	return hidden
+
+
+## The art drawn in `room` (`cleared`) is cut out of its meshes. Only the depiction's own art is looked at, as in `_hide_leaf`;
+## undone by `forget`.
+func _clear_room(art: Array, room: AABB) -> void:
+	var hole := cleared(room)
+	for top in art:
+		if not is_instance_valid(top):
+			continue
+		for n: MeshInstance3D in ([top] if top is MeshInstance3D else []) + top.find_children("*", "MeshInstance3D", true, false):
+			if n.mesh == null or not hole.intersects(n.global_transform * n.get_aabb()):
+				continue
+			var rest := SliceCutMesh.without(n.mesh, n.global_transform, hole)
+			if rest != null:
+				if not cut_meshes.has(n):
+					cut_meshes[n] = n.mesh
+				_give(n, rest)
+
+
+## What is cut for `room`: to the sides a little past its edge, since a frontage's mass may begin exactly there and then
+## its face closes the doorway; the ground under it stays.
+static func cleared(room: AABB) -> AABB:
+	var box := room.grow(INSET)
+	box.position.y = room.position.y + FLOOR_SKIN
+	box.size.y = room.size.y - FLOOR_SKIN
+	return box
+
+
+## Another mesh for `n`, whose materials stay its own.
+static func _give(n: MeshInstance3D, mesh: Mesh) -> void:
+	var own := range(n.get_surface_override_material_count()).map(func(s: int) -> Material:
+		return n.get_surface_override_material(s))
+	n.mesh = mesh
+	for s in own.size():
+		n.set_surface_override_material(s, own[s])
 
 
 ## Colliders for the drawn walls of `place`'s `room`, on the art's layer (#976). The art's solid mass, which is taken
@@ -218,6 +259,9 @@ func forget() -> void:
 	for mi in hidden_meshes:
 		if is_instance_valid(mi):
 			mi.visible = true
+	for n in cut_meshes:
+		if is_instance_valid(n):
+			_give(n, cut_meshes[n])
 	for cs in _rests:
 		if is_instance_valid(cs):
 			cs.free()
@@ -227,6 +271,7 @@ func forget() -> void:
 	_floors.clear()
 	_walls.clear()
 	hidden_meshes.clear()
+	cut_meshes.clear()
 	opened.clear()
 
 

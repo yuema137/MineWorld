@@ -119,6 +119,68 @@ fn only_what_nourishes_is_bought_or_eaten() {
     assert_eq!(tea.chosen(), None);
 }
 
+/// F-MT2-50: of the foods in front of them, a hungry person takes the one that takes away most hunger.
+mod most_filling {
+    use super::*;
+
+    /// Kinds of no bundled world, and what one of each takes from hunger.
+    const DUMPLING: u64 = 71;
+    const RICE_CAKE: u64 = 72;
+    const STEW: u64 = 73;
+    const PEAR: u64 = 74;
+
+    /// Hungry, with `offered` in this order, in a place that is no shop of the other tests.
+    fn hungry(act: &'static str, offered: &[u64]) -> Scene {
+        let mut scene = Scene::at(77).in_a("night-market").urge("food", 2);
+        scene.kinds = vec![(PEAR, 41), (STEW, 333), (DUMPLING, 95), (RICE_CAKE, 95)];
+        offered
+            .iter()
+            .fold(scene, |scene, kind| scene.item_offer(act, *kind))
+    }
+
+    #[test]
+    fn it_is_taken_whatever_its_place_in_the_list_and_whoever_i_am() {
+        for act in ["eat", "drink", "pick-up", "buy"] {
+            for offered in [[PEAR, DUMPLING, STEW], [STEW, PEAR, DUMPLING]] {
+                let scene = hungry(act, &offered);
+                for seed in 0..40 {
+                    assert_eq!(scene.item_with(Seed::new(seed)), Some(STEW), "{act}");
+                }
+            }
+        }
+    }
+
+    /// What is sold out or dearer than the purse is not offered: the next one is taken, and nobody goes without.
+    #[test]
+    fn the_next_one_is_taken_when_it_cannot_be_had() {
+        for code in ["out-of-stock", "insufficient-funds"] {
+            let scene = hungry("buy", &[PEAR, DUMPLING]).item_refused("buy", STEW, code);
+            assert_eq!(scene.item(), Some(DUMPLING), "{code}");
+        }
+        assert_eq!(hungry("buy", &[PEAR]).item(), Some(PEAR));
+    }
+
+    /// Each act on its own: the pear in the hand is eaten before the stew is bought.
+    #[test]
+    fn food_in_the_hand_still_comes_before_the_shop() {
+        let scene = hungry("buy", &[STEW]).item_offer("eat", PEAR);
+        assert_eq!(scene.item(), Some(PEAR));
+    }
+
+    #[test]
+    fn two_that_fill_alike_are_a_tie_for_the_hash_and_never_for_the_instant() {
+        let at = |instant, seed| {
+            let mut scene = hungry("buy", &[PEAR, RICE_CAKE, DUMPLING]);
+            scene.at = instant;
+            scene.item_with(Seed::new(seed))
+        };
+        let first = at(86_400, 7);
+        assert!((0..50).all(|step| at(86_400 + step * 901, 7) == first));
+        let chosen: std::collections::BTreeSet<_> = (0..50).map(|seed| at(86_400, seed)).collect();
+        assert_eq!(chosen, [Some(DUMPLING), Some(RICE_CAKE)].into());
+    }
+}
+
 /// #962: Erin, famished, held six gifts and walked between two shops 2,782 times in two days.
 mod refused_for_my_own_reasons {
     use super::*;
@@ -509,8 +571,10 @@ mod declining {
 
     #[test]
     fn a_list_may_leave_them_unanswered() {
-        let silent =
-            parameters(r#"{"choice": {"unwanted_invitations": "ignore"}}"#).expect("accepted");
+        let silent = parameters(
+            r#"{"choice": {"unwanted_invitations": "ignore", "takes_company_from": "as-sought"}}"#,
+        )
+        .expect("accepted");
         let scene = invited().urge("company", 0);
         assert_eq!(scene.chosen_with(&silent, support::SEED), None);
         assert!(parameters(r#"{"choice": {"unwanted_invitations": "scold"}}"#).is_err());
@@ -525,6 +589,112 @@ mod declining {
         assert_eq!(night.chosen(), did("invite", Some(BO)));
         let asleep = night.about(BO, "asleep", json!({ "asleep": true, "since": 80_000 }));
         assert_eq!(asleep.chosen(), None);
+    }
+}
+
+/// Item 45a (F-MT2-49): somebody whom nothing else has takes company they are offered while they would rather have more of it
+/// than less. A made-up world: its own places, and marks of its own in the bands, which begin at 500.
+mod welcome {
+    use super::*;
+
+    const TEAHOUSE: u64 = 91;
+    const PIER: u64 = 92;
+
+    fn from_200() -> DriveParameters {
+        parameters(r#"{"choice": {"takes_company_from": 200}}"#).expect("accepted")
+    }
+
+    /// Asked by Bo, content, with this wish for company.
+    fn asked(wish: u16) -> Scene {
+        let mut scene = Scene::at(TEAHOUSE)
+            .in_a("teahouse")
+            .offer("accept-invitation", Some(BO))
+            .offer("decline-invitation", Some(BO));
+        scene.urges = vec![("company", 0, wish), ("solitude", 0, 0), ("food", 1, 400)];
+        scene
+    }
+
+    fn yes() -> Option<(String, Option<u64>)> {
+        did("accept-invitation", Some(BO))
+    }
+
+    fn no() -> Option<(String, Option<u64>)> {
+        did("decline-invitation", Some(BO))
+    }
+
+    #[test]
+    fn a_content_person_takes_it_from_the_worlds_own_point_on() {
+        for (wish, answer) in [
+            (0, no()),
+            (150, no()),
+            (199, no()),
+            (200, yes()),
+            (450, yes()),
+        ] {
+            assert_eq!(
+                asked(wish).chosen_with(&from_200(), support::SEED),
+                answer,
+                "{wish}"
+            );
+        }
+    }
+
+    #[test]
+    fn by_default_the_point_is_the_middle_and_as_sought_is_the_older_rule() {
+        assert_eq!(asked(1).chosen(), yes());
+        assert_eq!(asked(0).chosen(), no());
+        let sought =
+            parameters(r#"{"choice": {"takes_company_from": "as-sought"}}"#).expect("accepted");
+        assert_eq!(asked(499).chosen_with(&sought, support::SEED), no());
+        let mut lonely = asked(500);
+        lonely.urges[0].1 = 1;
+        assert_eq!(lonely.chosen_with(&sought, support::SEED), yes());
+    }
+
+    #[test]
+    fn whoever_something_else_has_does_not() {
+        let mut hungry = asked(450);
+        hungry.urges[2] = ("food", 2, 700);
+        assert_eq!(hungry.chosen(), no());
+        let mut tired = asked(450);
+        tired.urges.push(("sleep", 1, 700));
+        assert_eq!(tired.chosen(), no());
+        assert_eq!(asked(450).taking_part().chosen(), no());
+        let for_food = asked(450)
+            .door(PIER, &["cafe"])
+            .shop(PIER, true, &[])
+            .walking(PIER);
+        assert_eq!(for_food.chosen(), no(), "on the way to eat");
+        let strolling = asked(450).door(PIER, &["pier"]).walking(PIER);
+        assert_eq!(
+            strolling.chosen(),
+            yes(),
+            "a walk that serves nothing they want"
+        );
+    }
+
+    /// Asking is another matter: that still begins where company is sought.
+    #[test]
+    fn a_content_person_asks_nobody() {
+        let mut scene = asked(450).open_offer("invite", Some(CY));
+        scene
+            .offers
+            .retain(|(act, ..)| !act.ends_with("-invitation"));
+        assert_eq!(scene.chosen(), None);
+    }
+
+    #[test]
+    fn what_makes_no_sense_is_refused_and_named() {
+        for written in ["0", "1001", "-3", "\"never\""] {
+            let (message, _) = parameters(&format!(
+                r#"{{"choice": {{"takes_company_from": {written}}}}}"#
+            ))
+            .expect_err("refused");
+            assert!(message.contains("as-sought"), "{message}");
+        }
+        let (message, _) =
+            parameters(r#"{"choice": {"unwanted_invitations": "ignore"}}"#).expect_err("refused");
+        assert!(message.contains("takes_company_from"), "{message}");
     }
 }
 
@@ -700,4 +870,23 @@ fn the_defaults_and_their_canonical_form_are_one_block() {
         defaults,
         "{written}"
     );
+}
+
+#[test]
+fn what_i_am_told_of_my_own_state_changes_no_decision() {
+    let line =
+        |text: &str| serde_json::json!({ "words": { "text": text, "refs": [], "rule": null } });
+    let lines = serde_json::json!([line("With me: nothing."), line("I am eating.")]);
+    for scene in [
+        Scene::at(HOME).urge("food", 3).item_offer("eat", SOUP),
+        Scene::at(HOME).urge("sleep", 3).offer("sleep-until", None),
+        Scene::at(support::STREET)
+            .urge("food", 2)
+            .door(CAFE, &["cafe"])
+            .shop(CAFE, true, &[]),
+    ] {
+        let chosen = scene.chosen();
+        assert!(chosen.is_some());
+        assert_eq!(scene.record("own-state", 1, lines.clone()).chosen(), chosen);
+    }
 }

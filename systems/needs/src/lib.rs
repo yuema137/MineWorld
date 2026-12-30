@@ -15,8 +15,8 @@
 //!
 //! What a person feels of their hunger is the level itself (`hunger_feeling: level`, the default) or, with
 //! `meal-swells` (`ARC-401`, food-energy only), the level eased between the times of day they usually eat,
-//! which they learn from their own meals (`src/usual_meals.rs`, `src/felt_hunger.rs`). The words follow the
-//! feeling; the body follows the level.
+//! which they learn from their own meals (`src/usual_meals.rs`, `src/felt_hunger.rs`) or have from the
+//! beginning, if the run gives them (`src/given_meals.rs`). The words follow the feeling; the body follows the level.
 //!
 //! ```text
 //! section     needs:        a person form and an item form, each unitless or food-energy
@@ -24,6 +24,7 @@
 //!             thresholds, restore, the three-process constants, sleepiness thresholds, overcome limit
 //! emits       needs-assigned        genesis, from a person's form; to the person
 //!             nourishment-assigned  genesis, from an item's form; SystemInternal
+//!             usual-meals-given     genesis, only where a run gives them (ARC-401); SystemInternal
 //!             overcome-by-sleep     at the overcome limit, to the person (`mineworld-needs-facts`)
 //! owns        Needs                 on a person
 //!             Nourishment           on an item kind
@@ -40,7 +41,8 @@
 //!                                   nourishment of each kind they carry and, for a reserve, its kcal;
 //!                                   under three-process, sleepiness { kss_tenths, word } while awake;
 //!                                   under meal-swells, felt_hunger
-//! refuses     a form of the other model, or a reserve above daily use, when genesis is reduced
+//! refuses     a form of the other model, a reserve above daily use, or usual meal times for somebody
+//!             without a reserve, when genesis is reduced
 //!             (InvalidGenesisContent)
 //! ```
 
@@ -56,6 +58,7 @@ pub mod feeling;
 pub mod felt;
 pub mod felt_hunger;
 pub mod food_energy;
+pub mod given_meals;
 pub mod interactions;
 pub mod level;
 pub mod occasion;
@@ -68,11 +71,14 @@ pub mod waking;
 pub mod watch;
 
 pub use component::{Hunger, Needs, Nourishment};
-pub use event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
+pub use event::{NeedsAssigned, NourishmentAssigned, StartingHunger, UsualMealsGiven};
 pub use felt_hunger::felt_hunger;
 pub use food_energy::{Quantity, QuantityUnit, Reserve, Serving};
+pub use given_meals::{GivenMeals, GivenRefused};
 pub use level::{Curve, HungerWord, Level, Mode, Need, Rates, TirednessWord};
 pub use portion::portions;
 pub use section::{AuthoredNeeds, SECTION_KIND};
-pub use system::{INITIAL_ENERGY_OUT_OF_RANGE, MODEL_MISMATCH, NeedsSystem, PORTION_COUNT_DIFFERS};
+pub use system::{
+    INITIAL_ENERGY_OUT_OF_RANGE, MODEL_MISMATCH, NO_RESERVE, NeedsSystem, PORTION_COUNT_DIFFERS,
+};
 pub use three_process::{SleepinessWord, ThreeProcess};
