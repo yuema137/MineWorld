@@ -14,6 +14,8 @@ use crate::serves::{Entry, Open, Own, WalkTo, refused};
 
 /// The most entries one motive's list may hold.
 const ENTRIES_AT_MOST: usize = 16;
+/// The strongest wish `motivation` states, in points.
+const WISH_AT_MOST: u16 = 1_000;
 /// The largest margin: no motive has more bands to be ahead by.
 const MARGIN_AT_MOST: u8 = 3;
 
@@ -40,6 +42,8 @@ pub struct Choice {
     pub keep_margin_bands: u8,
     /// What becomes of an invitation the person holds and is not going to take.
     pub unwanted_invitations: Unwanted,
+    /// From how strong a wish for company on the person takes company they are offered, while nothing else has them.
+    pub takes_company_from: TakesCompany,
     /// What serves each motive, in the order tried.
     pub serves: PerMotive<Vec<Entry>>,
 }
@@ -53,6 +57,77 @@ pub enum Unwanted {
     Decline,
     /// They leave it unanswered until it lapses.
     Ignore,
+}
+
+/// From where on a person takes company that is offered, though they would not go and look for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakesCompany {
+    /// Only where they would look for it too: from `act_from`.
+    AsSought,
+    /// From this many points of the wish for company, 1 … 1 000. The wish is above 0 on one side of the middle of the social
+    /// balance, where a person would rather have more company than less.
+    From(u16),
+}
+
+/// How "only where they would look for it too" is written.
+const AS_SOUGHT: &str = "as-sought";
+
+impl Serialize for TakesCompany {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::AsSought => serializer.serialize_str(AS_SOUGHT),
+            Self::From(points) => serializer.serialize_u16(*points),
+        }
+    }
+}
+
+impl JsonSchema for TakesCompany {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "TakesCompany".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        schemars::json_schema!({
+            "description": "From where on a person takes company that is offered: points of the wish for company, or \
+                `as-sought`, only where they would look for it too.",
+            "oneOf": [
+                { "type": "integer", "minimum": 1, "maximum": WISH_AT_MOST },
+                { "type": "string", "enum": [AS_SOUGHT] }
+            ]
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for TakesCompany {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Written;
+        impl Visitor<'_> for Written {
+            type Value = TakesCompany;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(
+                    formatter,
+                    "1 … {WISH_AT_MOST} points of the wish for company, or {AS_SOUGHT}"
+                )
+            }
+
+            fn visit_u64<E: DeError>(self, points: u64) -> Result<TakesCompany, E> {
+                u16::try_from(points)
+                    .ok()
+                    .filter(|points| (1..=WISH_AT_MOST).contains(points))
+                    .map(TakesCompany::From)
+                    .ok_or_else(|| E::invalid_value(serde::de::Unexpected::Unsigned(points), &self))
+            }
+
+            fn visit_str<E: DeError>(self, word: &str) -> Result<TakesCompany, E> {
+                if word == AS_SOUGHT {
+                    return Ok(TakesCompany::AsSought);
+                }
+                Err(E::invalid_value(serde::de::Unexpected::Str(word), &self))
+            }
+        }
+        deserializer.deserialize_any(Written)
+    }
 }
 
 /// When a host asks `drive`.
@@ -116,6 +191,8 @@ impl Default for Choice {
             ],
             keep_margin_bands: 1,
             unwanted_invitations: Unwanted::Decline,
+            // Just above the middle, where the wish for company and the wish to be alone meet.
+            takes_company_from: TakesCompany::From(1),
             serves: PerMotive {
                 company: vec![
                     offered("accept-invitation"),
@@ -233,7 +310,8 @@ impl<'de> Visitor<'de> for ChoiceBlock {
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(
-            "a mapping (act_from, precedence, keep_margin_bands, unwanted_invitations, serves)",
+            "a mapping (act_from, precedence, keep_margin_bands, unwanted_invitations, takes_company_from, \
+             serves)",
         )
     }
 
@@ -243,6 +321,7 @@ impl<'de> Visitor<'de> for ChoiceBlock {
             "precedence",
             "keep_margin_bands",
             "unwanted_invitations",
+            "takes_company_from",
             "serves",
         ];
         let mut choice = Choice::default();
@@ -257,8 +336,19 @@ impl<'de> Visitor<'de> for ChoiceBlock {
                     choice.keep_margin_bands = map.next_value::<Margin>()?.0;
                 }
                 "unwanted_invitations" => choice.unwanted_invitations = map.next_value()?,
+                "takes_company_from" => choice.takes_company_from = map.next_value()?,
                 _ => return Err(A::Error::unknown_field(&key, KEYS)),
             }
+        }
+        // An invitation left open could be taken later, when the wish has grown and nothing has changed that the person
+        // is told of: the answer would then depend on when they are asked (P2 of `ARC-398`).
+        if choice.unwanted_invitations == Unwanted::Ignore
+            && choice.takes_company_from != TakesCompany::AsSought
+        {
+            return Err(refused(
+                "unwanted_invitations: ignore, with takes_company_from in points",
+                "takes_company_from: as-sought beside it, or unwanted_invitations: decline",
+            ));
         }
         Ok(choice)
     }

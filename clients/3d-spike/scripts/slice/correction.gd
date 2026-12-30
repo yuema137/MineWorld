@@ -84,12 +84,16 @@ func answered(token: String, action_id: String) -> void:
 	baseline_place = entry["place"]
 
 
-## The body was placed where the world says (the first view): every reference
-## starts again from there.
-func adopted(point: Vector2, place: String) -> void:
+## The body was placed where the world says (the first view, getting up): every
+## reference starts again from there. `acted` is the `acted_through` of the
+## observation that says so, null before the first request. An observation may
+## still come that reflects nothing newer, after the first stride has been
+## answered: it is compared with this point, not with that stride (#1210).
+func adopted(point: Vector2, place: String, acted: Variant) -> void:
 	baseline = point
 	baseline_place = place
 	_by_action.clear()
+	_by_action["" if acted == null else String(acted)] = {"point": point, "place": place}
 	suspended = false
 	_waiting.clear()
 	_need_observation = false
@@ -139,8 +143,7 @@ func observe(place: String, auth: Vector2, drawn: Vector2, acted: Variant) -> Ve
 	# the server's position from now on. Where the body is drawn already agrees
 	# with it, there is nothing to draw and nothing is suspended (step-11 §22.15
 	# X12e-3).
-	if key != "":
-		_by_action[key] = {"point": auth, "place": place}
+	_by_action[key] = {"point": auth, "place": place}
 	baseline = auth
 	baseline_place = place
 	if drawn.distance_to(auth) <= CORRECTION_MM:
