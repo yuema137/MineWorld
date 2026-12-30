@@ -1,0 +1,27 @@
+name: train-run
+on:
+  push:
+    branches: ["train-run/**"]
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm]
+        world: [market-town, social-cafe, lakeside, bodies-yard]
+        include:
+          - { os: ubuntu-24.04, world: market-town }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: cargo build --release -p mineworld-cli 2>&1 | tail -3
+      # One world alone: the others are taken out of this throw-away checkout.
+      - run: find worlds -mindepth 1 -maxdepth 1 -type d ! -name "${{ matrix.world }}" -exec rm -r {} + && ls worlds
+      - run: python3 scripts/ci_parity.py record --binary target/release/mineworld --profile long --out "$RUNNER_TEMP/one-world.txt"
+      - run: python3 scripts/ci_parity.py baseline check "$RUNNER_TEMP/one-world.txt" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "one-${{ matrix.world }}-${{ matrix.os }}", path: "${{ runner.temp }}/one-world.txt" }
