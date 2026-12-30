@@ -87,7 +87,7 @@ facts      weather-day 4
 facts      woke 26
 activity   days 1-3  alice move 88 talk 59  bob move 93 talk 69  carol move 67 talk 62  dev move 89 talk 43  erin move 75 talk 70  felix move 84 talk 62  grace move 80 talk 102  hana move 78 talk 71  ivan move 86 talk 67  visitor move 87 talk 44  wanderer move 86 talk 54
 faults     0
-history    11517 facts, fingerprint 731b10b54db40da6 (FNV-1a 64, for reading; not evidence)
+history    11517 facts, fingerprint 8aa01ac1ff7553b6 (FNV-1a 64, for reading; not evidence)
 occasions  alice: rule lattice every 900 s: lattice 288 told 60 changed 0 first 0 act-due 0 deferred 0 refused 1
 occasions  bob: rule lattice every 900 s: lattice 288 told 71 changed 0 first 0 act-due 0 deferred 0 refused 1
 occasions  carol: rule lattice every 900 s: lattice 288 told 65 changed 0 first 0 act-due 0 deferred 0 refused 2
