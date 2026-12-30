@@ -17,7 +17,9 @@
 ##     floor by more than that fails, naming the bone.
 ##
 ## A drawn thing wholly lower than LOWEST_SEAT over the floor (cobbles, a kerb) is the floor, judged by its own bound; a
-## low part of a higher thing, a table's foot, is not. A mesh out of reach (AROUND_M) is left out.
+## low part of a higher thing, a table's foot, is not, whatever the order of its meshes, and its depth is measured to all of the
+## thing's faces. So where one thing holds ground and furniture under one name, a sole deeper than `item.overlap.parts` in
+## its relief is a finding, as one in a table's foot is. A mesh out of reach (AROUND_M) is left out.
 ##
 ## The pose is recorded in the skeleton's update of each processed frame (`Skeleton3D.skeleton_updated`, Godot 4.7:
 ## "emitted when the final pose has been calculated will be applied to the skin ... all SkeletonModifier3D processing is

@@ -4,8 +4,11 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/drawn_inside_check.gd
 ##
-## A closed box; a box without its bottom; two parts of one thing that overlap; a point under a table's top; a flat and a
-## bent open sheet; a mirrored box; a box turned inside out. Then a thing of many triangles: the fast sum against the exact one, point by
+## A closed box; a box without its bottom, and just over and under its opening, where cells of the cache have both answers; two
+## parts of one thing that overlap; a point under a table's top; a flat and a bent open sheet, and two sheets behind each
+## other; a mirrored box; a box turned inside out. Points at the opening of a dome of many triangles, where the first fast
+## sum answers otherwise than the exact one. A table's low foot plate as the clip gate takes it (`SliceClipContact.solids`),
+## in both orders of its meshes, with the depth in it, and a kerb, which is floor. Then a thing of many triangles: the fast sum against the exact one, point by
 ## point, within half of CLOSE, and the same answer at every point. Prints `[FAIL] …` lines and `drawn_inside_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## A probe this far from a face is still on its own side of it.
@@ -32,6 +35,11 @@ func _run() -> void:
 	_is(bottomless, Vector3.DOWN * 0.6, false, "below a box without its bottom")
 	_reads(bottomless, Vector3.ZERO, 5.0 / 6.0, "the middle of a box without one of six equal sides")
 
+	# the number is a half in the opening; here the opening lies in the middle of a row of cells
+	var moved := _of([_box(Vector3(0.01, 0.51, 0.01), Vector3.ONE, Vector3.DOWN)])
+	_is(moved, Vector3(0.01, 0.014, 0.01), true, "4 mm over the opening of a box without its bottom")
+	_is(moved, Vector3(0.01, 0.006, 0.01), false, "4 mm under it, in the same cell")
+
 	# a post that goes 10 cm up into a slab: over a point low in the post, the next face is the slab's underside
 	var post := _box(Vector3(0.0, 0.5, 0.0), Vector3(0.1, 1.0, 0.1))
 	var slab := _box(Vector3(0.0, 0.95, 0.0), Vector3(1.0, 0.1, 1.0))
@@ -55,6 +63,9 @@ func _run() -> void:
 	_is(bent, Vector3(0.45, 0.45, 0.0), true, "5 cm deep in the fold of a bent sheet")
 	_is(bent, Vector3.ZERO, false, "half a metre out of the fold of a bent sheet")
 
+	var two := _of([_box(Vector3.ZERO, Vector3.ONE, Vector3.UP, true), _box(Vector3.DOWN * 0.01, Vector3.ONE, Vector3.UP, true)])
+	_reads(two, Vector3(0.0, 0.45, 0.0), 0.919, "5 cm behind two open sheets of one thing (a known wrong answer)")
+
 	var mirrored := MeshInstance3D.new()
 	mirrored.mesh = BoxMesh.new()
 	root.add_child(mirrored)
@@ -65,6 +76,8 @@ func _run() -> void:
 	_is(_of([turned]), Vector3.ZERO, false, "a box turned inside out")
 	_is(_of([]), Vector3.ZERO, false, "nothing drawn")
 	_many()
+	_dome()
+	await _plate()
 	print("drawn_inside_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	quit(0 if _fails == 0 else 1)
 
@@ -100,6 +113,69 @@ func _many() -> void:
 		if worst > SliceDrawnInside.CLOSE / 2.0 or other > 0 or inside == 0:
 			_fail("a thing of %d triangles: the fast sum is %.4f off, %d of %d points inside, %d answered otherwise" % [
 				of.size() / 3, worst, inside, 400, other])
+
+
+## A dome without a floor, 2,240 triangles: at its opening the number is near a half, and the first sum errs to either side.
+func _dome() -> void:
+	var ball := SphereMesh.new()
+	ball.is_hemisphere = true
+	ball.radius = 0.5
+	ball.height = 0.5
+	var faces := ball.get_faces()
+	var open := PackedVector3Array()
+	for t in range(0, faces.size(), 3):
+		if (faces[t + 2] - faces[t]).cross(faces[t + 1] - faces[t]).normalized().y > -0.99:
+			open.append_array(faces.slice(t, t + 3))
+	var dome := SliceDrawnInside.new(open)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	var asked := 0
+	var first := 0
+	var other := 0
+	for i in 4000:
+		var p := Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, 0.05), rng.randf_range(-0.4, 0.4))
+		var exact := dome.winding(p, INF)
+		if absf(exact - 0.5) < 0.004 or absf(exact - 0.5) > 0.1:
+			continue
+		asked += 1
+		first += int((dome.winding(p) > 0.5) != (exact > 0.5))
+		other += int(dome.has(p) != (exact > 0.5))
+	print("DOME %d triangles: %d points asked, the first sum wrong at %d, the answer at %d" % [open.size() / 3, asked, first, other])
+	if other > 0 or first == 0:
+		_fail("the opening of a dome: %d of %d answers are wrong, %d first sums" % [other, asked, first])
+
+
+## A table whose foot plate, 4 cm high, is a mesh of its own, and a kerb beside it.
+func _plate() -> void:
+	for plate_first: bool in [true, false]:
+		var top := Node3D.new()
+		root.add_child(top)
+		var table := Node3D.new()
+		table.name = "table"
+		top.add_child(table)
+		var kerb := Node3D.new()
+		kerb.name = "kerb"
+		top.add_child(kerb)
+		var plate := [table, Vector3(0.0, 0.02, 0.0), Vector3(0.6, 0.04, 0.6)]
+		var column := [table, Vector3(0.0, 0.4, 0.0), Vector3(0.1, 0.8, 0.1)]
+		for part: Array in ([plate, column] if plate_first else [column, plate]) + [[kerb, Vector3(0.0, 0.06, 1.0), Vector3(2.0, 0.12, 0.2)]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = BoxMesh.new()
+			(mi.mesh as BoxMesh).size = part[2]
+			(part[0] as Node3D).add_child(mi)
+			mi.global_position = part[1]
+		await process_frame
+		var solid := SliceClipContact.solids([top], Vector3.ZERO, 0.0)
+		var toe := Vector3(0.2, 0.037, 0.0)
+		var name: String = "%s/table" % top.name
+		var label := "a toe in a table's foot plate, its mesh %s" % ("first" if plate_first else "last")
+		if (solid["things"] as Dictionary).keys() != [name]:
+			_fail("%s: judged are %s, not the table alone" % [label, (solid["things"] as Dictionary).keys()])
+		elif not (solid["things"][name] as SliceDrawnInside).has(toe):
+			_fail("%s: outside" % label)
+		elif absf(float(SliceClipContact._nearest(solid, toe, name)["d"]) - 0.003) > 1e-5:
+			_fail("%s: %.4f m deep, not 0.003" % [label, SliceClipContact._nearest(solid, toe, name)["d"]])
+		top.queue_free()
 
 
 func _of(parts: Array) -> SliceDrawnInside:
