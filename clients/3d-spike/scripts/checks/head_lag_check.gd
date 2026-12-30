@@ -12,8 +12,8 @@ extends SceneTree
 ## 3. **A seat.** The lag is off while the body sits. On a chair and on a stool the body sits for SITS_S, longer than the
 ##    recorded loop, stands up and walks off: no frame of it turns the head by more than TURN_DEG. A loop that does not
 ##    end as it began turns it by 10 to 25 deg at each round (#1058), and a lag that starts from the pose before the
-##    seat turns it afterwards. The chair's loop still does so (KNOWN_DEG), and the body sits on the bar
-##    stool by the same loop, because its legs do not reach the floor from there (#1169).
+##    seat turns it afterwards. The body sits on the bar stool by the chair's loop, because its legs do not reach the
+##    floor from there (#1169).
 
 const HOLD_MS := 40
 const FRAMES_S := 0.75
@@ -32,9 +32,6 @@ const TURN_DEG := 5.0
 const SEATS_M := {"chair": 0.45, "stool": 0.6893}
 const SET := "chair"
 const SITS_S := 3.0
-## What is known of a seat while the body sits, and waits for a decision (#1058, the operator's question 39): the chair's
-## loop steps by 9.7 deg where it starts over. A seat found within TURN_DEG has no place here any more.
-const KNOWN_DEG := {"chair": 10.5, "stool": 10.5}
 const DEPTH_M := 0.5
 const MOST_FRAMES := 20000
 
@@ -181,8 +178,7 @@ func _seat(kind: String) -> void:
 	for i in roundi(SITS_S / root.get_process_delta_time()):
 		await process_frame
 	var sitting := _most(most["each"])
-	# it gets up as its loop has just begun: the loop plays on under the fade, and its known step (KNOWN_DEG) is not one of
-	# getting up
+	# it gets up as its loop has just begun, so a step of the loop under the fade is not counted as one of getting up
 	if not await n.body.seat.seat_loop_start():
 		_fail("the %s: the seated loop never starts over" % kind)
 	await process_frame
@@ -195,10 +191,8 @@ func _seat(kind: String) -> void:
 	var up := _most(most["each"])
 	print("HEAD_LAG %s: a frame turns the head by at most %.2f deg sitting, %.2f deg getting up and walking off" % [
 		kind, sitting, up])
-	if sitting > float(KNOWN_DEG.get(kind, TURN_DEG)):
+	if sitting > TURN_DEG:
 		_fail("the %s: a frame turns the head by %.1f deg while the body sits" % [kind, sitting])
-	if KNOWN_DEG.has(kind) and sitting <= TURN_DEG:
-		_fail("the %s: no frame turns the head by more than %.1f deg any more: take it out of KNOWN_DEG" % [kind, TURN_DEG])
 	if up > TURN_DEG:
 		_fail("the %s: a frame turns the head by %.1f deg as the body gets up and walks off" % [kind, up])
 	if sitting <= 0.0 or up <= 0.0:
