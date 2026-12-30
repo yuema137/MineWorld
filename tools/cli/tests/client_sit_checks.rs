@@ -248,8 +248,10 @@ fn sitting_down_and_getting_up_draws_no_jump() {
 #[test]
 #[ignore = "starts Godot"]
 fn the_players_way_to_a_seat_and_back() {
+    // the view goes with the drawn body, so it is judged with a drawn frame a tick whatever the machine's speed: on a slow
+    // runner one drawn frame covers several ticks, and the way of all of them is seen in one (53 mm, 2026-12-30)
     run_with(
-        &[],
+        &["--fixed-fps", "60"],
         THREE_D,
         "res://scripts/checks/seat_way_check.gd",
         "seat_way_check: PASS",

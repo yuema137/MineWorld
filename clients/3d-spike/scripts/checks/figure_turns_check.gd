@@ -12,7 +12,7 @@ extends SceneTree
 ##    however short, they turn.
 ## 3. They walk forwards, never backwards or sideways past a right angle to where they face.
 ## 4. Back to the way when the world sets off, and round a corner: they walk the way the world went, never across.
-## 5. Seated at once in the middle of a walk (a seat the clips do not reach), they turn no faster when they leave it.
+## 5. Seated at once in the middle of a walk (a seat whose sit point is not known), they turn no faster when they leave it.
 ## 6. They set off again and end where the world has them, facing as it says.
 ##
 ## Prints `[FAIL] …` lines and `figure_turns_check: PASS|FAIL`; exits non-zero on a failure.
@@ -125,7 +125,9 @@ func _seated_at_once(scale: int) -> void:
 	await _wait(0.5 / scale)
 	if not _figures.nodes[WHO].get_meta("on_its_way", false):
 		_fail("x%d: the person was not walking when they were seated, so nothing was tried" % scale)
-	_figures.seat(WHO, Vector3(0.0, 0.0, 2.0), 0.0, HEIGHT_M, Vector3(0.0, 0.0, 2.5), 0.0)
+	_figures.seat(WHO, Vector3(0.0, 0.0, 2.0), 0.0, HEIGHT_M, Vector3.INF, 0.0)
+	if _figures._seated[WHO]["state"] != "seated":
+		_fail("x%d: the person was not seated at once, so nothing was tried" % scale)
 	await _wait(0.5)
 	_fastest = 0.0
 	_observe(Vector3(0.0, 0.0, -1.0), 0.0)

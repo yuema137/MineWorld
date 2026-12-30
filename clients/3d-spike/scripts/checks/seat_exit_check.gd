@@ -15,7 +15,9 @@ extends SceneTree
 ## 1. CLEAR_S after the pose has begun to change the body is where it belongs: the hips over the seat, or the body on the
 ##    sit point, within NEAR_M.
 ## 2. Up, no vertex of the trunk or the legs is in the seat from then on: under its top between its outermost parts, or in
-##    its backrest. `IN` lines say how many frames there are before.
+##    its backrest, further than when they stood on the sit point before they sat: where the world has them is not the way's
+##    affair (long feet reach 17 mm under a chair whose point lies 0.5 m beside it), and is said. `IN` lines say how many
+##    frames there are before.
 ## 3. The hips go no further than HIPS_M in one frame.
 ##
 ## Prints `[FAIL] …` lines and `seat_exit_check: PASS|FAIL`; exits non-zero on a failure.
@@ -240,17 +242,18 @@ func _drawn_seat(world: RecordedWorld, place: String, seat: Dictionary) -> Dicti
 	return {"to_seat": to_seat, "legs": legs.grow(-DEEP_M) if legs.has_volume() else AABB(), "back": back}
 
 
-## Whether any vertex of `body`'s trunk and legs is in the seat.
-func _is_in(body: Human, seat: Dictionary) -> bool:
+## How deep any vertex of `body`'s trunk and legs is in the seat, from its nearest side; 0 outside.
+func _depth_in(body: Human, seat: Dictionary) -> float:
+	var deep := 0.0
 	var legs: AABB = seat["legs"]
 	for v in await SliceClipContact.skin_now(body, PARTS):
 		var p: Vector3 = (seat["to_seat"] as Transform3D) * v
 		if legs.has_point(p):
-			return true
+			deep = maxf(deep, minf(minf(p.x - legs.position.x, legs.end.x - p.x), minf(p.z - legs.position.z, legs.end.z - p.z)))
 		var b: Array = seat["back"].get(floori(p.y / SLICE_M), [])
 		if not b.is_empty() and p.z > b[0] + DEEP_M and p.z < b[1] - DEEP_M and p.x > b[2] + DEEP_M and p.x < b[3] - DEEP_M:
-			return true
-	return false
+			deep = maxf(deep, minf(minf(p.x - b[2], b[3] - p.x), minf(p.z - b[0], b[1] - p.z)) - DEEP_M)
+	return deep
 
 
 ## `spec` sits down on `seat` and gets up; true when no clip led there.
@@ -264,17 +267,20 @@ func _case(stage: Node3D, seat: Dictionary, spec: Array, as_player: bool) -> boo
 	if not by_clip:
 		if not (seat["legs"] as AABB).has_volume():
 			_fail("%s: nothing is drawn under its top" % seat["what"])
+		var stood := await _depth_in(it.body(), seat)
+		if stood > 0.0:
+			print("STANDS %s: %.0f mm in the seat on the sit point itself" % [who, stood * 1000.0])
 		it.sit()
-		await _watch(it, who + ", sitting down", seat, true)
+		await _watch(it, who + ", sitting down", seat, true, stood)
 		await it.body().seat_settled_pose()
 		it.rise()
-		await _watch(it, who + ", getting up", seat, false)
+		await _watch(it, who + ", getting up", seat, false, stood)
 	it.free_all()
 	await process_frame
 	return not by_clip
 
 
-func _watch(it: Variant, what: String, seat: Dictionary, down: bool) -> void:
+func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: float) -> void:
 	var body: Human = it.body()
 	var hips := body.skeleton.find_bone("Hips")
 	# the pose begins to change when the seat has the body
@@ -289,7 +295,8 @@ func _watch(it: Variant, what: String, seat: Dictionary, down: bool) -> void:
 	var off := INF
 	var clear := roundi(CLEAR_S * 60.0)
 	for i in FRAMES:
-		var into := await _is_in(body, seat)
+		var deep := await _depth_in(body, seat)
+		var into := deep > (stood + DEEP_M if stood > 0.0 else 0.0)
 		var now := (body.skeleton.global_transform * body.skeleton.get_bone_global_pose(hips)).origin
 		if last != Vector3.INF:
 			step = maxf(step, now.distance_to(last))
