@@ -5,11 +5,13 @@
 //! walking_speed_mm_s   how fast a person without a `gait:` walks (`gait.rs`, `ARC-391`)
 //! waits_max            how many strides in a row a walk may wait (`walk.rs`, `ARC-333` R2)
 //! fastest_to_walking_permille, reach_seconds   how fast a person's own steps may carry them (`reach.rs`, `ARC-431`)
+//! barred               what a walker keeps of what they came up against (`barred.rs`, `ARC-432`)
 //! ```
 
 use mineworld_authoring::{ConfigurationContext, PackConfiguration, Seeding};
 use mineworld_contracts::{
-    Event, EventSchemaVersion, EventTypeId, ProcessTypeId, Rejection, SystemId, Visibility,
+    Event, EventSchemaVersion, EventTypeId, Millimetres, ProcessTypeId, Rejection, SystemId,
+    Visibility,
 };
 use mineworld_kernel::{Emission, Process, ProcessKind, SystemIdentity, WorldRead};
 use serde::{Deserialize, Serialize};
@@ -48,8 +50,10 @@ macro_rules! bounded {
             pub const fn value(self) -> u32 {
                 self.0
             }
+        }
 
-            const fn default_value() -> Self {
+        impl Default for $name {
+            fn default() -> Self {
                 Self::DEFAULT
             }
         }
@@ -121,6 +125,78 @@ bounded! {
     ReachSeconds, 1 ..= 60, default 4, "a reach lasts", "world seconds"
 }
 
+bounded! {
+    /// How many ways are kept as barred for one person (`ARC-432`), the oldest going first. Without a value 32, as many as
+    /// `ways` lists.
+    BarredEntries, 1 ..= 128, default 32, "barred ways are kept for", "destinations"
+}
+
+bounded! {
+    /// How many people and things are kept for one barred way. Without a value 8 (authored): about as many people as fit round
+    /// one person.
+    BarredCauses, 1 ..= 32, default 8, "a barred way names", "people and things"
+}
+
+bounded! {
+    /// How many places a sentence about barred ways names before it counts the rest. Without a value 3 (authored): a sentence one
+    /// can read.
+    NamedPlaces, 1 ..= 16, default 3, "a sentence names", "places"
+}
+
+bounded! {
+    /// How far somebody's own acts bring them before they have moved from where they stood in the way. Without a value 50, the
+    /// same as `STALL_PROGRESS`: a stride of less is one that got nowhere.
+    ShiftMm, 1 ..= 2_000, default 50, "a shift is", "millimetres"
+}
+
+impl BarredEntries {
+    pub(crate) const fn count(self) -> usize {
+        self.0 as usize
+    }
+}
+
+impl BarredCauses {
+    pub(crate) const fn count(self) -> usize {
+        self.0 as usize
+    }
+}
+
+impl ShiftMm {
+    pub(crate) const fn length(self) -> Millimetres {
+        // At most 2 000.
+        Millimetres::new(self.0 as i32)
+    }
+}
+
+/// What a walker keeps of what they came up against: the part `barred` of `configure/movement.yaml`. Every key is optional.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub(crate) struct BarredSettings {
+    /// How many ways are kept for one person, 1 … 128.
+    pub(crate) entries: BarredEntries,
+    /// How many people and things are kept for one way, 1 … 32.
+    pub(crate) causes: BarredCauses,
+    /// How many places a sentence about them names before it counts the rest, 1 … 16.
+    pub(crate) named_places: NamedPlaces,
+    /// How far somebody's own acts bring them before they have moved, in millimetres, 1 … 2000.
+    pub(crate) shift_mm: ShiftMm,
+}
+
+impl BarredSettings {
+    const DEFAULT: Self = Self {
+        entries: BarredEntries::DEFAULT,
+        causes: BarredCauses::DEFAULT,
+        named_places: NamedPlaces::DEFAULT,
+        shift_mm: ShiftMm::DEFAULT,
+    };
+}
+
+impl Default for BarredSettings {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
 /// `configure/movement.yaml` (`ARC-61`): how a world walks. Every key is optional.
 ///
 /// ```yaml
@@ -128,24 +204,29 @@ bounded! {
 /// waits_max: 20              # 10 … 600
 /// fastest_to_walking_permille: 2250   # 1000 … 10000
 /// reach_seconds: 4           # 1 … 60
+/// barred: { entries: 32, causes: 8, named_places: 3, shift_mm: 50 }
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(example = serde_json::json!({ "walking_speed_mm_s": 1340, "waits_max": 20,
-    "fastest_to_walking_permille": 2250, "reach_seconds": 4 }))]
+    "fastest_to_walking_permille": 2250, "reach_seconds": 4,
+    "barred": { "entries": 32, "causes": 8, "named_places": 3, "shift_mm": 50 } }))]
 pub struct MovementConfiguration {
     /// How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000.
     #[serde(default = "default_walking_speed")]
     walking_speed_mm_s: WalkingSpeed,
     /// How many strides in a row a walk may wait for others before it ends `stalled`, 10 … 600.
-    #[serde(default = "WaitsMax::default_value")]
+    #[serde(default)]
     waits_max: WaitsMax,
     /// The fastest pace a person's own steps (`move`) may keep, in thousandths of their walking speed, 1000 … 10000.
-    #[serde(default = "FastestToWalking::default_value")]
+    #[serde(default)]
     fastest_to_walking_permille: FastestToWalking,
     /// For how many world seconds at that pace steps may arrive at once, beyond one step, 1 … 60.
-    #[serde(default = "ReachSeconds::default_value")]
+    #[serde(default)]
     reach_seconds: ReachSeconds,
+    /// What a walker keeps of what they came up against.
+    #[serde(default)]
+    barred: BarredSettings,
 }
 
 fn default_walking_speed() -> WalkingSpeed {
@@ -160,7 +241,8 @@ pub struct MovementConfigured(Settings);
 impl Event for MovementConfigured {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("movement-configured");
     const OWNER: SystemId = MovementSystem::ID;
-    // 2: `waits_max` (`ARC-427`), `fastest_to_walking_permille` and `reach_seconds` (`ARC-431`).
+    // 2: `waits_max` (`ARC-427`), `fastest_to_walking_permille` and `reach_seconds` (`ARC-431`), `barred`
+    // (`ARC-432`).
     const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
@@ -172,6 +254,7 @@ impl MovementConfigured {
             waits_max: configuration.waits_max,
             fastest_to_walking_permille: configuration.fastest_to_walking_permille,
             reach_seconds: configuration.reach_seconds,
+            barred: configuration.barred,
         })
     }
 
@@ -203,6 +286,7 @@ pub(crate) struct Settings {
     pub(crate) waits_max: WaitsMax,
     pub(crate) fastest_to_walking_permille: FastestToWalking,
     pub(crate) reach_seconds: ReachSeconds,
+    pub(crate) barred: BarredSettings,
 }
 
 /// What a world that configures nothing has.
@@ -211,6 +295,7 @@ const DEFAULTS: Settings = Settings {
     waits_max: WaitsMax::DEFAULT,
     fastest_to_walking_permille: FastestToWalking::DEFAULT,
     reach_seconds: ReachSeconds::DEFAULT,
+    barred: BarredSettings::DEFAULT,
 };
 
 /// The world's settings Process, if its configuration started one.

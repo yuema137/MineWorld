@@ -27,12 +27,13 @@
 //! therefore costs nothing.
 
 use mineworld_contracts::{
-    EntityId, EntityType, Location, PersonId, ProcessId, ProcessTypeId, WorldTime,
+    EntityId, EntityType, Location, PersonId, PlaceId, ProcessId, ProcessTypeId, WorldTime,
 };
 use mineworld_kernel::{
     Emission, KernelError, Process, ProcessKind, ProcessStart, SystemIdentity, WorldRead, WorldView,
 };
 
+use crate::barred::{self, Failed};
 use crate::codec;
 use crate::component::Walking;
 use crate::event::{Ended, walk_ended};
@@ -111,7 +112,7 @@ pub(crate) fn wake(
     tick: &Process,
 ) -> Result<Vec<Emission>, KernelError> {
     let now = world.at();
-    let (walker, here, facts, walking) = {
+    let (walker, here, strode) = {
         let read = world.read();
         let Some((walker, walking)) = next_walker(&read, now) else {
             let surplus = ticks(&read).count() > walkers(&read);
@@ -120,18 +121,21 @@ pub(crate) fn wake(
         let person = PersonId::new(walker, EntityType::Person)?;
         match walk::presence(&read, walker) {
             Some(here) => {
-                let (facts, walking) = stride(&read, person, &here, &walking, now)?;
-                (walker, Some((person, here)), facts, walking)
+                let strode = stride(&read, person, &here, &walking, now)?;
+                (walker, Some((person, here)), strode)
             }
             // A walker with no presence cannot stride: the walk is dropped, as it could not go on.
-            None => (walker, None, Vec::new(), None),
+            None => (walker, None, Strode::default()),
         }
     };
     // A stride costs what a `move` of the same length costs, so that changing between the two gains nothing (`ARC-431`).
     if let Some((person, here)) = here {
-        reach::charge(world, person, &here, &facts)?;
+        reach::charge(world, person, &here, &strode.facts)?;
+        if let Some(failed) = &strode.failed {
+            barred::record(world, person, here, failed)?;
+        }
     }
-    match walking {
+    match strode.walking {
         Some(walking) => {
             world.insert(walker, walking)?;
             world.reschedule_process::<StrideClock>(tick.id(), Some(next_second(now)))?;
@@ -141,7 +145,7 @@ pub(crate) fn wake(
             world.end_process::<StrideClock>(tick.id())?;
         }
     }
-    Ok(facts)
+    Ok(strode.facts)
 }
 
 /// A tick with nobody to stride at its instant: due again, or ended when it is surplus.
@@ -159,8 +163,28 @@ fn idle(
     Ok(Vec::new())
 }
 
-/// One stride of `person`'s walk at `now`: the facts it causes, and the walk as it goes on — [`None`]
-/// when it ended here.
+/// What a stride caused.
+#[derive(Default)]
+struct Strode {
+    facts: Vec<Emission>,
+    /// The walk as it goes on; [`None`] when it ended here.
+    walking: Option<Walking>,
+    /// The walk that ended here without getting there.
+    failed: Option<Failed>,
+}
+
+impl Strode {
+    /// `walking` ended with `outcome`, at the door of `full` when that place let nobody in.
+    fn ended(walking: &Walking, outcome: Ended, full: Option<PlaceId>, fact: Emission) -> Self {
+        Self {
+            facts: vec![fact],
+            walking: None,
+            failed: Failed::of(walking, outcome, full),
+        }
+    }
+}
+
+/// One stride of `person`'s walk at `now`.
 ///
 /// ```text
 /// walk::step   End(outcome)  → walk-ended { outcome }
@@ -175,13 +199,13 @@ fn stride(
     here: &Location,
     walking: &Walking,
     now: WorldTime,
-) -> Result<(Vec<Emission>, Option<Walking>), KernelError> {
+) -> Result<Strode, KernelError> {
     let speed = walking_speed(world, person.entity_id());
     let step = walk::step(world, person, here, walking, speed.stride());
     let (to, mut next) = match step {
         Step::End(outcome) => {
             let ended = walk_ended(person, walking.destination(), outcome, here.place());
-            return Ok((vec![ended], None));
+            return Ok(Strode::ended(walking, outcome, None, ended));
         }
         Step::Stride { to, walking } => (to, *walking),
     };
@@ -189,13 +213,18 @@ fn stride(
         // Only a wayfinder that moved a doorway's end beyond a stride of the doorway can make a
         // planned stride one `move` would refuse: the walk cannot go on this way.
         let ended = walk_ended(person, walking.destination(), Ended::NoRoute, here.place());
-        return Ok((vec![ended], None));
+        return Ok(Strode::ended(walking, Ended::NoRoute, None, ended));
     }
     // A stride through a doorway into a place that does not admit the walker (full, `ARC-394`; a passer is
     // admitted along the rest of `Walking::legs`, §3.3a) ends the walk at the door: nobody moves.
     if let Some(ended) = turned_away(world, person, here, walking, to) {
-        return Ok((vec![ended], None));
+        let full = Some(to.place());
+        return Ok(Strode::ended(walking, Ended::TurnedAway, full, ended));
     }
     next.strode = now;
-    Ok((arrived(world, person, to)?, Some(next)))
+    Ok(Strode {
+        facts: arrived(world, person, to)?,
+        walking: Some(next),
+        failed: None,
+    })
 }

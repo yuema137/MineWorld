@@ -49,6 +49,10 @@ pub struct Walking {
     pub(crate) held: bool,
     /// Who stopped the last stride short, when presence's `stopped-short` named somebody.
     pub(crate) stopped_by: Option<EntityId>,
+    /// Everybody and everything that stopped a stride since the last one that went as asked, the latest last (`ARC-432`): what
+    /// the walk came up against, if it fails.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) stoppers: Vec<EntityId>,
     /// Who moved the walker aside since their last stride, when somebody did (`ARC-333`): the re-plan
     /// that follows is not counted toward `REPLANS_MAX`.
     pub(crate) moved_by: Option<EntityId>,
@@ -75,11 +79,26 @@ owned_component! {
     component = Walking,
     owner = MovementSystem,
     component_type = "walking",
-    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391). 4: `held` (ARC-427).
+    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391). 4: `held` (ARC-427),
+    // `stoppers` (ARC-432).
     schema_version = 4,
 }
 
 impl Walking {
+    /// Presence recorded the walker at `at` by their own stride: nothing before it is in the way any more when it
+    /// went as asked.
+    pub(crate) fn strode_to(&mut self, at: &Location) {
+        if self.progress.is_some_and(|asked| asked.to == *at) {
+            self.stoppers.clear();
+        }
+    }
+
+    /// The last stride was stopped by `by`.
+    pub(crate) fn came_up_against(&mut self, by: EntityId) {
+        self.stoppers.retain(|other| *other != by);
+        self.stoppers.push(by);
+    }
+
     /// Where the walk goes.
     pub const fn destination(&self) -> Destination {
         self.destination

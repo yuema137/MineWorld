@@ -7,11 +7,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mineworld_contracts::{
-    Action, Affordance, EntityId, ItemId, Observation, PerceivedEntity, PlaceId, Rejection, Tag,
+    Action, Affordance, Component, EntityId, ItemId, Observation, PerceivedEntity, PlaceId,
+    Rejection, Tag,
 };
 use mineworld_conversation::EndConversation;
 use mineworld_group_activity::{Invite, Participation, SentInvitations};
-use mineworld_movement::{Destination, Ways};
+use mineworld_movement::{Barred, Destination, DisclosedBarred, Ways};
 use mineworld_rule_controller::needs::{i_sleep, own, sleeping};
 use mineworld_rule_controller::read::{destination_tags, disclosed, doorways, heading};
 use serde::Deserialize;
@@ -68,7 +69,7 @@ pub struct View {
     pub here: Option<PlaceId>,
     /// Where I live.
     pub home: Option<PlaceId>,
-    /// Every place I can walk to.
+    /// Every place I can walk to, as far as I know: not one that is barred to me (`ARC-432`).
     pub reachable: BTreeSet<PlaceId>,
     /// The tags of each place whose tags I am told: where I am, and every place I can walk to.
     pub tags: BTreeMap<PlaceId, BTreeSet<Tag>>,
@@ -76,7 +77,7 @@ pub struct View {
     pub shops: BTreeMap<PlaceId, bool>,
     /// The people here who sleep.
     pub sleeping: BTreeSet<EntityId>,
-    /// The people here whom only the distance keeps me from inviting.
+    /// The people here whom only the distance keeps me from inviting, and whom I can walk up to as far as I know.
     pub out_of_reach: BTreeSet<EntityId>,
     /// The kinds that nourish me.
     pub nourishing: BTreeSet<ItemId>,
@@ -168,6 +169,8 @@ impl View {
                 tags.insert(here.place(), place.tags().iter().cloned().collect());
             }
         }
+        let barred = barred(observation);
+        reachable.retain(|place| !barred.places.contains(place));
         let walk = heading(observation);
         let here_too = |person: &EntityId| {
             let entity = observation.entity(*person);
@@ -240,6 +243,7 @@ impl View {
                 })
                 .filter_map(Affordance::target)
                 .filter(here_too)
+                .filter(|person| !barred.people.contains(person))
                 .filter(|person| {
                     let theirs = observation
                         .entity(*person)
@@ -275,6 +279,34 @@ fn record<T: DeserializeOwned>(observation: &Observation<Value>, component: &str
         .iter()
         .find(|record| record.component_type().as_str() == component)?;
     serde_json::from_value(found.payload().clone()).ok()
+}
+
+/// Where and to whom I could not get, for as long as what stopped me is still there.
+#[derive(Default)]
+struct BarredToMe {
+    places: BTreeSet<PlaceId>,
+    people: BTreeSet<EntityId>,
+}
+
+fn barred(observation: &Observation<Value>) -> BarredToMe {
+    let mut to_me = BarredToMe::default();
+    let Some(barred) = record::<DisclosedBarred>(observation, Barred::COMPONENT_TYPE.as_str())
+    else {
+        return to_me;
+    };
+    for way in barred.ways() {
+        match way.destination() {
+            // Only the place as a whole: a spot in it that is shut says nothing about the rest.
+            Destination::Place(to) if to.local().is_none() => {
+                to_me.places.insert(to.place());
+            }
+            Destination::Person(to) => {
+                to_me.people.insert(to.entity_id());
+            }
+            _ => {}
+        }
+    }
+    to_me
 }
 
 fn bands(observation: &Observation<Value>) -> PerMotive<Option<u8>> {

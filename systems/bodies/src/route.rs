@@ -33,7 +33,9 @@
 
 use std::cell::OnceCell;
 
-use mineworld_contracts::{LocalPosition, Millimetres, PersonId, PlaceId};
+use mineworld_contracts::{
+    EntityId, ItemId, LocalPosition, Location, Millimetres, PersonId, PlaceId,
+};
 use mineworld_kernel::WorldRead;
 use mineworld_movement::{RouteAnswer, RouteAsk, Wayfinder, Waypoints};
 use pathfinding::directed::astar::astar;
@@ -44,7 +46,7 @@ use crate::doorway::{doors, off_the_threshold};
 use crate::entry::{nearest_free, nearest_free_within};
 use crate::footprint::Placed;
 use crate::geometry::{Area, GAP, PERSON_RADIUS, Point, Room, blocks, corners, segment_clear_of};
-use crate::objects::lying_in;
+use crate::objects::{lying_in, where_lies};
 use crate::system::BodiesSystem;
 use crate::system::standing_in;
 use mineworld_kernel::SystemIdentity;
@@ -67,6 +69,14 @@ const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
 impl Wayfinder for BodiesSystem {
     fn wayfinder_of(&self) -> mineworld_contracts::SystemId {
         Self::ID
+    }
+
+    /// An object is where its place's row lists it; one that is carried or used up lies nowhere.
+    fn lies_at(&self, world: &WorldRead<'_>, thing: EntityId) -> Option<Location> {
+        let object = ItemId::new(thing, world.entity(thing)?.entity_type()).ok()?;
+        let (place, placed) = where_lies(world, object)?;
+        let (_, at) = as_planned(&placed);
+        Some(Location::in_place(place).with_local(at))
     }
 
     fn route(&self, world: &WorldRead<'_>, ask: &RouteAsk) -> Option<RouteAnswer> {
