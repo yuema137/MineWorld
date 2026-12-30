@@ -135,13 +135,19 @@ fn a_town_of_its_own_goes_to_bed_by_its_bodies_and_by_the_values_its_list_states
                 "{model} {name}: the length its list states"
             );
         }
-        // AC-RB-5: in bed before 08:00 after each of five nights at work, for a usual sleep and no longer.
+        // AC-RB-5: in bed before 08:00 after every night at work, for a usual sleep and no longer.
         let mornings: Vec<Slept> = by_default["rune"]
             .iter()
             .copied()
             .filter(|slept| slept.at > DAY)
             .collect();
-        assert_eq!(mornings.len(), 5, "{model}: one sleep a day, {mornings:?}");
+        // The world begins at 07:00, so its six days hold the mornings after six nights.
+        let days: Vec<i64> = mornings.iter().map(|slept| slept.at / DAY).collect();
+        assert_eq!(
+            days,
+            [1, 2, 3, 4, 5, 6],
+            "{model}: one sleep a day, {mornings:?}"
+        );
         for slept in mornings {
             assert!(
                 (6 * HOUR..8 * HOUR).contains(&(slept.at % DAY)) && slept.minutes <= 480,
