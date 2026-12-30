@@ -69,7 +69,8 @@ var _way := {}
 var _going := {}
 ## id -> { at (the pelvis point), yaw, height, point (the sit point's `at`), depth, state } -- a person drawn
 ## seated (`SliceSeating`): held on the seat, not walked. `state`: "approach" (walking to the point, then turning to
-## the seat's facing), "seated", or "rising" (getting up; walking resumes when the clip ends).
+## the seat's facing), "seated", or "rising" (getting up; walking resumes when it has ended). `cut`: no recorded clip leads
+## to the seat or away from it; `goes`: the body goes between the point and the seat as its pose changes ([method _shift]).
 var _seated := {}
 ## The ids that came into view in the latest observation: a person first seen seated was seated before we looked,
 ## and is drawn seated at once (SD-34f-4).
@@ -79,9 +80,10 @@ var _fresh := {}
 ## Draw `id` seated (S34-f SD-34f-4): the pelvis over `at` (the floor under it), facing `yaw`, the body's own seat
 ## on a surface `height` above the floor. A person already in view walks to the sit point `point`, turns to the
 ## seat's facing and plays the recorded sitting-down clip from the point onto the seat (`Human.sit_on`, the clip's
-## own path scaled to `depth`). Placed at once instead: a person first seen seated, a seat without a point, and a
-## seat the recorded slide cannot carry the body onto (`depth` <= 0, `SliceSeating.slide_of`: the pelvis not behind
-## its point, where the slide would pass through a chair's back, or off the point's facing line; `cut`, Q-S34f-1, D-s6-2).
+## own path scaled to `depth`). A seat the recorded slide cannot carry the body onto (`depth` <= 0,
+## `SliceSeating.slide_of`: the pelvis not behind its point, where the slide would pass through a chair's back, or off the
+## point's facing line; `cut`, Q-S34f-1, D-s6-2) is taken from the point too, in step with the pose's cross-fade (#1221).
+## Placed at once instead: a person first seen seated, and a seat without a point.
 func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.INF, depth := 0.0) -> void:
 	var n: NPC = nodes.get(id)
 	if n == null:
@@ -93,29 +95,30 @@ func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.I
 	# `cut` for this body: the played clips would bend its hip past the cited range, or its legs do not reach the floor
 	# from the set the seat takes (`Human.seat_cut`; PR S34-f §5.4, D-s4-1, decision 2 of 2026-12-01)
 	var cut := n.body != null and n.body.seat_cut(height)
-	var animate := not _fresh.has(id) and point != Vector3.INF and depth > 0.0 and n.body != null and not cut
+	cut = cut or (depth <= 0.0 and point != Vector3.INF)
+	var animate := not _fresh.has(id) and point != Vector3.INF and n.body != null
 	_seated[id] = {"at": at, "yaw": yaw, "height": height, "point": point, "depth": depth,
-		"state": "approach" if animate else "seated", "cut": cut or (depth <= 0.0 and point != Vector3.INF)}
+		"state": "approach" if animate else "seated", "cut": cut, "goes": false}
 	# one connection per body: a bound callable is not the plain one `is_connected` would compare
 	if n.body != null and not n.body.has_meta("figures_settled"):
 		n.body.set_meta("figures_settled", true)
 		n.body.seat_settled.connect(_on_settled.bind(id))
+	if cut and depth <= 0.0:
+		print("[figures] CUT %s: no clip (the recorded slide cannot carry the body from the point onto the seat)" % id)
+	elif cut and n.body.seat_unreached(height):
+		print("[figures] CUT %s: no clip (on a %.3f m seat the legs do not reach the floor from its set)" % [id, height])
+	elif cut:
+		print("[figures] CUT %s: no clip (on a %.3f m seat the clips bend the hip to %.1f deg)"
+			% [id, height, n.body.seat_flexion(height)])
 	if not animate:
-		if cut and n.body.seat_unreached(height):
-			print("[figures] CUT %s: seated at once (on a %.3f m seat the legs do not reach the floor from its set)" % [id, height])
-		elif cut:
-			print("[figures] CUT %s: seated at once (on a %.3f m seat the clips bend the hip to %.1f deg)"
-				% [id, height, n.body.seat_flexion(height)])
-		elif depth <= 0.0 and point != Vector3.INF:
-			print("[figures] CUT %s: seated at once (the recorded slide cannot carry the body from the point onto the seat)" % id)
 		_place(id, n, at)
 		n.rotation.y = yaw
 		if n.body != null:
 			n.body.sit_on(height)
 
 
-## Stand `id` again if it was drawn seated: the recorded getting-up clip, out to the sit point, then walking
-## resumes; at once when it was seated at once or never reached the seat.
+## Stand `id` again if it was drawn seated: the recorded getting-up clip, or the way back of a seat without one, out to the
+## sit point; then walking resumes. At once when it never reached the seat, or no point of the seat is known.
 func unseat(id: String) -> void:
 	if not _seated.has(id):
 		return
@@ -123,18 +126,19 @@ func unseat(id: String) -> void:
 	var n: NPC = nodes.get(id)
 	if s["state"] == "rising":
 		return
-	if s["state"] == "seated" and n != null and n.body != null and float(s["depth"]) > 0.0 \
-			and n.body.is_sitting() and not _fresh.has(id) and not s.get("cut", false):
+	if s["state"] == "seated" and n != null and n.body != null and s["point"] != Vector3.INF \
+			and n.body.is_sitting() and not _fresh.has(id):
 		s["state"] = "rising"
+		s["goes"] = s["cut"]
 		print("[figures] STAND_UP %s" % id)
-		n.body.stand(true, float(s["depth"]))
+		n.body.stand(true, 0.0 if s["cut"] else float(s["depth"]))
 		return
 	_seated.erase(id)
 	if n != null and n.body != null:
 		n.body.stand()
 
 
-## A sitting-down or getting-up clip ended: after getting up, the node moves to where the body stands, and walking
+## Sitting down or getting up ended: after getting up, the node moves to where the body stands, and walking
 ## resumes from there.
 func _on_settled(phase: String, offset: Vector3, id: String) -> void:
 	var n: NPC = nodes.get(id)
@@ -144,7 +148,7 @@ func _on_settled(phase: String, offset: Vector3, id: String) -> void:
 		n = _going[id]["node"]
 	if phase == "up":
 		if n != null:
-			n.global_position += offset
+			n.global_position = _seated[id]["point"] if _seated.has(id) and _seated[id]["goes"] else n.global_position + offset
 			n.set_meta("got_up", true)
 		_seated.erase(id)
 		print("[figures] STOOD %s" % id)
@@ -160,10 +164,18 @@ func _approach(id: String, n: NPC, s: Dictionary, delta: float) -> void:
 	if not is_zero_approx(angle_difference(n.rotation.y, float(s["yaw"]))):
 		return
 	s["state"] = "seated"
-	_place(id, n, s["at"])
+	s["goes"] = s["cut"]
+	_place(id, n, s["point"] if s["cut"] else s["at"])
 	n.rotation.y = s["yaw"]
 	print("[figures] SIT_DOWN %s" % id)
-	n.body.sit_on(float(s["height"]), true, float(s["depth"]))
+	n.body.sit_on(float(s["height"]), true, 0.0 if s["cut"] else float(s["depth"]))
+
+
+## The body between the sit point, where the world has the person all the while, and the seat no clip leads to: as far as its
+## pose is seated (#1221).
+func _shift(n: NPC, s: Dictionary) -> void:
+	if s["goes"]:
+		n.global_position = n.body.seat.on_the_way(s["point"], s["at"])
 
 
 ## One observation of the observer's place. `seen`: id -> { at: scene point,
@@ -250,6 +262,7 @@ func _process(delta: float) -> void:
 		if _seated.has(id):
 			if _seated[id]["state"] == "approach":
 				_approach(id, nodes[id], _seated[id], delta)
+			_shift(nodes[id], _seated[id])
 			continue
 		if nodes[id].body != null and nodes[id].body.is_sitting():
 			continue   # still leaving a seat it left without a clip
@@ -261,6 +274,8 @@ func _process(delta: float) -> void:
 		# standing up first: a person leaving while its getting-up clip plays walks only once it has stood (SD-34f-4,
 		# "standing up, then walking"; red team R1, PR S34-f §15 session 14)
 		if n.body != null and n.body.is_sitting():
+			if _seated.has(id):
+				_shift(n, _seated[id])
 			continue
 		if _walk(n, w["way"], w["speed"], delta, null):
 			leaves.append({"id": id, "at": n.global_position, "door": w["door"], "walked": true})

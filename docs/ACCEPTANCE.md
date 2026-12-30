@@ -205,9 +205,10 @@ Run each with `./mineworld-slice --world=<world>` (the 3D client against a hoste
    turn, sit down and later get up and walk on.
 6. **Lakeside.** On the pier, a seated person is drawn seated on the pier bench.
 
-Known limitations, by decision: the café's chairs and stools are taken in one frame (`cut`) until S34-f2 adds the
-pull-out-and-tuck-in motion (Q-S34f-1, D-s6-2); a short body on a bench its legs do not reach from, or a body whose
-hip the clips would bend past AAOS's 120°, is also placed in one frame. The set a seat takes is chosen per body,
+Known limitations, by decision: no clip leads to the café's chairs and stools (`cut`) until S34-f2 adds the
+pull-out-and-tuck-in motion (Q-S34f-1, D-s6-2), nor a short body to a bench its legs do not reach from, or a body whose
+hip the clips would bend past AAOS's 120°. There the body goes between the sit point and the seat in the 0.2 s its pose
+takes to change, straight through what stands between (#1221). The set a seat takes is chosen per body,
 from the body's own reach on each take (SD-34f-2's rule, restored 2026-12-01): on a 0.45 m seat elin-berg and
 greta-novak take the stool set and hana-sato the chair set, and none of the three reaches the floor from the set it
 takes, so all three are placed in one frame there; the 0.689 m seat is cut for all 22 bodies, none reaching the floor
