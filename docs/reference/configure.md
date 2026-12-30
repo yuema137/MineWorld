@@ -140,6 +140,8 @@ The file as written.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `currency` | [Currency](#configure-economy-currency) | yes | — | — | The world's one currency, in which every wallet, price and reference value is counted. Required: a world that enables economy and authors any amount must say what its amounts are. |
+| `goods_seen` | [Switch](#configure-economy-switch) | no | — | — | Whether a person is told what is on sale when they enter an open shop, and when it changes while they are inside. `on` needs `recollection` in the world, which keeps it. |
+| `goods_seen_kinds` | [GoodsSeenKinds](#configure-economy-goodsseenkinds) | no | `null` | — | The most kinds of goods one look states, 1 to 63; 32 when left out. How many were left out is said. Only with `goods_seen: on`. |
 | `price_modifiers` | list of [PriceModifier](#configure-economy-pricemodifier) | no | `[]` | — | Which shops change their prices while which happenings run: at most 32, each (during, shop) once. |
 
 Any other key is refused with `unknown field`, naming the key.
@@ -205,6 +207,14 @@ How many digits of an amount are minor units: 0 to 4.
 
 **Type:** whole number. **Bounds:** 0 to 4.
 
+<a id="configure-economy-goodsseenkinds"></a>
+
+#### `GoodsSeenKinds`
+
+How many kinds of goods one look at a shelf states: 1 to [`GOODS_SEEN_KINDS_MAX`], in item order; 32 unless a world says otherwise.
+
+**Type:** whole number. **Bounds:** 1 to 63.
+
 <a id="configure-economy-happeningkindid"></a>
 
 #### `HappeningKindId`
@@ -232,6 +242,14 @@ While a happening of kind `during` runs, the shop at `shop` multiplies its price
 | `during` | [HappeningKindId](#configure-economy-happeningkindid) | yes | — | — | The happening kind it applies during, by id; matched, never interpreted. |
 | `permille` | [Permille](#configure-economy-permille) | yes | — | — | The price multiplier per mille, 100 to 10000: 900 is 10 % off. |
 | `shop` | [EntityKey](#configure-economy-entitykey) | yes | — | — | The shop's place, by key. |
+
+<a id="configure-economy-switch"></a>
+
+#### `Switch`
+
+`on` or `off`.
+
+**Type:** one of `on`, `off`.
 
 <a id="configure-economy-symbolat"></a>
 

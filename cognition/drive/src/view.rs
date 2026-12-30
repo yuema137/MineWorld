@@ -1,7 +1,8 @@
 //! `V`: the part of an Observation the choice reads (`pr-mt2-drive-occasions.md` D-MT2-10).
 //!
 //! It holds bands, places, people and offers, and **no instant and no continuous quantity**: two
-//! Observations of one state of the world, taken at different instants, give equal views. That is what makes
+//! Observations of one state of the world, taken at different instants, give equal views. (Of the shops that have
+//! nothing for me, `shelf.rs` says why that holds for them too.) That is what makes
 //! a consult between two changes return what the last one did (premise P2 of `ARC-398`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +23,7 @@ use crate::choice::ACCEPT;
 use crate::motive::{Motive, PerMotive};
 use crate::parameters::TakesCompany;
 use crate::serves::PICK_UP;
+use crate::shelf::{self, Sign};
 
 /// `motivation`'s record of my urges, by its component type.
 const MOTIVES: &str = "motives";
@@ -76,6 +78,10 @@ pub struct View {
     pub tags: BTreeMap<PlaceId, BTreeSet<Tag>>,
     /// Every shop, and whether its posted hours say it is open.
     pub shops: BTreeMap<PlaceId, bool>,
+    /// The shops where I found nothing to eat that I could pay for, and have had no reason since to look again.
+    pub nothing_for_me: BTreeSet<PlaceId>,
+    /// Whether shops have signs here, and so whether I remember what I found in them.
+    pub shops_have_signs: bool,
     /// The people here who sleep.
     pub sleeping: BTreeSet<EntityId>,
     /// The people here whom only the distance keeps me from inviting.
@@ -119,6 +125,9 @@ struct Shop {
     /// Its sign. A record from before the sign lists only what is on sale, and reads as open.
     #[serde(default = "yes")]
     open: bool,
+    /// What the sign says, in a world whose shops have one.
+    #[serde(default)]
+    sign: Option<Sign>,
 }
 
 const fn yes() -> bool {
@@ -192,6 +201,15 @@ impl View {
             .unwrap_or_default();
         let holdings = record::<Holdings>(observation, HOLDINGS);
         let hands_full = holdings.as_ref().is_some_and(Holdings::full);
+        let mut shops = BTreeMap::new();
+        let mut signs = BTreeMap::new();
+        for shop in record::<Shops>(observation, SHOP_STOCK).map_or_else(Vec::new, |all| all.shops)
+        {
+            shops.insert(shop.place, shop.open);
+            if let Some(sign) = shop.sign {
+                signs.insert(shop.place, sign);
+            }
+        }
         Self {
             asleep: i_sleep(observation),
             company_is_welcome: company_is_welcome(observation, takes_company),
@@ -224,15 +242,11 @@ impl View {
             home: record::<Home>(observation, HOME).map(|home| home.place),
             reachable,
             tags,
-            shops: record::<Shops>(observation, SHOP_STOCK)
-                .map(|stock| {
-                    stock
-                        .shops
-                        .into_iter()
-                        .map(|shop| (shop.place, shop.open))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            shops,
+            shops_have_signs: !signs.is_empty(),
+            nothing_for_me: shelf::nothing_for_me(observation, &signs, |kind| {
+                nourishing.contains(&kind)
+            }),
             sleeping: observation
                 .entities()
                 .iter()
@@ -276,7 +290,10 @@ impl View {
 }
 
 /// My own record `component`, decoded as `T`.
-fn record<T: DeserializeOwned>(observation: &Observation<Value>, component: &str) -> Option<T> {
+pub(crate) fn record<T: DeserializeOwned>(
+    observation: &Observation<Value>,
+    component: &str,
+) -> Option<T> {
     let found = observation
         .entity(observation.observer())?
         .components()

@@ -25,18 +25,18 @@ const PAIR: &str = concat!(
 );
 const ENTITIES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../entities");
 
-const HOUR: i64 = 3_600;
+pub(super) const HOUR: i64 = 3_600;
 
 /// From 07:00 to 09:00 the next morning: a day of meals and gatherings, a night, and the next breakfast.
 const SPAN: i64 = 26 * HOUR;
 
-const OFF: (i64, Lattice) = (900, Lattice::Off);
+pub(super) const OFF: (i64, Lattice) = (900, Lattice::Off);
 
 /// One consult of a seat's model.
-struct Asked {
-    at: i64,
+pub(super) struct Asked {
+    pub(super) at: i64,
     who: EntityId,
-    saw: Value,
+    pub(super) saw: Value,
     request: Option<ActionRequest>,
 }
 
@@ -77,8 +77,8 @@ impl SeatModel for Leaver {
 
 /// What a run let its watcher see.
 #[derive(Default)]
-struct Watch {
-    asked: Mutex<Vec<Asked>>,
+pub(super) struct Watch {
+    pub(super) asked: Mutex<Vec<Asked>>,
     /// Every instant the channel named.
     named: Mutex<BTreeSet<i64>>,
     /// The process dies at this consult.
@@ -86,7 +86,7 @@ struct Watch {
 }
 
 impl Watch {
-    fn dying(at: usize) -> Arc<Self> {
+    pub(super) fn dying(at: usize) -> Arc<Self> {
         Arc::new(Self {
             dies_at: Some(at),
             ..Self::default()
@@ -156,7 +156,7 @@ fn pack_at(town: &Path) -> Result<WorldPack, String> {
 }
 
 /// Each seat's own model, watched: all of them `drive`.
-fn watched(
+pub(super) fn watched(
     pack: &WorldPack,
     watch: &Arc<Watch>,
 ) -> Result<Vec<Option<Arc<dyn SeatModel>>>, String> {
@@ -181,7 +181,7 @@ fn driven(
 }
 
 /// [`driven`], in the town at `town`.
-fn driven_in(
+pub(super) fn driven_in(
     town: &Path,
     save: &Path,
     watch: &Arc<Watch>,
@@ -381,7 +381,7 @@ fn beside_food(label: &str, sandwiches: u32, hands_full: bool) -> (Vec<EventEnve
 }
 
 /// The payload of every fact of `kind`.
-fn stated(history: &[EventEnvelope], kind: &str) -> Vec<Value> {
+pub(super) fn stated(history: &[EventEnvelope], kind: &str) -> Vec<Value> {
     let kind = history.iter().filter(|it| it.event_type().as_str() == kind);
     kind.map(|it| serde_json::from_slice(it.payload().payload()).expect("a payload"))
         .collect()

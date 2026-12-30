@@ -56,6 +56,13 @@
       "minimum": 0,
       "type": "integer"
     },
+    "GoodsSeenKinds": {
+      "description": "How many kinds of goods one look at a shelf states: 1 to [`GOODS_SEEN_KINDS_MAX`], in item order; 32 unless a world says otherwise.",
+      "format": "uint8",
+      "maximum": 63,
+      "minimum": 1,
+      "type": "integer"
+    },
     "HappeningKindId": {
       "description": "A kind's id: `market-day`, `festival`. The identifier rule of `contracts` (lowercase ASCII letters, digits, `-` and `_`, neither first nor last a separator), at most [`KIND_ID_MAX_BYTES`].",
       "type": "string"
@@ -91,6 +98,14 @@
       ],
       "type": "object"
     },
+    "Switch": {
+      "description": "`on` or `off`.",
+      "enum": [
+        "on",
+        "off"
+      ],
+      "type": "string"
+    },
     "SymbolAt": {
       "description": "Which side of an amount a currency's symbol is written on.",
       "enum": [
@@ -124,6 +139,22 @@
     "currency": {
       "$ref": "#/$defs/Currency",
       "description": "The world's one currency, in which every wallet, price and reference value is counted. Required: a world that enables economy and authors any amount must say what its amounts are."
+    },
+    "goods_seen": {
+      "$ref": "#/$defs/Switch",
+      "description": "Whether a person is told what is on sale when they enter an open shop, and when it changes while they are inside. `on` needs `recollection` in the world, which keeps it."
+    },
+    "goods_seen_kinds": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GoodsSeenKinds"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The most kinds of goods one look states, 1 to 63; 32 when left out. How many were left out is said. Only with `goods_seen: on`."
     },
     "price_modifiers": {
       "default": [],

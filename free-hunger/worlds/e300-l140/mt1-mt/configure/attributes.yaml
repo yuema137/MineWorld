@@ -1,0 +1,6 @@
+# exp-v2 MT-1 variant: four MBTI axes sampled at genesis from the US adult profile, T-F pooled over sex
+# (entities/traits-mbti, pr-mt1-traits-social.md D-MT1-2).
+format: 1
+profile: us-adults-mbti-pooled
+seed: exp-v2-mt1
+salt: 0

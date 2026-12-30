@@ -16,7 +16,7 @@ use mineworld_contracts::{
 };
 use serde_json::Value;
 
-use crate::model::{Consult, Lattice, ModelId, Occasions, SeatModel};
+use crate::model::{Consult, Lattice, ModelId, Occasions, Outlook, SeatModel};
 use crate::rate::PerHour;
 
 /// `model`, never shown an offer of the declared acts.
@@ -86,5 +86,9 @@ impl SeatModel for LeavesOwnWill {
 
     fn lattice(&self) -> Lattice {
         self.model.lattice()
+    }
+
+    fn outlook(&self, consult: &Consult<'_>) -> Vec<Outlook> {
+        self.model.outlook(consult)
     }
 }

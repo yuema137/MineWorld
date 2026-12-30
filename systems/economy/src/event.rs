@@ -13,9 +13,11 @@ use mineworld_happenings::HappeningRef;
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
-use crate::configuration::{Currency, ResolvedModifier};
+use crate::configuration::{Currency, GoodsSeenKinds, ResolvedModifier};
 use crate::hours::Hours;
 use crate::proposal::ProposalId;
+use crate::shelf::OnSale;
+use crate::sign::GoodsTimes;
 use crate::system::EconomySystem;
 
 /// The world's currency, as `configure/economy.yaml` declared it (`ARC-111`): a genesis fact,
@@ -82,7 +84,8 @@ impl Funded {
 ///
 /// It carries the shop's authored sales [`Hours`], when any (`pr-nightlife.md` N1-I4): additive and
 /// optional, still schema 2. A fact without them — every `shop-opened` stated before N1 — opens a shop
-/// that is always open, and one stated without hours encodes exactly as before.
+/// that is always open, and one stated without hours encodes exactly as before. The goods times of its sign
+/// (`ARC-424`) likewise.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShopOpened {
     place: PlaceId,
@@ -90,6 +93,10 @@ pub struct ShopOpened {
     keepers: Vec<PersonId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hours: Option<Hours>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    goods_at: Option<GoodsTimes>,
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    sign_may_be_wrong: bool,
 }
 
 impl Event for ShopOpened {
@@ -104,13 +111,27 @@ impl ShopOpened {
         operator: OrganizationId,
         keepers: Vec<PersonId>,
         hours: Option<Hours>,
+        goods_at: Option<GoodsTimes>,
+        sign_may_be_wrong: bool,
     ) -> Self {
         Self {
             place,
             operator,
             keepers,
             hours,
+            goods_at,
+            sign_may_be_wrong,
         }
+    }
+
+    /// Whether its author means the sign to differ from the shifts.
+    pub const fn sign_may_be_wrong(&self) -> bool {
+        self.sign_may_be_wrong
+    }
+
+    /// When its sign says new goods arrive; `None`: it does not say.
+    pub const fn goods_at(&self) -> Option<&GoodsTimes> {
+        self.goods_at.as_ref()
     }
 
     /// Its sales hours; `None`: always open.
@@ -296,11 +317,63 @@ impl Event for DeductionUnpaid {
     const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
 }
 
+/// What somebody inside an open shop sees on its shelf and could buy there, had they the money and a free hand (`ARC-424`):
+/// each kind at the price they would be asked, in item order, and how many kinds more there were. To that person only; the
+/// fact is about the shop's place. Whoever keeps the shop may not buy there and is told of nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GoodsSeen {
+    place: PlaceId,
+    on_sale: Vec<OnSale>,
+    more: u32,
+}
+
+impl Event for GoodsSeen {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("goods-seen");
+    const OWNER: SystemId = EconomySystem::ID;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl GoodsSeen {
+    pub(crate) const fn new(place: PlaceId, on_sale: Vec<OnSale>, more: u32) -> Self {
+        Self {
+            place,
+            on_sale,
+            more,
+        }
+    }
+
+    /// The shop's place.
+    pub const fn place(&self) -> PlaceId {
+        self.place
+    }
+
+    /// The kinds stated, at most `goods_seen_kinds`, in item order.
+    pub fn on_sale(&self) -> &[OnSale] {
+        &self.on_sale
+    }
+
+    /// How many kinds were on sale beside them.
+    pub const fn more(&self) -> u32 {
+        self.more
+    }
+
+    /// How many kinds were on sale, stated or not.
+    pub fn kinds(&self) -> u32 {
+        u32::try_from(self.on_sale.len())
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.more)
+    }
+}
+
 /// The world's price modifiers, as configured, each shop resolved (`ARC-61`): a genesis fact,
 /// SystemInternal, about nobody. A world with no `configure/economy.yaml` states none.
+///
+/// It carries `goods_seen` where that is on, and encodes as before where it is not.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EconomyConfigured {
     price_modifiers: Vec<ResolvedModifier>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    goods_seen: Option<GoodsSeenKinds>,
 }
 
 impl Event for EconomyConfigured {
@@ -335,8 +408,19 @@ impl DeductionUnpaid {
 }
 
 impl EconomyConfigured {
-    pub(crate) const fn new(price_modifiers: Vec<ResolvedModifier>) -> Self {
-        Self { price_modifiers }
+    pub(crate) const fn new(
+        price_modifiers: Vec<ResolvedModifier>,
+        goods_seen: Option<GoodsSeenKinds>,
+    ) -> Self {
+        Self {
+            price_modifiers,
+            goods_seen,
+        }
+    }
+
+    /// How many kinds one look at a shelf states; [`None`]: nobody is told what they see.
+    pub const fn goods_seen(&self) -> Option<GoodsSeenKinds> {
+        self.goods_seen
     }
 
     /// The modifiers, in file order.

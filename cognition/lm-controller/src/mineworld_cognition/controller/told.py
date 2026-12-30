@@ -47,6 +47,7 @@ LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
         "acquaintance-authored": "it is how the world began, and `memory` says it as it stands now (`ARC-400`)",
         "object-moved": MOVED,
         "person-shoved": MOVED,
+        "goods-seen": "the page shows the shelf already; " + NOT_COUNTED,
         "listed": OWN_ACT,
         "scheduled-change-passed-over": "nothing changed: the rule already was as the schedule wanted it",
         "price-set": OWN_ACT,

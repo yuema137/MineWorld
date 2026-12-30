@@ -35,6 +35,7 @@ from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 from pydantic import Field, ValidationError
 
 from mineworld_cognition.backend.model import CognitionModel
+from mineworld_cognition.controller import signs
 from mineworld_cognition.controller.attributes import description
 from mineworld_cognition.memory.anchors import ANCHOR_KINDS, Anchor
 from mineworld_cognition.memory.names import NameBook, one_line, place_kind
@@ -228,6 +229,8 @@ class Situation(CognitionModel):
     out of the log, without the record."""
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
+    signs: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What the signs of the shops here and next door say (`ARC-424`); empty, and left out of the log, without signs."""
 
     def place_called(self, answer: str | None) -> Place | None:
         """The listed place an answer names: by its label, as the list shows it, or by its name with everything in brackets
@@ -357,6 +360,9 @@ class Situation(CognitionModel):
             talk_after=talk_after,
             home=home,
             now_part=now_part,
+            signs=signs.read(
+                component(observation, signs.SHOPS), _here_and_next_door(observation), names
+            ),
         )
 
 
@@ -938,6 +944,21 @@ def _doorway_tags(payload: JsonValue) -> list[tuple[EntityId, list[str]]]:
         if isinstance(entity, str) and isinstance(tags, list):
             found.append((EntityId(entity), [tag for tag in tags if isinstance(tag, str)]))
     return found
+
+
+def _here_and_next_door(observation: Observation) -> set[EntityId]:
+    """Where I stand, and every place a doorway of it leads to."""
+    if observation.self_location is None:
+        return set()
+    here = observation.self_location.place.entity
+    return {here} | {
+        place
+        for entity in observation.entities
+        if entity.id == here
+        for record in entity.components
+        if record.component_type == PASSAGES_COMPONENT
+        for place, _ in _doorway_tags(record.payload)
+    }
 
 
 def _display_name(payload: JsonValue) -> str | None:

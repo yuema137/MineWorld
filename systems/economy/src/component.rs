@@ -7,6 +7,7 @@ use mineworld_kernel::owned_component;
 use serde::{Deserialize, Serialize};
 
 use crate::hours::Hours;
+use crate::sign::{GoodsTimes, Sign};
 use crate::system::EconomySystem;
 
 /// How many keepers one shop may name (`ARC-112`).
@@ -147,6 +148,18 @@ pub struct Shop {
     adjustments: Vec<Adjustment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hours: Option<Hours>,
+    /// The sign, where the world has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    posted: Option<Posted>,
+}
+
+/// What a shop's sign says beside its hours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Posted {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    goods_at: Option<GoodsTimes>,
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    may_be_wrong: bool,
 }
 
 /// A multiplier on every price of a shop for as long as one happening runs.
@@ -179,7 +192,33 @@ impl Shop {
             keepers,
             adjustments: Vec::new(),
             hours,
+            posted: None,
         }
+    }
+
+    /// The shop with a sign that everybody reads, `goods_at` on it when it says so (`ARC-424`).
+    pub(crate) fn posting(mut self, goods_at: Option<GoodsTimes>, may_be_wrong: bool) -> Self {
+        self.posted = Some(Posted {
+            goods_at,
+            may_be_wrong,
+        });
+        self
+    }
+
+    /// What its sign says; [`None`] in a world where `goods_seen` is off, which has no signs.
+    pub fn sign(&self) -> Option<Sign> {
+        let posted = self.posted.as_ref()?;
+        Some(Sign::new(self.hours(), posted.goods_at.as_ref()))
+    }
+
+    /// Whether its author means the sign to differ from the shifts. Nobody in the world is told.
+    pub fn sign_may_be_wrong(&self) -> bool {
+        self.posted.as_ref().is_some_and(|sign| sign.may_be_wrong)
+    }
+
+    /// The first instant after `after` at which its sign says new goods arrive.
+    pub fn next_goods(&self, after: WorldTime) -> Option<WorldTime> {
+        self.posted.as_ref()?.goods_at.as_ref()?.next(after)
     }
 
     /// Its sales hours; `None` when it is always open.
@@ -534,6 +573,9 @@ pub struct ShopStock {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StockedShop {
     place: PlaceId,
+    /// What its sign says, in a world with `goods_seen: on` (`ARC-424`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sign: Option<Sign>,
     /// Whether its posted hours say it is open now: the sign. A record from before schema 2 has none and
     /// decodes as open.
     #[serde(default = "open_by_default")]
@@ -564,12 +606,23 @@ impl ShopStock {
 }
 
 impl StockedShop {
-    pub(crate) const fn new(place: PlaceId, open: bool, stocked: Vec<ItemId>) -> Self {
+    pub(crate) const fn new(
+        place: PlaceId,
+        sign: Option<Sign>,
+        open: bool,
+        stocked: Vec<ItemId>,
+    ) -> Self {
         Self {
             place,
+            sign,
             open,
             stocked,
         }
+    }
+
+    /// What its sign says, where shops have one.
+    pub const fn sign(&self) -> Option<&Sign> {
+        self.sign.as_ref()
     }
 
     /// The shop's place.

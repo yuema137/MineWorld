@@ -8,27 +8,30 @@ use mineworld_contracts::{
 };
 use mineworld_employment::{WageDeductionDue, WageDue};
 use mineworld_happenings::{HappeningBegan, HappeningEnded, HappeningRef, HappeningsSystem};
-use mineworld_inventory::{InventorySystem, ItemsTransferred};
+use mineworld_inventory::{
+    InventorySystem, ItemsConsumed, ItemsProduced, ItemsTransferred, PortionUsed, Stocked,
+};
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, ProcessKind, ProcessStart, System, SystemDeclaration,
-    SystemIdentity, SystemVersion, WorldRead, WorldView,
+    Declarations, Emission, KernelError, Process, ProcessKind, ProcessStart, System,
+    SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_messages_postage::PostageRequested;
-use mineworld_presence::{Offer, PerceptionProvider, PresenceSystem};
+use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, PresenceSystem};
 use mineworld_sdk::SystemPack;
 use serde_json::Value;
 
 use crate::action::{Buy, ListForSale, SellerRequest, SetPrice, Withdraw, seller_requirement};
 use crate::book::{PriceBookProcess, PriceBookState};
-use crate::code::{self, CURRENCY_UNDECLARED};
+use crate::code::{self, CURRENCY_UNDECLARED, SIGN_SAYS_NOTHING};
 use crate::codec;
 use crate::component::{Ask, Asks, ReferenceValue, Shop, ShopStock, Wallet, Wealth};
 use crate::configuration::EconomyConfiguration;
 use crate::currency::{self, CurrencyProcess, CurrencyRecord, Units, currency_process};
 use crate::event::{
-    CurrencyDeclared, DeductionUnpaid, EconomyConfigured, Funded, Listed, MoneyTransferred,
-    PriceProposed, PriceSet, PricesAdjusted, PricesRestored, ProposalAccepted, ProposalDeclined,
-    ProposalWithdrawn, ReferenceDeclared, ShopOpened, Sold, WageUnpaid, Withdrawn,
+    CurrencyDeclared, DeductionUnpaid, EconomyConfigured, Funded, GoodsSeen, Listed,
+    MoneyTransferred, PriceProposed, PriceSet, PricesAdjusted, PricesRestored, ProposalAccepted,
+    ProposalDeclined, ProposalWithdrawn, ReferenceDeclared, ShopOpened, Sold, WageUnpaid,
+    Withdrawn,
 };
 use crate::haggle::{self, AcceptProposal, DeclineProposal, ProposePrice, WithdrawProposal};
 use crate::listing::{self, judge_listing, seller_offers};
@@ -37,6 +40,10 @@ use crate::offer::{asks_of, asks_view, listing, living_person, shop_stock, wealt
 use crate::postage::{self, PostagePaid, PostageRefused};
 use crate::proposal::{self, Proposals};
 use crate::sale;
+use crate::shelf;
+
+/// `recollection`'s id, by name only: what people saw is kept there, and economy neither calls it nor reads it.
+const KEEPER: SystemId = SystemId::from_static("recollection");
 
 /// Money: wallets, shops, buying, and wages.
 #[derive(Default)]
@@ -82,7 +89,7 @@ impl SystemPack for EconomySystem {
 }
 
 /// `configure/economy.yaml` (`ARC-61`, `ARC-111`; WE-a design §6.2): the world's currency, required, and
-/// its optional price modifiers.
+/// its optional price modifiers and `goods_seen`.
 impl PackConfiguration for EconomySystem {
     type Configuration = EconomyConfiguration;
     const FACTS: &'static [EventTypeId] =
@@ -101,17 +108,21 @@ impl PackConfiguration for EconomySystem {
     }
 
     /// `happenings`, whenever a modifier names a happening kind (INV-WE-4): removing happenings and
-    /// leaving the modifiers behind is refused by name, never silently inert.
+    /// leaving the modifiers behind is refused by name, never silently inert. `recollection`, where `goods_seen` is on:
+    /// nobody else keeps what people saw.
     fn requires(configuration: &EconomyConfiguration) -> Vec<SystemId> {
-        if configuration.price_modifiers().is_empty() {
-            Vec::new()
-        } else {
-            vec![HappeningsSystem::ID]
+        let mut required = Vec::new();
+        if !configuration.price_modifiers().is_empty() {
+            required.push(HappeningsSystem::ID);
         }
+        if configuration.goods_seen().is_some() {
+            required.push(KEEPER);
+        }
+        required
     }
 
-    /// One `currency-declared`, then — when any modifier is configured — one `economy-configured` with
-    /// each shop resolved; both
+    /// One `currency-declared`, then — when any modifier is configured or `goods_seen` is on — one
+    /// `economy-configured` with each shop resolved; both
     /// SystemInternal, about nobody (`ARC-61` item 8; Q-S31a-2): the currency reaches observers only
     /// through the `currency` record.
     fn seed(
@@ -138,9 +149,10 @@ impl PackConfiguration for EconomySystem {
             Visibility::SystemInternal,
         )];
         // A file with its currency only configures no price book: nothing answers a happening.
-        if !modifiers.is_empty() {
+        let goods_seen = configuration.goods_seen();
+        if !modifiers.is_empty() || goods_seen.is_some() {
             facts.push(Emission::new::<EconomyConfigured>(
-                codec::encode(&EconomyConfigured::new(modifiers)),
+                codec::encode(&EconomyConfigured::new(modifiers, goods_seen)),
                 Visibility::SystemInternal,
             ));
         }
@@ -182,8 +194,9 @@ impl System for EconomySystem {
     /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts. 6 since
     /// MSG-a (`ARC-389`): it answers messages' `postage-requested` with `postage-paid` or
     /// `postage-refused`. 7 since FR-1 (`ARC-396`): it owns `units`, discloses it beside `currency`, and words its
-    /// money facts and its offers.
-    const VERSION: SystemVersion = SystemVersion::new(7);
+    /// money facts and its offers. 8 since `ARC-424`: it hears who enters a place and what goods come and go, and
+    /// states `goods-seen`.
+    const VERSION: SystemVersion = SystemVersion::new(8);
 
     /// Depends on inventory, whose `items-transferred` a purchase states and whose stock a listing
     /// reads (`ARC-26`), and on presence, whose positions it reads. Subscribes to employment's
@@ -232,6 +245,7 @@ impl System for EconomySystem {
             .emitting_internal::<EconomyConfigured>()
             .emitting::<PricesAdjusted>()
             .emitting::<PricesRestored>()
+            .emitting::<GoodsSeen>()
             .subscribing_to::<CurrencyDeclared>()
             .subscribing_to::<ReferenceDeclared>()
             .subscribing_to::<Funded>()
@@ -253,6 +267,13 @@ impl System for EconomySystem {
             .subscribing_to::<ProposalDeclined>()
             .subscribing_to::<ProposalWithdrawn>()
             .subscribing_to::<ProposalAccepted>()
+            // What moves a shelf, and who comes to look at it: answered only where `goods_seen` is on.
+            .subscribing_to::<PersonEnteredPlace>()
+            .subscribing_to::<Stocked>()
+            .subscribing_to::<ItemsProduced>()
+            .subscribing_to::<ItemsTransferred>()
+            .subscribing_to::<ItemsConsumed>()
+            .subscribing_to::<PortionUsed>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
@@ -316,14 +337,36 @@ impl System for EconomySystem {
         Ok(vec![listing::fact(&read, intent.actor(), &judged)])
     }
 
+    /// The owner's reduction and its answers ([`EconomySystem::reduce`]); then, where `goods_seen` is on, what people see of
+    /// a shelf by it ([`shelf::follow`]), which reads the state after the fact.
+    fn react(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        event: &EventEnvelope,
+    ) -> Result<Vec<Emission>, KernelError> {
+        let mut facts = Self::reduce(world, event)?;
+        facts.extend(shelf::follow(world, event)?);
+        Ok(facts)
+    }
+
+    /// A shelf's shop opens ([`shelf::wake`]): the one process of this pack that is ever woken.
+    fn wake(
+        &self,
+        world: &mut WorldView<'_, Self>,
+        process: &Process,
+    ) -> Result<Vec<Emission>, KernelError> {
+        shelf::wake(world, process)
+    }
+}
+
+impl EconomySystem {
     /// `funded`, `shop-opened` and `money-transferred` → [`Wallet`] and [`Shop`], the only writes of
     /// either; employment's `wage-due` → a payment or `wage-unpaid`, stated here and caused by it.
     ///
     /// **The owner still decides** (`ARC-26`): a payment is put to [`admit_payment`] before anything is
     /// written; a holder is funded once and a place has one shop. A refusal writes nothing and fails
     /// with [`KernelError::FactRefusedByOwner`].
-    fn react(
-        &self,
+    fn reduce(
         world: &mut WorldView<'_, Self>,
         event: &EventEnvelope,
     ) -> Result<Vec<Emission>, KernelError> {
@@ -373,14 +416,24 @@ impl System for EconomySystem {
                     Rejection::PreconditionFailed,
                 ));
             }
-            world.insert(
-                place,
-                Shop::new(
-                    opened.operator(),
-                    opened.keepers().to_vec(),
-                    opened.hours().cloned(),
-                ),
-            )?;
+            let shop = Shop::new(
+                opened.operator(),
+                opened.keepers().to_vec(),
+                opened.hours().cloned(),
+            );
+            match price_book(&read)?.and_then(|book| book.goods_seen()) {
+                None => {
+                    world.insert(place, shop)?;
+                }
+                Some(kinds) => {
+                    let shop = shop.posting(opened.goods_at().cloned(), opened.sign_may_be_wrong());
+                    if shelf::never_changes(&shop) {
+                        return Err(refused(ShopOpened::EVENT_TYPE, silent(&read, place)));
+                    }
+                    world.insert(place, shop)?;
+                    shelf::begin(world, opened.place(), kinds)?;
+                }
+            }
         } else if *kind == Listed::EVENT_TYPE {
             let listed: Listed = codec::event_payload(event.payload())?;
             reduce_listed(world, &listed)?;
@@ -431,7 +484,22 @@ impl System for EconomySystem {
     }
 }
 
-/// The price-modifier half of [`EconomySystem::react`] (WE-a design §6.2): `economy-configured` → the
+/// A shop with no hours and nothing on its sign, in a world with `goods_seen: on`: the author is told both ways out.
+fn silent(world: &WorldRead<'_>, place: EntityId) -> Rejection {
+    let shop = world
+        .entity(place)
+        .map_or("?", |entity| entity.key().as_str());
+    Rejection::System {
+        code: SIGN_SAYS_NOTHING,
+        detail: Some(format!(
+            "the shop at '{shop}' never closes and does not say when new goods arrive, and `goods_seen` is on: whoever found \
+             nothing there could not know when to look again; write `hours`, or write `goods_at`: the times at which new \
+             goods arrive, or [] if none do"
+        )),
+    }
+}
+
+/// The price-modifier half of [`EconomySystem::reduce`] (WE-a design §6.2): `economy-configured` → the
 /// price book; a configured `happening-began` → `prices-adjusted` for each modified shop, and
 /// `happening-ended` → `prices-restored`, each caused by the happening fact; `prices-adjusted` and
 /// `prices-restored` → the [`Shop`], the only writes of its adjustments.
@@ -448,7 +516,10 @@ fn react_to_prices(
                 Rejection::PreconditionFailed,
             ));
         }
-        let state = PriceBookState::new(configured.price_modifiers().to_vec());
+        let state = PriceBookState::new(
+            configured.price_modifiers().to_vec(),
+            configured.goods_seen(),
+        );
         world.start_process(
             ProcessStart::<PriceBookProcess>::new(codec::encode(&state)).uninterruptible(),
         )?;

@@ -25,6 +25,9 @@ mineworld-conversation = { workspace = true }
 # The decision list and the models that drive each seat: the trait hosts hold seats by, and this build's
 # installed models (`MODULE_SPEC.md` §5.1; pr-dl-a-decision-list.md SD-DLa-13).
 mineworld-decision = { workspace = true }
+# What a shop's sign says against the shifts that fill the shop: `mineworld validate` and the run report (ARC-424).
+mineworld-economy = { path = "../../systems/economy" }
+mineworld-employment = { path = "../../systems/employment" }
 mineworld-installed-models = { workspace = true }
 mineworld-kernel = { workspace = true }
 # `run` steps a seat while movement says its person is walking (`is_walking`), and a hosted seat knows
@@ -42,6 +45,8 @@ mineworld-rule-controller = { workspace = true }
 # The scheduled band the hosts run before a seat's model, and the acts already submitted they rebuild from
 # the journal (pr-scheduled-acts.md §4.2, D-SA-1).
 mineworld-scheduled = { workspace = true }
+# The hour a shop's sign and a shift both name (`src/signs.rs`).
+mineworld-schedule = { workspace = true }
 # The packs' wording registry the perception adapter holds (`ARC-396`).
 mineworld-sdk = { workspace = true }
 mineworld-server = { workspace = true }
@@ -54,6 +59,8 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 
 [dev-dependencies]
+# `run/shelf_tests.rs` reads an Observation as `drive` does (ARC-424).
+mineworld-drive = { workspace = true }
 # The acceptance test starts the real binary and connects a real WebSocket client to it: the client
 # half of the stack DEP-3 chose, and `futures-util` because a socket is split to read and write.
 futures-util = { workspace = true }
@@ -63,7 +70,6 @@ tokio-tungstenite = { workspace = true }
 # fields the command selects by (step-09 C6, rules §25).
 mineworld-group-activity = { workspace = true }
 mineworld-relationships = { workspace = true }
-mineworld-schedule = { workspace = true }
 # The reference test decodes each printed example from a YAML stream, as the loader does (DEP-10,
 # pr-s25a-reference.md SD-25a-8): the workspace's own parser, already a dependency of the loader.
 serde-saphyr = { workspace = true }
