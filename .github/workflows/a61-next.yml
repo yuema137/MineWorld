@@ -1,0 +1,82 @@
+name: a61-next
+on:
+  push:
+    branches: ["a61-next/**"]
+permissions:
+  contents: read
+env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+jobs:
+  lfs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: fix/1159-seated-neighbours, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - uses: ./.github/actions/cast-lfs
+        with: { role: source }
+  seats:
+    needs: lfs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: fix/1159-seated-neighbours, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - uses: ./.github/actions/cast-lfs
+        with: { role: consumer }
+      - uses: ./.github/actions/godot
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", python-version: "3.14", enable-cache: false }
+      - if: ${{ !cancelled() }}
+        run: |
+          godot --headless --path clients/3d-spike --import > /dev/null 2>&1; godot --headless --path clients/3d-spike --fixed-fps 60 --script res://scripts/checks/seated_arms_check.gd | tail -12; exit ${PIPESTATUS[0]}
+      - if: ${{ !cancelled() }}
+        run: |
+          uv run -q --locked python _s/a61_run/seat_mutants.py
+      - if: ${{ !cancelled() }}
+        run: |
+          uv run -q --locked python scripts/check_cast.py
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-cli --test client_sit_checks -- --include-ignored --test-threads=1
+  walls:
+    needs: lfs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: feat/1026-walls, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - uses: ./.github/actions/cast-lfs
+        with: { role: consumer }
+      - uses: ./.github/actions/godot
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", python-version: "3.14", enable-cache: false }
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo build -q --locked -p mineworld-cli
+      - if: ${{ !cancelled() }}
+        run: |
+          set +e; timeout 1500 python3 scripts/ci_godot.py slice --world --geometry --presentation=presentation/mineworld-greybox/3D --expect-plain > g.txt 2>&1; e=$?; grep -E 'FAIL|PASS|drawn by|^-- |ERROR' g.txt | cut -c1-220 | tail -60; exit $e
+  cadence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: mvp0/pr-s35-ni-food-errand, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - run: |
+          set -e
+          mkdir -p bin; B=$(git merge-base origin/main HEAD); echo base $B
+          cargo build -q --locked --release -p mineworld-cli; cp target/release/mineworld bin/new
+          git checkout -q $B; cargo build -q --locked --release -p mineworld-cli; cp target/release/mineworld bin/base
+          python3 _s/a61_run/cadence.py
