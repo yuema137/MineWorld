@@ -12,8 +12,8 @@ extends SceneTree
 ## 3. **A seat.** The lag is off while the body sits. On a chair and on a stool the body sits for SITS_S, longer than the
 ##    recorded loop, stands up and walks off: no frame of it turns the head by more than TURN_DEG. A loop that does not
 ##    end as it began turns it by 10 to 25 deg at each round (#1058), and a lag that starts from the pose before the
-##    seat turns it afterwards. The chair's loop still does so (KNOWN_DEG). A seat that is `cut` for the body is left in
-##    one frame by design (`human_seat.gd`): that one frame is not judged.
+##    seat turns it afterwards. The chair's loop still does so (KNOWN_DEG), and the body sits on the bar
+##    stool by the same loop, because its legs do not reach the floor from there (#1169).
 
 const HOLD_MS := 40
 const FRAMES_S := 0.75
@@ -28,12 +28,13 @@ const MOVED_DEG := 1.0
 ## Between the 2.4 deg of a head that goes on from its pose and the 6.9 to 32 deg of one that does not (#1044's review,
 ## #1058).
 const TURN_DEG := 5.0
-## Each recorded set's seat: a chair, and the bar stool of the Social Café.
+## A chair, and the bar stool of the Social Café. Both are taken by the chair's recorded set.
 const SEATS_M := {"chair": 0.45, "stool": 0.6893}
+const SET := "chair"
 const SITS_S := 3.0
-## What is known of a set while the body sits, and waits for a decision (#1058, the operator's question 39): the chair's
-## loop steps by 9.7 deg where it starts over. A set found within TURN_DEG has no place here any more.
-const KNOWN_DEG := {"chair": 10.5}
+## What is known of a seat while the body sits, and waits for a decision (#1058, the operator's question 39): the chair's
+## loop steps by 9.7 deg where it starts over. A seat found within TURN_DEG has no place here any more.
+const KNOWN_DEG := {"chair": 10.5, "stool": 10.5}
 const DEPTH_M := 0.5
 const MOST_FRAMES := 20000
 
@@ -170,7 +171,7 @@ func _seat(kind: String) -> void:
 	await _until(func() -> bool: return n.body.seat._seat_phase == "idle" and n.body.seat.share >= 1.0)
 	for i in 30:
 		await process_frame
-	if n.body.seat._seat_set != kind:
+	if n.body.seat._seat_set != SET:
 		_fail("the %s: the body took the seat by the clips of the %s" % [kind, n.body.seat._seat_set])
 	var most := {"turn": 0.0, "last": _head(n), "each": PackedFloat32Array()}
 	n.body.skeleton.skeleton_updated.connect(func() -> void:
@@ -180,7 +181,6 @@ func _seat(kind: String) -> void:
 	for i in roundi(SITS_S / root.get_process_delta_time()):
 		await process_frame
 	var sitting := _most(most["each"])
-	var cut: bool = n.body.seat._seat_was_cut
 	# it gets up as its loop has just begun: the loop plays on under the fade, and its known step (KNOWN_DEG) is not one of
 	# getting up
 	if not await n.body.seat.seat_loop_start():
@@ -192,10 +192,9 @@ func _seat(kind: String) -> void:
 	for i in _frames():
 		n.follow(root.get_process_delta_time(), WALK_MPS)
 		await process_frame
-	var each: PackedFloat32Array = most["each"]
-	var up := _most(each.slice(1) if cut else each)
-	print("HEAD_LAG %s: a frame turns the head by at most %.2f deg sitting, %.2f deg getting up and walking off%s" % [
-		kind, sitting, up, " (without the frame in which it leaves a cut seat)" if cut else ""])
+	var up := _most(most["each"])
+	print("HEAD_LAG %s: a frame turns the head by at most %.2f deg sitting, %.2f deg getting up and walking off" % [
+		kind, sitting, up])
 	if sitting > float(KNOWN_DEG.get(kind, TURN_DEG)):
 		_fail("the %s: a frame turns the head by %.1f deg while the body sits" % [kind, sitting])
 	if KNOWN_DEG.has(kind) and sitting <= TURN_DEG:

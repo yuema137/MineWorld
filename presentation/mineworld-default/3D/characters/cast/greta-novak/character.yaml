@@ -648,16 +648,16 @@
       {
         "clips": {
           "SitIdle.placed": {
-            "frames": 50,
+            "frames": 16,
             "left_clavicle_elevation": [
               0.0,
               0,
-              3.5,
-              49
+              2.0,
+              9
             ],
             "right_clavicle_elevation": [
-              -2.1,
-              49,
+              -1.7,
+              10,
               0.1,
               0
             ]
@@ -670,7 +670,7 @@
           "chair": 0.437973,
           "stool": 0.447097
         },
-        "set": "stool",
+        "set": "chair",
         "sets_by_take": [
           "chair",
           "stool"
@@ -680,17 +680,17 @@
       {
         "clips": {
           "SitIdle.placed": {
-            "frames": 50,
+            "frames": 16,
             "left_clavicle_elevation": [
-              0.1,
+              0.0,
               0,
-              3.5,
-              49
+              2.0,
+              9
             ],
             "right_clavicle_elevation": [
-              -2.1,
-              49,
-              0.3,
+              -1.7,
+              10,
+              0.1,
               0
             ]
           }
@@ -702,7 +702,7 @@
           "chair": 0.437973,
           "stool": 0.447097
         },
-        "set": "stool",
+        "set": "chair",
         "sets_by_take": [
           "chair",
           "stool"

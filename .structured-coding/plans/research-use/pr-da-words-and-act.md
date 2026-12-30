@@ -11,6 +11,13 @@
 | Q-DA-3 | Yes: getting an item makes a person think again, for every item alike |
 | Q-DA-4 | Yes: about US$14, hard stop US$17, for the tests of §6. Five pairs of runs can show only a large effect |
 
+**Amended 2026-12-29** (operator, item 35c), by [`pr-what-i-have-and-who-sleeps.md`](pr-what-i-have-and-who-sleeps.md) §§1a and 2 D. It holds once that change is built:
+
+- D-DA-1, the row "`sleep` or `sleep-until` with words": the sleep is no longer asked again. It is held until my line has ended, and sent once.
+- D-DA-1, the row on `MOVED_ON_ACTS`: the kinds of act come from the setting `acts_after_words`, whose default is these three.
+- D-DA-1, the row "A half comes back": **any** act that the world answers with `busy` before my line has ended is held in the same way. It is not asked again.
+- T-6: a sleep that carries the number of its own offer is accepted, now also beside words. T-13: `sleep-until` beside accepted words is sent once, after the line, and the model is not asked again.
+
 Frozen are the scope, the rules of §2, the acceptance of §§5 and 6 and the stops of §7. Nothing here is implemented yet. The decision record `ARC-402` is written with DA-1.
 
 **Audit base:** `origin/main @ 2c77c55f5` (with #884: citations no longer stop an act that says nothing). **Evidence date:** 2026-12-23. All behavioural figures are EXPLORATORY.

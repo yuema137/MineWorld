@@ -180,7 +180,8 @@ def set_for(seat: Mapping[str, object]) -> str | None:
     `HumanSeat.set_for_surface`): of the sets in order of their take's own seat height (`sets_by_take`,
     by the takes' recorded seated hips heights), a higher one only at or above the midpoint of its and the
     next lower one's seat heights measured on this body -- their reaches (`reach_m`: the seat each take's
-    seated pose sits on with its soles on the floor). None when the record lacks either."""
+    seated pose sits on with its soles on the floor). Where that set's reach is below the seat, the feet hang
+    whatever the set, and it is the lowest take (#1169). None when the record lacks either."""
     reach = seat.get("reach_m")
     order = seat.get("sets_by_take")
     if not isinstance(reach, Mapping) or not isinstance(order, list) or not order:
@@ -198,7 +199,7 @@ def set_for(seat: Mapping[str, object]) -> str | None:
     for i in range(1, len(kinds)):
         if height >= (values[i - 1] + values[i]) * 0.5:
             chosen = kinds[i]
-    return chosen
+    return kinds[0] if values[kinds.index(chosen)] < height else chosen
 
 
 def unreached(seat: Mapping[str, object]) -> bool:

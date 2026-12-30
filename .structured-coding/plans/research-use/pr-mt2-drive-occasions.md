@@ -210,7 +210,8 @@ mineworld run … --pace 900 --lattice on --save D.sqlite
 
 ### 2.4 Non-goals
 
-- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`).
+- No change to `rule` or `motivated` decisions, parameters or goldens (Q-MC-3; MT-3 for `utility`). *Note 2026-12-29 (operator, item 51,
+  #888): except by [`pr-line-while-busy.md`](pr-line-while-busy.md). No parameter changes.*
 - No `commitment` or `novelty` motive (MT-4, MT-5). `drive` in MT-2 does **not** go to work: a Market Town `drive`
   arm shows no shift hours, and says so.
 - No conversation policy in `drive` (no `talk` reply rule, no content): MC-2. MT-2's company acts are gatherings
@@ -488,6 +489,15 @@ where they differ.
 
 **Known limit (operator informed):** a shift starting does not end the wait, nor anything else `drive` does, before MT-4's
 commitment motive (G-MT2-1).
+
+**Amendment, 2026-12-29 (operator, item 45a; F-MT2-49, `ARC-422`).** One act may be taken below `act_from`: `accept-invitation`. Somebody
+whom nothing else has takes it while their wish for company is at least `takes_company_from`, by default just above the middle.
+"可以婉拒" (F-MT2-43) stays: whoever has had enough company, or has something else to do, declines. Design: `pr-accepts-company.md`.
+
+**Amendment, 2026-12-29 (operator, item 46; F-MT2-50, `ARC-426`).** Two foods are no longer a tie. Where `eat`, `drink`, `pick-up` or
+`buy` offers several kinds that nourish, the one that takes away most hunger is taken; the hash decides only between kinds that
+take away the same. The number is in the Person's own `needs` record. Design: `pr-filling-food.md`.
+The free runs of items 45a and 46 had one of the two rules each; no free run has had both together yet.
 
 ### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
 
@@ -835,7 +845,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | C3 channel, publishers | [x] the trait, the `occasions:` line, `WorldPack::occasion_providers`; providers in motivation, needs, economy, group-activity, sleep, and conversation (after CC-d, in its own commit on top of the reviewed head); `shop-stock.open`; the owner and act audits in ARC-398. **Open:** `movement` (RP-a) | [x] T-15 per provider, T-13 part 1, clippy; M-15, M-D and six more; nine for conversation. **Open:** T-17 | [x] each provider reads its own pack's state; no instant in any `discloses`; an old `shop-stock` record decodes as open | §11.2; ARC-398 |
 | C4 run occasions | [ ] | [ ] | [ ] | |
 | C5 server, LM, default | [ ] | [ ] | [ ] | |
-| C6 drive | [x] `cognition/drive`, `pair-town`, reference; ways carry tags (F-MT2-36), `stay` (F-MT2-37) | [x] T-1 to T-6, T-10 to T-13, T-16, T-20; the town run, `evidence/mt-2/town-run.md` | [x] | §11.2, C6 addenda. F-MT2-43 to F-MT2-46 ruled and built; open: F-MT2-49, F-MT2-50 |
+| C6 drive | [x] `cognition/drive`, `pair-town`, reference; ways carry tags (F-MT2-36), `stay` (F-MT2-37) | [x] T-1 to T-6, T-10 to T-13, T-16, T-20; the town run, `evidence/mt-2/town-run.md` | [x] | §11.2, C6 addenda. F-MT2-43 to F-MT2-46 ruled and built; closed since: F-MT2-49 (`ARC-422`), but for what a refusal costs in regard; open: F-MT2-50 |
 | C7 strict sources | [x] `sampled_sources`, `attributes check --strict-sources`, the run report's `sources` lines, the MODULE_SPEC rule; `docs/reference/cli.md` regenerated | [x] T-21 (`strict_sources.rs`, `run_report.rs`); M-verify, M-strict | [x] authored conventions never flagged; stated as a pre-registration rule; a world that samples nobody prints nothing | §11.2 |
 
 ### 11.1 Findings and bounded deviations (C1–C3, C7)
@@ -883,8 +893,8 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | **F-MT2-46** | D-MT2-8: `sleep: [sleep-until, walk-to home]` | under three-process sleep, people walked between home and the café or the park for up to an hour after waking (14 round trips in one run of the first town run, unnoticed then) | corrected: `stay: true` on that walk (third amendment, 7) |
 | **F-MT2-47** | T-13: no serialised Observation holds a value equal to a channel instant | an invitation states its own end; the channel names the second after it. With refusals, a person sends two invitations a second apart, and the two coincide (115744 and 115745 in pair-town) | the test exempts an invitation's `until` for its sender and holder, as it does `speaking.until`; this loosens it. Any other field is still compared |
 | **F-MT2-48** | T-3's reference: who is asked first in one second | it asked Ivy before Ed; the roster is sorted by name (`WorldPack::seats`), and `ARC-392` asks in roster order | the generator corrected from the rule; 9 of its rows move by one second, all refusals |
-| **F-MT2-49** | the ruling on F-MT2-43: whoever does not want company says no | 84 to 86 % of `drive`'s invitations are declined, each taking 30 from the inviter's regard, and one person asks up to ten others within minutes (`evidence/mt-2/town-run.md`) | measured, no cap added (coordinator, 2026-12-24). Open: whether a refusal should cost that much regard; `drive` does not read regard |
-| F-MT2-50 | D-MT2-8: ties between foods are broken by a hash | one person bought almost only apples and walked to the store all day | open, a separate item: prefer the more filling food |
+| **F-MT2-49** | the ruling on F-MT2-43: whoever does not want company says no | 84 to 86 % of `drive`'s invitations are declined, each taking 30 from the inviter's regard, and one person asks up to ten others within minutes (`evidence/mt-2/town-run.md`) | measured, no cap added (coordinator, 2026-12-24). The refusals themselves: closed by `ARC-422` (item 45a), somebody content can say yes. Still open: whether a refusal should cost that much regard; `drive` does not read regard |
+| F-MT2-50 | D-MT2-8: ties between foods are broken by a hash | one person bought almost only apples and walked to the store all day | repaired: the more filling food is taken (`ARC-426`, `pr-filling-food.md`) |
 | F-MT2-51 | D-MT2-4: a host reads `occasions` and `lattice` from the seat's model | main's `LeavesOwnWill` (`ARC-407`) wraps every fallback and did not have them; both are required of a `SeatModel`, so the merge would not compile | the wrapper passes on both; a unit test, and `drive_cadence` runs `drive` as a fallback against `drive` itself |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |
