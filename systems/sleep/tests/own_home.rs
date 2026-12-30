@@ -15,11 +15,12 @@ mod support;
 
 use std::path::Path;
 
-use mineworld_contracts::{ActionRecord, ActionResult, Rejection, WorldTime};
+use mineworld_contracts::{Action, ActionRecord, ActionResult, Rejection, WorldTime};
 use mineworld_conversation::{Spoke, Talk, Utterance};
 use mineworld_home::HomeSystem;
 use mineworld_kernel::{System, SystemIdentity};
 use mineworld_presence::PresenceSystem;
+use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions::{InteractionSection, Section};
 use mineworld_sleep::{Sleep, SleepSystem, SleepUntil};
 use serde::Deserialize;
@@ -55,6 +56,7 @@ fn refusal(section: Option<(&str, &str)>, who: &str, place: &'static str) -> Opt
         match result {
             ActionResult::Accepted { .. } => verdicts.push(None),
             ActionResult::Rejected(refusal) => verdicts.push(Some(refusal)),
+            ActionResult::Unavailable => panic!("sleep is enabled"),
         }
     }
     assert!(
