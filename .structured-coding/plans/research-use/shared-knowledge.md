@@ -9,6 +9,10 @@ terms public only where a world says so (off by default), and the invariants of 
 **Not frozen, and nothing may be implemented from this document alone.** KB-1 and every later PR of §12 need their own PR
 design and their own `DESIGN FROZEN` approval. EX-K1 needs a redesign and a budget ruling (§11.1).
 
+**Changed since, with the approval of KB-1 (operator, 2026-12-29):** two technical lines of this document. §2.1: a text filed by a
+pack may have 215 bytes; 200 stays for entries written by people. §3.1: `governance-configured` is a second for-the-record kind
+beside `terms-published`. `pr-kb1-archive.md` §9 gives the reasons and the other departures.
+
 **Revision:** 3, 2026-12-24: the review's last two corrections (which system-internal facts may be filed, §3.1; the exception
 to I-K7, §6.4) and the rulings.
 **Requested by:** the operator, 2026-12-23 (translated): besides long-term memory for every person, "a world knowledge
