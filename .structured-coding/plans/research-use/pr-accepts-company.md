@@ -91,6 +91,7 @@ One thing is odd and stays: the answer turns from yes to no at the middle, and n
 
 - Source of the default: none is needed for the middle, it is where the two wishes meet. **Any other value is a world's own, authored.**
 - A world, or one person's entry under `models`, states another value without touching code, like every parameter of `drive`.
+- A value at or above `act_from` for company does the same as `as-sought`: from there on the list accepts anyway.
 - The save and every fact keep their shape. No Controller but `drive` changes, and no word anybody reads.
 
 ### 4.1 The view holds no moving quantity
@@ -137,7 +138,7 @@ Free runs, no model, no keys: Market Town, three days, the same seeds with `as-s
 
 **Harm, read beside it and decided before the run:** hours a day spent together and the longest unbroken stretch, share of awake time *wanting quiet*, hours *very hungry*, sleep, and `walks` for each person.
 
-**The bar.** Today the median person spends 20, 14 and 18 % of their waking time in shared activities (seeds 1 to 3, computed from the same saves). **If the median person comes above 25 %, the rule is not adopted.** The number is written down before the run, and this is its reason. The arithmetic takes the half-lives of §4 and somebody who finds company the moment they want it, which is the most the rule can give. It was done twice, by the reviewer and by this design's author, for 16 to 17.5 waking hours a day; the ranges hold both results:
+**The bar.** Today the median person spends 20, 14 and 18 % of their waking time in shared activities (seeds 1 to 3, computed from the same saves). **If the median person comes above 25 %, the rule is not adopted:** the default becomes `as-sought`, and the question goes back to the operator. The number is written down before the run, and this is its reason. The arithmetic takes the half-lives of §4 and somebody who finds company the moment they want it, which is the most the rule can give. It was done twice, by the reviewer and by this design's author, for 16 to 17.5 waking hours a day; the ranges hold both results:
 
 | Person | Today's rule, at most | New rule, at most |
 | --- | ---: | ---: |
@@ -194,6 +195,6 @@ MC-2 is not built. This changes its frozen rule before it is, so that it is not 
 | 2. Numbers | one, `takes_company_from`, points, default 1 = the middle. The dislike band and the half-lives are parameters already |
 | 3. Kinds | it reads the wish that `motivation` discloses, for whoever has one |
 | 4. Data | nothing moves into code; no world file changes |
-| 5. Proof | T-GEN: a made-up world with other names, one shared activity of another kind, marks and half-lives of its own and `takes_company_from: 200`. A person at 150 declines and at 250 accepts. It fails if the 1 is written into the code |
+| 5. Proof | T-GEN: a made-up world with other names, one shared activity of another kind, half-lives of its own, *wanting company* from 500 on, and `takes_company_from: 200`. A person at 150 declines and at 250 accepts, which by today's rule would be a no. It fails if the 1 or the 300 is written into the code |
 | 6. No abstraction | no general rule for offers to any motive: company is the only motive that somebody else can offer today |
 | 7. Changed by the condition | the draft had a switch with two fixed positions (`wanting`, `rather-more`); it is a parameter now, with the approved rule as its default |
