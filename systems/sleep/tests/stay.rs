@@ -23,7 +23,7 @@ use mineworld_sleep::{
 };
 use mineworld_test_support::occasions::check;
 use serde_json::{Value, json};
-use support::homes::{self, not_my_home, OWN_HOME_ONLY, offer_refusal};
+use support::homes::{self, OWN_HOME_ONLY, not_my_home, offer_refusal};
 use support::{Assembled, GENESIS, Town, accepted, facts_of, kinds, record};
 
 const ON: Option<(&str, &str)> = Some((OWN_HOME_ONLY, "[]"));
