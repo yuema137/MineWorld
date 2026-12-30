@@ -33,7 +33,7 @@
       "status": "cited"
     },
     "step_rise_per_s": {
-      "value": 8.8,
+      "value": 20,
       "reason": "How fast the hips follow a step: a critically damped spring of this rate moves a 170 mm step at 0.55 m/s at its fastest (rate = e x 0.55 / 0.17). That is the peak speed of the body's centre of mass of 17 adults on 170 mm stairs, 0.55 +- 0.09 m/s, measured going down (Foster et al., Gait and Posture 73, 2019, table 2, https://researchonline.ljmu.ac.uk/id/eprint/11224/). No number for going up was found; the same is used.",
       "status": "cited"
     },

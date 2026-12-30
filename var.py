@@ -8,7 +8,7 @@ def put(v):
     sh("git checkout -q HEAD -- clients")
     if v=="base": sh("git checkout -q 8a4cf4e1e -- clients"); pathlib.Path(P).write_text(probe)
     J="clients/3d-spike/assets/characters/foot_grounding.json"; s=pathlib.Path(J).read_text()
-    if v.startswith("rate"): assert s.count('"value": 8.8')==1; pathlib.Path(J).write_text(s.replace('"value": 8.8','"value": '+v[4:]))
+    if v.startswith("rate"): assert s.count('"value": 20,')==1; pathlib.Path(J).write_text(s.replace('"value": 20,','"value": '+v[4:]+","))
 def keep(p,pre): rows.extend("      "+l[:230] for l in p.stdout.splitlines() if l.startswith(pre) or "SCRIPT ERROR" in l or "Parse Error" in l)
 if job.startswith("back-"):
     v=job[5:]
@@ -21,7 +21,7 @@ elif job.startswith("film-"):
     p=sh(f"python3 film.py {job[5:]}"); rows.append(f"exit {p.returncode} {job}"); print(p.stdout[-3000:])
 elif job=="probe":
     sh(G+"--import")
-    for v in ["new","rate14","rate20","rate1000"]:
+    for v in ["new","rate14","rate30"]:
         put(v)
         if False: sh(G+"--import")
         rows.append("## "+v)

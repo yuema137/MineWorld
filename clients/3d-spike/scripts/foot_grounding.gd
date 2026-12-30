@@ -64,6 +64,7 @@ var _cast_at := Vector3.ZERO
 ## The height of the lower ground in the world a frame ago, and how fast the hips still come to it, m/s ([method _ease_step]).
 var _ground_was := INF
 var _ease_mps := 0.0
+var _slope_was := 0.0
 ## A body that goes this much further in a frame than its own speed carries it (twice over) was put there, metres.
 const LEAP_M := 0.05
 ## Rounding: ground this little higher is the same ground.
@@ -393,8 +394,14 @@ func _ease_step() -> void:
 	var ground := (human.global_transform * Vector3(0.0, minf(contact.ground_left, contact.ground_right), 0.0)).y
 	var jump := ground - _ground_was if _ground_was != INF else 0.0
 	_ground_was = ground
-	if absf(jump) > SWING_SHARE * body_speed * dt * tan(deg_to_rad(t["max_foot_tilt_deg"])) + AHEAD_MIN_M:
+	var slope := 0.0
+	for side: String in SIDES:
+		slope = maxf(slope, tan(Vector3.UP.angle_to(feet[side]["n"])))
+	# the rays are cast in physics ticks: a drawn frame may bring a whole tick's way
+	var way := SWING_SHARE * body_speed * maxf(dt, 1.0 / Engine.physics_ticks_per_second)
+	if absf(jump) > way * maxf(slope, _slope_was) + AHEAD_MIN_M:
 		contact.ease = clampf(contact.ease - jump, -float(t["max_step_m"]), t["max_step_m"])
+	_slope_was = slope
 	var rate := float(t["step_rise_per_s"]) * time_lapse
 	var pull := _ease_mps + rate * contact.ease
 	contact.ease = (contact.ease + pull * dt) * exp(-rate * dt)
