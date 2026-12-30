@@ -38,6 +38,10 @@ No shove happened in the paid sessions, so no recorded result is touched.
 - **Order.** Facts are reduced generation by generation (`BD-7`), and the `arrived` of the person shoved stands in the same
   generation as `person-shoved`, after it. So `sleep` ends the sleep at `person-shoved` itself and states one `woke`; the `arrived`
   finds nobody asleep. Without this there would be two.
+- **Who counts as asleep, for #905 and #909.** #905 says that `Asleep` exists exactly from `alarm-set` to `woke`, and that reading the
+  world and folding the facts give the same answer. After a shove `Asleep` goes at `person-shoved`, one generation before `woke`. So
+  `sleep`'s entry in #905's catalog opens the senses at `person-shoved` for the person shoved, as it does at `woke`, and so does
+  #909's taking part. Whichever of the two PRs is built second adds it.
 - **Where the type lives.** `person-shoved` is a type of `bodies`, which links a market pack; the rule controller links `sleep` and may
   not reach one (`ARC-35` check 2). The type moves into a vocabulary crate of `bodies`, `mineworld-bodies-facts`, as
   `mineworld-needs-facts` does it. Its bytes, its owner and the version of `bodies` stay as they are.
@@ -65,10 +69,12 @@ No shove happened in the paid sessions, so no recorded result is touched.
 | AC-SA-2 | The same with a wall behind them, where no `arrived` is stated |
 | AC-SA-3 | A sleeper moved aside by a passer-by sleeps on; one who walks or speaks wakes with `acted` |
 | AC-SA-4 | After stop and resume the record is the same; a save written before is refused by name |
+| AC-SA-6 | With #905 on the tree: after a shove, the seed (read from the world) and the fold (of the facts) agree on who is asleep, at `person-shoved` and at `woke` |
 | AC-SA-5 | The rule controller reaches no market pack |
 
 Planted mistakes that must fail, each in a test that passes without it: the shove does not wake; it wakes only who moved; the reason stays `acted`; `woke` stated twice; the
-Process is left running; the shover wakes in place of the person shoved.
+Process is left running; the shover wakes in place of the
+person shoved; with #905, the catalog's entry opens at `woke` only.
 
 **Which records move.** Those that print the version of `sleep`, and runs in which a sleeper is shoved. Baselines and the stored saves
 are recorded once in the window, by the lane that leads it.
@@ -91,4 +97,5 @@ are recorded once in the window, by the lane that leads it.
 | --- | --- | --- | --- | --- |
 | C1 | `mineworld-bodies-facts` | [x] draft #1227 | [ ] | [ ] |
 | C2 | `sleep` hears it; `shoved`; words; `ARC-283` note | [x] draft #1227 | [ ] | [ ] |
-| C3 | baselines and stored saves | N/A here: the save window records them once | | |
+| C3 | the catalog's entry (AC-SA-6), in the PR built second of this one and #905 | [ ] | [ ] | [ ] |
+| C4 | baselines and stored saves | N/A here: the save window records them once | | |
