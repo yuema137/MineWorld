@@ -22,7 +22,7 @@ use mineworld_rule_controller::needs::{self, Felt};
 use mineworld_rule_controller::rest::{self, Rest, Seat};
 use mineworld_rule_controller::{act, boss, governance, read};
 use mineworld_schedule::Agenda;
-use mineworld_sleep::{Sleep, SleepUntil};
+use mineworld_sleep::{InviteToStay, Sleep, SleepUntil};
 use mineworld_weather::{component::WeatherNow, day::Condition};
 use serde_json::Value;
 
@@ -408,6 +408,9 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
             // Offered complete with the next morning (pr-nightlife N2-I1b, F1): this model sleeps by
             // `Choice::Sleep`, never until 07:00 by chance.
             && *affordance.action_type() != SleepUntil::ACTION_TYPE
+            // Offered complete at home for every visitor where `own_home_only` holds: this model has no
+            // policy for guests, so nobody is asked to stay by chance (LT-s, I-s-5).
+            && *affordance.action_type() != InviteToStay::ACTION_TYPE
             // conversation's farewell, offered complete in every running conversation: this model has
             // no farewell policy, so nobody takes leave by chance (`pr-conversation-closings.md` D-CC-7).
             && *affordance.action_type() != EndConversation::ACTION_TYPE

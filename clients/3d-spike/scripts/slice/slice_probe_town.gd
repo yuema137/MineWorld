@@ -610,7 +610,9 @@ func _street_check() -> void:
 func _nearest_point(link: SliceLink, at: Vector3) -> Array:
 	var best := ["none", INF]
 	for place in link.layout.doors:
-		var d: Array = SliceDoors.rows[link.layout.doors[place]]
+		var d := link.layout.door_of(place)
+		if d.is_empty():
+			continue
 		var yaw: float = d[1]
 		var n := Vector3(sin(yaw), 0.0, cos(yaw))
 		var points := [(d[0] as Vector3) + n * PLAN_INSET]
@@ -628,7 +630,9 @@ func _nearest_point(link: SliceLink, at: Vector3) -> Array:
 func _nearest_door_point(link: SliceLink, at: Vector3) -> Array:
 	var best := [Vector3.INF, Vector3.ZERO]
 	for place in link.layout.doors:
-		var d: Array = SliceDoors.rows[link.layout.doors[place]]
+		var d := link.layout.door_of(place)
+		if d.is_empty():
+			continue
 		var yaw: float = d[1]
 		var n := Vector3(sin(yaw), 0.0, cos(yaw))
 		var points := [[(d[0] as Vector3) + n * PLAN_INSET, n]]

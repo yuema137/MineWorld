@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from lockstep_two_part import WHY
+from lockstep_two_part import WHY, WHY_GIVEN
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
 from test_lockstep_closings import Lane
@@ -63,7 +63,7 @@ def test_one_decision_speaks_and_acts_in_a_real_world_and_after_a_resume(tmp_pat
 
 def _the_reason_stays_with_the_person(lane: Lane, first_day: int) -> None:
     """`keep_reasons`: Alice reads why she bought it beside the thing and beside the memory, also after the resume, and
-    no file of the world holds it."""
+    no file of the world holds it. So with what she gave Bob, whose own page never says why (#940)."""
     given = [decision["input"] for decision in lane.decisions("alice")]
     held = [[got["reason"]["why"] for got in each["reasons"].get("got", ())] for each in given]
     beside = [
@@ -76,9 +76,26 @@ def _the_reason_stays_with_the_person(lane: Lane, first_day: int) -> None:
     assert any(held[1:first_day]) and any(held[first_day:]), "beside what she holds, in both runs"
     assert {why for each in held for why in each} == {WHY}
     assert beside and not [text for text in beside if " I " not in text], "only acts of her own"
+    gifts = [
+        line
+        for each in given
+        for line in each["memory"]["lines"]
+        if "I handed " in line["text"] and " to Bob" in line["text"]
+    ]
+    # By the second life the first gift is over a day old and no longer on her page.
+    assert gifts, "she remembers her gift"
+    assert {line.get("reason", {}).get("why") for line in gifts} == {WHY_GIVEN}
+    assert sum(len(_given(each)) for each in given) == len(gifts), "and only there"
+    assert not [each for each in lane.decisions("bob") if _given(each["input"])]
     files = [path for path in lane.save.rglob("*") if path.is_file()]
     assert files
     assert not [path for path in files if b"Quillfeather" in path.read_bytes()]
+
+
+def _given(page: dict[str, Any]) -> list[str]:
+    """The memories that say why a gift was made."""
+    lines = page["memory"]["lines"]
+    return [line["text"] for line in lines if line.get("reason", {}).get("why") == WHY_GIVEN]
 
 
 def _each_item_is_told_once(lane: Lane) -> None:
