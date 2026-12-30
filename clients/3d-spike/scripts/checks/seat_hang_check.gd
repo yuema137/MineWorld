@@ -13,8 +13,8 @@ extends SceneTree
 ## 3 to 13 cm over the stool even with their feet raised, though not the town's figure and the one in trousers here. The feet then
 ## hang where an ordinary chair's floor would be, or higher. Back on its feet the body stands as high as before it sat.
 ##
-## Bodies: the town's figure and three of the cast (`SKIP` without their files): one in trousers, one in a pleated skirt
-## and one in a long apron. The hem hangs below the thighs, and taken for the skin under them it held those two 5 to 7 cm
+## Bodies: the town's figure and three of the cast (those whose files are there; CI fetches the one in trousers only): one in
+## trousers, one in a pleated skirt and one in a long apron. The hem hangs below the thighs, and taken for the skin under them it held those two 5 to 7 cm
 ## over every seat (#1186).
 
 ## How far in front of the hips joint the skin still counts as under it: half a thigh's thickness, no thigh's length.
@@ -57,8 +57,10 @@ func _heights() -> Dictionary:
 func _bodies() -> Array:
 	var got := SliceProbeSeat.requested_bodies(SliceCast.load_pack(SlicePack.select().dir),
 		PackedStringArray(["town-figure"] + CAST_BODIES))
-	for m: Array in got["missing"]:
-		print("SKIP %s: %s" % m)
+	# a checkout with some of the cast's files judges those; `SKIP` is for one with none (`tools/cli/tests/godot2d/mod.rs`)
+	if not got["missing"].is_empty():
+		var without := ", ".join(got["missing"].map(func(m: Array) -> String: return m[0]))
+		print("%s: %s" % ["not judged, no files" if got["bodies"].size() > 1 else "SKIP the cast, no files", without])
 	return got["bodies"]
 
 
