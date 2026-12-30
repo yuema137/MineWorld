@@ -1659,23 +1659,29 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
     voting_minutes: 720            # how long a ballot is open, 15 … 43 200
 ballots:                           # optional, at most 64
   - { provision: lateness-fines, change: enact, day: 0, at: "18:00" }   # world day (0 = the first), HH:MM
+scheduled:                         # optional, at most 64 (ARC-385): ballot-free changes, list order at one instant
+  - { provision: lateness-fines, change: repeal, day: 9, at: "07:00" }
 ```
 
 Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
 exceeded; a ballot on a provision `provisions` does not declare; a ballot whose change does not apply to its
-provision at that point of the schedule, read as though every earlier ballot on it passed (`enact` of one in
-force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
+provision at that point of the schedule, read as though every earlier ballot on it passed and every earlier
+`scheduled:` change on it came due (`enact` of one in force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
 genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
 entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
-SystemInternal. At run time the pack states:
+SystemInternal. A `scheduled:` entry (`ARC-385`; *added 2026-12-09*, PR G20-B) is refused at load, by name, when
+its provision is not declared, its day is out of bound, another entry changes the same provision at the same
+instant, or its instant falls within a scheduled ballot's window on the same provision, opening to closing
+inclusive; at or before genesis it is refused as a ballot is. At run time the pack states:
 
 | Fact | Payload | Audience |
 | --- | --- | --- |
 | `ballot-opened` | `ballot`, `provision`, `change`, `closes_at`, `proposer` (absent when scheduled) | Public |
+| `scheduled-change-passed-over` | `provision`, `change`, `entry` (its index in `scheduled:`), `reason`: `already-in-force` or `not-in-force` — a scheduled ballot-free change that made no difference (`ARC-385`) | Public |
 | `ballot-passed-over` | `provision`, `change`, `entry` (its index in `ballots:`), `reason`: `already-open` (a Person's proposed ballot on the provision is open) or `change-not-applicable` (an earlier ballot did not pass) — a scheduled ballot that came due and opened nothing | Public |
 | `voted` | `ballot`, `voter`, `choice` | the voter only |
 | `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
-| `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+| `provision-enacted`, `provision-repealed` | schema 2 (`ARC-385`): `provision`, `ballot` (absent for a scheduled change), `by`: `ballot` or `schedule`; caused by the `ballot-closed` that passed, or by the provisions Process for a scheduled change | Public |
 
 **`show_effects`** (`ARC-412`; *added 2026-12-24*, PR BT-a). While a ballot on such a provision is open, each entry of a
 voter's `ballots` record also holds `effects`: a list of wordings, the same for every eligible voter, computed when read and
@@ -2696,6 +2702,28 @@ is byte-identical to one written before they existed.
   author widens or narrows it with rules, for example `- { action: sleep, place: bench, effect: permit }` in a
   park world, or `- { action: sleep, actor: guest, effect: forbid }`. A forbidden place answers the request
   with `PermissionDenied`.
+- **Whose home** (*added 2026-12-24*, `ARC-416`). `own_home_only`, off by default, narrows the pack's own
+  fallback and nothing else. Where it is in force for the sleeper at the place — it is a parameter, so a region or a
+  class of persons may have it alone — a `residential` place no rule decides admits only those whose recorded home it
+  is (`home`'s published `home_of`). A neighbour's home and a `residential` place nobody lives in are refused
+  `PermissionDenied`; one's own home that is not tagged `residential` is no bed either. A matching rule and
+  `default: forbid` still decide first. A person with no home sleeps, in such a world, where a rule permits it or where
+  they are asked to stay. Being
+  overcome by sleep asks no place rule, this one included. Written `true` anywhere, regions included, it requires the
+  `home` system: a world without it is refused at load, naming `home`. `sleep` declares no system dependency on
+  `home`. The checks run in this order: the bounds, the place, then whether the person is speaking.
+- **A guest for the night: `invite-to-stay {}`** (*added 2026-12-24*, `ARC-416`). The target may stay where the actor
+  is. Checked in this order: two living Persons, not one — `NoSupportedInteraction`; the
+  actor is awake — `Busy`; `own_home_only` in force for the
+  actor there — `NoSupportedInteraction`; it is the actor's home — `PermissionDenied`; the target is in the same place —
+  `TooFarAway`; the target is awake, asked only now so that nobody elsewhere learns it — `Busy`; it is not the target's
+  home, and the target could have a bed there (no rule or default forbids it, and the place is `residential` or a rule
+  permits it) — `NoSupportedInteraction`. It is offered, complete, only when all of them pass, and is not an action of the section. It states `invited-to-stay { host, guest, place, until }` to its two
+  participants alone (a `consequences` entry may switch `biography` on), with `until` the instant `sleep-until` would
+  be offered for: the first `morning_minute` more than `shortest_minutes` ahead, by the host's parameters there. While
+  now is before `until`, that home admits the guest as their own does; at `until` it no longer does, and a sleep already
+  begun runs to its alarm. The guest holds `stay-invitations`, at most one for each home, and is shown it as
+  `{ stays: [{ place, until }] }`, themself alone.
 - **Parameters.**
 
   | Field | Bound | Default | Meaning |
@@ -2704,6 +2732,7 @@ is byte-identical to one written before they existed.
   | `longest_minutes` | 60 … 840 | 840 | the longest `for`; an upper bound, not a norm |
   | `shortest_minutes` | 15 … 120 | 15 | the shortest `for`, a nap |
   | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
+  | `own_home_only` | `true` or `false` | `false` | a `residential` place is slept in only by the people whose home it is (`ARC-416`) |
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
@@ -2717,7 +2746,7 @@ is byte-identical to one written before they existed.
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
   overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
   `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
-  sleeper's own acts still wake them. `SleepSystem` is version 3.
+  sleeper's own acts still wake them. `SleepSystem` is version 4 (3 before `own_home_only` and `invite-to-stay`).
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk

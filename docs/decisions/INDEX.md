@@ -213,6 +213,8 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-382](ARC-382.md) | Unmet needs have consequences: a `needs` overrun and a `health` pack whose grade facts fall at predicted instants |
 | [ARC-383](ARC-383.md) | Headless lockstep hosting of out-of-process controllers: `run --cognition` waits for its model seats |
 | [ARC-384](ARC-384.md) | `while:` on a region's rule entries; `conversation` answers Provisions |
+| [ARC-385](ARC-385.md) | Scheduled, ballot-free enact and repeal of Provisions; `provision-enacted` schema 2 |
+| [ARC-386](ARC-386.md) | `employment`'s `produce_permille`; `parameters!`'s opt-in `omitted at default` group |
 | [ARC-387](ARC-387.md) | The macOS CI jobs may run on the operator's Mac, through a self-hosted runner that refuses fork code |
 | [ARC-388](ARC-388.md) | A per-Person home: the `home` System Pack, one Place per Person, set at genesis |
 | [ARC-389](ARC-389.md) | Letters between people: the `messages` System Pack, delivered to a home mailbox |
@@ -233,6 +235,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-407](ARC-407.md) | An act of the person's own will is never made by a fallback: the System declares it, the host hides it |
 | [ARC-412](ARC-412.md) | The pack whose rule changes words what a ballot would do; one clause says what lateness costs |
 | [ARC-415](ARC-415.md) | A fact told to me in its owner's words makes me think, once, and only as news |
+| [ARC-416](ARC-416.md) | A home is slept in by the people who live there and by those they ask to stay |
 | [ARC-417](ARC-417.md) | Packs say what a person can do at the places that are their own, and that person is told wherever they are |
 
 ## DEP — Dependencies, and building our own instead

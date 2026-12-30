@@ -226,7 +226,7 @@ func is_walking() -> bool:
 ## Stops following the walk after the request in flight, if any. The world is not asked to undo anything:
 ## its walk goes on; a `move` (the keys, or `stop` in the menu) is what ends it there.
 func stop() -> void:
-	_forget_walk()
+	forget_walk()
 	_end_walk(true)
 
 
@@ -276,7 +276,7 @@ func resolved(token: String, result: Dictionary, action_id: String = "") -> void
 
 
 ## The walk asked for is not wanted any more: neither one still to be sent nor one that the budget refuses.
-func _forget_walk() -> void:
+func forget_walk() -> void:
 	_wanted = {}
 	_step.erase("destination")
 
@@ -353,7 +353,7 @@ func _process(delta: float) -> void:
 		if not _keys_held:
 			keys_pressed.emit()
 		# A move of my own ends the walk on the server; the keys stop following it here.
-		_forget_walk()
+		forget_walk()
 		_end_walk(true)
 		_keys_held = true
 		_walk_keys(keys, dt)

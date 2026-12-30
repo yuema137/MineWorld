@@ -60,7 +60,8 @@ signal observed(observation: MineWorldObservation)
 signal perceived(events: Array, through: String)
 
 ## The world's answer to one submitted request: the token this client chose, the identity the
-## **server** allocated, and an `ActionResult`.
+## **server** allocated, and an `ActionResult`: always a dictionary whose first key says what kind of answer it is (see
+## [method _answer]).
 signal resolved(token: String, action_id: String, result: Dictionary)
 
 ## The frame was not something the protocol accepts, and nothing happened.
@@ -353,6 +354,16 @@ func submit_affordance(affordance: Dictionary, actor_location: Variant = null) -
 	)
 
 
+## A `result` as every handler gets it. A plain word on the wire, as `unavailable` is, comes as `{word: word}`: Godot does
+## not call a handler that takes a dictionary with a string. What is no word and says no kind either comes as
+## `{"unknown": "unknown"}`, so that the request is over and the player is told.
+static func _answer(result: Variant) -> Dictionary:
+	if typeof(result) == TYPE_DICTIONARY and not (result as Dictionary).is_empty():
+		return result
+	var word: String = result if typeof(result) == TYPE_STRING and result != "" else "unknown"
+	return {word: word}
+
+
 ## A parsed JSON value with every whole-number double turned back into the integer it was on the
 ## wire. Identities are strings and pass through untouched (`PROTOCOL.md` §7).
 static func _as_sent(value: Variant) -> Variant:
@@ -552,7 +563,7 @@ func _receive(text: String) -> void:
 			resolved.emit(
 				String(frame.get("token", "")),
 				String(frame.get("action_id", "")),
-				frame.get("result", {}),
+				_answer(frame.get("result")),
 			)
 		"refused":
 			var code := String(frame.get("code", ""))

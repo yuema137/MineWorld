@@ -635,6 +635,9 @@ func _wear(obs: MineWorldObservation) -> void:
 ## How far above and below its place's floor a person is looked for on the drawn ground, metres.
 ## (A presentation tolerance, not a rule: the server's floor is planar and decides nothing here.)
 const GROUND_SEARCH_M := 1.0
+## How far above and below the drawn ground's height the player's body looks for what it stands on (`_stands_at`): twice a
+## kerb.
+const PUT_SEARCH_M := 0.3
 
 
 ## A person stands on what is drawn (`DECISIONS.md` ARC-178): the depiction's ground colliders (the group
@@ -853,10 +856,22 @@ func press_e() -> void:
 		ask_words_facing()
 
 
+## The point of what the body stands on at `at`: a carriageway below its place's floor, a doorstep above it. `at` where
+## nothing is drawn within PUT_SEARCH_M. It asks the physics, which knows a collider only some frames after it was made: in
+## the frame in which the town is drawn this answers `at`, or what stood there before.
+func _stands_at(at: Vector3) -> Vector3:
+	if world_root == null or not world_root.is_inside_tree():
+		return at
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * PUT_SEARCH_M, at + Vector3.DOWN * PUT_SEARCH_M,
+		Build.LAYER_WORLD | Build.LAYER_WALK_AID)
+	var hit := world_root.get_world_3d().direct_space_state.intersect_ray(q)
+	return at if hit.is_empty() or (hit["normal"] as Vector3).y <= 0.7 else Vector3(at.x, (hit["position"] as Vector3).y, at.z)
+
+
 ## Put the body where the world holds it, and take that as correction's baseline: on the first view, and after standing
 ## up, when the drawn body and the server's `at` differ on purpose (SD-34f-5).
 func _put_body(place: String, local: Variant) -> void:
-	player.global_position = on_drawn_ground(to_scene(place, local)) + Vector3(0, 0.02, 0)
+	player.global_position = _stands_at(on_drawn_ground(to_scene(place, local))) + Vector3(0, 0.02, 0)
 	player.velocity = Vector3.ZERO
 	player.end_glide()
 	doorway.forget()
