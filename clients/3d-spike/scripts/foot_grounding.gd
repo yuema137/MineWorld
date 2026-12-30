@@ -506,9 +506,13 @@ func _middle(side: String) -> Vector3:
 ## share (it sets off or stops), a standing foot slides by the difference and no drift tells it from a swinging one:
 ## both are then planted, so neither is left in a step (#1016). (The `Foot` bone is not the contact: in stance the
 ## ankle rolls over the foot at 0.6-0.7 of the gait speed.)
+## Up and down only the clip's own way counts: the hips' settling and a body put a step higher are not the foot's, and
+## over uneven ground they made a standing foot look like a swinging one (#1164).
 func _update_planted(delta: float) -> void:
 	var t := tunables()
 	var to_world := human.global_transform
+	var up := to_world.basis.y.normalized()
+	var tall := to_world.basis.y.length()
 	var share := float(t["planted_drift_share"])
 	var held := body_speed < STANDING_MPS or absf(gait_speed - body_speed) > share * body_speed
 	for side: String in SIDES:
@@ -523,7 +527,9 @@ func _update_planted(delta: float) -> void:
 			if pts[i].y < pts[low].y:
 				low = i
 		if prev.size() == world.size() and not world.is_empty() and delta > 0.0:
-			speed = (world[low] - prev[low]).length() / delta
+			var off := world[low] - prev[low]
+			var rise := (pts[low].y - contact.last_lift - float(f["prev_own"][low])) * tall
+			speed = (off + up * (rise - off.dot(up))).length() / delta
 		var going := PackedVector3Array()
 		if _leapt:
 			# it is not on its way anywhere, and what was found belongs to the place it left
@@ -537,6 +543,10 @@ func _update_planted(delta: float) -> void:
 				going.append((world[i] - prev[i]) / delta)
 		f["going"] = going
 		f["prev"] = world
+		var own := PackedFloat32Array()
+		for p in pts:
+			own.append(p.y - contact.last_lift)
+		f["prev_own"] = own
 		f["planted"] = held or speed <= share * body_speed
 		f["need_ahead"] = _need_ahead(side) if near else 0.0
 		# once raised for a step, it is held up until it is over it; one that is in a step already is raised out of it,
