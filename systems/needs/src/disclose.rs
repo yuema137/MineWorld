@@ -24,7 +24,7 @@ use serde_json::Value;
 use crate::codec;
 use crate::component::{Hunger, Needs, Nourishment};
 use crate::feeling::HungerFeeling;
-use crate::felt::{Felt, felt};
+use crate::felt::{Felt, felt, felt_word};
 use crate::felt_hunger::felt_hunger;
 use crate::food_energy::{BAR_MAXIMUM, Reading, Serving, UNIT};
 use crate::interactions::{
@@ -32,7 +32,8 @@ use crate::interactions::{
 };
 use crate::level::{HungerWord, Mode, TirednessWord, band};
 use crate::portion::portions;
-use crate::three_process::{self, SleepinessWord};
+use crate::sleepiness;
+use crate::three_process::SleepinessWord;
 use crate::waking::awake_since;
 
 /// The need a food-energy reserve stands for, by the identifier readers already know.
@@ -233,11 +234,10 @@ fn view(
         .unwrap_or_default();
     let linear = found.tiredness_model == TirednessModel::Linear;
     let sleepiness = awake_since(world, subject, needs)
-        .and_then(|since| needs.raw_kss_tenths(world.at(), found, since))
-        .map(three_process::disclosed_kss)
-        .map(|kss_tenths| Sleepiness {
-            kss_tenths,
-            word: SleepinessWord::of(kss_tenths, found.sleepiness_thresholds.0),
+        .and_then(|since| sleepiness::Sleepiness::of(needs, world.at(), found, since))
+        .map(|now| Sleepiness {
+            kss_tenths: now.kss_tenths(),
+            word: now.word(),
         });
     Disclosed {
         hunger_model: if unitless {
@@ -266,12 +266,9 @@ fn view(
             if linear {
                 felt("tiredness", band(tiredness, thresholds))
             } else {
-                sleepiness.as_ref().and_then(|now| {
-                    felt(
-                        "sleepiness",
-                        SleepinessWord::band(now.kss_tenths, found.sleepiness_thresholds.0),
-                    )
-                })
+                sleepiness
+                    .as_ref()
+                    .and_then(|now| felt_word("sleepiness", now.word.slug()))
             },
         ]
         .into_iter()

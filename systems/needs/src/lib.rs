@@ -21,14 +21,16 @@
 //! ```text
 //! section     needs:        a person form and an item form, each unitless or food-energy
 //! configure   configure/needs.yaml (ARC-63): hunger and tiredness models, hunger's feeling, daily use, rates,
-//!             thresholds, restore, the three-process constants, sleepiness thresholds, overcome limit
+//!             thresholds, restore, the three-process constants, sleepiness thresholds, overcome limit,
+//!             `rested`: whether a body that has slept enough wakes by itself (`src/rested.rs`)
 //! emits       needs-assigned        genesis, from a person's form; to the person
 //!             nourishment-assigned  genesis, from an item's form; SystemInternal
 //!             overcome-by-sleep     at the overcome limit, to the person (`mineworld-needs-facts`)
+//!             slept-enough          with `rested`, when a sleeper has slept enough; SystemInternal (the same crate)
 //! owns        Needs                 on a person
 //!             Nourishment           on an item kind
-//!             Watched               which overcome watch is a person's; only with the limit set
-//! process     overcome-watch        one per person, only with the limit set (ARC-284 amended)
+//!             Watched               which overcome watch is a person's; only with the limit or `rested` set
+//! process     overcome-watch        one per person, only with the limit or `rested` set (ARC-284 amended, ARC-428)
 //! depends on  nothing (registry)
 //! hears       items-consumed, portion-used (inventory), fell-asleep, woke (sleep), through their
 //!             owners' types
@@ -60,7 +62,9 @@ pub mod interactions;
 pub mod level;
 pub mod occasion;
 pub mod portion;
+pub mod rested;
 pub mod section;
+pub mod sleepiness;
 pub mod system;
 pub mod three_process;
 pub mod usual_meals;

@@ -136,9 +136,20 @@ impl Needs {
         parameters: &NeedsParameters,
         awake_since: WorldTime,
     ) -> Option<three_process::Moment> {
-        if parameters.tiredness_model != TirednessModel::ThreeProcess
-            || self.tiredness.mode() != Mode::Awake
-        {
+        if self.tiredness.mode() != Mode::Awake {
+            return None;
+        }
+        self.moment_in_either_mode(now, parameters, awake_since)
+    }
+
+    /// [`moment`](Self::moment) awake or asleep. Asleep, only what leaves sleep inertia out may read it.
+    fn moment_in_either_mode(
+        &self,
+        now: WorldTime,
+        parameters: &NeedsParameters,
+        awake_since: WorldTime,
+    ) -> Option<three_process::Moment> {
+        if parameters.tiredness_model != TirednessModel::ThreeProcess {
             return None;
         }
         let rates = rates(parameters);
@@ -173,6 +184,20 @@ impl Needs {
     pub fn overcome_kss_tenths(&self, now: WorldTime, parameters: &NeedsParameters) -> Option<i32> {
         let moment = self.moment(now, parameters, now)?;
         Some(three_process::overcome_kss_tenths(
+            &parameters.three_process,
+            &moment,
+        ))
+    }
+
+    /// The body's own level at `now`, awake or asleep: `S + C + U` in millionths of a unit, sleep inertia left
+    /// out. `None` in a `linear` world.
+    pub fn alertness_without_inertia_micro(
+        &self,
+        now: WorldTime,
+        parameters: &NeedsParameters,
+    ) -> Option<i128> {
+        let moment = self.moment_in_either_mode(now, parameters, now)?;
+        Some(three_process::homeostatic_and_circadian_micro(
             &parameters.three_process,
             &moment,
         ))

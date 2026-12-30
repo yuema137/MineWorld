@@ -33,6 +33,8 @@ pub struct FeltState {
     pub english: &'static str,
     /// Its words in band order: slug and English text.
     pub words: &'static [(&'static str, &'static str)],
+    /// Words that share the first band: another way to feel nothing amiss.
+    pub beside_the_first: &'static [(&'static str, &'static str)],
 }
 
 /// The states, in the order `felt` lists them (hunger first).
@@ -48,6 +50,7 @@ pub const STATES: [FeltState; 3] = [
             ("hungry", "hungry"),
             ("famished", "famished"),
         ],
+        beside_the_first: &[],
     },
     FeltState {
         state: "tiredness",
@@ -58,6 +61,7 @@ pub const STATES: [FeltState; 3] = [
             ("tired", "tired"),
             ("exhausted", "exhausted"),
         ],
+        beside_the_first: &[],
     },
     FeltState {
         state: "sleepiness",
@@ -69,8 +73,19 @@ pub const STATES: [FeltState; 3] = [
             ("struggling-to-stay-awake", "struggling to stay awake"),
             ("fighting-sleep", "fighting sleep"),
         ],
+        beside_the_first: &[("just-woken", "still waking up")],
     },
 ];
+
+impl FeltState {
+    /// Every word of the state, each with its band.
+    fn all_words(&self) -> impl Iterator<Item = (u8, &'static str, &'static str)> {
+        (0..)
+            .zip(self.words)
+            .chain(self.beside_the_first.iter().map(|word| (0, word)))
+            .map(|(band, &(slug, english))| (band, slug, english))
+    }
+}
 
 /// The label packs this pack ships: `(path in the crate, text)`.
 const SHIPPED: &[(&str, &str)] = &[(
@@ -167,10 +182,9 @@ fn build(
                 merge.put(Field::Label(declared.state), label.clone(), origin)?;
             }
             for (word, text) in &raw.words {
-                let Some(&(slug, _)) = declared
-                    .words
-                    .iter()
-                    .find(|(slug, _)| *slug == word.as_str())
+                let Some((_, slug, _)) = declared
+                    .all_words()
+                    .find(|(_, slug, _)| *slug == word.as_str())
                 else {
                     return Err(LabelRefusal::new(
                         path,
@@ -253,7 +267,14 @@ impl fmt::Display for Felt {
 /// The felt entry for `state` in band `band`; `None` for a state or band the pack does not declare.
 pub fn felt(state: &str, band: u8) -> Option<Felt> {
     let declared = STATES.iter().find(|known| known.state == state)?;
-    let (word, english) = *declared.words.get(usize::from(band))?;
+    felt_word(state, declared.words.get(usize::from(band))?.0)
+}
+
+/// The felt entry for the word `slug` of `state`, with that word's band; `None` for a state or word the pack does
+/// not declare.
+pub fn felt_word(state: &str, slug: &str) -> Option<Felt> {
+    let declared = STATES.iter().find(|known| known.state == state)?;
+    let (band, word, english) = declared.all_words().find(|(_, known, _)| *known == slug)?;
     let mut texts = BTreeMap::new();
     texts.insert(
         "en".to_owned(),
@@ -315,7 +336,7 @@ mod tests {
                 .get(pack.locales().next().expect("one"), &declared.state)
                 .expect("labelled");
             assert!(state.label.is_some(), "{}", declared.state);
-            for (word, _) in declared.words {
+            for (_, word, _) in declared.all_words() {
                 assert!(state.words.contains_key(word), "{} {word}", declared.state);
             }
         }
@@ -323,6 +344,10 @@ mod tests {
         assert_eq!(peckish.texts["en"].word, "peckish");
         assert_eq!(peckish.texts["zh_Hans"].word, "有点饿");
         assert_eq!((peckish.band, peckish.bands), (1, 4));
+        let woken = felt_word("sleepiness", "just-woken").expect("declared");
+        assert_eq!(woken.texts["en"].word, "still waking up");
+        assert_eq!(woken.texts["zh_Hans"].word, "刚醒，还没缓过来");
+        assert_eq!((woken.band, woken.bands), (0, 5), "as mild as alert");
     }
 
     /// The owner validates its keys: an unknown state, an unknown word, English, are refused by name.

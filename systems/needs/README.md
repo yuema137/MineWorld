@@ -24,7 +24,8 @@ hour asleep. A world changes these in `configure/needs.yaml`. A world without `s
 A world may choose `tiredness_model: three-process` instead: sleep pressure then follows the Three-Process
 Model of Alertness, and the person feels **sleepiness** (`alert` … `fighting-sleep`) that rises at night and
 eases in the afternoon. With `overcome_from_kss_tenths: 95` a person who stays up too long falls asleep where
-they stand. Every felt word reaches every reader as `felt`, worded by the server in each language
+they stand. With `rested: {}` a body that has slept enough wakes by itself
+([`ARC-428`](../../docs/decisions/ARC-428.md)). Every felt word reaches every reader as `felt`, worded by the server in each language
 (`labels/<locale>.yaml`). Details: [`MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.2,
 [`ARC-395`](../../docs/decisions/ARC-395.md).
 

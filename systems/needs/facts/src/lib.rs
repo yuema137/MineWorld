@@ -1,13 +1,14 @@
-//! The `needs` System Pack's `overcome-by-sleep`, published on its own.
+//! What the `needs` System Pack states to `sleep`, published on its own.
 //!
 //! `needs` hears `sleep`'s `fell-asleep` and `woke`, so `mineworld-needs` depends on `mineworld-sleep`.
-//! `sleep` reacts to `overcome-by-sleep`, and `ARC-28` item 3 has it decode through the owner's published
-//! type, never a local copy. Both at once would be a Cargo cycle, so the one type `sleep` needs lives
+//! `sleep` reacts to the two facts below, and `ARC-28` item 3 has it decode through the owner's published
+//! types, never a local copy. Both at once would be a Cargo cycle, so the types `sleep` needs live
 //! here, still owned by `needs` (`pr-ps1-sleep-pressure.md` I-PS1-4; the `mineworld-messages-postage`
 //! precedent). Nothing else belongs in this crate.
 //!
 //! ```text
 //! overcome-by-sleep { person, kss_tenths, awake_since, rested_at }   needs → sleep; the person alone
+//! slept-enough { person }                                            needs → sleep; system-internal
 //! ```
 
 #![forbid(unsafe_code)]
@@ -73,5 +74,31 @@ impl OvercomeBySleep {
     /// When sleep, from now, would bring their tiredness down to the world's waking level.
     pub const fn rested_at(&self) -> WorldTime {
         self.rested_at
+    }
+}
+
+/// `person`, asleep, has slept as much as their body needs at this time of day (`ARC-428`). Stated once by
+/// `needs`' watch, to no person; `sleep`, the owner of being asleep, reacts by waking them. What the person
+/// learns is their own `woke`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SleptEnough {
+    person: PersonId,
+}
+
+impl Event for SleptEnough {
+    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("slept-enough");
+    const OWNER: SystemId = NEEDS;
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+}
+
+impl SleptEnough {
+    /// `person` has slept enough. Only `needs` states it.
+    pub const fn new(person: PersonId) -> Self {
+        Self { person }
+    }
+
+    /// Who.
+    pub const fn person(&self) -> PersonId {
+        self.person
     }
 }

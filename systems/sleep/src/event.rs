@@ -123,6 +123,8 @@ pub enum WokeReason {
     Addressed,
     /// Somebody shoved the sleeper (bodies' `person-shoved`), whether or not the shove moved them.
     Shoved,
+    /// The sleeper had slept enough (needs' `slept-enough`, `ARC-428`).
+    Rested,
     /// The sleeper acted: walked (presence's `arrived`) or spoke (conversation's `spoke`).
     Acted,
 }

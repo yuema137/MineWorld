@@ -90,6 +90,7 @@ fn woke_up(woke: &Woke, observer: EntityId) -> Option<Wording> {
         WokeReason::Asked => "I got up after {0} of sleep.",
         WokeReason::Addressed => "Somebody spoke to me and I woke after {0} of sleep.",
         WokeReason::Shoved => "Somebody shoved me and I woke after {0} of sleep.",
+        WokeReason::Rested => "I had slept enough and woke by myself after {0} of sleep.",
     };
     words(text, vec![WordingRef::Duration(woke.slept())])
 }
@@ -150,6 +151,7 @@ pub(crate) fn samples() -> Vec<WordingSample> {
         WokeReason::Asked,
         WokeReason::Addressed,
         WokeReason::Shoved,
+        WokeReason::Rested,
         WokeReason::Acted,
     ] {
         samples.push(sample(|ada, _| {

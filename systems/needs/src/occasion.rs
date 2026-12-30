@@ -22,7 +22,8 @@ use crate::component::Needs;
 use crate::felt_hunger;
 use crate::interactions::{NeedsParameters, TirednessModel, parameters, rates};
 use crate::level::band;
-use crate::three_process::{SleepinessWord, disclosed_kss, kss_tenths_per_hour_bound};
+use crate::sleepiness::Sleepiness;
+use crate::three_process::kss_tenths_per_hour_bound;
 use crate::waking::awake_since;
 
 /// How far ahead the channel looks: 48 world hours.
@@ -51,21 +52,8 @@ fn bisect<B: PartialEq>(at: WorldTime, band: impl Fn(WorldTime) -> B) -> Option<
     Some(WorldTime::from_seconds(high))
 }
 
-/// The disclosed KSS at `now`, as the `felt` list reads it; `None` asleep.
-fn kss(
-    read: &WorldRead<'_>,
-    person: EntityId,
-    needs: &Needs,
-    now: WorldTime,
-    found: &NeedsParameters,
-) -> Option<u16> {
-    awake_since(read, person, needs)
-        .and_then(|since| needs.raw_kss_tenths(now, found, since))
-        .map(disclosed_kss)
-}
-
-/// The first second after `at` at which the sleepiness word's band differs, or the instant the budget ran
-/// out at (a lower bound), or `None` within the horizon.
+/// The first second after `at` at which the sleepiness word differs, or the instant the budget ran out at (a lower
+/// bound), or `None` within the horizon.
 fn sleepiness_scan(
     read: &WorldRead<'_>,
     person: EntityId,
@@ -73,40 +61,25 @@ fn sleepiness_scan(
     at: WorldTime,
     found: &NeedsParameters,
 ) -> Option<WorldTime> {
-    let thresholds = found.sleepiness_thresholds.0;
-    let word = |k: u16| SleepinessWord::band(k, thresholds);
-    let first_kss = kss(read, person, needs, at, found)?;
-    let first = word(first_kss);
-    let mut low = first_kss;
-    while low > 10 && word(low - 1) == first {
-        low -= 1;
-    }
-    let mut high = first_kss;
-    while high < 90 && word(high + 1) == first {
-        high += 1;
-    }
-    if low == 10 && high == 90 {
-        return None;
-    }
+    // Asleep, `None`: nobody rates their sleepiness.
+    let felt = |now: WorldTime| {
+        awake_since(read, person, needs).and_then(|since| Sleepiness::of(needs, now, found, since))
+    };
+    let first = felt(at)?.word();
     let bound = kss_tenths_per_hour_bound(&found.three_process).max(1);
     let end = at.seconds() + HORIZON_SECONDS;
     let mut instant = at.seconds() + 1;
     let mut spent = 0;
     while instant <= end {
+        let now = WorldTime::from_seconds(instant);
         if spent == SCAN_BUDGET {
-            return Some(WorldTime::from_seconds(instant));
+            return Some(now);
         }
         spent += 1;
-        let now = WorldTime::from_seconds(instant);
-        let Some(here) = kss(read, person, needs, now, found) else {
+        let Some(here) = felt(now).filter(|here| here.word() == first) else {
             return Some(now);
         };
-        if word(here) != first {
-            return Some(now);
-        }
-        let below = if low > 10 { here - low + 1 } else { u16::MAX };
-        let above = if high < 90 { high - here + 1 } else { u16::MAX };
-        let distance = i64::from(below.min(above));
+        let distance = i64::from(here.tenths_to_another_word());
         instant += ((distance - 1) * 3_600 / bound).max(1);
     }
     None

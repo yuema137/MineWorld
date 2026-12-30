@@ -86,6 +86,9 @@ pub enum Kind {
     Overcome,
     /// [`Kind::Overcome`] with ana authored at tiredness 700 and ben at 990 (the ruling on F-PS1-4).
     GenesisTired,
+    /// The Ferry House, no shipped world's names: a bunkroom and a quay; mara at tiredness 25 (`S` 14.0), tove
+    /// fully rested. No section of its own: a test states one ([`Town::begun_with`]; ARC-428).
+    FerryHouse,
 }
 
 /// three-process's `configure/needs.yaml`, rendered as JSON.
@@ -221,6 +224,19 @@ fn layout(kind: Kind) -> Layout {
                 ("ivy", &[], 1, 1_000, "{ loaf: 1 }", None),
             ],
         },
+        Kind::FerryHouse => Layout {
+            places: [("bunkroom", "residential"), ("quay", "quay")],
+            kinds: [
+                ("broth", "food", Some("{ nourishment: { hunger: 600 } }")),
+                ("oatcake", "food", Some("{ nourishment: { hunger: 200 } }")),
+                ("tea", "drink", None),
+            ],
+            people: [
+                ("mara", &[], 0, 1_000, "{}", Some("{ tiredness: 25 }")),
+                ("tove", &[], 0, 2_000, "{}", Some("{ tiredness: 0 }")),
+                ("piet", &[], 1, 1_000, "{}", None),
+            ],
+        },
         Kind::GenesisTired => {
             let mut shape = layout(Kind::Overcome);
             shape.people[0].5 = Some("{ tiredness: 700 }");
@@ -296,6 +312,11 @@ pub struct Assembled {
 
 /// `kind`, with or without the needs pack and its sections and section.
 pub fn assemble(kind: Kind, needs: bool) -> Assembled {
+    assemble_with(kind, needs, None)
+}
+
+/// [`assemble`], with `section` as `configure/needs.yaml` (rendered as JSON) in place of the kind's own.
+pub fn assemble_with(kind: Kind, needs: bool, section: Option<&str>) -> Assembled {
     let (mut world, providers) = compose(needs);
     let shape = layout(kind);
     let mut keys = BTreeMap::new();
@@ -335,17 +356,15 @@ pub fn assemble(kind: Kind, needs: bool) -> Assembled {
         let at = Location::in_place(places[place]).with_local(local(x));
         facts.push(arrival(&world.read(), person, at).expect("admitted"));
     }
-    if needs && kind == Kind::NightShift {
-        facts.push(configured(NIGHT_SECTION, NIGHT_CLASSES));
-    }
-    if needs && matches!(kind, Kind::FoodEnergy | Kind::Portions) {
-        facts.push(configured(FOOD_ENERGY_SECTION, BIG_CLASSES));
-    }
-    if needs && kind == Kind::ThreeProcess {
-        facts.push(configured(THREE_PROCESS_SECTION, "[]"));
-    }
-    if needs && matches!(kind, Kind::Overcome | Kind::GenesisTired) {
-        facts.push(configured(OVERCOME_SECTION, "[]"));
+    let own = match kind {
+        Kind::NightShift => Some((NIGHT_SECTION, NIGHT_CLASSES)),
+        Kind::FoodEnergy | Kind::Portions => Some((FOOD_ENERGY_SECTION, BIG_CLASSES)),
+        Kind::ThreeProcess => Some((THREE_PROCESS_SECTION, "[]")),
+        Kind::Overcome | Kind::GenesisTired => Some((OVERCOME_SECTION, "[]")),
+        Kind::FlatAndCafe | Kind::FerryHouse => None,
+    };
+    if needs && let Some((section, classes)) = section.map(|stated| (stated, "[]")).or(own) {
+        facts.push(configured(section, classes));
     }
     let entity_keys: BTreeMap<EntityKey, EntityId> = keys
         .iter()
@@ -407,6 +426,11 @@ impl Town {
     /// `kind`, with the needs pack, begun at `genesis` rather than 00:00 on day 0.
     pub fn begun_at(kind: Kind, genesis: WorldTime) -> Self {
         Self::from_assembled_at(kind, assemble(kind, true), genesis)
+    }
+
+    /// Begun at `genesis` with `section` as `configure/needs.yaml`, rendered as JSON.
+    pub fn begun_with(kind: Kind, section: &str, genesis: WorldTime) -> Self {
+        Self::from_assembled_at(kind, assemble_with(kind, true, Some(section)), genesis)
     }
 
     /// An assembled world (perhaps with a test's own system installed after the packs), begun.

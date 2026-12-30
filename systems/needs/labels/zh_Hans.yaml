@@ -14,6 +14,7 @@ states:
     label: 困意
     words:
       alert: 清醒
+      just-woken: 刚醒，还没缓过来
       drowsy: 有点困
       sleepy: 困了
       struggling-to-stay-awake: 快撑不住了
