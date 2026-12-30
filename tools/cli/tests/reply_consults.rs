@@ -2,11 +2,11 @@
 //! the real binary on the social café (`headless::PACK`), every seat the default `rule`.
 //!
 //! ```text
-//! line's end       every reply that quotes a line — "I remember you. You said …" — comes exactly when that line
+//! line's end       every answer — a resident telling of their own day (`ARC-423`) — comes exactly when the line it answers
 //!                  ends, max(h + 1, until) (CC-d: a line takes speaking time): the listener's reply consult, never
 //!                  its next lattice consult and never one second after a line still being said (M-4); some of
 //!                  the lines answered last longer than a second, so the two rules differ here
-//! once             no line is quoted back twice, though a reply consult and a lattice consult may share an
+//! once             no line is answered twice, though a reply consult and a lattice consult may share an
 //!                  instant (M-b4: an `elapsed` that is the pace again would answer a line in two windows)
 //! resume           the save cut at every revision from the longest answered line said to a seat to just after its
 //!                  reply — what a crash at any instant from h to the line's end leaves on disk — is run again by a
@@ -18,6 +18,7 @@
 //! The crash is made by cutting the committed prefix (`give_way_restart.rs` explains why rather than a signal).
 
 mod headless;
+mod social;
 
 use std::path::Path;
 
@@ -47,31 +48,19 @@ fn spoke(fact: &EventEnvelope) -> Option<Spoke> {
     })
 }
 
-/// How the rule quotes a line: at most 80 characters, then an ellipsis (`act.rs` `reply_to`).
-fn quoted(said: &str) -> String {
-    match said.char_indices().nth(80) {
-        None => said.to_owned(),
-        Some((boundary, _)) => format!("{}…", &said[..boundary]),
-    }
-}
-
-/// Every reply that quotes a line, as `(line's fact index, reply's fact index)`: the line is the newest one its
-/// speaker said to the replier before the reply whose words the reply quotes.
+/// Every answer, as `(line's fact index, answer's fact index)`: the line is the newest one the answered person said
+/// to the answerer before it, the only one a resident answers.
 fn replies(lines: &[(usize, i64, Spoke)]) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     for (r, (reply_index, reply_at, reply)) in lines.iter().enumerate() {
-        let Some((line_index, _, line)) = lines[..r].iter().rev().find(|(_, at, line)| {
+        let Some((line_index, _, _)) = lines[..r].iter().rev().find(|(_, at, line)| {
             *at < *reply_at
                 && line.speaker() == reply.listener()
                 && line.listener() == reply.speaker()
         }) else {
             continue;
         };
-        let opening = format!(
-            "I remember you. You said \"{}\"",
-            quoted(line.utterance().as_str())
-        );
-        if reply.utterance().as_str().starts_with(&opening) {
+        if social::is_answer(reply.utterance().as_str()) {
             found.push((*line_index, *reply_index));
         }
     }
@@ -175,12 +164,12 @@ fn a_line_is_answered_at_its_end_once_and_a_crash_around_it_changes_nothing() {
         "a longer line was answered"
     );
 
-    // Once: no line is quoted back twice.
+    // Once: no line is answered twice.
     let mut lines_answered: Vec<usize> = answered.iter().map(|(line, _)| *line).collect();
     lines_answered.sort_unstable();
     let before = lines_answered.len();
     lines_answered.dedup();
-    assert_eq!(before, lines_answered.len(), "a line was quoted back twice");
+    assert_eq!(before, lines_answered.len(), "a line was answered twice");
 
     // A crash at h, h + 1 and h + 2: the latest answered line whose cuts all lie in the live tail.
     let sealed = last_sealed(&a);

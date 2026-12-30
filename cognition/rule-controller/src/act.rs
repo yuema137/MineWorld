@@ -28,18 +28,8 @@ const QUOTED_AT_MOST: usize = 80;
 /// What this controller marks a truncated quotation with.
 const ELLIPSIS: &str = "…";
 
-/// What a person says when they speak first. A fixed set, because a rule does not compose speech.
-pub const GREETINGS: [&str; 6] = [
-    "Good morning.",
-    "Lovely day, isn't it?",
-    "Have you been here long?",
-    "Hello again.",
-    "Busy in here today.",
-    "Nice to see you.",
-];
-
 /// What a person who is not named in the observation is called in a reply.
-pub const SOMEONE: &str = "someone else";
+const SOMEONE: &str = "someone else";
 
 /// What a walking band chose: a request, or to carry on with the walk already under way.
 pub enum Walked {
@@ -86,7 +76,8 @@ pub fn head_for(observation: &Observation<Value>, place: PlaceId) -> Option<Walk
     walk_to(observation, Destination::Place(Location::in_place(place)))
 }
 
-/// What to say back: what you just said, and evidence that I remember somebody else saying
+/// What the hosted [`RuleController`](crate::RuleController) says back (`AC-15`; residents answer by
+/// [`words`](crate::words)): what you just said, and evidence that I remember somebody else saying
 /// something.
 ///
 /// The second clause is the whole point of the controller in `AC-15`. A player speaks to Alice in one
@@ -99,7 +90,7 @@ pub fn head_for(observation: &Observation<Value>, place: PlaceId) -> Option<Walk
 /// that made one up would be inventing world data (`DECISIONS.md` `ARC-31`). When the observation
 /// discloses none — they have left the room, or the world has no `naming` — they are "someone else":
 /// never an entity id, which is the world's bookkeeping and not something a person says.
-pub fn reply_to(
+pub(crate) fn reply_to(
     heard: &Heard,
     newest: &BTreeMap<EntityId, &Heard>,
     speaker: EntityId,
@@ -133,7 +124,7 @@ pub fn reply_to(
 ///
 /// Truncated on a character boundary, because an utterance is UTF-8 text and a byte slice through the
 /// middle of a character is not.
-pub fn quoted(said: &str) -> String {
+pub(crate) fn quoted(said: &str) -> String {
     match said.char_indices().nth(QUOTED_AT_MOST) {
         None => said.to_owned(),
         Some((boundary, _)) => format!("{}{ELLIPSIS}", &said[..boundary]),

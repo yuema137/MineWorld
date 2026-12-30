@@ -26,6 +26,8 @@ const PACE: i64 = 600;
 const NOW: i64 = 36_000;
 /// Enough seeds that a 75 % or 20 % behaviour certainly occurs, few enough to stay instant.
 const SEEDS: u64 = 64;
+/// The answer in a world without `schedule` (`words.rs`): no greeting says it.
+const ALL_TOLD: &str = "That is all I have to tell at the moment.";
 
 fn id(raw: u64) -> EntityId {
     EntityId::from_raw(raw)
@@ -199,19 +201,19 @@ fn is_move(request: &ActionRequest) -> bool {
     *request.action_type() == Move::ACTION_TYPE
 }
 
-/// Every seed's reply to Bob, if it is a reply (it quotes him).
+/// Every seed's reply to Bob, if it is a reply (no greeting says it).
 fn replies_to_bob(view: &View) -> Vec<String> {
     let observation = view.build();
     (0..SEEDS)
         .filter_map(|seed| controller(seed).decide(&observation))
         .filter_map(|request| talk(&request))
-        .filter(|(target, words)| *target == Some(id(BOB)) && words.starts_with("I remember you"))
+        .filter(|(target, words)| *target == Some(id(BOB)) && words == ALL_TOLD)
         .map(|(_, words)| words)
         .collect()
 }
 
 #[test]
-fn a_line_heard_in_the_window_is_answered_and_quoted() {
+fn a_line_heard_in_the_window_is_answered_and_not_quoted() {
     let mut view = View::new();
     view.heard = vec![said(BOB, "the coffee is good today", NOW - 10)];
     let replies = replies_to_bob(&view);
@@ -220,9 +222,7 @@ fn a_line_heard_in_the_window_is_answered_and_quoted() {
         "some seed answers a line heard ten seconds ago"
     );
     assert!(
-        replies
-            .iter()
-            .all(|words| words.contains("the coffee is good today")),
+        replies.iter().all(|words| !words.contains("coffee")),
         "{replies:?}"
     );
 }
@@ -302,7 +302,7 @@ fn a_line_is_answerable_at_its_end_and_only_there_whatever_the_lattice() {
                             .since(elapsed)
                             .decide(&observation)
                             .and_then(|request| talk(&request))
-                            .is_some_and(|(_, words)| words.starts_with("I remember you"))
+                            .is_some_and(|(_, words)| words == ALL_TOLD)
                     }) {
                         answered.push(at);
                     }
@@ -725,7 +725,7 @@ fn a_line_is_answered_with_the_same_chance_one_second_or_a_pace_later() {
                     .since(SimDuration::from_seconds(elapsed))
                     .decide(&observation)
                     .and_then(|request| talk(&request))
-                    .is_some_and(|(_, words)| words.starts_with("I remember you"))
+                    .is_some_and(|(_, words)| words == ALL_TOLD)
             })
             .collect()
     };

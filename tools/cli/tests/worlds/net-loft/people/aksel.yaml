@@ -1,0 +1,4 @@
+# No seat: Aksel stands on the quay all day.
+location:
+  place: quay
+  position: { x: 3000, y: 3000 }

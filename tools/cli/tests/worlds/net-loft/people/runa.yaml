@@ -1,0 +1,7 @@
+routine:
+  - { from: "06:15", place: loft, label: nets }
+  - { from: "14:45", place: loft, label: smoke }
+
+location:
+  place: loft
+  position: { x: 1000, y: 2000 }

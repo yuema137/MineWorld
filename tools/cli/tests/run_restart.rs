@@ -282,25 +282,17 @@ fn spoken(fact: &EventEnvelope) -> Option<Spoke> {
     serde_json::from_slice(record.payload_for::<Spoke>().ok()?).ok()
 }
 
-/// Lines said to somebody before `restart` and answered by them — quoted back — after it, within one
-/// pace: `(said at, speaker, listener)`.
+/// Lines said to somebody before `restart` and answered by them after it, within one pace:
+/// `(said at, speaker, listener)`.
 ///
-/// Located by the quotation, not by "the listener said anything to the speaker": since S8 (step-09
-/// C5) the listener's next consult may answer an invitation first, and then a later greeting would
-/// be mistaken for the answer (`ARC-23` rule 3: measure the property the claim names).
-///
-/// A reply quotes only the first 80 characters, and two people who answer each other in turn soon share those. So the
-/// reply is this line's only when its speaker said nothing newer to the listener before it: only the newest line is
-/// ever answered. Without that, a line left unanswered before midnight was matched to a morning reply to another
-/// (seed 7, day 21: said at 1 813 568, matched at 1 814 449).
+/// Located by an answer's own sentences (`social::is_answer`), not by "the listener said anything to the speaker":
+/// a later greeting would be mistaken for the answer (`ARC-23` rule 3: measure the property the claim names). The
+/// answer is this line's only when its speaker said nothing newer to the listener before it: only the newest line is
+/// ever answered.
 fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
     facts
         .iter()
         .filter(|(said_at, line)| {
-            let opening = format!(
-                "I remember you. You said \"{}\"",
-                quoted(line.utterance().as_str())
-            );
             *said_at < restart
                 && facts.iter().any(|(at, reply)| {
                     *at >= restart
@@ -313,7 +305,7 @@ fn straddling(facts: &[(i64, Spoke)], restart: i64) -> Vec<(i64, Spoke)> {
                         })
                         && reply.speaker() == line.listener()
                         && reply.listener() == line.speaker()
-                        && reply.utterance().as_str().starts_with(&opening)
+                        && social::is_answer(reply.utterance().as_str())
                 })
         })
         .cloned()
@@ -359,12 +351,10 @@ fn stopping_and_continuing_finishes_the_same_world_and_answers_no_line_twice() {
     Tables::read(&continued)
         .assert_same_history(&control, &format!("stopped at day {day} and continued"));
 
-    // In the history both runs share, a line is answered — quoted back — at most once before its
+    // In the history both runs share, a line is answered at most once before its
     // speaker says anything new to the same listener, and each straddling line exactly once. A
-    // controller that forgot it had answered would quote it again at its next consult.
+    // controller that forgot it had answered would answer it again at its next consult.
     let answered = |said_at: i64, line: &Spoke| -> usize {
-        let quoted = quoted(line.utterance().as_str());
-        let opening = format!("I remember you. You said \"{quoted}\"");
         let next_line = facts
             .iter()
             .filter(|(at, later)| {
@@ -382,7 +372,7 @@ fn stopping_and_continuing_finishes_the_same_world_and_answers_no_line_twice() {
                     && *at < next_line
                     && reply.speaker() == line.listener()
                     && reply.listener() == line.speaker()
-                    && reply.utterance().as_str().starts_with(&opening)
+                    && social::is_answer(reply.utterance().as_str())
             })
             .count()
     };
@@ -401,13 +391,5 @@ fn stopping_and_continuing_finishes_the_same_world_and_answers_no_line_twice() {
             1,
             "the line said at {said_at} is answered exactly once"
         );
-    }
-}
-
-/// How the rule controllers quote somebody: at most 80 characters, then an ellipsis.
-fn quoted(said: &str) -> String {
-    match said.char_indices().nth(80) {
-        None => said.to_owned(),
-        Some((boundary, _)) => format!("{}…", &said[..boundary]),
     }
 }

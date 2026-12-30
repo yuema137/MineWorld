@@ -153,6 +153,13 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
         fact: &EventEnvelope,
     ) -> Option<WorldTime>;
 
+    /// How many remembered lines of one speaker this model counts to decide what to say, 0 for a model that
+    /// counts none. A host refuses a world in which the seat's Person remembers no more lines than this: the
+    /// count could never pass its end (`ARC-423`).
+    fn lines_counted(&self, _parameters: &Self::Parameters) -> usize {
+        0
+    }
+
     /// What this model is consulted on. [`Occasions::Addressed`] unless the model says otherwise.
     fn occasions(&self, _parameters: &Self::Parameters) -> Occasions {
         Occasions::Addressed
@@ -179,6 +186,9 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::addressed`] with this seat's parameters.
     fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime>;
+
+    /// [`DecisionModel::lines_counted`] with this seat's parameters.
+    fn lines_counted(&self) -> usize;
 
     /// [`DecisionModel::occasions`] with this seat's parameters.
     fn occasions(&self) -> Occasions;
@@ -240,6 +250,10 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
 
     fn addressed(&self, observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
         self.model.addressed(&self.parameters, observer, fact)
+    }
+
+    fn lines_counted(&self) -> usize {
+        self.model.lines_counted(&self.parameters)
     }
 
     fn occasions(&self) -> Occasions {
