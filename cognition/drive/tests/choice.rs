@@ -571,8 +571,10 @@ mod declining {
 
     #[test]
     fn a_list_may_leave_them_unanswered() {
-        let silent =
-            parameters(r#"{"choice": {"unwanted_invitations": "ignore"}}"#).expect("accepted");
+        let silent = parameters(
+            r#"{"choice": {"unwanted_invitations": "ignore", "takes_company_from": "as-sought"}}"#,
+        )
+        .expect("accepted");
         let scene = invited().urge("company", 0);
         assert_eq!(scene.chosen_with(&silent, support::SEED), None);
         assert!(parameters(r#"{"choice": {"unwanted_invitations": "scold"}}"#).is_err());
@@ -587,6 +589,112 @@ mod declining {
         assert_eq!(night.chosen(), did("invite", Some(BO)));
         let asleep = night.about(BO, "asleep", json!({ "asleep": true, "since": 80_000 }));
         assert_eq!(asleep.chosen(), None);
+    }
+}
+
+/// Item 45a (F-MT2-49): somebody whom nothing else has takes company they are offered while they would rather have more of it
+/// than less. A made-up world: its own places, and marks of its own in the bands, which begin at 500.
+mod welcome {
+    use super::*;
+
+    const TEAHOUSE: u64 = 91;
+    const PIER: u64 = 92;
+
+    fn from_200() -> DriveParameters {
+        parameters(r#"{"choice": {"takes_company_from": 200}}"#).expect("accepted")
+    }
+
+    /// Asked by Bo, content, with this wish for company.
+    fn asked(wish: u16) -> Scene {
+        let mut scene = Scene::at(TEAHOUSE)
+            .in_a("teahouse")
+            .offer("accept-invitation", Some(BO))
+            .offer("decline-invitation", Some(BO));
+        scene.urges = vec![("company", 0, wish), ("solitude", 0, 0), ("food", 1, 400)];
+        scene
+    }
+
+    fn yes() -> Option<(String, Option<u64>)> {
+        did("accept-invitation", Some(BO))
+    }
+
+    fn no() -> Option<(String, Option<u64>)> {
+        did("decline-invitation", Some(BO))
+    }
+
+    #[test]
+    fn a_content_person_takes_it_from_the_worlds_own_point_on() {
+        for (wish, answer) in [
+            (0, no()),
+            (150, no()),
+            (199, no()),
+            (200, yes()),
+            (450, yes()),
+        ] {
+            assert_eq!(
+                asked(wish).chosen_with(&from_200(), support::SEED),
+                answer,
+                "{wish}"
+            );
+        }
+    }
+
+    #[test]
+    fn by_default_the_point_is_the_middle_and_as_sought_is_the_older_rule() {
+        assert_eq!(asked(1).chosen(), yes());
+        assert_eq!(asked(0).chosen(), no());
+        let sought =
+            parameters(r#"{"choice": {"takes_company_from": "as-sought"}}"#).expect("accepted");
+        assert_eq!(asked(499).chosen_with(&sought, support::SEED), no());
+        let mut lonely = asked(500);
+        lonely.urges[0].1 = 1;
+        assert_eq!(lonely.chosen_with(&sought, support::SEED), yes());
+    }
+
+    #[test]
+    fn whoever_something_else_has_does_not() {
+        let mut hungry = asked(450);
+        hungry.urges[2] = ("food", 2, 700);
+        assert_eq!(hungry.chosen(), no());
+        let mut tired = asked(450);
+        tired.urges.push(("sleep", 1, 700));
+        assert_eq!(tired.chosen(), no());
+        assert_eq!(asked(450).taking_part().chosen(), no());
+        let for_food = asked(450)
+            .door(PIER, &["cafe"])
+            .shop(PIER, true, &[])
+            .walking(PIER);
+        assert_eq!(for_food.chosen(), no(), "on the way to eat");
+        let strolling = asked(450).door(PIER, &["pier"]).walking(PIER);
+        assert_eq!(
+            strolling.chosen(),
+            yes(),
+            "a walk that serves nothing they want"
+        );
+    }
+
+    /// Asking is another matter: that still begins where company is sought.
+    #[test]
+    fn a_content_person_asks_nobody() {
+        let mut scene = asked(450).open_offer("invite", Some(CY));
+        scene
+            .offers
+            .retain(|(act, ..)| !act.ends_with("-invitation"));
+        assert_eq!(scene.chosen(), None);
+    }
+
+    #[test]
+    fn what_makes_no_sense_is_refused_and_named() {
+        for written in ["0", "1001", "-3", "\"never\""] {
+            let (message, _) = parameters(&format!(
+                r#"{{"choice": {{"takes_company_from": {written}}}}}"#
+            ))
+            .expect_err("refused");
+            assert!(message.contains("as-sought"), "{message}");
+        }
+        let (message, _) =
+            parameters(r#"{"choice": {"unwanted_invitations": "ignore"}}"#).expect_err("refused");
+        assert!(message.contains("takes_company_from"), "{message}");
     }
 }
 

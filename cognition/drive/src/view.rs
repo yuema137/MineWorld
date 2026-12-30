@@ -18,7 +18,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::choice::ACCEPT;
 use crate::motive::{Motive, PerMotive};
+use crate::parameters::TakesCompany;
 use crate::serves::PICK_UP;
 
 /// `motivation`'s record of my urges, by its component type.
@@ -87,9 +89,14 @@ pub struct View {
     /// Whether I can carry no more. No shop could sell me anything, and I know it wherever I am. What a shop or its
     /// prices refuse me is not kept: the next one may differ.
     pub hands_full: bool,
+    /// Whether I am awake, hold an invitation, and my wish for company is strong enough to take it (`takes_company_from`).
+    /// A yes or no and never the wish itself, which moves while nothing happens. It is false for everybody else, so that it
+    /// cannot turn between two changes: whoever is awake and holds an invitation answers it at the next occasion.
+    pub company_is_welcome: bool,
 }
 
-/// The part of the `motives` record this reads: the band, never the intensity.
+/// The part of the `motives` record the choice reads: the band. How strong a wish is is read in one place only
+/// (`company_is_welcome`).
 #[derive(Deserialize)]
 struct Motives {
     motives: Vec<Urge>,
@@ -146,7 +153,7 @@ struct Home {
 
 impl View {
     /// What `observation` tells its observer that the choice reads.
-    pub fn of(observation: &Observation<Value>) -> Self {
+    pub fn of(observation: &Observation<Value>, takes_company: TakesCompany) -> Self {
         let me = observation.observer();
         let mine = observation.entity(me);
         let here = observation.self_location().map(|here| here.place());
@@ -187,6 +194,7 @@ impl View {
         let hands_full = holdings.as_ref().is_some_and(Holdings::full);
         Self {
             asleep: i_sleep(observation),
+            company_is_welcome: company_is_welcome(observation, takes_company),
             bands: bands(observation),
             taking_part: mine.and_then(disclosed::<Participation>).is_some(),
             conversing: observation
@@ -286,6 +294,35 @@ fn bands(observation: &Observation<Value>) -> PerMotive<Option<u8>> {
         }
     }
     bands
+}
+
+/// Whether the observer is awake, holds an invitation, and wishes for company at least as much as `takes_company` says.
+fn company_is_welcome(observation: &Observation<Value>, takes_company: TakesCompany) -> bool {
+    #[derive(Deserialize)]
+    struct Wishes {
+        motives: Vec<Wish>,
+    }
+    #[derive(Deserialize)]
+    struct Wish {
+        id: String,
+        #[serde(rename = "intensity")]
+        points: u16,
+    }
+    let TakesCompany::From(least) = takes_company else {
+        return false;
+    };
+    let invited = observation
+        .affordances()
+        .iter()
+        .any(|offer| offer.is_available() && offer.action_type().as_str() == ACCEPT);
+    invited
+        && !i_sleep(observation)
+        && record::<Wishes>(observation, MOTIVES).is_some_and(|found| {
+            found
+                .motives
+                .iter()
+                .any(|wish| wish.id == Motive::Company.slug() && wish.points >= least)
+        })
 }
 
 fn offers(observation: &Observation<Value>) -> BTreeSet<Offered> {
