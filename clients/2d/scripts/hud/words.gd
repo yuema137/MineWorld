@@ -44,7 +44,7 @@ static func text(key: String, args: Dictionary = {}) -> String:
 ## A menu entry or a result for an action of `type`: `action.<type>` (or `action.<type>.done`), or,
 ## unworded, the type made readable followed by the names it concerns.
 static func action(type: String, args: Dictionary, done: bool = false) -> String:
-	var key := "action." + type + (".done" if done else "")
+	var key := "action." + MineWorldText.act_code(type, args, done)
 	if has(key):
 		return text(key, args)
 	var parts := PackedStringArray([readable(type)])

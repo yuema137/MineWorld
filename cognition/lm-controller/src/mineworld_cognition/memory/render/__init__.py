@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from mineworld_sdk.wire.contract import PerceivedEvent
+from mineworld_sdk.wire.contract import ActionCause, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -92,8 +92,8 @@ def quote(text: str) -> str:
 
 GENERIC_WITH_ME = 500
 GENERIC_WITHOUT_ME = 300
-"""The generic renderer's base importance: a notable fact I took part in, and one I did not. Every
-generic rendering is notable; an `ambient` record of any renderer below is worth 50 or less."""
+"""The generic renderer's base importance: a notable fact I took part in, and one I did not. An
+`ambient` record, of any renderer below or of `_no_moment`, is worth 50 or less."""
 
 
 def generic(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
@@ -154,6 +154,25 @@ RENDERERS: dict[str, Renderer] = _registry()
 """Event type → renderer. A pack's renderer is registered here; any other type renders generically."""
 
 
+STANDING: frozenset[str] = frozenset({"acquaintance-authored", "named"})
+"""Facts that, at genesis, state how things already stood, and whose state I read elsewhere as it is now (`ARC-400`):
+a tie, and a name somebody already had. A line fixed at genesis would soon contradict a tie, or name "someone" whose
+name came later. A name is still taught to the `NameBook`."""
+STANDING_IMPORTANCE = 50
+
+
+def _no_moment(fact: PerceivedEvent) -> bool:
+    """Whether a fact is nothing I would tell of my day: `ambient`, held and citable.
+
+    A pack words what a person would tell (`ARC-396`). Where neither the pack nor a renderer has words, only what
+    somebody did is still a moment, told by its kind and who took part; so the acts of a pack this code has never seen
+    are remembered. What merely followed, from the world's beginning, a process or another fact, is not: a street given
+    its shape, a step aside, the evening's light. At genesis, `STANDING` is not either."""
+    if fact.wording is None and fact.event_type not in RENDERERS:
+        return not isinstance(fact.caused_by, ActionCause)
+    return fact.caused_by == "world_genesis" and fact.event_type in STANDING
+
+
 def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
     """The fact's renderer's result, with its payload anchors: one generic scan, the same for every renderer,
     so no renderer declares anchors and no gist changes. The seat's own entity is never its anchor, even under a
@@ -165,5 +184,7 @@ def render(fact: PerceivedEvent, me: EntityId, names: NameBook) -> Rendered:
         rendered = render_worded(fact, me, names)
     else:
         rendered = RENDERERS.get(fact.event_type, generic)(fact, me, names)
+    if _no_moment(fact):
+        rendered = replace(rendered, salience="ambient", importance=STANDING_IMPORTANCE)
     anchors = tuple(anchor for anchor in payload_anchors(fact) if anchor.entity != me)
     return replace(rendered, anchors=anchors)

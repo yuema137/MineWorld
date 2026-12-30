@@ -175,6 +175,8 @@ class ScaleRun:
     bounds: StoreBounds
     page_cache_kib: int
     wall: dict[str, float]
+    people: int
+    """How many people the world has: S-0 asks that each was absorbed."""
 
 
 # ── The binary ──────────────────────────────────────────────────────────────────────────────────
@@ -774,4 +776,5 @@ def run_scale(spec: ScaleSpec, scratch: Path) -> ScaleRun:
         bounds,
         MemoryConfig().page_cache_kib,
         wall,
+        len(everyone),
     )

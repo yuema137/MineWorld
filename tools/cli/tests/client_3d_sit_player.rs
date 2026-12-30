@@ -154,6 +154,8 @@ async fn an_early_stand_lets_the_player_go_and_a_late_sit_measures_nothing() {
     for line in [
         "PASS early street-bench-north.3, at once",
         "PASS early street-bench-north.3, in the hidden clips",
+        "PASS look round street-bench-north.3",
+        "PASS cancel street-bench-north.3",
         "PASS again street-bench-north.3, 0.1 s",
         "PASS again street-bench-north.3, 0.3 s",
         "PASS again street-bench-north.3, 1.5 s",

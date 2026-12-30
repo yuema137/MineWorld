@@ -57,6 +57,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import ci_godot  # noqa: E402  (the Godot client test targets)
+import ci_ignored
 import ci_layer  # noqa: E402  (the layers: fast's commands, the Python areas, the ignored-test commands)
 import ci_shard  # noqa: E402  (the partition units and their weights, ARC-110)
 
@@ -158,7 +159,12 @@ SEAT3D_PATHS: dict[str, tuple[str, ...]] = {
         "clients/3d-spike/scripts/slice/seating.gd", "clients/3d-spike/scripts/slice/player_seat.gd",
         "clients/3d-spike/scripts/slice/clip_contact.gd", "clients/3d-spike/scripts/slice/furnishings.gd",
         "clients/3d-spike/scripts/slice/client_bodies.gd", "clients/3d-spike/scripts/slice/cast_binding.gd",
-        "clients/3d-spike/scripts/slice/character_slot.gd",
+        "clients/3d-spike/scripts/slice/character_slot.gd", "clients/3d-spike/scripts/slice/figures.gd",
+    ),
+    "what draws the chairs, stools and benches: the models, their loading, where and how they stand, the plain boxes": (
+        "clients/3d-spike/scripts/props.gd", "clients/3d-spike/scripts/slice/settle.gd",
+        "clients/3d-spike/scripts/slice/dressing.gd", "clients/3d-spike/scripts/build.gd",
+        "clients/3d-spike/assets/models/",
     ),
     "the station's pieces: the depot's bench rows a seated body rests on are built there (pieces.gd)": (
         "clients/3d-spike/scripts/station/",
@@ -564,15 +570,23 @@ def fast_covered(path: str) -> bool:
 
 def ignored_coverage() -> dict[str, str]:
     """Test targets whose tests run only with `--ignored`, and where a pull request runs them: `godot` (the
-    Godot client tests, ci_godot.GODOT_TESTS), a Python area (the `python` layer's ignored commands), or
-    `nightly` (any other layer's; no per-PR job runs them). Read from the layers, not restated."""
+    Godot client tests, ci_godot.GODOT_TESTS), a Python area (the `python` layer's ignored commands, and its test
+    files that start one, ci_ignored.ELSEWHERE), or
+    `nightly` (any other layer's; no per-PR job runs them). `late` is nightly too, but for a list that a full run does
+    not have either (ci_godot.GODOT_NIGHTLY, ci_layer.ACCEPTANCE), so a changed file of it does not make the run full: a
+    full run would cost every job and still not run it. Read from the layers, not restated."""
     def target(command: list[str]) -> str | None:
         return command[command.index("--test") + 1] if "--ignored" in command and "--test" in command else None
 
     coverage = {name: "godot" for name in ci_godot.GODOT_TESTS}
+    coverage |= dict.fromkeys([*ci_godot.GODOT_NIGHTLY, *ci_layer.ACCEPTANCE,
+                               *(ci_ignored.parts(test)[1] for test in ci_ignored.KNOWN_FAILING)], "late")
     for area, command in ci_layer.PYTHON_AREA_COMMANDS:
         if target(command):
             coverage.setdefault(target(command), area)
+        # A test that a Python file of the area starts (#1037).
+        coverage |= {ci_ignored.parts(test)[1]: area for test, file in ci_ignored.ELSEWHERE.items()
+                     if ci_ignored.runs_file(command, file)}
     for commands in ci_layer.LAYERS.values():
         for command in commands:
             if target(command):
@@ -582,7 +596,7 @@ def ignored_coverage() -> dict[str, str]:
 
 def cover_selected(selection: Selection, workspace: Workspace) -> None:
     """Every selected test runs somewhere (frozen I-1): a target whose tests need `--ignored` adds the layer
-    that runs them; a changed test file whose layer no PR runs makes the run full. A selection that reaches
+    that runs them; a changed test file whose layer no PR runs makes the run full (but `late`, `ignored_coverage`). A selection that reaches
     the binary's package also runs the Godot client tests and the binary-driving Python areas (M-1)."""
     coverage = ignored_coverage()
     for target in sorted(selection.tests):
@@ -595,7 +609,7 @@ def cover_selected(selection: Selection, workspace: Workspace) -> None:
             selection.reasons.append(f"{target}: its ignored tests run in impact-godot")
         elif where == "nightly" and target in selection.changed_tests:
             selection.full.append(f"{target}: a changed test file whose tests only a nightly layer runs")
-        elif where == "nightly":
+        elif where in ("nightly", "late"):
             selection.reasons.append(f"{target}: its ignored tests run nightly and at the milestone only")
         elif where is not None:
             selection.python.add(where)

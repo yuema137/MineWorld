@@ -1,0 +1,25 @@
+differences in points, K | KR
+  food here minus none                           129 v 110 prompts   -11.9 [-20.5, -3.7]      | -14.2 [-24.0, -4.8]
+    Market Town                                   75 v  64 prompts   -14.8 [-27.8, -2.5]      | -18.0 [-30.3, -5.3]
+    Larkfield                                     54 v  46 prompts   -8.0 [-18.2, 2.0]        | -9.4 [-24.6, 5.8]
+  day's part 'home' minus another part           196 v  43 prompts   +6.0 [-2.4, 13.6]        | +12.0 [1.2, 21.1]
+  somebody within reach minus nobody             209 v  24 prompts   +3.4 [-11.8, 14.7]       | -4.5 [-26.6, 14.7]
+  said before they would go home minus not        19 v 220 prompts   +10.8 [-7.6, 32.2]       | +11.5 [-9.0, 34.5]
+  content in company minus lonely or wanting it   37 v 202 prompts   -7.8 [-17.8, 4.8]        | -14.2 [-25.0, -1.6]
+
+by the place they were in, KR
+  mt Brightwork Studio           12 prompts, food here in   3: home 31%, nothing 19%, say 44%, attempt 6%
+  mt Everyday Mart               36 prompts, food here in  26: home 21%, nothing 44%, say 20%, attempt 0%
+  mt High Street                 12 prompts, food here in   4: home 39%, nothing 19%, say 0%, attempt 0%
+  lf Larkfield Market            20 prompts, food here in  16: home 25%, nothing 47%, say 22%, attempt 5%
+  lf Main Street                  6 prompts, food here in   0: home 0%, nothing 6%, say 94%, attempt 0%
+  lf Main Street Bakery          31 prompts, food here in  21: home 17%, nothing 57%, say 14%, attempt 6%
+  mt Pocket Park                 17 prompts, food here in   0: home 24%, nothing 37%, say 33%, attempt 0%
+  mt The Daily Bean              62 prompts, food here in  42: home 19%, nothing 51%, say 24%, attempt 1%
+  lf The Lark Café               43 prompts, food here in  17: home 17%, nothing 52%, say 18%, attempt 7%
+
+people who had both kinds of prompt, paired, food minus none:
+   34 people -19.1 [-30.6, -7.7]
+home entry position in the list and its length, KR
+  places listed 0 - 9 139 22.2 [15.7, 28.9]
+  places listed 9 - 99 100 16.9 [10.1, 24.0]

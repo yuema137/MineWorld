@@ -191,6 +191,16 @@ static func code_ref(family: String, a_code: String, args: Dictionary = {}) -> V
 	return Ref.new(family + "." + a_code, args)
 
 
+## The code that words the act `type` for the names in `args`. The server offers some acts before the player
+## chose whom or what ("walk to", "list for sale"), so there is no name to put in: such an act has words of its
+## own, `<type>.unnamed`.
+static func act_code(type: String, args: Dictionary, done := false) -> String:
+	if done:
+		return type + ".done"
+	var named := args.values().any(func(name: Variant) -> bool: return str(name) != "")
+	return type if named or not has("action." + type + ".unnamed") else type + ".unnamed"
+
+
 ## A key's last part, made readable: `reason.too_far_away` → "too far away" (13b's rule).
 static func readable(key: String) -> String:
 	var parts := key.split(".")

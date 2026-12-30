@@ -29,6 +29,7 @@
 //!                                  published types only, no system dependency (ARC-380)
 //! answers     ProvisionEffects     what a ballot would change about lateness, for governance to show (ARC-412)
 //! discloses   Employment           to the employee only; a manager's carries `late_staff`
+//! own places  the workplace        with the use `I work there` (`ARC-417`)
 //! depends on  inventory, presence
 //! ```
 //!

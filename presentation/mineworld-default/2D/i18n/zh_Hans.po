@@ -100,9 +100,6 @@ msgstr "通往{place}的门"
 msgid "ui.outside"
 msgstr "户外"
 
-msgid "ui.invite.prompt"
-msgstr "邀请{target}去（一项活动，用你自己的话）："
-
 msgid "ui.status.who"
 msgstr "{name}  ·  {place}"
 
@@ -200,9 +197,6 @@ msgstr "{name}（{symbol}）"
 
 msgid "ui.row.sleep-terms"
 msgstr "每次可以睡 {shortest} 到 {longest} 分钟"
-
-msgid "suggest.invite-kind"
-msgstr "咖啡, 聊天, 散步"
 
 # A loose object the world names nowhere is called by its shape (PR 13d, ARC-342), and the aimed throw.
 msgid "ui.object.ball"

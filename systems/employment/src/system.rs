@@ -3,15 +3,17 @@
 
 use mineworld_contracts::{
     ActionIntent, ComponentRecord, EntityId, EntityType, EntityTypeSet, Event, EventEnvelope,
-    EventTypeId, PersonId, Rejection, RejectionCode, RelationTypeDeclaration, RelationTypeId,
-    SystemId, Visibility, WorldTime,
+    EventTypeId, PersonId, PlaceId, Rejection, RejectionCode, RelationTypeDeclaration,
+    RelationTypeId, SystemId, Visibility, WorldTime,
 };
 use mineworld_inventory::{InventorySystem, ItemsProduced};
 use mineworld_kernel::{
     Declarations, Emission, KernelError, OwnWillActs, Process, ProcessStart, System,
     SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem};
+use mineworld_presence::{
+    Offer, OwnPlace, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem, Use,
+};
 use mineworld_schedule::{DAY, TimeOfDay};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
@@ -350,7 +352,7 @@ impl System for EmploymentSystem {
             }
             Some(shift) => {
                 let worked = shift.worked_until(now);
-                let mut ended = ended(&world.read(), employee, &employment, worked);
+                let mut ended = ended(&world.read(), employee, &employment, worked)?;
                 if worked == 0 && shift.present_since().is_none() {
                     ended.push(lateness::complaint(
                         &world.read(),
@@ -461,7 +463,8 @@ fn started(employee: PersonId, present: bool) -> Emission {
 }
 
 /// What the end of a shift states, in order: `shift-ended`; then, if anything was worked, `wage-due`
-/// and one `items-produced` per kind whose prorated share is at least one.
+/// and one `items-produced` per kind whose prorated share, scaled by `produce_permille` (`ARC-386`;
+/// looked up with the employee and the workplace at this instant, `while:` included), is at least one.
 ///
 /// Production goes through inventory's checked constructor. An organization can always take more,
 /// so a refusal here means a kind that is no longer declared; that line is skipped rather than
@@ -471,10 +474,11 @@ fn ended(
     employee: PersonId,
     employment: &Employment,
     worked: u64,
-) -> Vec<Emission> {
+) -> Result<Vec<Emission>, KernelError> {
     let job = employment.job();
     let who = employee.entity_id();
     let employer = job.employer();
+    let permille = u64::from(parameters(world, who, job)?.produce_permille);
     let mut out = vec![
         Emission::new::<ShiftEnded>(
             codec::encode(&ShiftEnded::new(employee, worked)),
@@ -498,10 +502,15 @@ fn ended(
         job.produced_for(worked)
             .into_iter()
             .filter_map(|(item, count)| {
+                // Integer arithmetic, rounded down; a kind scaled to nothing states nothing.
+                let scaled = u32::try_from(u64::from(count) * permille / 1_000).ok()?;
+                (scaled > 0).then_some((item, scaled))
+            })
+            .filter_map(|(item, count)| {
                 mineworld_inventory::produce(world, employer.entity_id(), item, count).ok()
             }),
     );
-    out
+    Ok(out)
 }
 
 impl PerceptionProvider for EmploymentSystem {
@@ -543,4 +552,27 @@ impl PerceptionProvider for EmploymentSystem {
             })
             .unwrap_or_default()
     }
+
+    /// The workplace.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        workplace(world, person)
+            .map(OwnPlace::by::<Employment>)
+            .into_iter()
+            .collect()
+    }
+
+    /// At the workplace: one works by being there, so it is no act.
+    fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
+        (workplace(world, person) == Some(place))
+            .then(|| Use::state::<Employment>("I work there"))
+            .into_iter()
+            .collect()
+    }
+}
+
+/// Where `person` is employed to work, if anywhere.
+fn workplace(world: &WorldRead<'_>, person: EntityId) -> Option<PlaceId> {
+    world
+        .component::<Employment>(person)
+        .map(|employment| employment.job().workplace())
 }

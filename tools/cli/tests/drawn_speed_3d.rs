@@ -4,19 +4,30 @@
 //! scripted world at scales 1 and 12 and measures, against the wall clock, the drawn speed and the speed
 //! its gait plays at, that the clip is the walk at both scales, and that the feet stay on the floor. It prints `PASS <case>` / `FAIL <case>`.
 //!
-//! The test starts Godot, so it is `#[ignore]`d: `cargo test` reports it as ignored, never as passed.
+//! The other test hosts a street 80 m long and lets the player run along it: what the keys report has to be let on by
+//! the server at a fast scale too (#1050).
+//!
+//! The tests start Godot, so they are `#[ignore]`d: `cargo test` reports them as ignored, never as passed.
 //!
 //! ```text
 //! cargo test -p mineworld-cli --test drawn_speed_3d -- --ignored
 //! ```
 
+mod godot2d;
+mod godot3d;
+mod headless;
+mod support;
+
 use std::path::Path;
 use std::process::Command;
+
+use godot2d::{World, tagged};
+use serde_json::{Value, json};
 
 #[test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test drawn_speed_3d -- --ignored"]
 fn other_people_are_drawn_at_the_worlds_speed_times_the_scale() {
-    let godot = std::env::var("GODOT").unwrap_or_else(|_| "godot".to_owned());
+    let godot = godot3d::imported();
     let client = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../clients/3d-spike");
     let output = Command::new(&godot)
         .args(["--headless", "--path"])
@@ -45,4 +56,84 @@ fn other_people_are_drawn_at_the_worlds_speed_times_the_scale() {
         passed, 8,
         "every case ran (drawn speed, gait rate, walk clip and foot contact at 1x and 12x):\n{stdout}"
     );
+}
+
+/// `occupancy-town` with its street 80 m long, gus at the far end of it, and ben in the player's way or beside it.
+fn long_street(name: &str, ben_in_the_way: bool) -> (headless::Scratch, String) {
+    let scratch = mineworld_test_support::scratch!(empty format!("{name}-town"));
+    let town = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/worlds/occupancy-town");
+    let copy = scratch.join("occupancy-town");
+    for directory in ["people", "places"] {
+        std::fs::create_dir_all(copy.join(directory)).expect("a directory");
+        for file in std::fs::read_dir(town.join(directory)).expect("it reads") {
+            let file = file.expect("a file");
+            std::fs::copy(file.path(), copy.join(directory).join(file.file_name()))
+                .expect("copied");
+        }
+    }
+    std::fs::copy(town.join("world.yaml"), copy.join("world.yaml")).expect("copied");
+    let change = |file: &str, from: &str, to: &str| {
+        let text = std::fs::read_to_string(copy.join(file)).expect("it reads");
+        assert_eq!(text.matches(from).count(), 1, "{file} has one {from}");
+        std::fs::write(copy.join(file), text.replace(from, to)).expect("written");
+    };
+    change("places/street.yaml", "max: { x: 20000", "max: { x: 80000");
+    change("people/gus.yaml", "x: 15000", "x: 72000");
+    if !ben_in_the_way {
+        change("people/ben.yaml", "y: 4500", "y: 3500");
+    }
+    let path = copy.to_str().expect("a UTF-8 path").to_owned();
+    (scratch, path)
+}
+
+/// #1050: at x12 a report could lie more than the server's stride from the one before it, and the body was put back
+/// two metres; and keys held against a person, or with the run key, reported more often than the server's request budget
+/// allows.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test drawn_speed_3d -- --ignored"]
+async fn the_keys_reports_are_let_on_in_a_fast_world() {
+    for (name, scale, ben_in_the_way, jog) in [
+        ("3d-long-street", "12", false, false),
+        ("3d-long-street-ben", "12", true, false),
+        ("3d-long-street-ben-8", "8", true, false),
+        ("3d-long-street-jog", "8", false, true),
+        ("3d-long-street-ben-jog", "8", true, true),
+    ] {
+        let (_scratch, town) = long_street(name, ben_in_the_way);
+        // the sustained rate of the default budget, with half its burst: too many a second is refused within seconds
+        let hosting = [
+            "server",
+            &town,
+            "--time-scale",
+            scale,
+            "--request-budget",
+            "10/10",
+        ];
+        let world = World::start(&hosting, None).await;
+        let address = world.address;
+        let steps = json!([{ "walk_near": godot2d::worlds::ids(&town)["gus"], "jog": jog }]);
+        let (status, lines) = tokio::task::spawn_blocking(move || {
+            let far = concat!(
+                "--slice-far-field-file=",
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../presentation/mineworld-default/3D/far_field/bodies-yard.yaml"
+            );
+            godot3d::play_in("occupancy-town", address, "sue", name, &steps, &[far])
+        })
+        .await
+        .expect("the probe runs");
+        assert!(status.success(), "{}", lines.join("\n"));
+        let answers = tagged(&lines, "RESULT ");
+        let refused: Vec<&Value> = answers
+            .iter()
+            .filter(|answer| answer["result"].get("accepted").is_none())
+            .collect();
+        println!(
+            "MEASURED {name}: {} answers, {} refused",
+            answers.len(),
+            refused.len()
+        );
+        assert!(answers.len() > 20, "{name}: the player walked: {answers:?}");
+        assert!(refused.is_empty(), "{name}: {refused:?}");
+    }
 }
