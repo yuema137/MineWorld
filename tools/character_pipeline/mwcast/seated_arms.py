@@ -5,7 +5,7 @@ The seats of a bench are 600 mm apart and the recorded sitting people hold their
 neighbours reach into each other. Per arm this finds one place for the hand on the thigh and one turn of the
 elbow inward, from the body's own surface:
 
-1. **The hand.** From where the recording has it, up to 20 cm forward and 12 cm inward, the hand comes down
+1. **The hand.** From where the recording has it, up to 20 cm forward and 16 cm inward, the hand comes down
    until it lies on something with the leg under it. A hand that finds no such place (an apron, a round belly)
    gets the nearest free one the shoulder's turn leads to (`kind` "free").
 2. **The elbow** turns about the line from shoulder to wrist, inward, up to the first contact with the
@@ -52,8 +52,10 @@ _two_bone = arm_bake._two_bone  # pyright: ignore[reportPrivateUsage]
 _between = arm_bake._between  # pyright: ignore[reportPrivateUsage]
 _scene = arm_tables._scene  # pyright: ignore[reportPrivateUsage]
 FORWARD_M = (0.0, 0.04, 0.08, 0.12, 0.16, 0.20)
-INWARD_M = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12)
-DOWN_M = np.arange(0.12, -0.121, -0.01)
+INWARD_M = (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12, 0.14, 0.16)
+# the recorded hands are held up to 173 mm above the leg
+DOWN_M = np.arange(0.12, -0.241, -0.01)
+LIFT_M = (0.0, 0.004, 0.008)  # in the fine search: raised until no finger is too deep
 SHOULDER_DEG = range(0, 41, 4)
 ELBOW_DEG = range(0, 91, 10)
 LIES_WITHIN_M = 0.012  # a hand this near to what is under it lies on it
@@ -64,7 +66,7 @@ ENOUGH_M = 0.275
 AS_NARROW_M = 0.002  # where no place is narrow enough, one this near to the narrowest is as good
 ARM_LONGEST = 0.998  # `ArmReach.LONGEST`
 SHARES = tuple(k / 10 for k in range(11))
-AGAIN = 6  # how many of the coarse search's best places are looked at again
+AGAIN = 4  # so many of the coarse search's best places are looked at again; more while none of them holds
 ARM_QUERIES, HAND_QUERIES = 260, 120  # vertices looked at in the search
 INPUTS = (
     "clients/3d-spike/assets/characters/sit_chair_lib.glb",
@@ -249,9 +251,12 @@ def find_place(arm: Arm, core: TriMesh, c: float) -> Place | None:
                 move = turn @ (arm.wrist - arm.shoulder) + arm.shoulder - arm.wrist
                 places += tried(arm, core, c, move, "free", ELBOW_DEG, arm.look)
         fine: list[Place] = []
-        for p in best_first(places)[:AGAIN]:
+        for n, p in enumerate(best_first(places)):
+            if n >= AGAIN and fine:
+                break
             near = [int(p.elbow_deg) + d for d in range(-10, 11, 2) if p.elbow_deg + d >= 0]
-            fine += tried(arm, core, c, p.move, kind, near, arm.skin)
+            for lift in LIFT_M if kind == "leg" else (0.0,):
+                fine += tried(arm, core, c, p.move + (0.0, lift, 0.0), kind, near, arm.skin)
         if fine:
             return best_first(fine)[0]
     return None

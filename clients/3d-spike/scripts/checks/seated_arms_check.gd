@@ -147,8 +147,8 @@ func _pair(right_id: String, left_id: String) -> void:
 
 	a.body.seated_arms.arms["Left"]["reach"] = _wider(a.body.seated_arms.arms["Left"]["reach"])
 	await _wait(4.0)
-	_on_the_leg(a, "Left")
-	_on_the_leg(b, "Right")
+	await _on_the_leg(a, "Left")
+	await _on_the_leg(b, "Right")
 
 	b.body.stand(true, SEAT)
 	await _wait(6.0)
@@ -191,6 +191,30 @@ func _on_the_leg(n: NPC, side: String) -> void:
 	var arms := n.body.seated_arms
 	if not is_equal_approx(arms.weight[side], 1.0):
 		_fail("%s's %s arm is brought in by %.2f, not all the way" % [id, side, arms.weight[side]])
+	var drawn := await _drawn(n, side)
+	var want: Vector3 = drawn["UpperLeg"] * (arms.arms[side]["place"] as Vector3)
+	var off := want.distance_to(drawn["Hand"].origin)
+	if off > 0.005:
+		var arm: float = drawn["UpperArm"].origin.distance_to(drawn["LowerArm"].origin) \
+			+ drawn["LowerArm"].origin.distance_to(drawn["Hand"].origin)
+		_fail("%s's %s hand is %.0f mm from its place on the leg, %.0f mm from the shoulder with an arm of %.0f mm" % [
+			id, side, off * 1000.0, want.distance_to(drawn["UpperArm"].origin) * 1000.0, arm * 1000.0])
+	var row: Dictionary = arms.arms[side]
+	if float(row["elbow_deg"]) < 4.0:
+		return
+	var turn: float = row["elbow_deg"]
+	row["elbow_deg"] = 0.0
+	var without := await _drawn(n, side)
+	row["elbow_deg"] = turn
+	var here := n.body.global_transform.affine_inverse()
+	var inward := absf((here * (without["LowerArm"] as Transform3D).origin).x) \
+		- absf((here * (drawn["LowerArm"] as Transform3D).origin).x)
+	if inward < 0.005:
+		_fail("%s's %s elbow is turned %.0f degrees and comes in by %.0f mm" % [id, side, turn, inward * 1000.0])
+
+
+## The arm's and the thigh's bones as they are drawn, after every modifier, in world space.
+func _drawn(n: NPC, side: String) -> Dictionary:
 	var sk := n.body.skeleton
 	var drawn := {}
 	var read := func() -> void:
@@ -200,7 +224,4 @@ func _on_the_leg(n: NPC, side: String) -> void:
 	await process_frame
 	await process_frame
 	sk.skeleton_updated.disconnect(read)
-	var want: Vector3 = drawn["UpperLeg"] * (arms.arms[side]["place"] as Vector3)
-	var off := want.distance_to(drawn["Hand"].origin)
-	if off > 0.005:
-		_fail("%s's %s hand is %.0f mm from its place on the leg" % [id, side, off * 1000.0])
+	return drawn
