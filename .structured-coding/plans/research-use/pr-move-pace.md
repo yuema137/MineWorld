@@ -7,16 +7,19 @@
   generic, do not hardcode).
 - **What follows from the second sentence:** the 3 m a second is written nowhere in the code. It is the walker's own speed times a
   setting of the world. Revision 4 gives both settings their bounds and sources and adds the proof on a world that is not bundled.
-- **Earlier rulings it changes:** `ARC-26` L-1 (a step is judged by its length alone); QP-14 of step 11 (somebody may drop
-  their point); and it carries out Q-RP-2 (C). `ARC-391` is kept: `walk-to` goes at the walker's own speed.
+- **Earlier rulings it changes:** `ARC-26` L-1 (a step is judged by its length alone); `ARC-391` item 6 with the limitation that repeats it
+  ("`move` stays a per-request bound, not a speed"), and the two lines of [`pr-research-parity.md`](pr-research-parity.md) that say the same; QP-14 of step 11
+  (somebody may drop their point). It carries out Q-RP-2 (C). The rest of `ARC-391` is kept: `walk-to` goes at the walker's own speed.
+- **One field is added to a record that exists:** a person can read their own fastest pace beside their own speed (§3.3). Without it the promise that the 3D
+  jog goes on working would hold only in a world with the default.
 
 Nothing is implemented yet.
 
 **Issues:** #864 and #1141; #864 was filed under Q-RP-2 (C) of [`pr-research-parity.md`](pr-research-parity.md), ruled 2026-12-13 as "(A) now, (C) as a filed follow-up".
 **Owner:** `systems/movement`. **Audit base:** `origin/main @ b28b263d8`. **Date:** 2026-12-29.
 **Binding:** `ENGINEERING_RULES.md` §§4, 7 to 9, 23; `ARC-26` (L-1), `ARC-391`, `ARC-97`; `server/PROTOCOL.md` §6.2.
-**Revision:** 4 (2026-12-29): the freeze header, the bounds of the settings, the execution contract. Revision 3 followed two reviews.
-**Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 gets a dated note, and so does QP-14 of [`step-11-bodies.md`](../mvp0/step-11-bodies.md) (§3.2).
+**Revision:** 5 (2026-12-29): `ARC-391` item 6 named as changed, the person's own fastest pace disclosed (§3.3), reasons for the bounds. Revision 4 brought the freeze header, the settings' bounds and the execution contract; revision 3 followed two reviews.
+**Lands:** in the one save window after the last paid run (§5). **Decision record:** the next free `ARC` number; `ARC-26` L-1 and `ARC-391` item 6 get a dated note, and so does QP-14 of [`step-11-bodies.md`](../mvp0/step-11-bodies.md) (§3.2).
 
 ---
 
@@ -52,7 +55,7 @@ Each person has **reach**: how far their own steps may still carry them now, in 
 - `move` is accepted only if the step is no longer than the reach. Otherwise it is refused with a name of its own, `too-fast`, and nobody moves.
 - An accepted step costs the distance the person **really** went: the arrival of the walking person themself, not that of somebody who made room for them. A step stopped short by a wall or a person costs only that part.
 - Strides of a `walk-to` cost the same way and are never refused, so that changing between the two gains nothing.
-- A push, a shove or a nudge by somebody else costs nothing: it was not their step. Sitting down on a seat is no step either.
+- A push, a shove or a nudge by somebody else costs nothing: it was not their step. Sitting down on a seat is no step either; so changing seats along a bench moves somebody up to 750 mm for free, as today.
 
 **Fastest pace** = own walking speed × `fastest_to_walking_permille` of `configure/movement.yaml`, default **2,250**, from 1,000. At 1.34 m that is 3.02 m a second. #864 proposed the walking speed itself; this is 2.25 times that, so that the jog stays.
 
@@ -60,10 +63,10 @@ Both settings are declared in `configure/movement.yaml`, in world units. Neither
 refuses a value out of bounds and names the bounds. A world may state any one of them alone; the others keep their defaults. They
 reach the world as the walking speed does, by the genesis fact and the settings process, so a saved world keeps its values.
 
-| Setting | Default, unit | Bounds | Source of the default |
+| Setting | Default, unit | Bounds, and why | Source of the default |
 | --- | --- | --- | --- |
-| `fastest_to_walking_permille` | 2,250 thousandths of the own walking speed | 1,000 to 10,000 | just above the 3D client's jog, 2,138 (below) |
-| `reach_seconds` | 4 world seconds | 1 to 60 | the table of hold-ups below |
+| `fastest_to_walking_permille` | 2,250 thousandths of the own walking speed | 1,000 to 10,000: below 1,000 `walk-to` would be faster than what `move` allows; 10,000 is 13.4 m a second at the default speed, more than the fastest sprinters reach (about 12.4 m) | just above the 3D client's jog, 2,138 (below) |
+| `reach_seconds` | 4 world seconds | 1 to 60: strides come once a world second, so less than one would refuse honest reports; more than a minute is no limit worth the name | the table of hold-ups below |
 
 The one step of 2,000 mm is `MAX_STRIDE`, an older limit that the doors, the walking speed and the offers share. The new code uses it by name.
 
@@ -121,6 +124,21 @@ There is a second gain in it: somebody without a point has no body (QP-14), so n
 
 **What it takes back.** `scenarios.rs` in `systems/bodies/tests` (`a_place_without_a_body_and_an_arrival_without_a_position_are_recorded_exactly_as_asked`) moves Dan, inside the shaped court, to no point and expects a yes. That was meant for places without positions, and is changed on purpose: the refusal is asserted there, and an arrival without a point is tested with somebody who has none.
 
+### 3.3 D-MP-3 · A person can read their own fastest pace
+
+The 3D client jogs at its own ratio, 2,138 thousandths of the walking speed (`player.gd`). In a world that allows less, every jogging player would be refused and
+pulled back again and again. So the world tells them the limit.
+
+- `movement` adds `fastest_mm_s` to the `gait` record as it is disclosed: the pace of §3 in millimetres per world second. Whoever can read the record today, the person about
+  themself, reads the field, and nobody else.
+- **It is computed when the record is disclosed, not stored,** as the next part of the day is in `agenda` (`ARC-280`). The stored `Gait`, the `gait:` section of a person
+  file and the saves know nothing of it. So the field breaks no save; the reach does (§5).
+- **It is optional for readers.** A client that does not find it does what it does today.
+- **The stored type refuses unknown fields,** and the rule controller reads the disclosed record with it (`commute.rs`): with the new field it would no longer find any speed and would silently plan with
+  the default. The disclosed record therefore gets a type of its own, as `DisclosedAgenda` is, and that reader uses it.
+- **The 3D client jogs at the lower of its own ratio and this pace.** It computes no rule: which pace is allowed is the world's answer, as the walking speed is. In a
+  world that writes 1,000 the jog key walks. The 2D client has no jog. An outside program reads the same field.
+
 ## 4. Not in this design
 
 - **A longer step at 24×.** The reach would make it safe to accept a step longer than 2 m, for the time that has really passed. But a step also crosses ground unseen, doors are judged by the same 2 m, and at 24× the body crosses the screen at 32 m a second. First somebody has to want to steer by keys at that speed. `walk-to` already goes at full speed at every scale.
@@ -135,10 +153,13 @@ There is a second gain in it: somebody without a point has no body (QP-14), so n
 | `system.rs` | `reachable` refuses a step that drops the point (§3.2); `validate` refuses beyond the reach; `resolve` takes off the distance to where the arrival really is, as the arrival resolvers answered it |
 | `clock.rs` | each stride of a walk takes off its length, down to 0 |
 | `gait.rs` | the setting |
-| save | `movement` stores one more record on a person who has stepped, so its version goes from 5 to 6, and every older save of a world with `movement` is refused once, by name. It therefore belongs in the save window with the other changes of that kind |
-| clients | no change to movement; the words for `too-fast` and `no-point` |
+| save | `movement` stores one more record on a person who has stepped, so it gets its next version (#1203 raises it in the same window too), and every older save of a world with `movement` is refused once, by name. It therefore belongs in the save window with the other changes of that kind |
+| `system.rs`, disclosure | `fastest_mm_s` in the disclosed `gait` (§3.3) |
+| `cognition/rule-controller/src/commute.rs` | reads the disclosed type; its decisions stay the same |
+| 3D client | the jog is held to `fastest_mm_s`; the words for `too-fast` and `no-point` |
+| 2D client | the words only |
 
-No model reads anything new. The facts of a run without key players stay the same.
+No model reads anything new: the page of a person with a language model does not show the new field, and a test holds that. The facts of a run without key players stay the same.
 
 **Beside open work.** #1096 changes when the clients report, not how fast. #1077 waits at a doorway for the answer. Neither touches `systems/movement`; both should be merged first, since the client checks below run on them.
 
@@ -161,6 +182,9 @@ No model reads anything new. The facts of a run without key players stay the sam
 | save in the middle, resume: the same answers as without the save | the reach not stored |
 | a person with `gait` 700: their own limit | the world's speed used for everybody |
 | **nothing hardcoded:** a small world made for the test, not a bundled one, with other names, walking speed 900, `fastest_to_walking_permille` 1,500 and `reach_seconds` 2: the reach, the refusal and the recovery follow from these values | any of the defaults written into the code |
+| the same world, 3D client, jog key held for 30 s at x1 and x12: no `too-fast`, and the body keeps to 1,500 | the client's own ratio used alone |
+| the resident of that world with an own speed sets out for work at the same instant as before the field | `gait` read with the stored type |
+| the pages of a model before and after: the same bytes | the field shown to a model |
 | a setting out of bounds is refused by name; a file that states only one of the settings loads | bounds left out; all of them demanded |
 | both clients held on a key at x1 and x12 (`request_rate_2d`, `drawn_speed_3d`): no `too-fast` | the limit below what the clients do |
 
@@ -178,10 +202,10 @@ saves are refused once.
 
 - **Base:** `main`, a fresh branch, after the build of #1203, which adds another setting to `configure/movement.yaml`. The base commit is recorded here at the first commit.
 - **Paths:** `systems/movement` and its tests; `scenarios.rs` of `systems/bodies` (§3.2); `server/PROTOCOL.md` §6.2; the words for `too-fast` and `no-point`
-  in both languages; `docs/MODULE_SPEC.md` and `docs/reference` (`configure.md`,
-  `schema/configure-movement.schema.json`) for the settings, `worldpack/tests/configuration.rs` and `tools/cli/tests/configure.rs`; the decision record and the two dated notes; recorded histories and saves. No kernel, no rule in a client.
-- **Commits:** (1) the settings with their refusals; (2) the reach, charged and stored; (3) `too-fast`; (4) `no-point`; (5) the test of the other
+  in both languages; the disclosed `gait` and its two readers (`commute.rs`, `player.gd` with `slice_link.gd`); `clients/protocol/ADOPTION.md`; `docs/MODULE_SPEC.md` and `docs/reference` (`configure.md`,
+  `schema/configure-movement.schema.json`) for the settings, `worldpack/tests/configuration.rs` and `tools/cli/tests/configure.rs`; the decision record and the dated notes in `ARC-26`, `ARC-391`, `pr-research-parity.md` and step 11; recorded histories and saves. No kernel, no rule in a client.
+- **Commits:** (1) the settings with their refusals; (2) the reach, charged and stored; (3) `too-fast`; (4) `no-point`; (5) `fastest_mm_s` and its readers; (6) the test of the other
   world, client checks, version, histories. Each with its tests.
 - **Accepted when** every row of §6 passes and fails with its fault planted, and a free town run gives the same facts before and after.
-- **Stop and ask** when a bundled client or Controller is refused in an ordinary run, or when a contract outside `movement` would have to change.
+- **Stop and ask** when a bundled client or Controller is refused in an ordinary run, or when a contract other than the one field of §3.3 would have to change.
 - **Lands** in the shared window for changes that break saves. No model calls and no spending.
