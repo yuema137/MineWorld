@@ -1,0 +1,47 @@
+name: lm-run-lines3
+on:
+  push:
+    branches: ["lm-run/lines3"]
+permissions:
+  contents: read
+env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: cargo test --locked -p mineworld-cli --test open_lines
+      - run: |
+          python3 - <<'P'
+          from pathlib import Path
+          p = Path("cognition/rule-controller/src/read.rs"); t = p.read_text(); a = "None if conversation.until == now => return Vec::new(),"
+          assert t.count(a) == 1; p.write_text(t.replace(a, "None if false => return Vec::new(),"))
+          P
+          if cargo test --locked -p mineworld-cli --test open_lines > out.txt 2>&1; then echo "MISSED"; exit 1; fi
+          grep -E "FAILED|panicked|test result" out.txt; grep -q "test result: FAILED" out.txt && echo "CAUGHT"
+          git checkout -- .
+      - run: cargo clippy --locked -p mineworld-rule-controller -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check
+  saves:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: |
+          cargo build --locked -p mineworld-cli && cp target/debug/mineworld /tmp/new
+          git worktree add -q /tmp/base b87b0228d08362b3a72f9e12f405987a50b76125
+          (cd /tmp/base && CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target cargo build --locked -p mineworld-cli) && cp target/debug/mineworld /tmp/old
+          cmp /tmp/old /tmp/new && exit 1 || true
+      - run: |
+          set -e; export MINEWORLD_PACKS=$PWD/presentation/mineworld-default:$PWD/entities
+          for w in social-cafe lakeside market-town; do
+            echo "== $w: begun by the old program, continued by the new one"
+            /tmp/old run worlds/$w --headless --seed 7 --days 2 --save /tmp/s-$w | tail -4
+            /tmp/new run worlds/$w --headless --seed 7 --days 4 --save /tmp/s-$w | tail -4
+            echo "== $w: 30 days, old"; /tmp/old run worlds/$w --headless --seed 7 --days 30 --save /tmp/o-$w | tail -3
+            echo "== $w: 30 days, new"; /tmp/new run worlds/$w --headless --seed 7 --days 30 --save /tmp/n-$w | tail -3
+            C=.structured-coding/plans/research-use/evidence/line-while-busy/count.py
+            python3 $C once old-$w=/tmp/o-$w; python3 $C open new-$w=/tmp/n-$w
+          done
