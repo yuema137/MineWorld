@@ -704,7 +704,8 @@ def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> tup
     A scheduled or dispatched run on main that finished within WEEKLY_STALE_DAYS makes it on time, and so does a newer one
     that is still going and younger than the plan allows: a run lasts up to about 13 hours, so on the night after a
     Sunday a sound one may not have ended. A run that was cut off or cancelled is named, because its schedule did
-    start. A push run (a scratch branch) and a skipped one do not count."""
+    start; but only while it is younger than WEEKLY_STALE_DAYS. After that no later one has started, which is another
+    fact with a key of its own. A push run (a scratch branch) and a skipped one do not count."""
     counted = sorted((run for run in runs if run.get("event") in ("schedule", "workflow_dispatch")
                       and run.get("conclusion") != "skipped"), key=_started, reverse=True)
     done = [run for run in counted if run.get("status") == "completed" and run.get("conclusion") != "cancelled"]
@@ -713,6 +714,8 @@ def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> tup
     newest = counted[0] if counted else None
     if newest is not None and (not done or newest is not done[0]):
         number, date = int(str(newest.get("id", 0))), str(newest.get("created_at"))[:10]
+        if (now - _started(newest)).days >= WEEKLY_STALE_DAYS:
+            return f"no weekly run has started since run {number} of {date}, which did not finish", f"no-start-since-{number}", 0
         if newest.get("status") != "completed":
             if (now - _started(newest)).total_seconds() < memory_gate.PLAN.running_at_most * 86_400:
                 print(f"[report] weekly check: run {number} is still running", flush=True)
@@ -1226,6 +1229,13 @@ def self_test() -> int:
         ("weekly: a run that was cut off is named, with its own marker",
          weekly_overdue([_weekly_run("schedule", "success", 9), _weekly_run("schedule", "cancelled", 2)], NOW)
          == ("run 102 of 2026-12-04 was cut off or cancelled", "cut-off-102", 102)),
+        ("weekly: once a cut-off run is as old as an overdue one, the schedule is what is wrong, with another marker",
+         weekly_overdue([_weekly_run("schedule", "success", 30), _weekly_run("schedule", "cancelled", 23)], NOW)
+         == ("no weekly run has started since run 123 of 2026-11-13, which did not finish", "no-start-since-123", 0)),
+        ("weekly: the same where no run ever finished",
+         (weekly_overdue([_weekly_run("schedule", "cancelled", 8)], NOW) or ("", "", 1))[1:] == ("no-start-since-108", 0)),
+        ("weekly: a cut-off run a day younger than that is still named",
+         (weekly_overdue([_weekly_run("schedule", "cancelled", 7)], NOW) or ("", "", 0))[1:] == ("cut-off-107", 107)),
         ("weekly: the jobs that were cut off are named",
          cut_off_jobs([{"name": "a", "conclusion": "cancelled"}, {"name": "b", "conclusion": "success"}]) == "a"),
         ("weekly: a run that has not ended in two days is named",
@@ -1416,6 +1426,7 @@ def workflow_faults(text: str, plan: memory_gate.GatePlan = memory_gate.PLAN) ->
             keeps = "if: ${{ !cancelled() }}", "if-no-files-found: error\n", "overwrite: true\n", f"retention-days: {plan.keep_days}\n"
             wanted = {
                 "is a job of its own": bool(body),
+                "runner": f"    runs-on: {system.runner}\n" in head,
                 "layer and shard": re.findall(r"^          (?:layer|shard): (\S+)$", steps, re.MULTILINE) == [memory_gate.LAYER, shard],
                 "time limit": f"    timeout-minutes: {plan.limit_minutes}\n" in head,
                 "waits for": re.findall(r"^      - (\S+)$", head, re.MULTILINE) == waits,
@@ -1442,6 +1453,7 @@ def planted_workflow_faults(text: str) -> list[tuple[str, bool]]:
     last, name = len(chained.parts), chained.system
     plants = (
         ("another shard", f"          shard: {last}/{last}\n", f"          shard: 1/{last}\n", "layer and shard"),
+        ("another runner", f"    runs-on: {chained.runner}\n", "    runs-on: another\n", "runner"),
         ("another time limit", f"    timeout-minutes: {plan.limit_minutes}\n", "    timeout-minutes: 1\n", "time limit"),
         ("a part that does not wait for the one before", f"      - {memory_gate.part_job(chained, last - 1)}\n    if", "    if", "waits for"),
         ("a part that takes over another file", f"          name: handover-memory-{name}-{last - 1}\n          path: artifacts/handover/memory-{last - 1}\n",

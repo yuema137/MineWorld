@@ -58,6 +58,8 @@ class SystemPlan:
     """Its name in the job names."""
     platform: str
     """Python's `sys.platform` for it."""
+    runner: str
+    """The hosted runner its jobs run on, as `runs-on` names it."""
     homes: str
     """`one`: one file for everybody, passed from part to part, and a part counts people. `per-block`: one file for
     each block, and a part counts blocks."""
@@ -115,11 +117,11 @@ PLAN = GatePlan(
     systems=(
         # QS28g-2: one file for everybody. The longest part takes about 211 minutes on a slow runner. Q-P-2: a process
         # absorbs at most 34 people.
-        SystemPlan("linux", "linux", ONE, parts=(34, 34, 32), people_at_most=34),
+        SystemPlan("linux", "linux", "ubuntu-24.04", ONE, parts=(34, 34, 32), people_at_most=34),
         # Everything fits into one job, about 279 minutes with the world. A process absorbs one block of 12.
-        SystemPlan("mac", "darwin", PER_BLOCK, parts=(9,), people_at_most=12),
+        SystemPlan("mac", "darwin", "macos-26", PER_BLOCK, parts=(9,), people_at_most=12),
         # A runner absorbs four blocks at a time, and block 09 is a short one: two rounds.
-        SystemPlan("windows", "win32", PER_BLOCK, parts=(4, 5), people_at_most=12),
+        SystemPlan("windows", "win32", "windows-2025", PER_BLOCK, parts=(4, 5), people_at_most=12),
     ),
     limit_minutes=360,  # GitHub's limit for a hosted job
     keep_days=7,  # a week's run can be continued until the next one starts
@@ -431,7 +433,10 @@ def main(arguments: list[str]) -> int:
 SMALL = GatePlan(
     source="a-town", tiled_to=7, days=5, seed=3, frame=10, sample=2, limit_minutes=9, keep_days=1, overdue_after=4,
     running_at_most=1,
-    systems=(SystemPlan("sea", "sea", ONE, (3, 2, 2), 3), SystemPlan("hill", "hill", PER_BLOCK, (1, 2), 4)),
+    systems=(
+        SystemPlan("sea", "sea", "sea-1", ONE, (3, 2, 2), 3),
+        SystemPlan("hill", "hill", "hill-1", PER_BLOCK, (1, 2), 4),
+    ),
 )
 """Another plan than the shipped one: other people, other parts, other days. What is written into the code fails on it."""
 SMALL_BLOCKS = {"01": ["ada", "bo", "cy", "di"], "02": ["eli", "fay"], "03": ["gus"]}

@@ -54,10 +54,18 @@ def _made_town(out: Path) -> Path:
 
 
 def _plan(days: int, seed: int, parts: tuple[int, ...]) -> memory_gate.GatePlan:
-    system = memory_gate.SystemPlan("here", sys.platform, memory_gate.ONE, parts, max(parts))
+    system = memory_gate.SystemPlan(
+        "here", sys.platform, "no-runner", memory_gate.ONE, parts, max(parts)
+    )
     return replace(
         memory_gate.PLAN, days=days, seed=seed, frame=700, sample=2, systems=(system,), tiled_to=0
     )
+
+
+def _larger_than_its_views(run: ScaleRun) -> bool:
+    """S-2's lower half alone is broken: the file was read, and its people are within their bounds."""
+    (home,) = run.homes
+    return 0 < home.logical < home.physical and home.logical <= home.in_file * run.bounds.bound
 
 
 def _text(path: Path, instance: str) -> list[str]:
@@ -89,11 +97,16 @@ def test_a_chain_of_parts_gives_the_memory_of_one_pass(
     world = REPOSITORY / "worlds" / "social-cafe" if where == "cafe" else _made_town(tmp_path)
     system = plan.systems[0]
     record, runs = _chain(plan, world, tmp_path)
-    # The finished file passes every check. In an unfinished one, S-2 alone may fail: few people who share little take more
-    # room in the file than in their views (#1252), and how many the first parts hold is this plan's choice.
-    assert check(runs[-1]) == []
-    unfinished = [message for run in runs[:-1] for message in check(run)]
-    assert [message for message in unfinished if not message.startswith("S-2 ")] == []
+    # Every file passes every check, with one exception: an unfinished file of the town may take more room than its few
+    # people's views, who share little (#1252). Nothing else of S-2 is let through.
+    for run in runs:
+        found = check(run)
+        if where == "town" and run is not runs[-1] and _larger_than_its_views(run):
+            assert len(found) == 1 and found[0].startswith(f"S-2 {run.homes[0].path}: physical "), (
+                found
+            )
+        else:
+            assert found == []
     assert [len(run.homes[0].seats) for run in runs] == list(system.parts)
 
     whole = absorb_part(
