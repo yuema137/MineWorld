@@ -4,7 +4,8 @@
 //!
 //! ```text
 //! line's end   every reply that quotes a line ("I remember you. You said …") comes exactly at the line's end,
-//!              max(h + 1, until) (CC-d), or one second after the replier's own line (ARC-429), although the lattice is C × S world seconds (600 at 60×, 300 at 300×):
+//!              max(h + 1, until) (CC-d), or one second after the replier's own line (ARC-429), although
+//!              the lattice is C × S world seconds (600 at 60×, 300 at 300×):
 //!              the seat's reply consult, held by the server's slot and run inside the tick (D-b-7). The host
 //!              never scales the line's duration (M-6 (b): h + d × S would put it minutes late)
 //! some         at least one such reply happened (a run that measures nothing fails)
