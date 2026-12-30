@@ -535,7 +535,7 @@ class LockstepSeat:
         if not self._controller.feeling:
             return
         now = felt_of(self._situation(store, observation))
-        words = feeling_due(now, self._felt)
+        words = feeling_due(now, self._felt, tell_before=self._controller.feeling_change)
         self._felt = now
         if words is None:
             return

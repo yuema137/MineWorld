@@ -386,8 +386,8 @@ the hours at which LM people eat. The file is the only way to give a person a us
 | Freeze | [x] 2026-12-23; corrections R1 and R2 the same day, before any run |
 | FN-1 | [x] implementation, but for the open items of §12.1 · [ ] validation: part, see §12.2 · [ ] logic review |
 | FN-4 (free runs) | [x] "food in reach" reviewed 2026-12-23 (R1, R2) · [ ] run · [ ] read |
-| 54c | [x] implementation, `--usual-meals`, §12.4 · [x] validation, 2026-12-29: Market Town, Social Café and two research worlds equal fact by fact to main `1e2a0cd5b` without the option; `needs_usual_meals_given` 7, `usual_meals` 3, `needs` 38, `posture_life`, `punctuality`, `food_energy`, `sleep_until`, `client_3d_undrawn` pass · [ ] logic review (red team) |
-| FN-5 | [ ] implementation · [ ] validation · [ ] logic review |
+| 54c | [x] implementation, `--usual-meals`, §12.4 · [x] validation, 2026-12-29: Market Town, Social Café and two research worlds equal fact by fact to main `1e2a0cd5b` without the option; `needs_usual_meals_given` 8, `usual_meals` 3, `needs` 38, `posture_life`, `punctuality`, `food_energy`, `sleep_until`, `client_3d_undrawn` pass · [x] logic review (red team PASS); nine planted faults, each caught by at least one test |
+| FN-5 | [x] implementation, `[controller] feeling_change` · [x] validation, §12.3 · [ ] logic review |
 | FN-3 | [ ] implementation · [ ] validation · [ ] logic review |
 | FN-6 (paid arms) | [ ] registered · [ ] run · [ ] read |
 
@@ -435,6 +435,21 @@ Planted faults, each caught by at least one test and then taken out again:
 | T-8 the next instant put in the record | `the_recorded_observation_is_what_the_world_discloses` |
 | T-9 the ebb's limit left at 1 000 | `an_ebb_that_silences_a_starving_person_is_refused` |
 | The word, and separately the `felt` entry, taken from the level | `the_recorded_observation_is_what_the_world_discloses` |
+
+### 12.3 FN-5: evidence (2026-12-29)
+
+The line is `feeling_due`'s in the LM seat; `Felt` already kept the words of the previous observation, and a lockstep run saves them, so nothing new is stored. The setting can also be given for one seat (`[seats.<key>]`), as every other setting of the seat.
+
+| Check | Result |
+| --- | --- |
+| T-10: a rise and a fall to the same word read differently; the first observation, waking and a state not shown before read as today; after a displaced feeling prompt "before" is the previous observation's word; off gives today's line | PASS: `test_needs_triggers.py`, `test_feeling_change.py`, the latter through a whole seat, lockstep and hosted |
+| Generic: the states in those tests (`thirst`, `mood`, `energy`) belong to no pack of this repository, and the seat holds no name of a state or a word | PASS |
+
+| Planted fault | Tests that fail |
+| --- | --- |
+| the present word given as the word before | 4 |
+| the word last told given as the word before | `test_the_word_before_is_the_previous_observations_though_i_was_never_told_it` |
+| on without being asked for | 3 |
 
 ### 12.4 Addition 54c: a run gives its people usual meal times (2026-12-29)
 
