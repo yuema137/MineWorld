@@ -45,6 +45,7 @@ fn cast(kind: Kind) -> ([&'static str; 3], [&'static str; 2]) {
         Kind::FlatAndCafe | Kind::ThreeProcess | Kind::Overcome | Kind::GenesisTired => {
             (["ana", "ben", "cy"], ["soup", "apple"])
         }
+        Kind::FerryHouse => (["mara", "tove", "piet"], ["broth", "oatcake"]),
         Kind::NightShift => (["dee", "eli", "fay"], ["stew", "bread"]),
         Kind::FoodEnergy | Kind::Portions => (["gus", "hal", "ivy"], ["loaf", "water"]),
     }

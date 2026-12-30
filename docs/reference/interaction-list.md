@@ -407,6 +407,7 @@ A parameter entry may name `actor`.
 | `overcome_refractory_minutes` | whole number | no | `15` | 1 to 1440 | Minutes after an overcome sleep ended early before the person can be overcome again: 15. Base only. |
 | `overcome_wake_tiredness` | whole number | no | `150` | 0 to 1000 | The tiredness an overcome sleep recovers to, which sets its alarm: 150. Base only. |
 | `rest_per_hour` | whole number | no | `125` | 10 to 1000 | How much tiredness falls per hour asleep at level 300: the fall is in proportion to the level (the two-process model's recovery, Q-Nc3-5; `mineworld_sleep::recovery`), so an 8-hour night from 1 000 ends near 35, about 121 per hour on average. |
+| `rested` | [RestedRule](#configure-needs-block-restedrule) | no | `null` | — | Whether a body that has slept enough wakes by itself, and at which levels: none (the default: only an alarm, a voice or one's own act ends a sleep) or a block of which every key has a default, so `{}` switches it on (`ARC-428`). Base only; requires `three-process`. |
 | `restore` | [Restore](#configure-needs-block-restore) | no | `{"hunger":["eating"],"tiredness":["sleeping"]}` | — | What restores each need: hunger from [eating], tiredness from [sleeping]. |
 | `sleepiness_thresholds` | [SleepinessThresholds](#configure-needs-block-sleepinessthresholds) | no | `[55,65,75,85]` | — | The KSS tenths between the sleepiness words `alert`, `drowsy`, `sleepy`, `struggling-to-stay-awake` and `fighting-sleep`: the scale's own .5 rounding, [55, 65, 75, 85]. Base only; only in `three-process`. |
 | `swell_minutes` | whole number | no | `120` | 10 to 360 | How long hunger takes to swell toward a usual meal time, and as long again to ease after it, in minutes: 120 (authored). Base only; only in `food-energy`. |
@@ -457,6 +458,27 @@ Which model hunger is in (`ARC-370`): a unitless deficit, or a kcal reserve.
 The raw KSS, in tenths, at which a person falls asleep where they are; none by default.
 
 **Type:** whole number. **Bounds:** 0 to 65535.
+
+<a id="configure-needs-block-rested"></a>
+
+#### `Rested`
+
+The levels and waits of a body that ends its own sleep. Levels are thousandths of the model's `S + C + U` (alertness without sleep inertia).
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `first_sleep_minutes` | whole number | no | `60` | 0 to 65535 | How long the body lets every sleep last at least, in minutes: 60 (Ingre et al. 2014). |
+| `just_woken_below_milli` | whole number | no | `10000` | at least 0 | The level from which somebody who has just woken cannot fall asleep again, in thousandths of `S + C + U`: 10 000 (ours; the laboratory's long nights come out with it). Read by nothing yet. |
+| `just_woken_minutes` | whole number | no | `120` | 0 to 65535 | How long after waking somebody has just woken, in minutes: 120 (Ingre et al. 2014). Read by nothing yet. |
+| `wakes_from_milli` | whole number | no | `11380` | at least 0 | The level at which a sleep ends by itself, in thousandths of `S + C + U`: 11 380 (Ingre et al. 2014). |
+
+<a id="configure-needs-block-restedrule"></a>
+
+#### `RestedRule`
+
+[`Rested`], or none: whether this world's bodies end their own sleep.
+
+**Type:** [Rested](#configure-needs-block-rested).
 
 <a id="configure-needs-block-restore"></a>
 
