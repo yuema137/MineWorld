@@ -25,8 +25,12 @@
 
 use core::fmt;
 
-use mineworld_contracts::{Component, Observation, PlaceId, SimDuration, WorldTime};
-use mineworld_movement::{Destination, Gait, WALKING_SPEED, WalkingSpeed, Way, Ways};
+use mineworld_contracts::{
+    Component, Observation, PerceivedEntity, PlaceId, SimDuration, WorldTime,
+};
+use mineworld_movement::{
+    Destination, DisclosedGait, Gait, WALKING_SPEED, WalkingSpeed, Way, Ways,
+};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use schemars::JsonSchema;
 use serde::de::{Error as DeError, MapAccess, Visitor};
@@ -164,11 +168,20 @@ pub fn estimate(way: &Way, speed: WalkingSpeed) -> i64 {
     strides(way, speed)
 }
 
+/// My own pace as movement discloses it, which says more than the record it stores.
+fn disclosed_gait(me: &PerceivedEntity<Value>) -> Option<DisclosedGait> {
+    let record = me
+        .components()
+        .iter()
+        .find(|record| *record.component_type() == Gait::COMPONENT_TYPE)?;
+    serde_json::from_value(record.payload_for::<Gait>().ok()?.clone()).ok()
+}
+
 /// How fast I walk, as movement tells me (`gait`); the world default when it does not.
 pub fn speed(observation: &Observation<Value>) -> WalkingSpeed {
     observation
         .entity(observation.observer())
-        .and_then(disclosed::<Gait>)
+        .and_then(disclosed_gait)
         .map_or(WALKING_SPEED, |gait| gait.speed())
 }
 

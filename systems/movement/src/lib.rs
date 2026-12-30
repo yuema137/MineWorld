@@ -63,9 +63,9 @@
 //! [`SpatialRequirement::evaluate`](mineworld_contracts::SpatialRequirement::evaluate), with the
 //! destination or a doorway as the target: within a place, at most [`MAX_STRIDE`] from where the
 //! person is; into another place, only through a [`Passage`], within a stride of the doorway on
-//! both sides. A refusal is `TooFarAway`, decided here, on the server. [`MAX_STRIDE`] bounds a
-//! request and is not a speed limit; walls inside a place are not evaluated (`DD-7`). Both are
-//! stated limitations (`ARC-26`), not approximations.
+//! both sides. A refusal is `TooFarAway`, decided here, on the server. [`MAX_STRIDE`] bounds one
+//! request; how fast a person's own steps carry them is bounded by their reach (`reach.rs`,
+//! `ARC-431`). Walls inside a place are not evaluated (`DD-7`), a stated limitation (`ARC-26`).
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -77,6 +77,7 @@ pub mod action;
 pub mod component;
 pub mod event;
 pub mod gait;
+mod reach;
 mod settings;
 pub mod system;
 mod walk;
@@ -89,9 +90,15 @@ pub use action::{
 pub use clock::StrideClock;
 pub use component::{DISCLOSED_WAYS, Passage, Passages, Walking, Way, Ways};
 pub use event::{Ended, PassageOpened, WalkEnded, WalkStarted, passage};
-pub use gait::{Gait, GaitDeclared, WALKING_SPEED, WalkingSpeed, default_speed, walking_speed};
-pub use settings::{MovementConfiguration, MovementConfigured, SettingsProcess, WaitsMax};
-pub use system::{MovementSystem, is_walking};
+pub use gait::{
+    DisclosedGait, Gait, GaitDeclared, WALKING_SPEED, WalkingSpeed, default_speed, walking_speed,
+};
+pub use reach::{Reach, TOO_FAST, fastest_pace};
+pub use settings::{
+    FastestToWalking, MovementConfiguration, MovementConfigured, ReachSeconds, SettingsProcess,
+    WaitsMax,
+};
+pub use system::{MovementSystem, NO_POINT, is_walking};
 pub use walk::NO_ROUTE;
 pub use wayfinder::{
     RouteAnswer, RouteAsk, Wayfinder, Waypoints, register_wayfinders, registered_wayfinders,

@@ -8,7 +8,8 @@ use mineworld_contracts::{
 };
 use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
 use mineworld_movement::{
-    Destination, WALKING_SPEED, WalkTo, Walking, WalkingSpeed, Way, Ways, move_offer_requirement,
+    Destination, Gait, WALKING_SPEED, WalkTo, Walking, WalkingSpeed, Way, Ways,
+    move_offer_requirement,
 };
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use serde_json::{Value, json};
@@ -216,6 +217,28 @@ impl View {
             .at_location(here)
             .perceiving(vec![me, bob])
             .offering(affordances)
+    }
+}
+
+/// Movement discloses my own speed with my fastest pace beside it (`ARC-431`): I still read the speed.
+#[test]
+fn my_own_speed_is_read_from_what_movement_discloses() {
+    for gait in [
+        json!({ "speed_mm_s": 900 }),
+        json!({ "speed_mm_s": 900, "fastest_mm_s": 1_350 }),
+    ] {
+        let here = Location::in_place(place(HOME));
+        let me = PerceivedEntity::new(id(ME), EntityType::Person)
+            .at(here)
+            .with_components(vec![ComponentRecord::new::<Gait>(id(ME), gait.clone())]);
+        let observation = Observation::new(id(ME), WorldTime::from_seconds(0))
+            .at_location(here)
+            .perceiving(vec![me]);
+        assert_eq!(
+            crate::commute::speed(&observation).mm_per_second(),
+            900,
+            "{gait}"
+        );
     }
 }
 

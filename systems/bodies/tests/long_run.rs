@@ -109,6 +109,8 @@ fn run() -> Run {
         let Some((person, (dx, dy))) = request(r) else {
             continue;
         };
+        // A request a second: all in one instant are more than anybody's reach (`ARC-431`).
+        yard.tick();
         let walker = KEYS[person];
         let (x, y) = yard.point(walker).expect("placed");
         let to = yard.at("room", (x + dx, y + dy));

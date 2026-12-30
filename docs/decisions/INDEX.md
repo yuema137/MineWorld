@@ -238,6 +238,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-416](ARC-416.md) | A home is slept in by the people who live there and by those they ask to stay |
 | [ARC-417](ARC-417.md) | Packs say what a person can do at the places that are their own, and that person is told wherever they are |
 | [ARC-427](ARC-427.md) | Whoever asks for room waits for it, and nobody walks through a way somebody has just gone |
+| [ARC-431](ARC-431.md) | Nobody's own steps carry them faster than a person goes |
 
 ## DEP — Dependencies, and building our own instead
 

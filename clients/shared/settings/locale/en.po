@@ -1009,6 +1009,13 @@ msgstr "conversation closed"
 msgid "reason.place-full"
 msgstr "it is full in there"
 
+# movement (ARC-431): more way than the person's own steps can make in that time; a place and no point in it.
+msgid "reason.too-fast"
+msgstr "you cannot go that fast"
+
+msgid "reason.no-point"
+msgstr "say where in the place you want to stand"
+
 # Refusal codes (server/PROTOCOL.md §5.5): the frame was not accepted at all. In English each reads as
 # the 3D client showed it before S20 (the code made readable), so its English is unchanged (INV-SET-7).
 msgid "reason.malformed_frame"

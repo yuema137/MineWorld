@@ -97,6 +97,8 @@ fn enter(yard: &mut Yard, person: &str, place: &str) -> ActionResult {
             #[allow(clippy::cast_possible_truncation)]
             let to = (x + (dx * scale) as i32, y + (dy * scale) as i32);
             let to = yard.at("street", to);
+            // A step a second (`ARC-431`).
+            yard.tick();
             let (result, _) = yard.r#move(person, to);
             assert!(
                 matches!(result, ActionResult::Accepted { .. }),

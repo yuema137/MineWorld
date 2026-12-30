@@ -59,7 +59,12 @@ fn other_people_are_drawn_at_the_worlds_speed_times_the_scale() {
 }
 
 /// `occupancy-town` with its street 80 m long, gus at the far end of it, and ben in the player's way or beside it.
-fn long_street(name: &str, ben_in_the_way: bool) -> (headless::Scratch, String) {
+/// `pace` is what the town states in `configure/movement.yaml`, if anything.
+fn long_street(
+    name: &str,
+    ben_in_the_way: bool,
+    pace: Option<&str>,
+) -> (headless::Scratch, String) {
     let scratch = mineworld_test_support::scratch!(empty format!("{name}-town"));
     let town = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/worlds/occupancy-town");
     let copy = scratch.join("occupancy-town");
@@ -82,24 +87,38 @@ fn long_street(name: &str, ben_in_the_way: bool) -> (headless::Scratch, String) 
     if !ben_in_the_way {
         change("people/ben.yaml", "y: 4500", "y: 3500");
     }
+    if let Some(pace) = pace {
+        change(
+            "world.yaml",
+            "\nplaces:\n",
+            "\nconfigure:\n  - movement\n\nplaces:\n",
+        );
+        std::fs::create_dir_all(copy.join("configure")).expect("a directory");
+        std::fs::write(copy.join("configure/movement.yaml"), pace).expect("written");
+    }
     let path = copy.to_str().expect("a UTF-8 path").to_owned();
     (scratch, path)
 }
 
 /// #1050: at x12 a report could lie more than the server's stride from the one before it, and the body was put back
 /// two metres; and keys held against a person, or with the run key, reported more often than the server's request budget
-/// allows.
+/// allows. In a town whose people may go only 1.5 times their walk, the run key goes no faster than that (`ARC-431`): at its own
+/// 2.14 times the reach would be used up after ten seconds of the 72 m.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test drawn_speed_3d -- --ignored"]
 async fn the_keys_reports_are_let_on_in_a_fast_world() {
-    for (name, scale, ben_in_the_way, jog) in [
-        ("3d-long-street", "12", false, false),
-        ("3d-long-street-ben", "12", true, false),
-        ("3d-long-street-ben-8", "8", true, false),
-        ("3d-long-street-jog", "8", false, true),
-        ("3d-long-street-ben-jog", "8", true, true),
+    let slower = Some("fastest_to_walking_permille: 1500\nreach_seconds: 2\n");
+    for (name, scale, ben_in_the_way, jog, pace) in [
+        ("3d-long-street", "12", false, false, None),
+        ("3d-long-street-ben", "12", true, false, None),
+        ("3d-long-street-ben-8", "8", true, false, None),
+        ("3d-long-street-jog", "8", false, true, None),
+        ("3d-long-street-ben-jog", "8", true, true, None),
+        ("3d-slower-town-jog", "1", false, true, slower),
+        ("3d-slower-town-jog-4", "4", false, true, slower),
+        ("3d-slower-town-jog-12", "12", false, true, slower),
     ] {
-        let (_scratch, town) = long_street(name, ben_in_the_way);
+        let (_scratch, town) = long_street(name, ben_in_the_way, pace);
         // the sustained rate of the default budget, with half its burst: too many a second is refused within seconds
         let hosting = [
             "server",

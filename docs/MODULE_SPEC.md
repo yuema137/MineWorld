@@ -1153,11 +1153,18 @@ whoever perceives the walker as its destination, its next four waypoints and its
 It takes calendar time (`DECISIONS.md` `ARC-391`): from the second after `walk-to`, movement's stride
 clock strides every walker once a world second — at most the walker's speed, or the crossing at a
 doorway — in `ARC-333` rank order. The speed is the person's `gait: { speed_mm_s }` section, else the
-world's `configure/movement.yaml` `walking_speed_mm_s` (both keys of that file are optional), else 1 340 mm/s (Weidmann 1993); both are
-integers 300 … 2 000, and a person is told their own as `gait`. There is no request for a stride. A destination no passage chain reaches, or one the route planner cannot reach, is
+world's `configure/movement.yaml` `walking_speed_mm_s` (every key of that file is optional), else 1 340 mm/s (Weidmann 1993); both are
+integers 300 … 2 000, and a person is told their own as `gait { speed_mm_s, fastest_mm_s }`. There is no request for a stride. A destination no passage chain reaches, or one the route planner cannot reach, is
 refused with the code `no-route`. The route inside a place is planned by whichever pack owns the place's
 geometry, through `movement`'s `Wayfinder` catalog (`ARC-62`): with `bodies` enabled, round its solids
 and loose objects (`DEP-34`); without it, straight. A pack never authors a route.
+
+A person's own steps go no faster than they can (`DECISIONS.md` `ARC-431`). A `move` is refused `too-fast` when it is longer than
+the person's reach now. The reach grows each world second by their fastest pace, their walking speed × `fastest_to_walking_permille` ÷ 1 000
+(1 000 … 10 000, default 2 250), up to one stride of 2 000 mm and `reach_seconds` (1 … 60, default 4) of that pace. Each own step, of a
+`move` or of a walk, takes off the distance the person really went; being moved by somebody else and sitting down take nothing off. A walk
+is never refused by it. A `move` that names no point is refused `no-point` when the person has a point in that place, or when it goes through a passage whose
+far doorway has one. Where a place models no positions neither applies.
 
 Doorways stay passable (`DECISIONS.md` `ARC-330`). A walk to a place without a position does not end on
 the doorway point it entered by: the same catalog's `arrival_spot` names a point of that place at least

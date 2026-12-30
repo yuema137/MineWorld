@@ -746,13 +746,16 @@ fn a_place_without_a_body_and_an_arrival_without_a_position_are_recorded_exactly
             ("alice", "yard", Some((4_000, 2_000))),
             ("bob", "yard", Some((5_100, 2_100))),
             ("carol", "yard", Some((5_400, 2_000))),
-            ("dan", "court", Some((2_000, 2_000))),
+            ("dan", "court", None),
+            ("eve", "court", Some((2_000, 2_000))),
         ],
         passages: vec![(("yard", (9_000, 2_000)), ("lane", (0, 2_000)))],
         ..Plan::default()
     });
     let mut place = "yard";
     for (step, (to_place, at)) in SCRIPT.into_iter().enumerate() {
+        // A step a second: twelve in one instant are more than her reach (`ARC-431`).
+        yard.tick();
         let to = yard.at(to_place, at);
         assert!(
             explain(&yard.world.read(), person(&yard, "alice"), to).is_none(),
@@ -780,7 +783,14 @@ fn a_place_without_a_body_and_an_arrival_without_a_position_are_recorded_exactly
         );
         place = to_place;
     }
-    // In the shaped court, an arrival with no position: no body to place.
+    // In the shaped court, whoever has a point may not drop it (`ARC-431`); an arrival with no position, by somebody who
+    // has none: no body to place.
+    let dropped = yard.walk("eve", Location::in_place(yard.places["court"]));
+    assert!(
+        !dropped.accepted() && dropped.events.is_empty(),
+        "{:?}",
+        dropped.result
+    );
     let nowhere = Location::in_place(yard.places["court"]);
     let moved = yard.walk("dan", nowhere);
     assert!(moved.accepted(), "{:?}", moved.result);

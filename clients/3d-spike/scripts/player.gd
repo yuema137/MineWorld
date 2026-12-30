@@ -21,6 +21,9 @@ const JOG_SPEED := 3.10
 ## the time scale (`ARC-69`): the keys move me at their product, as the world draws everyone else (`ARC-391`,
 ## Q-RP-2 A), never faster than its strides can be reported (`MineWorldKeyReports`). The link sets both.
 var world_speed := 1.34
+## The fastest the world lets my own steps carry me for long, metres per world second (`gait`, `ARC-431`): the jog goes no
+## faster. INF from a world that does not say. The link sets it.
+var world_fastest := INF
 var time_scale := 1
 const ACCEL := 9.0
 const DECEL := 12.0
@@ -280,7 +283,9 @@ func _physics_process(delta: float) -> void:
 
 	wishes_to_move = wish != Vector3.ZERO
 
-	var base := world_speed * (JOG_SPEED / WALK_SPEED) if (driving and Input.is_action_pressed("jog")) else world_speed
+	var base := world_speed
+	if driving and Input.is_action_pressed("jog"):
+		base = minf(world_speed * (JOG_SPEED / WALK_SPEED), world_fastest)
 	var target_speed := minf(base * float(maxi(1, time_scale)), MineWorldKeyReports.fastest(delta))
 	var target := wish * target_speed
 	var flat := Vector3(velocity.x, 0, velocity.z)

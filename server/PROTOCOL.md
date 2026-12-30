@@ -783,12 +783,23 @@ authoritative position:
 same place       accepted if `to` is at most MAX_STRIDE = 2 000 mm from the authoritative position
 another place    accepted only through a passage the world declares, within MAX_STRIDE of the
                  doorway on this side, landing within MAX_STRIDE of it on the other
+no point named   rejected `no-point` where the person stands at a known point of the same place, or the
+                 doorway into the other place has one: name the point (`ARC-431`)
 otherwise        rejected too_far_away — reaching a place that does not open onto this one is travel
+too much way     rejected `too-fast`: longer than the person's own steps can go now (below)
 ```
 
+**How fast own steps go** (`ARC-431`). A person's `move`s may carry them at their **fastest pace** for long: their
+walking speed × `fastest_to_walking_permille` (default 2.25; 3.0 m a world second at the default speed), which a
+person reads about themself as `gait.fastest_mm_s`. The world keeps a reach for each person: at most one `MAX_STRIDE` and `reach_seconds`
+(default 4) of that pace, 14 m by default; it grows by the pace every world second, and each step takes off how far the person really
+went. A step longer than what is left is refused with the system code `too-fast`, and nobody moves. A client that keeps to
+`fastest_mm_s` meets it only when its reports were held up for long and arrive at once. It then does what it does after
+every refusal: it draws the body where the next observation shows it. Strides of a `walk-to` take off the same and are never
+refused. A world may state both numbers in `configure/movement.yaml`.
+
 **The reporting rule.** Because the bound is per request, a client must **report a `move` before its
-body has travelled `MAX_STRIDE` since the last position the server accepted**. The bound is not a
-speed limit, and a client that reports too rarely is refused for moving legally: a body jogging at
+body has travelled `MAX_STRIDE` since the last position the server accepted**. A client that reports too rarely is refused for moving legally: a body jogging at
 about 2.6 m/s that reports once a second asks to move 2.6 m and is answered `too_far_away`, after
 which every later report is further still. A client that is refused reconciles: it moves its body
 back to the position the next observation shows, and continues from there.
@@ -814,7 +825,7 @@ speed, 1 340 mm/s unless the world or the person says otherwise. There is no req
 (`walk-step` was removed by `ARC-391`; a client that sends it is answered `unavailable`). A walking
 person is disclosed to whoever perceives them as
 `walking { destination, next, speed_mm_s }`, and a person is told their own speed as
-`gait { speed_mm_s }`. A client draws a walk — anybody's, its own player's included — by interpolating
+`gait { speed_mm_s, fastest_mm_s }`. A client draws a walk — anybody's, its own player's included — by interpolating
 the disclosed positions at `speed_mm_s × time_scale` millimetres per wall second (`time_scale` from the
 welcome and the `clock` frame, §5, `ARC-69`); at time scale 12 that is 16 m/s on screen, which is the
 honest picture of a fast-forwarded world. A `move` ends the walk (`walk-ended { stopped }`).
@@ -826,7 +837,7 @@ within a tenth of a second, so that every request stays within `MAX_STRIDE` and 
 `MAX_STRIDE` 2 m and that budget no budgeted client walks faster than 20 m/s of wall time. The reference clients
 (`MineWorldKeyReports`) go at most 1 900 mm in a tenth of a second and one frame, about 16 m/s at 60 frames a second (2D at 30
 frames: 13.5): above 12× (2D at 30 frames: above 10×), and with the run key from 6× on, the
-keys are capped below everybody else's speed until a world-time speed bound on `move` exists.
+keys are capped below everybody else's speed: one step is at most `MAX_STRIDE` at every scale.
 
 ## 7. Numbers, and the one rule a client with a single number type must follow
 

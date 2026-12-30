@@ -16,9 +16,8 @@ use crate::system::MovementSystem;
 /// its last accepted position is never refused (`server/PROTOCOL.md` §6.2, the reporting rule);
 /// a client that reports a five-metre jump is.
 ///
-/// What it is **not**: a speed limit. It bounds one request, not requests per second — a client that
-/// sends strides back to back moves as fast as it sends them (`DECISIONS.md` `ARC-26`, limitation
-/// L-1). Nor is it about walls: where a place has walls and furniture, the arrival resolver the world
+/// What it is **not**: a speed limit. It bounds one request; how much way a person's steps may make in a
+/// time is their reach (`reach.rs`, `ARC-431`). Nor is it about walls: where a place has walls and furniture, the arrival resolver the world
 /// installs stops the stride at them before the arrival is recorded (`ARC-39`); this pack decides only
 /// the stride's length and the passage. It is this pack's policy, not a law of nature, and becomes
 /// world configuration with S7.

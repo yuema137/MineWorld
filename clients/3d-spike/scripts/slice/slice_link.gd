@@ -416,6 +416,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		var gait: Dictionary = obs.own_component("gait")
 		if gait.has("speed_mm_s"):
 			player.world_speed = float(gait["speed_mm_s"]) / 1000.0
+		player.world_fastest = float(gait["fastest_mm_s"]) / 1000.0 if gait.has("fastest_mm_s") else INF
 		player.time_scale = time_scale
 	var place := obs.place()
 	if place == "":

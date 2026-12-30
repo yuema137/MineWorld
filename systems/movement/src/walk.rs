@@ -485,7 +485,7 @@ fn stepped(
             walking.waits = 0;
         } else if waiting {
             walking.waits += 1;
-            if walking.waits >= settings(world).waits_max.strides() {
+            if walking.waits >= settings(world).waits_max.value() {
                 return Step::End(Ended::Stalled);
             }
         } else {
@@ -745,8 +745,8 @@ fn square(length: Millimetres) -> i128 {
     v * v
 }
 
-/// ⌈√v⌉ for `v > 0`.
-fn ceil_root(v: i128) -> i128 {
+/// ⌈√v⌉ for `v ≥ 0`.
+pub(crate) fn ceil_root(v: i128) -> i128 {
     let root = v.isqrt();
     if root * root == v { root } else { root + 1 }
 }

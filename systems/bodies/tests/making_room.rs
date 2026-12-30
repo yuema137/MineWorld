@@ -245,7 +245,7 @@ fn whoever_asks_for_room_stands_until_it_is_made() {
 #[test]
 fn no_wait_for_room_can_end_a_walk_by_itself() {
     let longest = mineworld_bodies::MakeRoomWait::LONGEST;
-    let fewest = mineworld_movement::WaitsMax::FEWEST;
+    let fewest = mineworld_movement::WaitsMax::LEAST;
     assert!(longest < fewest, "{longest} s of {fewest} waits");
 }
 

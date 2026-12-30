@@ -3629,7 +3629,7 @@ session's to decide at freeze.
 | **QP-11** | F-P1's regression test, when 12b has no dynamic body? | **Keep it** (operator's binding). It is a canary that turns red when upstream changes the behaviour, and a fix test for the adapter 12c will use. |
 | **QP-12** | Disclose `PlaceShape` in 12b, or leave it to 12e? | **In 12b.** It is the owner's own state, it costs one function and one test, and 12e then changes no server code (R-B4). |
 | **QP-13** | One number for "too close": CLEARANCE 595 mm, at genesis and at run time? | **Yes.** One number, so a world that loads is a world the resolver accepts. |
-| **QP-14** | A person with no local position in a shaped place? | **Bodiless:** ignored by others' resolutions. Their move to a position is an entry placement. Positionless arrivals are inert. |
+| **QP-14** | A person with no local position in a shaped place? | **Bodiless:** ignored by others' resolutions. Their move to a position is an entry placement. Positionless arrivals are inert. *Note 2026-12-29 (item 47, `ARC-431`): nobody can drop a point they have by a `move`; `no-point`.* |
 | **QP-15** | Another resolver before bodies changed the arrival? | **Bodies passes it through** (SD-B15). The guard catches any resulting overlap at the next arrival. Two geometric resolvers are out of MVP-0 (R-B11). |
 | **QP-16** | PB-12 if the CLI cannot be cross-built for x86_64? | **Fall back** to the pack's test binaries under Rosetta, recorded as PARTIAL. A native x86_64 host remains S13's. |
 

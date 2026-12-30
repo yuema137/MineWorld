@@ -175,6 +175,16 @@ def _go(label: str, situation: Situation) -> Go | ContentFailure:
     return proposal
 
 
+def test_how_fast_my_own_steps_may_go_is_not_on_my_page() -> None:
+    """`gait` says it since `ARC-431`, for whoever steers by keys; what a model reads stays the same."""
+    pages = []
+    for gait in ({"speed_mm_s": 900}, {"speed_mm_s": 900, "fastest_mm_s": 1350}):
+        observation = _observation(home=MY_HOME, agenda=AGENDA).model_dump(mode="json")
+        observation["entities"][0]["components"].append(_record("gait", gait))
+        pages.append(_user(_situation(Observation.model_validate(observation))))
+    assert pages[0] == pages[1]
+
+
 # ── The kind of each place in the list (ARC-281) ──────────────────────────────────────────────────
 
 

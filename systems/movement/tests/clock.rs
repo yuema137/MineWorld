@@ -14,8 +14,8 @@ use mineworld_contracts::{
 };
 use mineworld_kernel::World;
 use mineworld_movement::{
-    Destination, Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WaitsMax,
-    WalkEnded, WalkTo, WalkingSpeed,
+    Destination, Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WalkEnded, WalkTo,
+    WalkingSpeed,
 };
 use mineworld_persistence::{
     Creation, Durability, PersistenceBackend, PersistentWorld, SqliteBackend, verify,
@@ -69,6 +69,10 @@ fn ticks(world: &World) -> usize {
         .iter()
         .filter(|process| process.process_type().as_str() == "stride-clock")
         .count()
+}
+
+fn configured(movement_yaml: &str) -> MovementConfiguration {
+    serde_saphyr::from_str(movement_yaml).expect("a configuration")
 }
 
 fn speed(mm_s: u32) -> WalkingSpeed {
@@ -134,7 +138,7 @@ fn a_gait_and_a_configured_default_set_the_speed() {
         |town| at(town.cafe, 500, 5_000),
         |town| {
             vec![
-                MovementConfigured::new(speed(2_000), WaitsMax::DEFAULT).emission(),
+                MovementConfigured::new(configured("walking_speed_mm_s: 2000\n")).emission(),
                 GaitDeclared::new(person(town.visitor), Gait::new(speed(1_000))).emission(),
                 arrival(
                     &town.world.read(),
@@ -170,7 +174,10 @@ fn a_gait_and_a_configured_default_set_the_speed() {
         })
         .map(|record| record.payload().clone())
         .expect("told");
-    assert_eq!(gait, serde_json::json!({ "speed_mm_s": 1_000 }));
+    assert_eq!(
+        gait,
+        serde_json::json!({ "speed_mm_s": 1_000, "fastest_mm_s": 2_250 })
+    );
 }
 
 /// (iii) Three walkers started at different instants stride, at a shared instant, in rank order:
