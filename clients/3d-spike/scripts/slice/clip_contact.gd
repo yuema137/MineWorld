@@ -17,7 +17,8 @@
 ##     them) sink below the floor by more than `floor.sink.foot` fails, naming the side; any other part below the
 ##     floor by more than that fails, naming the bone.
 ##
-## The floor's own triangles (any drawn triangle wholly lower than LOWEST_SEAT over the floor: cobbles, a kerb) and
+## The floor's own triangles (any drawn triangle wholly lower than LOWEST_SEAT over the floor that does not look down:
+## cobbles, a kerb) and
 ## what hangs beyond AROUND_M over it (open awnings and leaf cards) are left out of the solids; the floor is judged by
 ## its own bound.
 ##
@@ -39,7 +40,8 @@ const SAMPLE_HZ := 30.0
 const IDLE_S := 1.0
 ## How far around the seat drawn triangles are taken, metres: the clips' reach (a body's height) plus the slide.
 const AROUND_M := 2.0
-## A drawn surface wholly lower than this above the floor is the floor (cobbles, a kerb, a manhole), not a solid to
+## A drawn surface wholly lower than this above the floor is the floor (cobbles, a kerb, a manhole) unless it is an
+## underside, not a solid to
 ## clip: the seat probe's LOWEST_SEAT, its own line between a floor and a seat. The floor is judged by its own bound.
 const LOWEST_SEAT := SliceProbeSeat.LOWEST_SEAT
 ## The repository's tolerance file, from the Godot project (`clients/3d-spike`).
@@ -216,9 +218,22 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 ## The body `n` as it is drawn now, at rest, against the triangles of `drawn`: what [method judge] asks of every frame of
 ## a clip, for a body that took its seat in one frame. `at`, `seat_top`, `drawn` and the answer are as there.
 func judge_at_rest(n: NPC, at: Vector3, floor_y: float, seat_top: float, drawn: Array, label: String) -> Dictionary:
-	var out := {"worst_mm": 0.0, "fails": [], "deepest": {}, "triangles": 0, "inside": 0}
+	return await judge_against(n, solids(drawn, at, floor_y), at, floor_y, seat_top, label)
+
+
+## What is drawn round `at`, for [method judge_against]; taken once for all the bodies that are judged there. `others`:
+## owner's name -> the triangles of something that is not in the tree as drawn (a neighbour's skin), three points each,
+## clockwise seen from outside.
+func solids(drawn: Array, at: Vector3, floor_y: float, others := {}) -> Dictionary:
+	return _solids(drawn, at, floor_y, others)
+
+
+## [method judge_at_rest] against `solid` ([method solids]). `parts` in the answer: bone -> { owner -> how deep the part is
+## inside it, mm }, for everything found inside but the seat's own contact, the allowed graze included. Hips and thighs
+## rest on the drawn seat only: inside one of the `others` they count like any part.
+func judge_against(n: NPC, solid: Dictionary, at: Vector3, floor_y: float, seat_top: float, label: String) -> Dictionary:
+	var out := {"worst_mm": 0.0, "fails": [], "deepest": {}, "triangles": 0, "inside": 0, "parts": {}}
 	var sk := n.body.skeleton
-	var solid := _solids(drawn, at, floor_y)
 	var skin := _skin_data(n.body)
 	out["triangles"] = (solid["faces"] as PackedVector3Array).size() / 3
 	if problem != "" or skin.has("unreadable") or out["triangles"] == 0:
@@ -242,10 +257,10 @@ func _disconnect(sk: Skeleton3D, h: Human, settled: Callable, on_update: Callabl
 
 
 ## The drawn triangles near the seat, the floor's left out, with each triangle's owner (the drawn node's name),
-## binned by plan cell.
-func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
-	# up to AROUND_M over the floor: what hangs higher (an awning, a canopy's leaf cards) is open, out of a seated
-	# body's reach, and would break the inside test's count
+## binned by plan cell; after them, from triangle `others_from` on, those of `others`.
+func _solids(drawn: Array, at: Vector3, floor_y: float, others := {}) -> Dictionary:
+	# up to AROUND_M over the floor: what hangs higher (an awning, a canopy's leaf cards) is open and out of a seated
+	# body's reach, and a sheet that faces up over a body would make everything below it "inside"
 	var near := AABB(Vector3(at.x - AROUND_M, floor_y - 0.5, at.z - AROUND_M), Vector3(AROUND_M * 2.0, AROUND_M + 0.5,
 		AROUND_M * 2.0))
 	var faces := PackedVector3Array()
@@ -253,7 +268,10 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 	for root: Variant in drawn:
 		if not (root is Node3D) or not is_instance_valid(root):
 			continue
-		for mi: MeshInstance3D in (root as Node3D).find_children("*", "MeshInstance3D", true, false):
+		var meshes := (root as Node3D).find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D:
+			meshes.append(root)
+		for mi: MeshInstance3D in meshes:
 			if mi.mesh == null or not mi.is_visible_in_tree():
 				continue
 			var xf := mi.global_transform
@@ -271,10 +289,22 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 				if nrm.length_squared() < 1e-14:
 					continue
 				var top := maxf(a.y, maxf(b.y, c.y))
-				if top - floor_y < LOWEST_SEAT or minf(a.y, minf(b.y, c.y)) > floor_y + AROUND_M:
-					continue   # the floor: judged by its own bound
+				if minf(a.y, minf(b.y, c.y)) > floor_y + AROUND_M:
+					continue
+				# the floor: judged by its own bound. A low face that looks down (nrm: counter-clockwise, so up) is the
+				# underside of something, a table's shelf: without it whoever's feet are under the shelf would be inside
+				if top - floor_y < LOWEST_SEAT and nrm.y <= 0.0:
+					continue
 				faces.append_array([a, b, c])
 				owner.append(name)
+	var others_from := owner.size()
+	for name: String in others:
+		faces.append_array(others[name])
+		for k in (others[name] as PackedVector3Array).size() / 3:
+			owner.append(name)
+	var box := AABB(Vector3.INF, Vector3.ZERO) if faces.is_empty() else AABB(faces[0], Vector3.ZERO)
+	for f in faces:
+		box = box.expand(f)
 	var grid := {}
 	for k in range(0, faces.size(), 3):
 		var lo := Vector2(minf(faces[k].x, minf(faces[k + 1].x, faces[k + 2].x)),
@@ -289,11 +319,13 @@ func _solids(drawn: Array, at: Vector3, floor_y: float) -> Dictionary:
 				if not grid.has(key):
 					grid[key] = []
 				(grid[key] as Array).append(k / 3)
-	return {"faces": faces, "owner": owner, "grid": grid}
+	return {"faces": faces, "owner": owner, "grid": grid, "box": box, "others_from": others_from}
 
 
-## A drawn mesh's furnishing or asset: the nearest named ancestor below the drawn root.
+## A drawn mesh's furnishing or asset: the nearest named ancestor below the drawn root; the root's name where it is the mesh.
 static func _owner_name(mi: Node, root: Node3D) -> String:
+	if mi == root:
+		return root.name
 	var n: Node = mi
 	while n.get_parent() != null and n.get_parent() != root:
 		n = n.get_parent()
@@ -374,14 +406,8 @@ func _where_from_pelvis(solid: Dictionary, p: Vector3) -> String:
 
 func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 		bones: Array, floor_y: float, seat_top: float, where: String, out: Dictionary) -> void:
-	var box := AABB()
-	var faces: PackedVector3Array = solid["faces"]
-	if faces.is_empty():
-		box = AABB(Vector3.INF, Vector3.ZERO)
-	else:
-		box = AABB(faces[0], Vector3.ZERO)
-		for f in faces:
-			box = box.expand(f)
+	var box: AABB = solid["box"]
+	var parts: Dictionary = out.get("parts", {})
 	var worst_clip := {}   # bone -> [depth, owner]
 	var worst_sink := {}   # bone -> depth
 	for s: Dictionary in skin["surfaces"]:
@@ -414,11 +440,14 @@ func _judge_pose(solid: Dictionary, skin: Dictionary, skg: Transform3D,
 			out["inside"] = int(out["inside"]) + 1
 			var bn2 := bone_of[i]
 			var above: Vector3 = hit["position"]
-			if absf((hit["normal"] as Vector3).y) > 0.99 and absf(above.y - seat_top) <= seat_m \
-					and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m:
+			if int(hit["tri"]) < int(solid["others_from"]) and absf((hit["normal"] as Vector3).y) > 0.99 \
+					and absf(above.y - seat_top) <= seat_m and bn2 in SeatContact.SEAT_BONES and (seat_top - p.y) <= seat_m:
 				continue   # resting on the seat under the pelvis, within G-13's bound of its top: G-13's contact
 			var near := _nearest(solid, p)
 			var depth: float = near["d"]
+			var owner := _owner_at(solid, int(near.get("tri", hit["tri"])))
+			var met: Dictionary = parts.get_or_add(bn2, {})
+			met[owner] = maxf(float(met.get(owner, 0.0)), minf(depth, DEPTH_SEARCH_M) * 1000.0)
 			var surface := seat_surface(near, solid.get("at", Vector3.ZERO), solid.get("fwd", Vector3.ZERO), seat_top,
 				seat_m)
 			if depth > overlap_m:
@@ -514,19 +543,23 @@ static func _nearest(solid: Dictionary, p: Vector3) -> Dictionary:
 	var cz := floori(p.z / CELL_M)
 	var seen := {}
 	var best := {"d": INF}
-	for dx in range(-rings, rings + 1):
-		for dz in range(-rings, rings + 1):
-			var cell: Variant = grid.get(Vector2i(cx + dx, cz + dz))
-			if cell == null:
-				continue
-			for tri: int in cell:
-				if seen.has(tri):
+	# ring by ring from the point's own cell: whatever only ring `r` holds is at least r - 1 cells away
+	for r in rings + 1:
+		if float(best["d"]) <= (r - 1) * CELL_M:
+			break
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1) if absi(dx) == r else [-r, r]:
+				var cell: Variant = grid.get(Vector2i(cx + dx, cz + dz))
+				if cell == null:
 					continue
-				seen[tri] = true
-				var q := _closest_on_triangle(p, faces[tri * 3], faces[tri * 3 + 1], faces[tri * 3 + 2])
-				var d := p.distance_to(q)
-				if d < float(best["d"]):
-					best = {"d": d, "q": q, "tri": tri}
+				for tri: int in cell:
+					if seen.has(tri):
+						continue
+					seen[tri] = true
+					var q := _closest_on_triangle(p, faces[tri * 3], faces[tri * 3 + 1], faces[tri * 3 + 2])
+					var d := p.distance_to(q)
+					if d < float(best["d"]):
+						best = {"d": d, "q": q, "tri": tri}
 	return best if float(best["d"]) <= DEPTH_SEARCH_M else {"d": INF}
 
 
