@@ -54,7 +54,8 @@ var last_lift := 0.0
 ## S26-c-ground behaviour; `FootGrounding` sets them from its rays. See [method lift_for].
 var ground_left := 0.0
 var ground_right := 0.0
-## Added to the lift, metres: what the hips are still away from the height of a step they came to (`FootGrounding`).
+## Added to the hips' lift, metres: what they are still away from the height of a step they came to (`FootGrounding`). The
+## points below are where the feet belong, without it: the leg IK puts them there while the hips are on their way.
 var ease := 0.0
 ## Asked before the lift, for the grounds where the body is now (`FootGrounding`).
 var grounds := Callable()
@@ -255,7 +256,7 @@ func _process_modification() -> void:
 		return
 	if grounds.is_valid():
 		grounds.call()
-	var lift := lift_for(low_l, low_r, ground_left, ground_right, pin) + ease if lift_hips else 0.0
+	var lift := lift_for(low_l, low_r, ground_left, ground_right, pin) if lift_hips else 0.0
 	last_lift = lift
 	last_heights = {"left": low_l + lift - ground_left, "right": low_r + lift - ground_right}
 	var shift := Vector3(0, lift, 0)
@@ -268,7 +269,8 @@ func _process_modification() -> void:
 			world.append(to_world * (p + shift))
 		last_points[side] = moved
 		last_points_world[side] = world
-	if absf(lift) >= 1e-5:
+	shift.y += ease if lift_hips else 0.0
+	if absf(shift.y) >= 1e-5:
 		var hips := sk.find_bone("Hips")
 		if hips >= 0:
 			# the floor's vertical, in the space the Hips' position is expressed in (its parent's, or the skeleton's)

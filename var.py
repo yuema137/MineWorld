@@ -21,7 +21,7 @@ elif job.startswith("film-"):
     p=sh(f"python3 film.py {job[5:]}"); rows.append(f"exit {p.returncode} {job}"); print(p.stdout[-3000:])
 elif job=="probe":
     sh(G+"--import")
-    for v in ["new","rate20","rate1000","base"]:
+    for v in ["new","rate14","rate20","rate1000"]:
         put(v)
         if False: sh(G+"--import")
         rows.append("## "+v)

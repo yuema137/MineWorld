@@ -42,6 +42,8 @@ const DATA := "res://assets/characters/foot_grounding.json"
 const KEYS := ["ray_up_m", "ray_down_m", "max_step_m", "max_foot_tilt_deg", "planted_drift_share",
 	"influence_per_s", "step_rise_per_s", "max_joint_deg_per_s", "ik_distance_m", "max_planted_lower_m"]
 const SIDES := ["left", "right"]
+## Hips nearer than this to where they belong are there.
+const EASED_M := 0.0002
 ## A swinging foot moves at up to about this many times the body's speed.
 const SWING_SHARE := 3.0
 ## Below this body speed a person is standing, and both feet are planted.
@@ -57,6 +59,8 @@ const BIAS_MAX_M := 0.05
 var _heading := Vector3.ZERO
 var _root_was := Vector3.INF
 var _leapt := false
+## Where the body was when the rays were cast.
+var _cast_at := Vector3.ZERO
 ## The height of the lower ground in the world a frame ago, and how fast the hips still come to it, m/s ([method _ease_step]).
 var _ground_was := INF
 var _ease_mps := 0.0
@@ -322,6 +326,7 @@ func find_ground() -> void:
 				if p.y > top:
 					top = p.y
 					f["at"] = hit["position"]
+					f["at_n"] = n
 			if seat_share <= 0.0:
 				ahead = _ground_ahead(side, pts, drawn, hits, space, up)
 			if not hits.is_empty():
@@ -330,17 +335,20 @@ func find_ground() -> void:
 				f["n"] = n_sum.normalized()
 		f["hits"] = hits
 		f["ahead"] = ahead
+	_cast_at = human.global_position
 	_set_grounds()
 
 
 ## The height each foot's ground has over the floor node, where that is now: a body that has been put a step higher since
-## the rays stands over the same ground (#1164).
+## the rays stands over the same ground, and one that walked on over a slope is further along it (#1164).
 func _set_grounds() -> void:
 	var to_floor := human.global_transform.affine_inverse()
 	var t := tunables()
 	for side: String in SIDES:
 		if feet[side]["hit"] and feet[side].get("at") != null:
-			feet[side]["y"] = (to_floor * (feet[side]["at"] as Vector3)).y
+			var on := to_floor.basis * (human.global_position - _cast_at)
+			var n: Vector3 = feet[side]["at_n"]
+			feet[side]["y"] = (to_floor * (feet[side]["at"] as Vector3)).y - (n.x * on.x + n.z * on.z) / n.y
 	var gl: float = feet["left"]["y"]
 	var gr: float = feet["right"]["y"]
 	feet["left"]["unreached"] = gl - gr > t["max_step_m"]
@@ -527,7 +535,8 @@ func _on_settled() -> void:
 		var hip := sk_world * skeleton.get_bone_global_pose(b[0]).origin
 		var knee := sk_world * skeleton.get_bone_global_pose(b[1]).origin
 		var foot_pose := skeleton.get_bone_global_pose(b[2])
-		var ankle := sk_world * foot_pose.origin
+		# where the foot belongs: the hips' way to a step's height is not the foot's
+		var ankle := sk_world * foot_pose.origin - up_w * contact.ease
 		_pre_basis[side] = foot_pose.basis
 		# the turn that takes the vertical to the ground's normal, capped; the foot keeps its animated roll on top
 		var n: Vector3 = f["n"]
@@ -582,7 +591,11 @@ func _on_settled() -> void:
 			advance = seat_advance(thigh, raise * thigh_share(thigh.length(), (ankle - knee).length())) \
 				* minf(seat_advance_weight, 1.0)
 		f["advance"] = advance
-		(_target[side] as Node3D).global_position = ankle + up_w * raise + fwd_w * advance
+		var share := 1.0
+		if absf(contact.ease) > EASED_M:
+			share = f["influence"]
+			(_ik[side] as SkeletonModifier3D).influence = 1.0
+		(_target[side] as Node3D).global_position = ankle + up_w * raise * share + fwd_w * advance
 		# the pole: in front of the knee in the plane the animation bends it in, so a zero raise is the animated pose
 		var line := ankle - hip
 		var along := hip + line * clampf((knee - hip).dot(line) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
