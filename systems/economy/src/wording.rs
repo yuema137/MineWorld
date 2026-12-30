@@ -7,6 +7,7 @@
 //!                     an organization counterpart is left out: I paid {0}.  /  I was paid {0}.
 //! wage-unpaid         My employer could not pay me {0} for my shift.  /  {0} was not paid {1} for a shift.
 //! deduction-unpaid    I could not pay the {0} deducted from my pay.   /  {0} could not pay the {1} deducted.
+//! own-state           My money: {0}.
 //! buy (offer)         buy one {0} for {1} here  /  buy one {0} for {1} from {2}
 //! ```
 //!
@@ -35,6 +36,11 @@ fn money(amount: u64) -> WordingRef {
         value: i64::try_from(amount).unwrap_or(i64::MAX),
         unit: MONEY.to_owned(),
     }
+}
+
+/// What a person is told of their own money.
+pub(crate) fn my_money(balance: u64) -> Option<Wording> {
+    words("My money: {0}.", vec![money(balance)])
 }
 
 /// A payer or payee as a reference, typed by what the world says it is; `None` for an organization, which a

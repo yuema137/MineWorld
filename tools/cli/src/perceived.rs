@@ -45,6 +45,12 @@ pub struct PerceivedArgs {
     /// One PerceivedEvent per line, in the server's wire form, instead of lines for reading.
     #[arg(long)]
     json: bool,
+    /// Lines "key seconds", ascending by seconds: what each perceived when the world first stood there.
+    #[arg(long, value_name = "FILE", requires = "at")]
+    pages: Option<PathBuf>,
+    /// The last instant asked for.
+    #[arg(long)]
+    at: Option<i64>,
     #[command(flatten)]
     packs: PackDirs,
 }
@@ -80,6 +86,10 @@ pub fn perceived(args: PerceivedArgs) -> Result<(), String> {
                 pack.id()
             )
         })?;
+
+    if let (Some(file), Some(at)) = (&args.pages, args.at) {
+        return pages(&args, &pack, &loaded, file, at);
+    }
 
     let since = args.since.map(EventId::from_raw);
     // Printed as the stream goes: one sealed block in memory at a time, whatever the save's age
@@ -176,4 +186,42 @@ fn cause(causation: &Causation) -> String {
         Causation::SystemTick { system } => format!("tick:{system}"),
         Causation::WorldGenesis => "genesis".to_owned(),
     }
+}
+
+fn pages(
+    args: &PerceivedArgs,
+    pack: &WorldPack,
+    loaded: &mineworld_worldpack::LoadedWorld,
+    file: &Path,
+    at: i64,
+) -> Result<(), String> {
+    use mineworld_server::Perception as _;
+    let backend = SqliteBackend::open(&args.save, Durability::ProcessCrash).map_err(damaged)?;
+    let genesis = crate::serve::saved_genesis(&backend).map_err(damaged)?;
+    pack.check_configuration(&genesis).map_err(described)?;
+    let composed = pack.compose().map_err(described)?;
+    let text = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+    let mut asked = text
+        .lines()
+        .map(|line| line.split_once(' ').expect("key seconds"))
+        .map(|(key, at)| (key.to_owned(), at.parse::<i64>().expect("seconds")))
+        .peekable();
+    let perception = crate::perceive::PackPerception::new(composed.providers, composed.wordings);
+    let until = mineworld_contracts::WorldTime::from_seconds(at);
+    mineworld_persistence::replay_until(&backend, composed.world, until, |world| {
+        let now = world.now();
+        while let Some((key, wanted)) = asked.next_if(|(_, wanted)| *wanted <= now.seconds()) {
+            let person = loaded
+                .id(&EntityKey::new(&key).expect("a key"))
+                .expect("a person");
+            let context = mineworld_server::PerceptionContext::new(world, person, now, &[]);
+            let seen = perception.observe(&context);
+            println!(
+                "{}",
+                serde_json::json!({ "person": key, "wanted": wanted, "at": now.seconds(), "observation": seen })
+            );
+        }
+    })
+    .map_err(damaged)?;
+    Ok(())
 }

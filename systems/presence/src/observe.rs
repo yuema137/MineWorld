@@ -49,6 +49,7 @@ use serde_json::Value;
 
 use crate::component::Presence;
 use crate::interaction::{Offer, PerceptionProvider};
+use crate::own_state::own_state;
 use crate::system::present_in;
 
 /// What `observer` perceives of `world` at `at`, and what it may attempt.
@@ -135,9 +136,13 @@ fn perceived(
         let Some(record) = read.entity(entity) else {
             continue;
         };
+        let mut components = disclosed(world, read, observer, entity, providers);
+        if entity == observer {
+            components.extend(own_state(world, read, observer, present, providers));
+        }
         let perceived = PerceivedEntity::new(record.id(), record.entity_type())
             .with_tags(record.tags().clone())
-            .with_components(disclosed(world, read, observer, entity, providers));
+            .with_components(components);
         entities.push(match read.component::<Presence>(entity) {
             Some(presence) => perceived.at(presence.location()),
             None => perceived,

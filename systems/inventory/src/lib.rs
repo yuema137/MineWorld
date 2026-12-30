@@ -30,6 +30,7 @@
 
 mod codec;
 mod section;
+mod with_me;
 
 pub mod admit;
 pub mod component;

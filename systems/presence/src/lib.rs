@@ -79,6 +79,7 @@ pub mod component;
 pub mod event;
 pub mod interaction;
 pub mod observe;
+pub mod own_state;
 pub mod resolve;
 pub mod system;
 
@@ -86,6 +87,7 @@ pub use component::Presence;
 pub use event::{Arrived, PersonEnteredPlace, StoppedShort, admit, arrival, arrivals};
 pub use interaction::{Offer, PerceptionProvider};
 pub use observe::observe;
+pub use own_state::{OWN_LINES, OwnLine, OwnState, ToldLine};
 pub use resolve::{
     ArrivalResolver, Arriving, Resolution, admission, register_resolvers, registered_resolvers,
     require_registered,

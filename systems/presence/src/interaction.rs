@@ -53,6 +53,8 @@ use mineworld_contracts::{
 use mineworld_kernel::WorldRead;
 use serde_json::Value;
 
+use crate::own_state::OwnLine;
+
 /// What a System Pack says about itself, so that perception can put it in an observation.
 ///
 /// Two questions, both of which only the owning pack can answer, and neither of which this crate
@@ -124,6 +126,12 @@ pub trait PerceptionProvider {
         subject: EntityId,
     ) -> Vec<ComponentRecord<Value>> {
         let _ = (world, observer, subject);
+        Vec::new()
+    }
+
+    /// ARC-421, carried back for one measurement.
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
+        let _ = (world, person);
         Vec::new()
     }
 }
