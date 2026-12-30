@@ -13,7 +13,7 @@ const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 const HARBOUR: &[(&str, &str)] = &[
     (
         "world.yaml",
-        "world:\n  id: harbour\n  name: A Harbour\nsystems:\n  - presence\n  - movement\n  - naming\n  \
+        "world:\n  id: harbour\n  name: A Harbour\nsettlement: { kind: none }\nsystems:\n  - presence\n  - movement\n  - naming\n  \
          - item\n  - inventory\n  - economy\nplaces:\n  - quay\npopulation:\n  - maren\n  - tor\nitems:\n  \
          - oar\n  - net\n  - bait\nconfigure:\n  - economy\n",
     ),
@@ -31,7 +31,7 @@ const HARBOUR: &[(&str, &str)] = &[
     ("items/bait.yaml", "item: { category: other, name: Bait }\n"),
     (
         "configure/economy.yaml",
-        "currency:\n  name: cowrie\n  symbol: \"cw \"\n  exponent: 0\n  symbol_at: before\n",
+        "currency:\n  name: cowrie\n  symbol: cw\n  exponent: 0\n  symbol_at: before\n",
     ),
 ];
 
@@ -57,6 +57,12 @@ fn harbour(name: &str, left_out: &[&str]) -> WorldPack {
     let guard = mineworld_test_support::scratch!(empty name);
     let directory = guard.path().join("harbour");
     for (file, contents) in HARBOUR {
+        if left_out
+            .iter()
+            .any(|system| *file == format!("configure/{system}.yaml"))
+        {
+            continue;
+        }
         let mut written = (*contents).to_owned();
         for system in left_out {
             written = written.replace(&format!("  - {system}\n"), "");
