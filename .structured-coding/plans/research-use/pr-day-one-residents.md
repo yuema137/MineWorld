@@ -61,9 +61,10 @@ No code names a person, place, town, item or shop. What a town could want otherw
 | `known_names_at_most` | 64 | places | `naming`'s configuration | a bound on one record; twice today's 32 `ways` |
 | `walk_to_people` | `off` | | the LM seat's configuration | Q-5 |
 
-R-1's 1 320 kcal and R-3's 2 000 kcal below are what these come to in today's towns; the check works them out from the world and is told `at_home` by its option `--at-home`, default the table's 0.66.
+R-1's 1 320 kcal and R-3's 2 000 kcal below are what these come to in today's towns. The check takes each person's own energy a day from the world, and `at_home` and `days_least` from the same file as the generator, named by `--first-food FILE`.
+`--residents` without it is refused, so the numbers stand in one place only.
 
-**Proof (one per slice).** A made-up town that is not shipped, *Saltmarsh*: residents tagged `villager`, its one shop a `chandlery` tagged `provisions` that sells hardtack (900 kcal), dried fish and cider, a day of 1 800 kcal, `days` 0.5 to 1.5, `items_most` 3,
+**Proof (one per slice).** A made-up town that is not shipped, *Saltmarsh*: residents tagged `villager`, its one shop a `chandlery` tagged `provisions` that sells hardtack (900 kcal), dried fish (250 kcal) and cider (180 kcal), a day of 1 800 kcal, `days` 0.5 to 1.5, `items_most` 3,
 `known_names_at_most` 2. Each slice's tests run there too and fail if a default or a word of the shipped towns stands in the code.
 
 ## 3. Audit
@@ -101,26 +102,33 @@ A real store of food at home is gap **G-D1-1**.
 **D-a2. How much.**
 
 ```text
-energy eaten at home, per adult and day  = 2 000 kcal × 0.66 = 1 320 kcal
+energy eaten at home, per adult and day  = that person's `energy_kcal_per_day` × at_home       (today 2 000 kcal × 0.66 = 1 320 kcal)
 days until the next shopping, per household = drawn evenly from days_least … days_most with the town's seed
-the household's groceries                = adults × 1 320 × days, and never more than its money buys at the town's prices
-main food     = of the foods on sale whose energy covers `days_least` at home, the one with the least energy;
+the household's target                   = the sum of that over its adults × days
+main food     = of the foods on sale whose energy covers `days_least` at home for its hungriest adult, the one with the least energy;
                 if none does, the one with the most
 how many      = target ÷ its energy, to the nearest whole item; for each adult at least as many as cover `days_least`
 small things  = the other foods on sale, drawn in the shop's proportions, each only while it brings the household's total nearer to the target
 dealt in turn, at most `items_most` a person   (the hands stay free for what they buy)
+and never more than the household's money buys at the town's prices
 ```
 
-A town whose food cannot cover `days_least` within `items_most` is refused by name; the setting is never quietly passed over. In today's towns the main food is the loaf (1 508 kcal). With 1.0 to 2.5 days it comes to one or two an adult; that is a result, not a rule.
+- **Which limit wins.** Money, then `items_most`, then `days_least`, then the drawn days. A household too poor for `days_least` gets what its money buys; the town is made, the generator names the household, and R-1 names the person. That is a fact about the town, for its author to change.
+- **Food too small.** Where `items_most` of the main food cannot cover `days_least`, the town is refused. The message names the food and its energy, the days, the cap, and the settings to change (`days_least`, `items_most`, or what the shop sells). `items_most` above what a person can hold is refused too. Where the cap
+  covers `days_least` and not the drawn days, the household gets the cap, and the generator prints how many households that was.
+- **One main food a town**, a modelling choice: if two foods cover `days_least`, everybody gets the smaller one.
+- In today's towns the main food is the loaf (1 508 kcal). With 1.0 to 2.5 days it comes to one or two for each adult in households of one or two, and rarely to a third loaf in one person's hands in households of three (1.7 % of draws) or four (5.0 %).
 
 **Whole items are lumpy, so the rounding is part of the rule.** In today's towns the loaf is the only item on sale that covers a day at home; an apple, a juice and a milk are 77, 120 and 150 kcal. Dealing whole items until the
-target is reached (r1) gave somebody living alone 2.05 days on average and up to 3.5, for a draw that averages 1.75 and ends at 2.5. The rule above, tried on 20 000 drawn households of each size in a throwaway script:
+target is reached (r1) gave somebody living alone 2.05 days on average and up to 3.5, for a draw that averages 1.75 and ends at 2.5. The rule above, tried on 20 000 drawn households of each size in a throwaway script, and again by the red team:
 
 | Adults | Days dealt: least / middle / mean / most | Distance from the days drawn: middle / 95 % / most |
 | --- | --- | --- |
-| 1 | 1.14 / 2.28 / 1.83 / 2.51 | 0.10 / 0.50 / 0.57 |
-| 2 | 1.14 / 1.76 / 1.81 / 2.50 | 0.03 / 0.25 / 0.29 |
-| 4 | 1.14 / 1.76 / 1.79 / 2.49 | 0.01 / 0.13 / 0.14 |
+| 1 | 1.14 / 2.28 / 1.84 / 2.51 | 0.09 / 0.50 / 0.57 |
+| 2 | 1.14 / 1.77 / 1.82 / 2.51 | 0.02 / 0.25 / 0.29 |
+| 3 | 1.14 / 1.90 / 1.80 / 2.67 | 0.01 / 0.17 / 0.19 |
+| 4 | 1.14 / 1.75 / 1.79 / 2.57 | 0.01 / 0.13 / 0.14 |
+| Saltmarsh, 1 | 0.76 / 0.97 / 1.11 / 1.52 | 0.08 / 0.33 / 0.38 |
 
 Somebody living alone has about 1.1 to 1.5 days (one loaf) or about 2.3 to 2.5 (two loaves), and nothing between. Nobody gets less than 1.14 days, the one loaf.
 
@@ -136,13 +144,13 @@ Somebody living alone has about 1.1 to 1.5 days (one loaf) or about 2.3 to 2.5 (
 - **Not modelled:** dry goods, cooking, children, taste. The grocery sells bread, apples, milk and juice, so that is what people have.
 - **No refill.** After genesis food appears only through a shift's production, as today. People buy again themselves, or do not.
 
-**D-a3. The hand-made town obeys the same check.** A Market Town resident whose hands hold less than 1 320 kcal gets one main food (there, a loaf) in their person file; their other belongings stay. This moves Market Town's
+**D-a3. The hand-made town obeys the same check.** A Market Town resident whose hands hold less than R-1 asks (there 1 320 kcal) gets one main food (there, a loaf) in their person file; their other belongings stay. This moves Market Town's
 fingerprint and goldens. I-LT-1 protects them within the large-towns step only, so this is a change of its own. It lands after the paid comparison of #891, or that comparison keeps its own copy of the world.
 It changes what `FE-b` (Market Town's food content) wrote, which is why it is asked (Q-6).
 
 ### 4.2 The free check
 
-**D-a4.** `mineworld validate WORLD --residents TAG` prints one row for each Person who carries the tag TAG, and exits 1 naming those who fail. It builds the world at genesis and asks the installed providers
+**D-a4.** `mineworld validate WORLD --residents TAG --first-food FILE` prints one row for each Person who carries the tag TAG, and exits 1 naming those who fail. It builds the world at genesis and asks the installed providers
 for each person's Observation, so it judges what a person *has and knows* and not what the files intend. A Person with a home and without the tag is listed as `not a resident`, without a verdict, so that a forgotten tag is seen.
 A town in which nobody carries the tag is refused, never passed. Plain `validate` is unchanged: a world without food is a valid world.
 
@@ -153,19 +161,19 @@ ernest-patel      1 585 kcal     The Lark Café, Larkfield Market   yes         
 
 | | Passes when | Added by |
 | --- | --- | --- |
-| R-1 | food in hand ≥ one adult's day at home, 1 320 kcal | D1-a |
+| R-1 | food in hand ≥ their own energy a day × `at_home` × `days_least` (today 1 320 kcal; Saltmarsh 594) | D1-a |
 | R-2 | the **kind** of at least one reachable place that sells food is known. Where the world's rule gives residents names (§5), its **name** too, and those the rule permits are exactly those with the tag | D1-b |
-| R-3 | their money buys 2 000 kcal at one reachable shop | D1-a |
+| R-3 | their money buys their own energy a day at one reachable shop | D1-a |
 | R-4 | they know everybody with whom they share a place tagged `home` | D1-c |
 
-A row whose pack is not in the world reads `not in this world`, never PASS. The energy use comes from the world's configuration and the 66 % from the cited table; the tool holds neither.
+A row whose pack is not in the world reads `not in this world`, never PASS. The energy use comes from the world's configuration, the share and the least days from the file; the tool holds none of them.
 
 ### 4.3 Commits
 
 | Commit | Work | Validation | Review |
 | --- | --- | --- | --- |
-| C1 | [ ] `tools/worldgen/data/groceries.yaml` (the settings of §2.1, each with its source); the check with R-1 and R-3, a module of its own in `tools/cli/src/` | [ ] `tools/cli/tests/residents.rs`: a fed and an unfed resident, one with a home and no tag, one without money, a tag nobody carries, a world without `needs`; Saltmarsh, with its own tag, energy and `--at-home`. On today's towns R-1 names 30 of 30, and all 4 whom Market Town tags today | [ ] |
-| C2 | [ ] `tools/worldgen/town_food.py`; `town.py` calls it; README line | [ ] `tests/test_town_food.py`: Saltmarsh (its main food is hardtack, by energy; other days and another cap); a town whose food cannot cover the least days is refused by name; households of 1, 2 and 4; the cap; the money ceiling; a grocery that sells no food is refused by name; same seed, same bytes. **The distribution:** over 1 000 drawn households of each size, the days dealt average within 0.1 of the days drawn, and no household is further from its draw than 0.6 day (1 adult), 0.3 (2) or 0.15 (4). R-1 and R-3 pass for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
+| C1 | [ ] `tools/worldgen/data/groceries.yaml` (the settings of §2.1, each with its source); the check with R-1 and R-3, a module of its own in `tools/cli/src/` | [ ] `tools/cli/tests/residents.rs`: a fed and an unfed resident, one with a home and no tag, one without money, a tag nobody carries, a world without `needs`; Saltmarsh, with its own tag, energy and file: 594 kcal pass and 593 do not; somebody of a class with another energy a day; no file is refused. On today's towns R-1 names 30 of 30, and all 4 whom Market Town tags today | [ ] |
+| C2 | [ ] `tools/worldgen/town_food.py`; `town.py` calls it; README line | [ ] `tests/test_town_food.py`: Saltmarsh (its main food is hardtack, by energy; other days and another cap); Saltmarsh without hardtack (no food covers the least days: fish, three an adult, and the cap reached); with `items_most` 2 there, refused by name with the settings to change; `items_most` above what a person holds, refused; a household too poor for the least days, dealt what it can buy and named; households of 1, 2 and 4; the cap; the money ceiling; a grocery that sells no food is refused by name; same seed, same bytes. **The distribution:** over 1 000 drawn households of each size, the days dealt average within 0.1 of the days drawn, and no household is further from its draw than 0.6 day (1 adult), 0.3 (2) or 0.15 (4). R-1 and R-3 pass for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
 | C3 (Q-6) | [ ] Market Town's person files: food, and the tag `resident` for the six who live there without it. **The same six person files of Social Café get the tag too**, because `ARC-35` check 3 demands equal values in both; nobody there gets food (`holdings` is a market section). Fingerprints, `scripts/baselines.txt` and recordings of both towns by their documented writers | [ ] R-1 and R-3 for its 10 residents, the visitor listed as `not a resident`; `tests/acceptance/tests/ac1_composability.rs`; both towns' existing suites | [ ] |
 
 **Mutants to catch:** a kind named in the code; a default used where the town states another value; the whole household's food to one adult; days drawn from 0; coffee counted as food; another person's hands counted; a refill after genesis; whole items dealt until the target is passed; a resident without the tag left out silently.
@@ -320,7 +328,7 @@ Method: the model's published parameters (`pr-ps1-sleep-pressure.md` D-PS1-1) an
 
 ## 10. Acceptance of the whole
 
-1. `validate --residents resident`: **0 residents fail R-1 to R-4**, in Market Town (10 residents) and in the generated town at 30 residents, seeds 1 to 5. At 100 residents R-1, R-3 and R-4 hold, and R-2 is recorded (§5.3). Today R-1 fails for
+1. `validate --residents resident --first-food tools/worldgen/data/groceries.yaml`: **0 residents fail R-1 to R-4**, in Market Town (10 residents) and in the generated town at 30 residents, seeds 1 to 5. At 100 residents R-1, R-3 and R-4 hold, and R-2 is recorded (§5.3). Today R-1 fails for
    30 of 30, and for 9 of Market Town's 10 residents.
 2. Free runs: 30 residents, **7 days**, 5 seeds, `rule` people. **0** food that no shift produced after genesis; money and goods conserved; **0** people who never ate. The last is easy, since everybody starts with a loaf: it would pass in a
    town where nobody ever shops. So each seed is also compared with the same run on today's town, recorded first:
@@ -400,3 +408,5 @@ as a whole works better and not which slice did it.
 **r2 (2026-12-24, NOT YET, two changes and three wordings):** what `ARC-35` check 3 refuses (D1-a C3, D1-b C3, §12.1); seven free days, with the bar on days 4 to 7 (§10); how the dealt days fall (D-a2); which shops get a tag (D-b3); the words of Q-6.
 
 **r4 (2026-12-29, after the operator's approval and its condition):** the amount told by kinds and energy instead of loaves; the numbers of §2.1 as settings; a town that is not shipped in every slice's tests; the two rulings that 7c and 7e change, by name; what is on main by now.
+
+**r5 (2026-12-29, red team, four changes):** the check reads the same file as the generator, so it knows `days_least`; what comes out for three and four adults; which limit wins; energy by person. Found while trying it: the cap also bounds the drawn days where food is small.
