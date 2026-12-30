@@ -475,3 +475,36 @@ fn a_full_place() {
     assert_eq!(day.tries_of("ola"), 2);
     assert!(day.reached("ola", cafe));
 }
+
+/// Somebody shut in by seven who stand close together between furniture, none of whom can step aside (#1276). Without knowing
+/// it, one person in a research town set out 668 times in an hour from here.
+#[test]
+fn shut_in_by_a_crowd_he_tries_once() {
+    let people = [
+        ("he", (2_049, 1_796)),
+        ("b", (2_050, 800)),
+        ("c", (2_550, 1_550)),
+        ("d", (2_450, 2_200)),
+        ("e", (1_939, 1_301)),
+        ("f", (2_150, 250)),
+        ("g", (1_500, 1_600)),
+        ("h", (1_600, 2_250)),
+    ];
+    let solids = [
+        ((2_360, 460, 8_020, 900), 470),
+        ((0, 2_110, 340, 4_510), 840),
+        ((751, 0, 1_153, 746), 2_070),
+        ((2_360, 950, 8_020, 1_290), 765),
+        ((2_938, 1_436, 3_382, 1_884), 751),
+        ((23, 1_126, 897, 1_994), 845),
+    ];
+    let mut plan = Plan::room(shape((0, 0, 8_320, 6_000), &solids), &people);
+    plan.places.push(("street", None));
+    plan.passages = vec![(("room", (1_610, 400)), ("street", (0, 0)))];
+    let mut day = Day::new(&plan);
+    let street = day.place("street");
+    day.wish("he", vec![street]);
+    day.pass(600);
+    assert_eq!(day.tries.len(), 1, "{:?}", day.tries);
+    assert_eq!(day.barred("he").len(), 1, "and knows it");
+}
