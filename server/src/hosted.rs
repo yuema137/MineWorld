@@ -25,16 +25,26 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, WorldTime};
+use mineworld_kernel::World;
 
 use crate::host::Submitted;
 use crate::protocol::{RefusalCode, WireObservation};
+
+/// The instant a controller that waits on nothing but what it is told answers from
+/// [`HostedController::next_consult`]: it is never consulted of its own accord.
+pub const NEVER: WorldTime = WorldTime::from_seconds(i64::MAX);
+
+/// When something a Person owns, perceives or is offered next changes with time alone, strictly after an
+/// instant: the host-only scheduling channel of the world's System Packs (`ARC-398`), as the composition root
+/// supplies it ([`HostedWorld::changing`](crate::HostedWorld::changing)). Never disclosed.
+pub type NextChange = Box<dyn Fn(&World, EntityId, WorldTime) -> Option<WorldTime>>;
 
 /// A controller the server runs on the world thread, driving one seat's Person.
 pub trait HostedController: 'static {
     /// The first world instant strictly after `after` at which this controller wants to be consulted.
     ///
     /// A paced controller answers from its lattice; a reactive one answers `after` plus one second,
-    /// that is, every second the clock moves.
+    /// that is, every second the clock moves; one that waits to be told answers [`NEVER`].
     fn next_consult(&self, after: WorldTime) -> WorldTime;
 
     /// What the Person attempts, from its own observation only (`INV-13`) — or nothing, which is the
@@ -57,9 +67,15 @@ pub trait HostedController: 'static {
         None
     }
 
-    /// The consult the server is about to ask for is a reply consult it holds for this controller (`heard`). The
-    /// slot is the one owner of owed replies (`ARC-392`), so a controller learns of one only here, just before its
-    /// `decide`. Default: nothing to do.
+    /// Whether the controller is also consulted at each instant something its Person owns, perceives or is
+    /// offered changes with time alone ([`NextChange`], `ARC-398`). Default: no.
+    fn notices_changes(&self) -> bool {
+        false
+    }
+
+    /// The consult the server is about to ask for is one it holds for this controller: a reply consult (`heard`),
+    /// or a change with time (`notices_changes`). The slot is the one owner of owed replies (`ARC-392`), so a
+    /// controller learns of one only here, just before its `decide`. Default: nothing to do.
     fn replying(&mut self) {}
 }
 
@@ -99,6 +115,10 @@ pub(crate) struct HostedSlot {
     /// The reply consults the controller asked for when told facts ([`HostedController::heard`]), not yet held
     /// (`ARC-392`).
     replies: BTreeSet<WorldTime>,
+    /// The next change with time alone, for a controller that notices them (`ARC-398`).
+    change: Option<WorldTime>,
+    /// Whether `change` must be asked for again: facts were recorded, or it came due.
+    stale: bool,
 }
 
 impl HostedSlot {
@@ -108,17 +128,46 @@ impl HostedSlot {
         let controller = factory(binding);
         let next = controller.next_consult(at);
         Self {
+            stale: controller.notices_changes(),
             controller,
             next,
             replies: BTreeSet::new(),
+            change: None,
         }
     }
 
-    /// When this controller is next due: its own next consult, or an earlier reply consult.
+    /// When this controller is next due: its own next consult, or an earlier one held for it.
     pub(crate) fn next(&self) -> WorldTime {
+        self.held().map_or(self.next, |held| held.min(self.next))
+    }
+
+    /// The earliest consult held for the controller: a reply consult, or a change with time.
+    fn held(&self) -> Option<WorldTime> {
         self.replies
             .first()
-            .map_or(self.next, |reply| (*reply).min(self.next))
+            .copied()
+            .into_iter()
+            .chain(self.change)
+            .min()
+    }
+
+    /// Facts were recorded: what changes next with time may no longer be what it was.
+    pub(crate) fn touched(&mut self) {
+        self.stale = self.controller.notices_changes();
+    }
+
+    /// Asks `next` for the next change again when it may have moved. One already due by `now` stays held.
+    pub(crate) fn refresh(&mut self, now: WorldTime, next: impl FnOnce() -> Option<WorldTime>) {
+        if self.stale && self.change.is_none_or(|change| change > now) {
+            self.stale = false;
+            self.change = next();
+            debug_assert!(
+                self.change.is_none_or(|change| change > now),
+                "a change with time after {} was answered {:?}",
+                now.seconds(),
+                self.change
+            );
+        }
     }
 
     /// Asks the controller. A reply consult is spent; the controller's own chain moves past `now` only when
@@ -131,7 +180,7 @@ impl HostedSlot {
         now: WorldTime,
     ) -> Option<ActionRequest> {
         let due = self.next();
-        if self.replies.first().is_some_and(|reply| *reply <= due) {
+        if self.held().is_some_and(|held| held <= due) {
             self.controller.replying();
         }
         let request = self.controller.decide(observation);
@@ -143,6 +192,10 @@ impl HostedSlot {
     pub(crate) fn pass(&mut self, now: WorldTime) {
         let due = self.next();
         self.replies.retain(|reply| *reply > due);
+        if self.change.is_some_and(|change| change <= due) {
+            self.change = None;
+            self.stale = true;
+        }
         if self.next <= due {
             let mut next = self.strictly_after(self.next);
             while next <= now {
@@ -185,7 +238,7 @@ impl HostedSlot {
     /// consult still in the future moves by the same wall wait, in the new world seconds:
     /// `at + ⌈(next − at)·to/from⌉`. A consult already due stays where it is. The controller is always told.
     pub(crate) fn rescale(&mut self, at: WorldTime, from: NonZeroU32, to: NonZeroU32) {
-        if self.next > at {
+        if self.next > at && self.next != NEVER {
             let wait = i128::from(self.next.seconds()) - i128::from(at.seconds());
             let scaled =
                 (wait * i128::from(to.get()) + i128::from(from.get()) - 1) / i128::from(from.get());
@@ -226,6 +279,8 @@ mod tests {
             controller: Box::new(Every { period }),
             next: WorldTime::from_seconds(next),
             replies: BTreeSet::new(),
+            change: None,
+            stale: false,
         }
     }
 
@@ -291,6 +346,8 @@ mod tests {
             controller: Box::new(Stuck),
             next: WorldTime::from_seconds(100),
             replies: BTreeSet::new(),
+            change: None,
+            stale: false,
         };
         stuck.decide(&alone(), WorldTime::from_seconds(117));
     }
@@ -318,6 +375,8 @@ mod tests {
             controller: Box::new(Replying { period: 60 }),
             next: WorldTime::from_seconds(next),
             replies: BTreeSet::new(),
+            change: None,
+            stale: false,
         }
     }
 
@@ -432,6 +491,8 @@ mod tests {
             }),
             next: at(960),
             replies: BTreeSet::new(),
+            change: None,
+            stale: false,
         };
         slot.heard(EntityId::from_raw(3), &fact(930));
         slot.decide(&alone(), at(931));
@@ -446,6 +507,55 @@ mod tests {
             1,
             "a reply passed without asking is never told later"
         );
+    }
+
+    /// A controller that waits to be told, and notices what changes with time.
+    struct Noticing;
+
+    impl HostedController for Noticing {
+        fn next_consult(&self, _after: WorldTime) -> WorldTime {
+            NEVER
+        }
+        fn decide(&mut self, _observation: &WireObservation) -> Option<ActionRequest> {
+            None
+        }
+        fn rescaled(&mut self, _pending: WorldTime, _scale: NonZeroU32) {}
+        fn notices_changes(&self) -> bool {
+            true
+        }
+    }
+
+    /// ARC-398: the next change is held until it is due, asked for again only after facts or once it is spent,
+    /// and never lost to facts recorded at its own instant; a controller that waits has no other consult.
+    #[test]
+    fn a_change_with_time_is_held_until_due_and_asked_for_again_after_facts() {
+        let factory: HostedFactory = Box::new(|_| Box::new(Noticing));
+        let binding = HostedBinding {
+            at: at(100),
+            scale: non_zero(1),
+            joined: false,
+        };
+        let mut slot = HostedSlot::bind(&factory, binding);
+        assert_eq!(slot.next(), NEVER);
+        slot.refresh(at(100), || Some(at(400)));
+        assert_eq!(slot.next(), at(400));
+        slot.refresh(at(200), || panic!("nothing happened, so nothing is asked"));
+        slot.touched();
+        slot.refresh(at(250), || Some(at(300)));
+        assert_eq!(slot.next(), at(300), "a fact moved it");
+        slot.touched();
+        slot.refresh(at(300), || Some(at(900)));
+        assert_eq!(
+            slot.next(),
+            at(300),
+            "due and not yet consulted: still owed"
+        );
+        slot.rescale(at(300), non_zero(1), non_zero(60));
+        assert_eq!(slot.next(), at(300), "the world's instant, at any scale");
+        slot.decide(&alone(), at(300));
+        assert_eq!(slot.next(), NEVER);
+        slot.refresh(at(300), || Some(at(900)));
+        assert_eq!(slot.next(), at(900));
     }
 
     fn alone() -> WireObservation {

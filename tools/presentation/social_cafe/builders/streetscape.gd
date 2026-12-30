@@ -158,15 +158,17 @@ static func _trees(g: Node3D) -> void:
 
 ## A street tree standing in a square tree pit with an iron grille, which is how
 ## both plates plant them -- a trunk rising straight out of paving reads wrong.
+## People walk over it, so it lies flush: frame, soil and grille 0.5, 1.5 and 2.5 mm over the paving.
 static func _street_tree(g: Node3D, pos: Vector3, h: float, seed_v: int) -> void:
-	Build.box(g, Vector3(pos.x, WALK - 0.03, pos.z), Vector3(1.35, 0.06, 1.35),
+	# the soil, dark between the bars
+	Build.box(g, Vector3(pos.x, WALK - 0.0285, pos.z), Vector3(1.35, 0.06, 1.35),
 		Mats.paint(Color(0.140, 0.112, 0.090), 0.98))
 	var iron := SlicePalette.iron(0.55)
 	for i in range(7):
 		var f := -0.58 + i * 0.19
-		Build.box(g, Vector3(pos.x + f, WALK + 0.005, pos.z), Vector3(0.05, 0.04, 1.32), iron)
-		Build.box(g, Vector3(pos.x, WALK + 0.005, pos.z + f), Vector3(1.32, 0.04, 0.05), iron)
-	Build.box(g, Vector3(pos.x, WALK - 0.02, pos.z), Vector3(1.50, 0.10, 1.50),
+		Build.box(g, Vector3(pos.x + f, WALK - 0.0175, pos.z), Vector3(0.05, 0.04, 1.32), iron)
+		Build.box(g, Vector3(pos.x, WALK - 0.0175, pos.z + f), Vector3(1.32, 0.04, 0.05), iron)
+	Build.box(g, Vector3(pos.x, WALK - 0.0495, pos.z), Vector3(1.50, 0.10, 1.50),
 		SlicePalette.kerbstone())
 	Props.broadleaf(g, pos, h, seed_v)
 	# a tree guard: three hoops on four stakes

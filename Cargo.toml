@@ -7,6 +7,7 @@ members = [
     # `cognition/*` glob would make Cargo look for a manifest that is not there.
     "cognition/decision",
     "cognition/installed",
+    "cognition/drive",
     "cognition/motivated",
     "cognition/price-reporter",
     "cognition/rule-controller",
@@ -47,7 +48,7 @@ resolver = "2"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
 authors = ["Yue Ma"]
 
 # One authoritative version per dependency across the workspace. A crate that needs a
@@ -78,6 +79,7 @@ mineworld-relationships = { path = "systems/relationships" }
 mineworld-schedule = { path = "systems/schedule" }
 mineworld-weather = { path = "systems/weather" }
 mineworld-motivated = { path = "cognition/motivated" }
+mineworld-drive = { path = "cognition/drive" }
 mineworld-price-reporter = { path = "cognition/price-reporter" }
 mineworld-rule-controller = { path = "cognition/rule-controller" }
 mineworld-scheduled = { path = "cognition/scheduled" }

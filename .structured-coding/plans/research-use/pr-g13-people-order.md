@@ -138,5 +138,8 @@ Goldens and cassettes (G13-1): `test_reference`, `test_controller_consult`, `tes
   test reads the log (on: `true`; off: key absent) and replays the recorded log with no mismatch. Mutants: LM1 the
   flag not logged — CAUGHT; LM2 always encoded — CAUGHT; LM3 the replay drops it — CAUGHT. Log, seat, lockstep seat,
   Milestone D replay, record/replay, reference and consult suites: 103 passed; `test_home_golden` passed.
+  **Dated note, 2026-12-29 (#1089):** the log now holds the situation in the drawn order, marked `as_shown`. A new
+  row no longer records `shuffle_people`: a reader of older rows draws the order again wherever it finds that key, and
+  would draw twice. The replay gives the consult that situation and no longer passes the switch on; the keys are the same.
 - Local (macOS): `test_people_order.py` 8 passed; `test_lockstep_run.py` 6 passed (214 s); with
   `test_lockstep_seat`, `test_controller_consult`, `test_reference`: 57 passed.

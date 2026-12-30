@@ -55,8 +55,8 @@ impl SystemPack for EconomySystem {
     mineworld_sdk::owns_section!();
     mineworld_sdk::configures!();
 
-    /// Money moved, and wages or deductions that could not be paid, worded for each observer (`ARC-396`,
-    /// `src/wording.rs`). Sales, asks and prices are FR-2's.
+    /// Money moved, sales, asks, and wages or deductions that could not be paid, worded for each observer (`ARC-396`,
+    /// `src/wording.rs`). Proposals, postage and a happening's price changes are still FR-2's.
     fn word_fact(
         &self,
         fact: &EventEnvelope,

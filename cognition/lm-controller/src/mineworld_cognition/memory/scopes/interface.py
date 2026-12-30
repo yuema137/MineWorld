@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Annotated, ClassVar, Literal, Protocol
 
+from mineworld_sdk.wire.contract import Wording
 from mineworld_sdk.wire.ids import (
     EntityId,
     EntityIdField,
@@ -23,10 +24,11 @@ from mineworld_sdk.wire.ids import (
     EventIdField,
     EventTypeIdField,
 )
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.memory.anchors import Anchor, AnchorKind
+from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import Citation, NonNegative, Salience
 
 ScopeId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,47}$")]
@@ -37,6 +39,14 @@ no other scope's id may be one of them."""
 SectionKey = Annotated[str, Field(pattern=r"^(L[0-3]|[a-z][a-z0-9-]{0,47})$")]
 """A section's key: one of `PERSON_SECTIONS` for the person scope, a scope's id for any other scope's one
 section."""
+
+
+class Tie(CognitionModel):
+    """Somebody the person holds a standing tie to, in the words its owner discloses now (`ARC-400`). The memory
+    knows neither a level nor a number: it renders the words it is given."""
+
+    entity: EntityId
+    words: Wording
 
 
 class RecallQuery(CognitionModel):
@@ -53,6 +63,9 @@ class RecallQuery(CognitionModel):
     anchors: tuple[Anchor, ...] = ()
     """The places, items and organizations the person is with now (pr-s28d §5.7): the anchored scopes' targets.
     The person scope never reads it."""
+    ties: tuple[Tie, ...] = ()
+    """The person's own ties that the world discloses in words, in its record's order. Empty in a world that
+    words none, and then the section is what it was."""
 
 
 def _not_mine(value: bool) -> bool:
@@ -76,8 +89,24 @@ class SectionLine(CognitionModel):
     """For a line of mine: the recall tokens the consult that said it cited (`controller.provenance`, §11.20), which
     a quote of this line is traced through. Empty, and left out of a logged line, otherwise."""
 
+    reason: Reason | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For the memory of an act of mine: why I did it (`memory.provenance`), shown in brackets after the text. It is my
+    own word, so a quote of it supports nothing. The line need not be `mine`: a gift is about both sides. Left out of a
+    logged line when there is none."""
+
+    @model_validator(mode="after")
+    def _cites_a_fact(self) -> SectionLine:
+        """Only a "People I know" line may cite nothing: a tie the world discloses, with no fact perceived yet."""
+        if not self.citation.ranges and self.level != "L3":
+            raise ValueError(f"a {self.level} line cites at least one fact")
+        return self
+
+    @property
+    def shown(self) -> str:
+        return self.text if self.reason is None else f"{self.text} ({self.reason.beside()})"
+
     def render(self) -> str:
-        return f"{self.text} {self.citation.token()}"
+        return f"{self.shown} {self.citation.token()}".rstrip()
 
 
 class ScopeParameters(CognitionModel):

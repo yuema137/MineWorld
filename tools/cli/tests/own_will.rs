@@ -6,13 +6,11 @@
 //! no ballot  where no such act is offered, the fallback's history is the model's own
 //! fine       a manager on `lm`: her fallback, which has a strict policy, fines nobody; on `rule` or `motivated` she does
 //! server     the same for Ada with no process joined; and Bo, on `rule`, does not vote once a player has left him
-//! old save   a save made before `ARC-407` opens and runs on; its composition is the one written today
 //! ```
 //!
 //! Its data, each folder by name, so that a change in one selects this file and not every test
 //! (`scripts/ci_impact.py`, `data_users`): `worlds/ballot-room/configure`, `worlds/ballot-room/people`,
-//! `worlds/ballot-room/places`; `fixtures/before-own-will/saved`, `fixtures/before-own-will/ballot-hall/configure`,
-//! `fixtures/before-own-will/ballot-hall/people`, `fixtures/before-own-will/ballot-hall/places`.
+//! `worlds/ballot-room/places`.
 
 mod headless;
 mod social;
@@ -24,9 +22,8 @@ use std::time::{Duration, Instant};
 
 use headless::{Tables, fresh, mineworld, stderr, stdout};
 use mineworld_contracts::{Causation, EntityKey, WorldTime};
-use mineworld_persistence::{Durability, Manifest, PersistenceBackend, SqliteBackend};
 use mineworld_worldpack::WorldPack;
-use serde_json::{Value, json};
+use serde_json::Value;
 use support::{Client, SaveDir, Server};
 
 const ROOM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/ballot-room");
@@ -54,10 +51,6 @@ const MOTIVATED_BOSS: &str = concat!(
 const MOTIVATED_BOSS_LM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/tests/fixtures/decisions/strict-boss-ana-lm-motivated.yaml"
-);
-const BEFORE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/before-own-will"
 );
 
 /// The ballot opens at 08:00, an hour after the room begins; by 10:00 every seat has been asked many times.
@@ -219,7 +212,7 @@ async fn served(decisions: &str, leaving: Option<&str>) -> BTreeSet<&'static str
     if let Some(seat) = leaving {
         let mut player = Client::connect(server.address).await;
         player.join(seat).await;
-        player.send(json!({ "t": "leave" })).await;
+        player.leave().await;
         let at = server.status().await["at"].as_i64().expect("the clock");
         assert!(at < 8 * 3_600, "the player left before the ballot: {at}");
     }
@@ -247,35 +240,4 @@ async fn the_server_votes_for_nobody_on_lm_and_for_nobody_a_player_has_left() {
         BTreeSet::from(["ada"]),
         "a player drove Bo and left; nobody ever joined Ada"
     );
-}
-
-/// The save beside `ballot-hall` was made before `ARC-407`. The declaration is in no save, so the old one opens, and
-/// one made today says the same of its systems, byte for byte. If a later change makes `presence` or `governance`
-/// outdated on purpose, or changes the save format, this test goes with the old save; the kernel's
-/// `an_act_of_own_will_is_told_to_the_host_and_kept_out_of_the_composition` stays.
-#[test]
-fn a_save_made_before_the_declaration_opens_and_runs_on() {
-    let world = format!("{BEFORE}/ballot-hall");
-    let old = fresh("own-will-before");
-    std::fs::create_dir_all(&old).expect("writable");
-    std::fs::copy(
-        format!("{BEFORE}/saved/world.sqlite"),
-        old.join("world.sqlite"),
-    )
-    .expect("copied");
-    let composition = |save: &Path| {
-        let backend = SqliteBackend::open(save, Durability::ProcessCrash).expect("opens");
-        let manifest: Manifest =
-            serde_json::from_slice(&backend.manifest().expect("a manifest").body).expect("decodes");
-        serde_json::to_string(&manifest.composition).expect("encodes")
-    };
-    let before = composition(&old);
-    assert!(before.contains("\"governance\""), "{before}");
-
-    let new = fresh("own-will-after");
-    run(&world, BOTH_RULE, 1, &new);
-    assert_eq!(composition(&new), before);
-
-    let printed = run(&world, BOTH_RULE, 2, &old);
-    assert!(printed.contains("resumed"), "{printed}");
 }

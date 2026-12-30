@@ -13,7 +13,7 @@ from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.summarize import clock, day_number
-from mineworld_cognition.controller.consult import UNSAID
+from mineworld_cognition.controller.consult import unsaid_for
 from mineworld_cognition.controller.log import DecisionRecord
 from mineworld_cognition.controller.validate import SUPPORTED
 from mineworld_cognition.inspect.claims.lines import Descent, Line, line_of
@@ -25,8 +25,9 @@ from mineworld_cognition.inspect.claims.summaries import Unattributed, unattribu
 from mineworld_cognition.inspect.claims.values import Kind, Value, values_of
 from mineworld_cognition.inspect.report import table
 
-VERSION = 1
-"""The reading's version. Two reports are comparable only with the same one."""
+VERSION = 2
+"""The reading's version. Two reports are comparable only with the same one. 2: the counts in a day's summary that ends
+in a quote are the memory's, not spoken words."""
 FLAG_SHARE_PERCENT = 5
 FLAG_LEAST = 5
 FLAG_PEOPLE = 3
@@ -290,7 +291,7 @@ def claims(facts: Iterable[PerceivedEvent], decisions: Sequence[DecisionRecord])
                 answers=tuple(each.text or "" for each in record.record.attempts),
             )
             for record in decisions
-            if (cause := record.record.cause) in UNSAID
+            if (cause := unsaid_for(record.record)) is not None
         ),
         unattributed=unattributed(ordered, decisions, tuple(world.people.values())),
         promises=promises(ordered, lines, world),
@@ -428,7 +429,7 @@ def _not_said(
     """World day → each person with a line that was not said, in the order of their ids."""
     missing: dict[tuple[int, str], list[str]] = defaultdict(list)
     for record in decisions:
-        if (cause := record.record.cause) in UNSAID:
+        if (cause := unsaid_for(record.record)) is not None:
             key = day_number(record.input.situation.at), str(record.input.observation.observer)
             missing[key].append(cause)
     said = Counter((day_number(line.at), line.speaker) for line in lines)

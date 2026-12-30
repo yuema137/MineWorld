@@ -76,6 +76,21 @@ pub(crate) fn wake_at(state: &ConversationState) -> WorldTime {
     }
 }
 
+/// When a parted pair may talk again: the instant the Process ends, which states no fact. The gap passing
+/// since the closing, or the end of a line still being said then, if that is later ([`wake`] clears the
+/// floor before it ends the Process). [`None`] while they are talking: that closing is a fact.
+pub(crate) fn parting_lifts_at(state: &ConversationState) -> Option<WorldTime> {
+    let Phase::Parted { since, .. } = state.phase() else {
+        return None;
+    };
+    let gap_passed = ends_after(since, state.gap());
+    Some(
+        state
+            .floor()
+            .map_or(gap_passed, |_| gap_passed.max(state.last_line_at())),
+    )
+}
+
 /// Whether `a` and `b` may speak now as far as parting is concerned: refused `conversation-closed`
 /// while their conversation is parted, naming when a new one may begin.
 pub(crate) fn parted(world: &WorldRead<'_>, a: EntityId, b: EntityId) -> Result<(), Rejection> {

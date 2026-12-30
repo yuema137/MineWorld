@@ -14,9 +14,21 @@
 //!                 does not reach the end point
 //! ```
 //!
+//! **The avoided person is a disc here, by true distance** (`ARC-75` amendment 3). The planner covers that
+//! disc with a shape of its own, which the oracle does not know: it only bounds it. The shape may not
+//! reach inside 2R + GAP (510 mm) of the person, and may not go farther out than [`AT_MOST`]. So with a
+//! person to avoid:
+//!
+//! ```text
+//! the end         free by the 510 mm disc, and no farther from the goal than the nearest point that is
+//!                 free by the largest shape allowed; the two agree in all but the scenes where the
+//!                 person stands at the goal
+//! unreachable     the flood fill, kept AT_MOST from the person, does not reach the end either
+//! ```
+//!
 //! The oracle shares no code with `route.rs`: distances are brute force on the original shapes, and
 //! the flood fill is its own. The one model it shares is the planner's specification — obstacles grown
-//! by R + GAP + PLAN_MARGIN (310 mm at R 250), squares for balls — which the flood fill needs to know what
+//! by R + GAP + PLAN_MARGIN (310 mm at R 250), squares for loose balls — which the flood fill needs to know what
 //! "free" means; the clearance check does not use it.
 
 use mineworld_bodies::{BodyShape, PlaceShape, route_in};
@@ -32,6 +44,10 @@ const R_GAP: i64 = R as i64 + 10;
 const GROWN: i32 = R + 10 + 50;
 /// The clearance from the avoided person: 2R + GAP.
 const AVOID: i64 = 2 * R as i64 + 10;
+/// The farthest from the avoided person that the planner may still count as taken: 1.25 × the clearance it
+/// plans for, 2R + GAP (510 mm). A square round the person reaches 1.41 ×, and shuts ways a round body can
+/// walk (#920).
+const AT_MOST: i64 = AVOID * 5 / 4;
 const SCENES: usize = 2_000;
 
 /// A deterministic generator (a 64-bit LCG), so that the scenes are the same on every run.
@@ -202,32 +218,26 @@ impl Scene {
             .collect()
     }
 
-    /// The planner's notion of "a centre may be here": in the floor shrunk by GROWN and outside every
-    /// obstacle grown by GROWN (open interiors).
+    /// The planner's notion of the things in "a centre may be here": outside every solid and object grown
+    /// by GROWN (open interiors).
     fn grown(&self) -> Vec<Rect> {
         let mut grown: Vec<Rect> = self.solids.iter().map(|s| s.grown(GROWN)).collect();
         grown.extend(self.objects.iter().map(|o| o.square().grown(GROWN)));
-        if let Some((x, y)) = self.avoid {
-            grown.push(
-                Rect {
-                    x0: x - R,
-                    y0: y - R,
-                    x1: x + R,
-                    y1: y + R,
-                }
-                .grown(GROWN),
-            );
-        }
         grown
     }
 
-    fn free(&self, grown: &[Rect], x: i64, y: i64) -> bool {
+    /// A centre may be here: in the floor shrunk by GROWN, outside every `grown` thing, and at least
+    /// `apart` from the avoided person, by true distance.
+    fn free(&self, grown: &[Rect], apart: i64, x: i64, y: i64) -> bool {
         let g = i64::from(GROWN);
         x >= g
             && y >= g
             && x <= i64::from(self.floor.x1) - g
             && y <= i64::from(self.floor.y1) - g
             && !grown.iter().any(|rect| rect.holds_open(x, y))
+            && self.avoid.is_none_or(|(ax, ay)| {
+                (x - i64::from(ax)).pow(2) + (y - i64::from(ay)).pow(2) >= apart * apart
+            })
     }
 
     /// Every sampled point keeps its clearance; the first offence, if any.
@@ -260,14 +270,14 @@ impl Scene {
 
     /// The oracle's nearest free point of the 50 mm lattice anchored at the floor's corner plus R,
     /// by distance, then y, then x: brute force.
-    fn nearest_free(&self, grown: &[Rect], tx: i64, ty: i64) -> Option<(i64, i64)> {
+    fn nearest_free(&self, grown: &[Rect], apart: i64, tx: i64, ty: i64) -> Option<(i64, i64)> {
         let mut best: Option<(i64, i64, i64)> = None;
         let r = i64::from(R);
         let mut y = r;
         while y <= i64::from(self.floor.y1) - r {
             let mut x = r;
             while x <= i64::from(self.floor.x1) - r {
-                if self.free(grown, x, y) {
+                if self.free(grown, apart, x, y) {
                     let key = ((x - tx).pow(2) + (y - ty).pow(2), y, x);
                     if best.is_none_or(|kept| key < kept) {
                         best = Some(key);
@@ -280,9 +290,19 @@ impl Scene {
         best.map(|(_, y, x)| (x, y))
     }
 
+    /// Where a route to `to` ends when nothing nearer the person than `apart` is free: `to` itself, else
+    /// the nearest free lattice point.
+    fn end(&self, grown: &[Rect], apart: i64, to: (i64, i64)) -> Option<(i64, i64)> {
+        if self.free(grown, apart, to.0, to.1) {
+            Some(to)
+        } else {
+            self.nearest_free(grown, apart, to.0, to.1)
+        }
+    }
+
     /// Whether a 4-connected flood over the free nodes of a 25 mm grid (anchored like the lattice)
     /// reaches `to` from the node nearest `from`.
-    fn flood_reaches(&self, grown: &[Rect], from: (i64, i64), to: (i64, i64)) -> bool {
+    fn flood_reaches(&self, grown: &[Rect], apart: i64, from: (i64, i64), to: (i64, i64)) -> bool {
         let (cols, rows) = (
             usize::try_from(i64::from(self.floor.x1) / 25 + 1).expect("small"),
             usize::try_from(i64::from(self.floor.y1) / 25 + 1).expect("small"),
@@ -298,7 +318,7 @@ impl Scene {
         for j in 0..rows {
             for i in 0..cols {
                 let (x, y) = node(i, j);
-                free[j * cols + i] = self.free(grown, x, y);
+                free[j * cols + i] = self.free(grown, apart, x, y);
             }
         }
         let index = |(x, y): (i64, i64)| {
@@ -367,7 +387,7 @@ fn start(scene: &Scene, grown: &[Rect], cases: &mut Cases) -> Option<(i64, i64)>
             (-40, 40),
         ]
         .iter()
-        .all(|(dx, dy)| scene.free(grown, x + dx, y + dy));
+        .all(|(dx, dy)| scene.free(grown, AT_MOST, x + dx, y + dy));
         if roomy {
             return Some((x, y));
         }
@@ -379,6 +399,7 @@ fn start(scene: &Scene, grown: &[Rect], cases: &mut Cases) -> Option<(i64, i64)>
 fn every_route_keeps_its_clearance_and_every_refusal_has_no_way() {
     let mut cases = Cases(12);
     let (mut routed, mut unreachable, mut skipped, mut snapped, mut bends) = (0, 0, 0, 0, 0);
+    let mut bounded = 0;
     for scene_index in 0..SCENES {
         let scene = Scene::generate(&mut cases);
         let grown = scene.grown();
@@ -404,11 +425,8 @@ fn every_route_keeps_its_clearance_and_every_refusal_has_no_way() {
             ),
             avoid,
         );
-        let end = if scene.free(&grown, to.0, to.1) {
-            Some(to)
-        } else {
-            scene.nearest_free(&grown, to.0, to.1)
-        };
+        // The end by the true disc, and by the largest shape the planner may give the person.
+        let (end, far_end) = (scene.end(&grown, AVOID, to), scene.end(&grown, AT_MOST, to));
         match answer {
             RouteAnswer::Waypoints(waypoints) => {
                 routed += 1;
@@ -426,11 +444,19 @@ fn every_route_keeps_its_clearance_and_every_refusal_has_no_way() {
                 if end != Some(to) {
                     snapped += 1;
                 }
-                assert_eq!(
-                    points.last().copied(),
-                    end,
-                    "scene {scene_index}: the route's end"
-                );
+                let last = points.last().copied();
+                if end == far_end {
+                    assert_eq!(last, end, "scene {scene_index}: the route's end");
+                } else {
+                    bounded += 1;
+                    let (at, far) = (last.expect("a route has an end"), far_end);
+                    let gap2 = |p: (i64, i64)| (p.0 - to.0).pow(2) + (p.1 - to.1).pow(2);
+                    assert!(
+                        scene.free(&grown, AVOID, at.0, at.1)
+                            && far.is_none_or(|far| gap2(at) <= gap2(far)),
+                        "scene {scene_index}: the route ends at {at:?}; the person allows {far:?}"
+                    );
+                }
                 let mut at = from;
                 for next in points {
                     let length2 = (next.0 - at.0).pow(2) + (next.1 - at.1).pow(2);
@@ -447,9 +473,9 @@ fn every_route_keeps_its_clearance_and_every_refusal_has_no_way() {
             }
             RouteAnswer::Unreachable => {
                 unreachable += 1;
-                if let Some(end) = end {
+                if let Some(end) = far_end {
                     assert!(
-                        !scene.flood_reaches(&grown, from, end),
+                        !scene.flood_reaches(&grown, AT_MOST, from, end),
                         "scene {scene_index}: unreachable, but the flood fill reaches {end:?} from \
                          {from:?}"
                     );
@@ -458,11 +484,12 @@ fn every_route_keeps_its_clearance_and_every_refusal_has_no_way() {
         }
     }
     println!(
-        "NV-5: {SCENES} scenes — {routed} routed ({bends} bends, {snapped} goals moved), \
+        "NV-5: {SCENES} scenes — {routed} routed ({bends} bends, {snapped} goals moved, \
+         {bounded} of them with the person at the goal), \
          {unreachable} unreachable, {skipped} without a start"
     );
     assert!(
-        routed > 500 && unreachable > 20 && bends > 500,
+        routed > 500 && unreachable > 20 && bends > 500 && bounded > 0,
         "the scenes exercise both answers"
     );
 }
@@ -476,7 +503,7 @@ fn margin_start(scene: &Scene, grown: &[Rect], cases: &mut Cases) -> Option<(i64
             i64::from(cases.next(scene.floor.x1)),
             i64::from(cases.next(scene.floor.y1)),
         );
-        if scene.clearance_offence(x, y).is_none() && !scene.free(grown, x, y) {
+        if scene.clearance_offence(x, y).is_none() && !scene.free(grown, 0, x, y) {
             return Some((x, y));
         }
     }
@@ -543,18 +570,14 @@ fn a_start_in_the_margin_steps_to_the_nearest_free_point_and_goes_on() {
             None,
         );
         let snapped = scene
-            .nearest_free(&grown, from.0, from.1)
+            .nearest_free(&grown, 0, from.0, from.1)
             .filter(|s| (s.0 - from.0).pow(2) + (s.1 - from.1).pow(2) <= i64::from(GROWN).pow(2));
         if snapped.is_some() {
             stepped += 1;
         } else {
             held += 1;
         }
-        let end = if scene.free(&grown, to.0, to.1) {
-            Some(to)
-        } else {
-            scene.nearest_free(&grown, to.0, to.1)
-        };
+        let end = scene.end(&grown, 0, to);
         match answer {
             RouteAnswer::Waypoints(waypoints) => {
                 routed += 1;
@@ -599,7 +622,7 @@ fn a_start_in_the_margin_steps_to_the_nearest_free_point_and_goes_on() {
                 unreachable += 1;
                 if let (Some(start), Some(end)) = (snapped, end) {
                     assert!(
-                        !scene.flood_reaches(&grown, start, end),
+                        !scene.flood_reaches(&grown, 0, start, end),
                         "scene {scene_index}: unreachable, but the flood fill reaches {end:?} from \
                          the snapped start {start:?}"
                     );

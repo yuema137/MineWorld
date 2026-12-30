@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ac10_harness import unlabelled_digits
 from memory_fixtures import (
     ALICE,
@@ -9,23 +11,26 @@ from memory_fixtures import (
     CAFE,
     CAROL,
     DEV,
+    PARK,
     arrived,
     conversation_ended,
     entered,
     fact,
+    named,
     names_of_everyone,
     relationship_changed,
     rows,
     seat_view,
     spoke,
 )
-from mineworld_sdk.wire.contract import Observation, PerceivedEvent
-from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue
+from mineworld_sdk.wire.contract import Observation, PerceivedEvent, ProcessCause
+from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue, ProcessId
 
 from mineworld_cognition.controller.attributes import SelfAttributes
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.memory.ingest import IngestReport, ingest
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.retrieve import RecallQuery, retrieve
 
 
 def _rows(dump: bytes, table: str) -> list[dict[str, object]]:
@@ -84,7 +89,7 @@ def test_a_conversations_end_is_remembered_with_its_extent_from_each_side() -> N
 
 
 def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
-    # pr-conversation-closings C2: a farewell by either party, a length closing, a silence, a line begun
+    # pr-conversation-closings C2: a farewell, by the one who took leave (#1005), a length closing, a silence, a line begun
     # anew; the schema-1 fact above has no `how` and reads as before.
     noon = 12 * 3600
     gists, report = _gists(
@@ -111,12 +116,8 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
         ]
     )
     extent = "Day 1, 12:00\N{EN DASH}12:05 (4 exchanges)"
-    assert (
-        gists["20"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
-    )
-    assert (
-        gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg and I said goodbye"
-    )
+    assert gists["20"] == f"I talked with Bob Achterberg, {extent}; I took leave"
+    assert gists["21"] == f"I talked with Bob Achterberg, {extent}; Bob Achterberg took leave"
     assert gists["22"] == (
         "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:52 (106 exchanges);"
         " we talked until we had to stop"
@@ -125,7 +126,7 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
     assert gists["24"] == "I talked with Bob Achterberg, Day 1, 12:00\N{EN DASH}12:00 (1 exchange)"
     assert gists["25"] == (
         "Bob Achterberg talked with Carol Mensah, Day 1, 12:00\N{EN DASH}12:05 (2 exchanges);"
-        " Bob Achterberg and Carol Mensah said goodbye"
+        " Carol Mensah took leave"
     )
     assert gists["26"].endswith("; they talked until they had to stop")
     assert report.decode_fallbacks == 0
@@ -153,6 +154,100 @@ def test_presence_of_others_is_ambient_and_mine_is_notable() -> None:
         "notable",
         1,
     )
+
+
+def _stride(event: int, at: int, place: EntityId) -> PerceivedEvent:
+    """Where a step of a walk took me: movement states one `arrived` a stride."""
+    walk = ProcessCause(process=ProcessId("46"))
+    return arrived(event, at, ALICE, place).model_copy(update={"caused_by": walk})
+
+
+def test_a_walk_across_a_place_is_one_line_and_not_one_for_each_stride() -> None:
+    # Entering is `person-entered-place`, stated once; where I stood at the start has no such fact.
+    with seat_view() as store:
+        ingest(store, names_of_everyone(), EventId("4"))
+        walk = [_stride(12 + n, 101 + n, PARK) for n in range(16)]
+        facts = [
+            arrived(5, 0, ALICE, CAFE),
+            _stride(10, 100, PARK),
+            entered(11, 100, ALICE, CAFE, PARK),
+            *walk,
+        ]
+        ingest(store, facts, EventId("27"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        held = [r for r in _rows(store.dump(), "l0") if int(str(r["event_id"])) >= 5]
+    assert [(str(r["event_id"]), str(r["gist"])) for r in held if r["salience"] == "notable"] == [
+        ("5", "I was at somewhere"),
+        ("11", "I went to somewhere"),
+    ]
+    assert len(held) == len(facts), "every fact is still held and citable"
+    day = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("I went to somewhere" in line for line in day) == 1, day
+    assert not any("arrived" in line for line in day), day
+
+
+def test_how_the_world_stood_when_it_began_is_no_line_of_my_day() -> None:
+    # Facts of the beginning nobody has words for (the street's shape, my own starting stock) and the names already known
+    # then. The same kind of fact in play is a moment, and so is one of the beginning its pack worded: I was hired.
+    def made(event: int, kind: str, who: list[EntityId], *, genesis: bool) -> PerceivedEvent:
+        subjects = who or [CAFE]
+        return fact(
+            event, 100, kind, None, subjects=subjects, participants=who, place=CAFE, genesis=genesis
+        )
+
+    hired = made(14, "hired", [ALICE], genesis=True).model_dump(mode="json")
+    hired["wording"] = {"text": "I work at the café.", "refs": []}
+    renamed = named(15, DEV, "Dev R.").model_dump(mode="json") | {"caused_by": {"process": "1"}}
+    facts = [
+        made(10, "place-shaped", [], genesis=True),
+        made(11, "stocked", [ALICE], genesis=True),
+        named(12, DEV, "Dev Raman"),
+        made(13, "place-shaped", [], genesis=False),
+        PerceivedEvent.model_validate(hired),
+        PerceivedEvent.model_validate(renamed),
+        spoke(16, 160, DEV, ALICE, "Morning.", CAFE),
+    ]
+    with seat_view() as store:
+        ingest(store, facts, EventId("16"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        rows = _rows(store.dump(), "l0")
+    held = {str(row["event_id"]): (row["salience"], row["importance"]) for row in rows}
+    ambient = ("ambient", 50)
+    assert [held[n] for n in ("10", "11", "12")] == [ambient] * 3, "held and citable"
+    assert (held["13"], held["14"]) == (("notable", 300), ("notable", 500))
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert sum("place-shaped" in line for line in shown) == 1, shown
+    assert not any("stocked" in line or "Dev Raman" in line for line in shown), shown
+    assert sum("I work at the café." in line for line in shown) == 1, shown
+    assert sum("I learned the name Dev R." in line for line in shown) == 1, shown
+    assert any("Dev R" in line and "Morning." in line for line in shown), "the name is still taught"
+
+
+def test_what_nobody_did_and_no_pack_words_is_no_line_of_my_day() -> None:
+    # In play, a fact without words is a moment only where somebody's act stated it. What a process or another fact
+    # stated is a line once its pack words it: a step aside is not, the rain is.
+    def made(event: int, kind: str, cause: JsonValue, text: str | None = None) -> PerceivedEvent:
+        base = fact(event, 100, kind, None, subjects=[BOB], participants=[BOB, ALICE], place=CAFE)
+        wire = base.model_dump(mode="json") | {"caused_by": cause}
+        if text is not None:
+            wire["wording"] = {"text": text, "refs": []}
+        return PerceivedEvent.model_validate(wire)
+
+    facts = [
+        made(10, "stepped-aside", {"event": "9"}),
+        made(11, "light-changed", {"process": "3"}),
+        made(12, "weather-turned", {"process": "3"}, "It was raining."),
+        made(13, "danced", {"action": "7"}),
+    ]
+    with seat_view() as store:
+        ingest(store, facts, EventId("13"))
+        page = retrieve(store, RecallQuery(at=200, counterparts=(), words=""))
+        rows = _rows(store.dump(), "l0")
+    held = {str(row["event_id"]): (row["salience"], row["importance"]) for row in rows}
+    assert held["10"] == held["11"] == ("ambient", 50), "held and citable"
+    assert held["12"] == held["13"] == ("notable", 500)
+    shown = [line.render() for line in page.lines if line.level == "L0"]
+    assert len(shown) == 2 and "danced at" in shown[0] and "It was raining." in shown[1], shown
 
 
 def test_an_event_type_no_code_knows_is_remembered_generically() -> None:
@@ -389,6 +484,74 @@ def test_a_sale_is_remembered_by_the_buyer_the_seller_and_a_witness() -> None:
     assert report.decode_fallbacks == 0
 
 
+def test_a_worded_sale_changes_the_line_and_nothing_else_about_the_record() -> None:
+    from mineworld_cognition.memory.render import render
+
+    said: dict[str, JsonValue] = {
+        "text": "I bought {0} for {1} at {2}.",
+        "refs": [
+            {"kind": str(FLOWERS)},
+            {"amount": {"value": 267, "unit": "money"}},
+            {"entity": {"id": str(CAFE), "as": "place"}},
+        ],
+    }
+    plain = _sold(10, BOB, ALICE, 267)
+    worded = PerceivedEvent.model_validate({**plain.model_dump(mode="json"), "wording": said})
+    with seat_view() as store:
+        names = NameBook(store, {CAFE: "The Daily Bean"})
+        names.learn_unit("money", "$", 2)
+        names.learn_kind(FLOWERS, "Flowers")
+        before, after = render(plain, ALICE, names), render(worded, ALICE, names)
+    assert before.gist == "I bought Flowers from someone for 267"
+    assert after.gist == "I bought Flowers for $2.67 at The Daily Bean."
+    assert replace(after, gist=before.gist) == before
+
+
+def test_a_sale_seen_once_names_only_who_and_what_i_knew_and_stays_as_it_was() -> None:
+    # The shop is seen once. Dan, who buys there, is a stranger then; Bob is known and leaves the town later.
+    stranger = EntityId("7999999999")
+
+    def seen(event: int, buyer: EntityId, item: EntityId, price: int) -> PerceivedEvent:
+        said: dict[str, JsonValue] = {
+            "text": "{0} bought {1} for {2} at {3}.",
+            "refs": [
+                {"entity": {"id": str(buyer), "as": "person"}},
+                {"kind": str(item)},
+                {"amount": {"value": price, "unit": "money"}},
+                {"entity": {"id": str(CAFE), "as": "place"}},
+            ],
+        }
+        plain = _sold(event, EntityId("48"), buyer, price)
+        return PerceivedEvent.model_validate({**plain.model_dump(mode="json"), "wording": said})
+
+    with seat_view() as store:
+        names = NameBook.load(store)
+        names.learn(CAFE, "The Daily Bean")
+        names.learn(BOB, "Bob Achterberg")
+        names.learn_unit("money", "$", 2)
+        names.learn_kind(FLOWERS, "Flowers")
+        unnamed = EntityId("4000000041")
+        ingest(
+            store,
+            [
+                seen(10, BOB, FLOWERS, 267),
+                seen(11, stranger, FLOWERS, 267),
+                seen(12, BOB, unnamed, 9),
+            ],
+            EventId("12"),
+        )
+        # Later: another price, the stranger introduced, and no shop, catalogue or unit in sight.
+        NameBook.load(store).learn(stranger, "Dan")
+        ingest(store, [seen(13, stranger, FLOWERS, 300)], EventId("13"))
+        gists = {str(r["event_id"]): str(r["gist"]) for r in _rows(store.dump(), "l0")}
+    assert gists == {
+        "10": "Bob Achterberg bought Flowers for $2.67 at The Daily Bean.",
+        "11": "someone bought Flowers for $2.67 at The Daily Bean.",
+        "12": "Bob Achterberg bought an item for $0.09 at The Daily Bean.",
+        "13": "Dan bought Flowers for $3.00 at The Daily Bean.",
+    }
+
+
 def test_ask_changes_are_remembered_with_their_prices() -> None:
     item = _item(FLOWERS)
     gists, report = _gists(
@@ -415,6 +578,27 @@ def test_a_sale_names_the_item_when_the_seat_knows_it_and_is_mine_only_when_i_tr
     assert (bought.mine, bought.importance, bought.salience) == (True, 400, "notable")
     assert (seen.mine, seen.importance) == (False, 300)
     assert any(anchor.entity == FLOWERS for anchor in bought.anchors)
+
+
+def test_an_ask_changed_in_the_shop_i_keep_is_my_own_act() -> None:
+    # The shop's operator is the seller. The fact is about the keeper too, who only so is the one who did it.
+    from mineworld_cognition.memory.render import render
+
+    operator, item = EntityId("48"), _item(FLOWERS)
+    asks: list[tuple[str, dict[str, JsonValue]]] = [
+        ("listed", {"seller": operator, "item": item, "price": 120}),
+        ("price-set", {"seller": operator, "item": item, "from": 120, "to": 150}),
+        ("withdrawn", {"seller": operator, "item": item}),
+    ]
+    with seat_view() as store:
+        names = NameBook.load(store)
+        for kind, payload in asks:
+            kept = _economy(10, kind, payload, [operator, ALICE])
+            mine, seen = render(kept, ALICE, names), render(kept, CAROL, names)
+            assert (mine.mine, mine.importance) == (True, 400), kind
+            assert mine.gist.startswith("I "), mine.gist
+            assert (seen.mine, seen.importance) == (False, 300), kind
+            assert seen.gist.startswith("someone "), seen.gist
 
 
 def test_an_economy_fact_that_does_not_decode_falls_back_and_is_counted() -> None:

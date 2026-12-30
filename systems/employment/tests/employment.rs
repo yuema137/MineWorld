@@ -6,12 +6,15 @@
 mod support;
 
 use mineworld_authoring::AuthoredSection;
-use mineworld_contracts::{Causation, Component, Event, EventEnvelope, Visibility};
+use mineworld_contracts::{
+    Causation, Component, EntityType, Event, EventEnvelope, PlaceId, Visibility,
+};
 use mineworld_employment::{
     BIOGRAPHICAL, Employment, EmploymentSystem, Hired, LateForShift, ShiftEnded, ShiftStarted,
     WageDue, employed_by,
 };
 use mineworld_inventory::ItemsProduced;
+use mineworld_presence::{OwnPlace, PerceptionProvider};
 use mineworld_sdk::SystemPack;
 use support::{GENESIS, HOUR, JOB, Town, job, of, providers};
 
@@ -261,6 +264,22 @@ fn employment_is_disclosed_to_the_employee_and_to_nobody_else() {
         Some(0),
         "Alice perceives Bob and is not told his job"
     );
+}
+
+/// `ARC-417`: one works at the workplace, and is not told so of any other place, a home included.
+#[test]
+fn i_work_there_is_said_of_the_workplace_alone() {
+    let town = Town::begun(true);
+    let (world, pack) = (town.world.read(), EmploymentSystem::default());
+    let place = |name| PlaceId::new(town.id(name), EntityType::Place).expect("a place");
+    let said = |who, at| -> Vec<String> {
+        let uses = pack.uses(&world, town.id(who), place(at));
+        uses.iter().map(|each| each.words().to_owned()).collect()
+    };
+    assert_eq!(said("alice", "cafe"), ["I work there"]);
+    assert_eq!(said("alice", "street"), [""; 0]);
+    let own = pack.own_places(&world, town.id("alice"));
+    assert_eq!(own, [OwnPlace::by::<Employment>(place("cafe"))]);
 }
 
 #[test]

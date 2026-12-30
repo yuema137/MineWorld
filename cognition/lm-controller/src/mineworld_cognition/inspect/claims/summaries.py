@@ -16,10 +16,9 @@ from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.log import DecisionRecord
 from mineworld_cognition.inspect.claims.lines import line_of
-from mineworld_cognition.inspect.claims.shown import SPEECH
+from mineworld_cognition.inspect.claims.shown import SPEECH, SUMMARIES
 from mineworld_cognition.inspect.claims.values import Value, values_of
 
-SUMMARIES = ("L1", "L2")
 _SPAN = re.compile(r"^Days? \d+.*?: ")
 """A summary line opens with its span of time and its place, which the renderer wrote, not the summary."""
 _SENTENCE = re.compile(r"[^.;!?]+(?:\.\d+[^.;!?]*)*")

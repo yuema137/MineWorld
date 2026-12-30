@@ -12,9 +12,10 @@ no shop fits. A question claims nothing. Anything else is `not_comparable`, whic
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from types import MappingProxyType
+from typing import ClassVar, Literal
 
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import JsonValue
@@ -94,44 +95,53 @@ class World:
         body = fact.payload.payload
         if not isinstance(body, dict):
             return
-        match str(fact.event_type):
-            case "named":
-                self.people[entity_of(body.get("person"))] = str(body.get("name"))
-            case "item-kind-declared":
-                self.items[entity_of(body.get("item"))] = str(body.get("name"))
-            case "shop-opened":
-                self._shop(body)
-            case "listed" | "price-set":
-                price = body.get("price")
-                if isinstance(price, int):
-                    self.prices[str(body.get("seller")), entity_of(body.get("item"))] = price
-            case "withdrawn":
-                self.prices.pop((str(body.get("seller")), entity_of(body.get("item"))), None)
-            case "prices-adjusted":
-                permille = body.get("permille")
-                if isinstance(permille, int):
-                    self.adjusted[entity_of(body.get("place"))] = permille
-            case "prices-restored":
-                self.adjusted.pop(entity_of(body.get("place")), None)
-            case "hired":
-                job = body.get("job")
-                if isinstance(job, dict):
-                    self.shifts[entity_of(body.get("employee"))] = (
-                        str(job.get("from")),
-                        str(job.get("until")),
-                    )
-            case "dismissed" | "resigned":
-                self.shifts.pop(entity_of(body.get("employee")), None)
-            case "routine-assigned":
-                self._routine(body)
-            case "wage-deduction-due":
-                self.fines.setdefault("deductions", set()).update(_whole(body.get("amount")))
-            case "notice-published":
-                self._notice(body.get("notice"), posted=True)
-            case "notice-withdrawn":
-                self._notice(body.get("notice"), posted=False)
-            case _:
-                pass
+        if (reads := self.TAKES.get(str(fact.event_type))) is not None:
+            reads(self, body)
+
+    def _named(self, body: Mapping[str, JsonValue]) -> None:
+        self.people[entity_of(body.get("person"))] = str(body.get("name"))
+
+    def _item_kind(self, body: Mapping[str, JsonValue]) -> None:
+        self.items[entity_of(body.get("item"))] = str(body.get("name"))
+
+    def _listed(self, body: Mapping[str, JsonValue]) -> None:
+        self._price(body, body.get("price"))
+
+    def _price_set(self, body: Mapping[str, JsonValue]) -> None:
+        """A change of price says the old one (`from`) and the new one (`to`)."""
+        self._price(body, body.get("to"))
+
+    def _price(self, body: Mapping[str, JsonValue], price: JsonValue) -> None:
+        if isinstance(price, int):
+            self.prices[str(body.get("seller")), entity_of(body.get("item"))] = price
+
+    def _withdrawn(self, body: Mapping[str, JsonValue]) -> None:
+        self.prices.pop((str(body.get("seller")), entity_of(body.get("item"))), None)
+
+    def _adjusted(self, body: Mapping[str, JsonValue]) -> None:
+        permille = body.get("permille")
+        if isinstance(permille, int):
+            self.adjusted[entity_of(body.get("place"))] = permille
+
+    def _restored(self, body: Mapping[str, JsonValue]) -> None:
+        self.adjusted.pop(entity_of(body.get("place")), None)
+
+    def _hired(self, body: Mapping[str, JsonValue]) -> None:
+        job = body.get("job")
+        if isinstance(job, dict):
+            self.shifts[entity_of(body.get("employee"))] = (
+                str(job.get("from")),
+                str(job.get("until")),
+            )
+
+    def _deduction(self, body: Mapping[str, JsonValue]) -> None:
+        self.fines.setdefault("deductions", set()).update(_whole(body.get("amount")))
+
+    def _posted(self, body: Mapping[str, JsonValue]) -> None:
+        self._notice(body.get("notice"), posted=True)
+
+    def _taken_down(self, body: Mapping[str, JsonValue]) -> None:
+        self._notice(body.get("notice"), posted=False)
 
     def _shop(self, body: Mapping[str, JsonValue]) -> None:
         hours = body.get("hours")
@@ -173,6 +183,28 @@ class World:
             amount = ref.get("amount") if isinstance(ref, dict) else None
             if isinstance(amount, dict) and amount.get("unit") == "money":
                 self.fines.setdefault(key, set()).update(_whole(amount.get("value")))
+
+    TAKES: ClassVar[Mapping[str, Callable[[World, Mapping[str, JsonValue]], None]]] = (
+        MappingProxyType(
+            {
+                "named": _named,
+                "item-kind-declared": _item_kind,
+                "shop-opened": _shop,
+                "listed": _listed,
+                "price-set": _price_set,
+                "withdrawn": _withdrawn,
+                "prices-adjusted": _adjusted,
+                "prices-restored": _restored,
+                "hired": _hired,
+                "routine-assigned": _routine,
+                "wage-deduction-due": _deduction,
+                "notice-published": _posted,
+                "notice-withdrawn": _taken_down,
+            }
+        )
+    )
+    """Fact kind → how the world takes it. `test_recorded_facts.py` reads a recorded fact of each. Employment has no fact
+    that ends a job, so a shift stands until the person is hired again."""
 
     def names_text(self) -> str:
         """Every name the world itself uses: its people, places, items, and the wording of its posted notices."""
@@ -229,7 +261,7 @@ class World:
         return [
             shop
             for place, shop in self.shops.items()
-            if (label := self.places.get(place)) and _mentions(text, label)
+            if (label := self.places.get(place)) and mentions(text, label)
         ]
 
     def _shift(
@@ -256,7 +288,7 @@ class World:
 
     def _whose(self, clause: str, speaker: str, listener: str) -> str:
         for person, name in self.people.items():
-            if person not in (speaker, listener) and _mentions(clause, name.split()[0]):
+            if person not in (speaker, listener) and mentions(clause, name.split()[0]):
                 return person
         if re.search(r"\b(?:i|i'm|i'll|i've|my|me)\b", clause):
             return speaker
@@ -281,7 +313,7 @@ class World:
 
     def items_named(self, text: str) -> list[str]:
         """The items a text in small letters names, by id."""
-        return [item for item, name in self.items.items() if _mentions(text, _plain(name))]
+        return [item for item, name in self.items.items() if mentions(text, plain(name))]
 
     def _prices(self, item: str) -> Iterable[int]:
         """What it costs at each shop, and while an event changes prices there, both."""
@@ -329,9 +361,9 @@ def _dollars(cents: int) -> str:
     return f"${cents // 100}.{cents % 100:02}"
 
 
-def _plain(name: str) -> str:
+def plain(name: str) -> str:
     return re.sub(r"\s*\(.*?\)", "", name)
 
 
-def _mentions(text: str, name: str) -> bool:
+def mentions(text: str, name: str) -> bool:
     return re.search(rf"\b{re.escape(name.lower())}(?:s|es)?\b", text) is not None

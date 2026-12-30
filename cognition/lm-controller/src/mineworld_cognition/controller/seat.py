@@ -25,10 +25,12 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from functools import partial
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.reconnect import AnswerLost, NotConnected, ReconnectPolicy, SeatLost
 from mineworld_sdk.resuming import Connector, LeaveOutcome, ResumingSeat, Seen
 from mineworld_sdk.session import TRANSPORT_FAILURES, Answered, RefusedRequest
@@ -51,7 +53,7 @@ from mineworld_cognition.config import (
     controller_for,
     layer_policy,
 )
-from mineworld_cognition.controller import daily, fill, resume_file
+from mineworld_cognition.controller import daily, fill, resume_file, walk_end
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.breaker import BreakerRegistry, CircuitBreaker
 from mineworld_cognition.controller.consult import (
@@ -63,7 +65,6 @@ from mineworld_cognition.controller.consult import (
     LayerPolicies,
     NewestState,
     breaker_outcome,
-    consult,
     refusal_note,
     stale_streak_record,
 )
@@ -91,8 +92,13 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
+from mineworld_cognition.controller.parts import decide, unmet_after, was_answered
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reach import Reach
+from mineworld_cognition.controller.reason_keeper import ReasonKeeper
+from mineworld_cognition.controller.reasons import Sending, ToldReasons
+from mineworld_cognition.controller.received import Received
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import (
     SCHEDULED_ANSWER_S,
@@ -102,6 +108,8 @@ from mineworld_cognition.controller.scheduled import (
     submitted_from_logs,
 )
 from mineworld_cognition.controller.situation import Situation, observer_asleep
+from mineworld_cognition.controller.telling import Telling
+from mineworld_cognition.controller.told import Told
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -118,6 +126,7 @@ from mineworld_cognition.controller.triggers import (
     upcoming_due,
 )
 from mineworld_cognition.controller.validate import Proposal
+from mineworld_cognition.controller.walk_end import WalkEnd
 from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
@@ -259,7 +268,17 @@ class SeatRunner:
         )
         self._moved_on = MovedOn()
         """When the seat last set out or fell asleep (`hold.MovedOn`): what a held line is judged stale against."""
+        self._reach = Reach()
+        self._received: Received | None = None
+        self._reasons: ReasonKeeper | None = None
+        self._working: set[asyncio.Task[Any]] = set()
+        """Requests whose answer is awaited whatever becomes of their consult (`_send_for`), and writes of reasons."""
+        self._work_failed: BaseException | None = None
+        self._told: Told | None = None
+        self._unmet: tuple[str, ...] = ()
+        """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
         self._asked: Asked | None = None
+        self._walk_end: WalkEnd | None = None
         self._daily: DailyState | None = None
         """The daily-life triggers' state (pr-lm-daily-life D-LDL-7), in process memory as `_asked` is."""
         self._felt: Felt | None = None
@@ -366,10 +385,18 @@ class SeatRunner:
                 )
             self._held = held = await self._homes.hold(identity)
             self._store = held.view
+            if self._controller.notice_received:
+                self._received = Received.load(held.view)
+            if self._controller.keep_reasons:
+                self._reasons = ReasonKeeper.load(held.view)
+            if self._controller.notice_told:
+                self._told = Told.load(held.view)
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
             # writes, so it runs under the home's write lock (pr-s28f F-S28f-1).
             async with held.lock:
                 synced = held.view.home.bind_scopes(held.view, self._stack)
+                if self._reasons is None:
+                    ReasonKeeper.forget(held.view)
             if synced.changed():
                 self._log.scope_change(
                     ScopeChangeRecord(
@@ -448,6 +475,7 @@ class SeatRunner:
             # Each until it has ended, not once (#703): `ingest` can be in a `summarize` call's connect, where one
             # cancellation was seen to be absorbed, and a stop must not wait out that call's timeout.
             await asyncio.gather(*(cancel_until_done(task) for task in tasks))
+            await self._work_done()
         for task in tasks:
             error = None if task.cancelled() else task.exception()
             if error is not None:
@@ -488,6 +516,15 @@ class SeatRunner:
                 await self._observed.wait()
             await self._absorb(store, batch.events, batch.through)
             self._note_lines(batch.events)
+            self._note_walk_end(fresh, seat.observer, store)
+            if self._received is not None:
+                self._received.heard(fresh, seat.observer)
+                self._received.keep(store)
+            if self._reasons is not None:
+                self._reasons.heard(fresh, seat.observer, store)
+                self._keep_reasons()
+            if self._told is not None:
+                self._told.heard(fresh, seat.observer)
             here, now_at = self._here()
             heard_at = {fact.id: fact.at for fact in fresh}
             arguments = (
@@ -502,6 +539,9 @@ class SeatRunner:
             # A seat no filler lists detects exactly as before fillers (I-d-8): no `due_events` is passed.
             due = self._due_events(store)
             found = detect(*arguments, due_events=due) if due else detect(*arguments)
+            if self._told is not None:
+                self._told.covered({trigger.event for trigger in found})
+                self._told.keep(store)
             newest = None if self._newest is None else self._newest.frame.observation
             asleep = newest is not None and observer_asleep(newest)
             for trigger in found:
@@ -510,6 +550,7 @@ class SeatRunner:
                 elif trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
                 elif self._guard.admits(trigger, store, newest):
+                    self._reach.heard(trigger)
                     self._pending.offer(trigger, heard_at[trigger.event], self._clock())
             if self._newest is not None:
                 self._offer_greetings(self._newest.frame.observation)
@@ -549,6 +590,23 @@ class SeatRunner:
                 if speaker is not None:
                     self._last_line[speaker] = fact.id
 
+    def _note_walk_end(
+        self, facts: tuple[PerceivedEvent, ...], me: EntityId, store: SeatView
+    ) -> None:
+        """Facts and observations come by two ways. When I saw the walk over before its fact was heard, what waits to be
+        told was worded from what I saw, and takes the fact's words now."""
+        before = self._walk_end
+        end = walk_end.newest(before, facts, me, NameBook.load(store))
+        self._walk_end = end
+        if end is None or end == before or self._newest is None:
+            return
+        here, place = self._here()[0], self._newest_state().situation.place
+        at = None if here is None else here.entity
+        seen, told = (daily.reached_line(place, at, end.to, each) for each in (None, end))
+        self._pending.reworded(seen, told)
+        if self._reasons is not None:
+            self._reasons.reworded(seen, told)
+
     async def _watch(self, seat: ResumingSeat) -> None:
         while True:
             seen = await seat.changed(self._newest)
@@ -556,8 +614,10 @@ class SeatRunner:
                 self._persist(seat)
             self._newest = seen
             self._observed.set()
+            self._reach.observed(seen.frame.observation)
             self._offer_upcoming(seen.frame.observation)
             self._offer_feeling(seen.frame.observation)
+            self._note_reasons(seen.frame.observation)
             if self._store is not None and self._reflects_last():
                 # Only an observation that reflects my last request: one from before an accepted `go` would read
                 # as the walk's end (`reached`, D-LDL-7).
@@ -570,8 +630,95 @@ class SeatRunner:
                     seat=self._key,
                     event=self._store.cursor() or EventId("0"),
                     received_at=self._clock(),
+                    end=self._walk_end,
                 )
+                self._resume_walk()
             self._offer_greetings(seen.frame.observation)
+            self._offer_tellings(seen.frame.observation)
+
+    # ── The person's own reasons (`reason_keeper`) ────────────────────────────────────────────────
+
+    def _note_reasons(self, observation: Observation) -> None:
+        if self._reasons is not None and self._store is not None:
+            situation = self._newest_state().situation
+            self._reasons.observed(
+                observation, situation, walks=self._reflects_last(), end=self._walk_end
+            )
+        self._keep_reasons()
+
+    def _resume_walk(self) -> None:
+        """A walk my reason was kept for goes on after a restart, and I notice where it ends."""
+        to = None if self._reasons is None else self._reasons.walking_to
+        if to is not None and self._daily is not None and self._daily.walk_to is None:
+            self._daily = self._daily.model_copy(update={"walk_to": to})
+
+    def _keep_reasons(self) -> None:
+        """Has what changed written to the seat's memory as soon as the home's lock is free: another seat's memory pass
+        can hold it, and would take a row written meanwhile back with its own if it failed."""
+        if self._work_failed is not None:
+            raise self._work_failed
+        if self._reasons is not None and self._reasons.unwritten(state=True):
+            self._work(self._write_reasons())
+
+    async def _write_reasons(self) -> None:
+        held = self._held
+        if held is None or self._reasons is None:
+            return
+        async with held.lock:
+            self._reasons.write(held.view, state=True)
+
+    def _work[T](self, job: Coroutine[Any, Any, T]) -> asyncio.Task[T]:
+        task = asyncio.create_task(job)
+        self._working.add(task)
+
+        def done(ended: asyncio.Task[T]) -> None:
+            self._working.discard(ended)
+            error = None if ended.cancelled() else ended.exception()
+            if error is not None and not isinstance(error, MineWorldError):
+                self._work_failed = error  # raised where the seat next keeps something; a lost connection ends it anyway
+
+        task.add_done_callback(done)
+        return task
+
+    async def _work_done(self) -> None:
+        """Waits a while for the requests and writes still under way, also for a write that an answer begins meanwhile."""
+        until = asyncio.get_running_loop().time() + STOP_LEAVE_S
+        while self._working and (left := until - asyncio.get_running_loop().time()) > 0:
+            await asyncio.wait(self._working, timeout=left)
+
+    async def _send_for(
+        self,
+        seat: ResumingSeat,
+        why: tuple[Sending, ToldReasons] | None,
+        request: ActionRequest,
+    ) -> Answered | RefusedRequest:
+        """One request, and its reason (`why`, with `keep_reasons`) kept when the world accepts it. The answer is waited for
+        even when the consult is abandoned meanwhile: the world has the request, and what it does is still this person's
+        act. `notice_told` needs that as much, or my own act would be news to me."""
+        number: int | None = self._consult_count + 1
+
+        async def sent() -> Answered | RefusedRequest:
+            answer = await seat.submit(request)
+            if isinstance(answer, Answered):
+                self._considered(seat, request, answer)
+                if isinstance(answer.result, Accepted):
+                    if request.action_type == daily.WALK_TO:
+                        self._daily = daily.armed(self._daily, request)
+                        self._walk_end = walk_end.before(
+                            self._walk_end, answer.result.accepted.events
+                        )
+                    if self._reasons is not None and why is not None:
+                        events, now = answer.result.accepted.events, self._observation()
+                        locale = self._controller.locale
+                        self._reasons.accepted(why[0], events, why[1], now, locale, number)
+                        self._keep_reasons()
+            return answer
+
+        try:
+            return await asyncio.shield(self._work(sent()))
+        except asyncio.CancelledError:
+            number = None
+            raise
 
     def _offer_greetings(self, observation: Observation) -> None:
         """The waiting arrivals the observation lets me talk to; asleep, none: they are forgotten and counted
@@ -579,6 +726,28 @@ class SeatRunner:
         if observer_asleep(observation):
             self._runner_counts["asleep_dropped"] += self._greetings.drop_waiting()
         self._greetings.offer(observation, self._pending, self._clock())
+
+    def _tellings(self) -> tuple[Telling[Any], ...]:
+        return tuple(each for each in (self._received, self._told) if each is not None)
+
+    def _offer_tellings(self, observation: Observation) -> None:
+        """What I have got and was told since, last of all: it joins what waits already (`Pending.add`)."""
+        store = self._store
+        if store is None:
+            return
+        for telling in self._tellings():
+            notice = telling.observed(observation, NameBook.load(store))
+            telling.keep(store)
+            if notice is not None:
+                event = store.cursor() or EventId("0")
+                trigger = Trigger(event=event, kind=telling.KIND, speaker=None, words=notice.words)
+                self._pending.add(
+                    trigger,
+                    observation.at,
+                    self._clock(),
+                    instead_of=notice.instead_of,
+                    joins=notice.joins,
+                )
 
     def _offer_feeling(self, observation: Observation) -> None:
         """The `feeling` trigger (S35 N-e, §4.7): when my needs' words change, or on waking. Its event is the newest
@@ -696,15 +865,28 @@ class SeatRunner:
     # ── Walking (a `go` choice) ───────────────────────────────────────────────────────────────────
 
     async def _submit(
-        self, seat: ResumingSeat, request: ActionRequest, expiry: Expiry = NEVER
+        self,
+        seat: ResumingSeat,
+        request: ActionRequest,
+        expiry: Expiry = NEVER,
+        send: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] | None = None,
     ) -> Answered | RefusedRequest | Expired:
         """One request, one in flight across the consults and the scheduled acts, sent only before `expiry` (§4.4)."""
-        answer = await send_locked(self._submit_lock, expiry, self._clock, seat.submit, request)
-        if isinstance(answer, Answered):
-            self._last_action = (seat.connection, answer.action_id)
-            cursor = None if self._store is None else self._store.cursor()
-            self._moved_on.acted(request, _accepted(answer), cursor)
+        answer = await send_locked(
+            self._submit_lock, expiry, self._clock, send or seat.submit, request
+        )
+        if isinstance(answer, Answered) and send is None:  # `_send_for` has done it
+            self._considered(seat, request, answer)
         return answer
+
+    def _considered(self, seat: ResumingSeat, request: ActionRequest, answer: Answered) -> None:
+        """The world has answered `request`: the observations that show what came of it are the later ones."""
+        self._last_action = (seat.connection, answer.action_id)
+        cursor = None if self._store is None else self._store.cursor()
+        self._moved_on.acted(request, _accepted(answer), cursor)
+        if self._told is not None and isinstance(answer.result, Accepted):
+            # Here, for a request that outlived its thought too: what came of it is my own act, and no news.
+            self._told.acted(answer.result.accepted.events)
 
     def _unanswered(self, line: Trigger, reason: NotAnswered) -> None:
         self._log.unasked(UnaskedRecord(seat=str(self._key), event=line.event, reason=reason))
@@ -717,8 +899,13 @@ class SeatRunner:
     async def _consults(self, seat: ResumingSeat) -> bool:
         """Runs one consult at a time. Returns `True` when the seat must be handed back (§5.8)."""
         while True:
+            for telling in self._tellings():
+                telling.give_back()  # what the last turn was to tell, if it never came to an end
             waiting = await self._pending.take()
             trigger, heard_at, received, _ = waiting
+            for telling in self._tellings():
+                # From here on: an observation that arrives before the consult has begun must not queue the line again.
+                telling.consulted(trigger)
             if self._breaker_open() and self._hosted_here(seat):
                 # Opened by a decision whose words were refused, which hands nothing back itself (`_handback_due`): it
                 # acts now, before the next decision is begun. This trigger is the fallback's, and I do not take it up
@@ -768,6 +955,9 @@ class SeatRunner:
         at `observation.at` alone drops the trigger line and every line said in the same lag, since L0 keeps
         only records at or before the query's `at` (D-P6-41).
         """
+        told = None
+        if self._reasons is not None:
+            told = self._reasons.told(NameBook.load(self._store_or_raise()))
         prepared = prepare(
             seat=self._key,
             store=self._store_or_raise(),
@@ -779,7 +969,11 @@ class SeatRunner:
             trigger=trigger,
             heard_at=heard_at,
             holding=True,
+            unmet=self._unmet,
+            reasons=told,
         )
+        self._reach.consulted(trigger)
+        self._reach.left(line.trigger for line in self._pending.held())
         world_at = prepared.world_at
         # QS28c-3: a withheld scope is logged before the consult's record, and no model sees its lines.
         for defect in prepared.defects:
@@ -795,24 +989,50 @@ class SeatRunner:
         answers: list[str] = []
         said: list[EventId] = []
         held_s = 0.0
+        send: Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]] | None = None
+        if self._told is not None:
+            send = partial(self._send_for, seat, None)
+
+        def read() -> None:
+            """A model has answered this prompt. Said at once: newer words can abandon the consult while a line is held or
+            the world considers a request."""
+            if self._reasons is not None and told is not None:
+                self._reasons.ended(told, answered=True)
+                self._keep_reasons()
+
+        def sending(this: Sending) -> None:
+            nonlocal send
+            assert told is not None, "a consult without reasons says of none"
+            read()
+            send = partial(self._send_for, seat, (this, told))
 
         async def hold(proposal: Proposal) -> float | None:
             nonlocal held_s
+            read()
             spent = await self._hold(seat, proposal, trigger)
             held_s += spent or 0.0
             return spent
 
         async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
             # The wall time a line was held does not spend the trigger's deadline (CC-d §4.4; `consult`).
-            answer = await self._submit(seat, request, Expiry(expiry.at + held_s))
-            if isinstance(answer, Expired):
-                return answer
+            answer = await self._submit(seat, request, Expiry(expiry.at + held_s), send)
+            return answer if isinstance(answer, Expired) else answered(request, answer)
+
+        async def settle(request: ActionRequest) -> Answered | RefusedRequest:
+            answer = await self._submit(seat, request, send=send)
+            assert not isinstance(answer, Expired), "a submit without a deadline does not expire"
+            return answered(request, answer)
+
+        def answered(
+            request: ActionRequest, answer: Answered | RefusedRequest
+        ) -> Answered | RefusedRequest:
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
                 said.extend(answer.result.accepted.events)
                 if request.action_type == daily.WALK_TO:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
+                    self._walk_end = walk_end.before(self._walk_end, answer.result.accepted.events)
             return answer
 
         # MA-3a: every model call of this consult is made for one world instant, the instant its recall is made
@@ -840,8 +1060,21 @@ class SeatRunner:
             ),
             refusal=lambda answer: _read_refusal(self._store_or_raise(), answer),
             hold=hold,
+            must_wait=lambda proposal: (
+                hold_until(proposal, trigger, self._observation()) is not None
+            ),
+            settle=settle,
+            begun=self._pending.settling,
+            sending=sending,
         )
-        record = await consult(prepared.consult, deps)
+        record = await decide(prepared.consult, deps)
+        self._unmet = unmet_after(self._unmet, record)
+        for telling in self._tellings():
+            telling.ended(was_answered(record))
+            telling.keep(self._store_or_raise())
+        if self._reasons is not None and told is not None:
+            self._reasons.ended(told, answered=was_answered(record))
+            self._keep_reasons()
         self._daily = daily.consulted(self._daily, self._observation().at)
         if record.outcome == "stale":
             # The deadline passed before any request reached the model (#821, operator 2026-12-12): like a trigger
@@ -879,7 +1112,11 @@ class SeatRunner:
             if stale(since, partner, store, observation, self._moved_on) is not None:
                 self._runner_counts["dropped_held"] += 1
                 return None
-            if released(until, observation):
+            if released(until, observation) or (
+                self._controller.words_with_act and self._superseded(trigger)
+            ):
+                # Superseded, a consult that has decided an act is not abandoned; its words are dropped before they
+                # are sent (`parts`).
                 return self._clock() - started
             seen = await seat.changed(seen)
             if seen.after(self._newest):
@@ -909,6 +1146,7 @@ class SeatRunner:
                 NameBook.load(self._store_or_raise()),
                 locale=self._controller.locale,
                 holding=True,
+                elsewhere_only=self._controller.open_choice,
             ),
             observation=observation,
         )
@@ -970,7 +1208,11 @@ class SeatRunner:
 
     def _counters(self) -> Counters:
         return counters_from(self._records).model_copy(
-            update=self._runner_counts | self._pending.counts() | self._guard.counts()
+            update=self._runner_counts
+            | {"reply_out_of_reach": self._reach.count}
+            | {"told": {} if self._told is None else self._told.counters()}
+            | self._pending.counts()
+            | self._guard.counts()
         )
 
     def _close(self) -> None:

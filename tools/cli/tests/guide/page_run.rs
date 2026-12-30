@@ -175,7 +175,7 @@ fn block_outcome(block: &Block, scratch: &Path, environment: &Environment) -> Ou
 
 /// Runs each command of a console block and matches what it printed against the lines under it (§4). In
 /// write mode a difference is not a failure: the block's lines with each differing command's output recorded
-/// (§11.2) are returned instead. An exit code other than the block's is a failure in both modes.
+/// (§11.2) are returned instead, and one that cannot be recorded safely is a failure. An exit code other than the block's is a failure in both modes.
 fn console(
     binary: &Path,
     scratch: &Path,
@@ -206,13 +206,12 @@ fn console(
                     "`{command_line}` printed other output than the page shows:\n{difference}"
                 ));
             }
-            (Err(_), Mode::Write) => {
+            (Err(difference), Mode::Write) => {
                 changed = true;
-                written.extend(
-                    rewrite::recorded(&expected, &actual)
-                        .lines()
-                        .map(str::to_owned),
-                );
+                let recorded = rewrite::recorded(&expected, &actual).map_err(|reason| {
+                    format!("`{command_line}` was not re-recorded: {reason}\n{difference}")
+                })?;
+                written.extend(recorded.lines().map(str::to_owned));
             }
         }
     }

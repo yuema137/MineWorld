@@ -522,6 +522,11 @@ const ANNOUNCED: &str = r#"{ "parameters": [
 
 /// The support café with governance and notices; Carol works at the street; everybody subscribes to staff.rules.
 fn announcing_town() -> Town {
+    announcing_town_of(TWO_PROVISIONS, ANNOUNCED, "staff.rules", None)
+}
+
+/// The same town with other provisions, terms and topic, and `manager` managing the café.
+fn announcing_town_of(provisions: &str, section: &str, topic: &str, manager: Option<&str>) -> Town {
     use mineworld_notices::{NoticesSystem, Subscribe, TopicId};
 
     let mut world = compose(true);
@@ -538,28 +543,32 @@ fn announcing_town() -> Town {
         let seeding = Seeding::new(&read, &keys);
         for (person, _) in PLACED {
             let job = if person == "carol" {
-                &carol_job
+                carol_job.clone()
+            } else if manager == Some(person) {
+                support::JOB.replace("wage: 120", "manages: true, wage: 120")
             } else {
-                support::JOB
+                support::JOB.to_owned()
             };
             facts.extend(
-                EmploymentSystem::seed(&seeding, keys[&key(person)], &job_of(job)).expect("seeded"),
+                EmploymentSystem::seed(&seeding, keys[&key(person)], &job_of(&job))
+                    .expect("seeded"),
             );
         }
         let (classes, attached) = (EntityClasses::default(), Attached::none());
         let context = ConfigurationContext::new(&classes, &attached);
-        let governance = serde_saphyr::with_deserializer_from_str(TWO_PROVISIONS, |file| {
+        let governance = serde_saphyr::with_deserializer_from_str(provisions, |file| {
             GovernanceSystem::decode_configuration(file)
         })
         .expect("governance decodes");
         facts.extend(governance.seed(&seeding, &context).expect("seeds"));
-        let notices = serde_saphyr::with_deserializer_from_str(NOTICES, |file| {
-            NoticesSystem::decode_configuration(file)
-        })
+        let notices = serde_saphyr::with_deserializer_from_str(
+            &NOTICES.replace("staff.rules", topic),
+            |file| NoticesSystem::decode_configuration(file),
+        )
         .expect("notices decodes");
         facts.extend(notices.seed(&seeding, &context).expect("seeds"));
     }
-    facts.push(section_fact(ANNOUNCED));
+    facts.push(section_fact(section));
     let genesis = world.genesis(GENESIS, facts).expect("begins");
     let mut town = Town {
         world,
@@ -571,10 +580,8 @@ fn announcing_town() -> Town {
             ActionId::from_raw(100 + n as u64),
             town.id(person),
             ActionRecord::new::<Subscribe>(
-                serde_json::to_vec(&Subscribe::new(
-                    TopicId::new("staff.rules").expect("a topic"),
-                ))
-                .expect("encodes"),
+                serde_json::to_vec(&Subscribe::new(TopicId::new(topic).expect("a topic")))
+                    .expect("encodes"),
             ),
             t(60),
         );
@@ -656,8 +663,9 @@ fn an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal() {
     let carol = worded(1, "carol");
     assert_eq!(
         carol.text(),
-        "Posted on staff.rules: My employer's rule: while \"Fines for lateness\" is in force, a shift started late \
-         by more than {2} costs {0} for each started minute, at most {1} a shift."
+        "Posted on staff.rules: My employer's rule: while \"Fines for lateness\" is in force, a shift started \
+         more than {2} late costs {0} for each started minute after that, or for every minute of a missed shift, at \
+         most {1} a shift."
     );
     assert_eq!(
         carol.refs(),
@@ -721,4 +729,246 @@ fn an_employer_posts_each_groups_terms_and_withdraws_them_on_repeal() {
         Publisher::Person(_) => panic!("an employer's notice"),
     };
     assert_eq!(employer.entity_id(), town.id("cafe-company"));
+}
+
+/// PR BT-a: the longest notice there can be — an 80-byte title, a manager, a grace, and a topic of 64 bytes or of 4 —
+/// is read whole, with every number, both when it is posted and when it is taken down.
+#[test]
+fn the_longest_notice_is_read_whole_posted_and_withdrawn() {
+    use mineworld_notices::{NoticePublished, NoticeWithdrawn, NoticesSystem};
+
+    let title = "T".repeat(80);
+    for topic in ["t".repeat(64), "work".to_owned()] {
+        let mut town = announcing_town_of(
+            &TWO_PROVISIONS.replace("Fines for lateness", &title),
+            &ANNOUNCED.replace("staff.rules", &topic),
+            &topic,
+            Some("alice"),
+        );
+        let mut facts = vote(&mut town, 1, 9 * HOUR + 1, 3);
+        facts.extend(vote(&mut town, 3, 12 * HOUR + 31 * 60, 5));
+        facts.extend(town.advance(13 * HOUR));
+        let read = town.world.read();
+        let word = |fact: &EventEnvelope| {
+            NoticesSystem::default()
+                .word_fact(fact, town.id("dave"), &read)
+                .expect("worded")
+        };
+        let posted = of::<NoticePublished>(&facts)
+            .into_iter()
+            .find(|(published, _)| published.notice().standing() == Some("lateness-fines.1"))
+            .expect("posted");
+        let gone = of::<NoticeWithdrawn>(&facts)
+            .into_iter()
+            .next()
+            .expect("taken down");
+        let clause = "for a shift started more than {2} late, my manager may deduct up to {0} for each started \
+                      minute after that, or for every minute of a missed shift, at most {1} a shift.";
+        for (wording, frame) in [
+            (word(&posted.1), format!("Posted on {topic}: ")),
+            (
+                word(&gone.1),
+                format!("A notice on {topic} was taken down: "),
+            ),
+        ] {
+            assert!(wording.text().starts_with(&frame), "{wording}");
+            assert!(wording.text().ends_with(clause), "{wording}");
+            assert_eq!(wording.refs().len(), 3);
+            assert_eq!(
+                wording.text().contains("TT…\" is in force"),
+                topic == "work",
+                "a title only where there is room for one: {wording}"
+            );
+        }
+    }
+}
+
+/// A provision that changes how much a shift makes is told in a notice of its own (`ARC-386` §23): to everybody whose
+/// job makes goods, the manager too, beside the notice about lateness. A scheduled change (`ARC-385`), with no ballot,
+/// is told like a voted one, and so is its end.
+#[test]
+fn an_employer_posts_how_much_a_shift_makes_and_takes_it_down() {
+    use mineworld_notices::{NoticePublished, NoticeWithdrawn};
+
+    let provisions = "provisions:
+  short-shifts: { title: Short shifts, quorum: 1, pass_permille: 501, voting_minutes: 15 }
+scheduled:
+  - { provision: short-shifts, change: enact, day: 0, at: \"09:00\" }
+  - { provision: short-shifts, change: repeal, day: 0, at: \"12:30\" }
+";
+    let section = r#"{ "parameters": [ { "announce_topic": "staff.rules" },
+        { "while": "short-shifts", "deduction_enabled": true, "per_late_minute": 5, "cap_per_shift": 300,
+          "produce_permille": 500 } ] }"#;
+    let mut town = announcing_town_of(provisions, section, "staff.rules", Some("bob"));
+    let told =
+        |town: &Town, facts: &[EventEnvelope]| -> Vec<(Option<String>, Vec<EntityId>, String)> {
+            of::<NoticePublished>(facts)
+                .into_iter()
+                .map(|(published, envelope)| {
+                    let notice = published.notice();
+                    let audience = notice.audience().iter().map(|one| one.entity_id());
+                    let observer = notice
+                        .audience()
+                        .iter()
+                        .next()
+                        .expect("somebody")
+                        .entity_id();
+                    let worded = mineworld_notices::NoticesSystem::default()
+                        .word_fact(&envelope, observer, &town.world.read())
+                        .expect("worded");
+                    (
+                        notice.standing().map(str::to_owned),
+                        audience.collect(),
+                        worded.text().to_owned(),
+                    )
+                })
+                .collect()
+        };
+    let people = |town: &Town, names: &[&str]| -> Vec<EntityId> {
+        let mut ids: Vec<EntityId> = names.iter().map(|name| town.id(name)).collect();
+        ids.sort();
+        ids
+    };
+
+    let facts = town.advance(10 * HOUR);
+    let posted = told(&town, &facts);
+    assert_eq!(posted.len(), 2, "{posted:?}");
+    let (key, audience, _) = &posted[0];
+    assert_eq!(key.as_deref(), Some("short-shifts.1"), "lateness first");
+    assert_eq!(*audience, people(&town, &["alice", "carol", "dave"]));
+    let (key, audience, text) = &posted[1];
+    assert_eq!(key.as_deref(), Some("short-shifts.2"));
+    assert_eq!(
+        *audience,
+        people(&town, &["alice", "bob", "carol", "dave"]),
+        "Bob manages: he is never fined, and his shifts make less too"
+    );
+    assert_eq!(
+        text,
+        "Posted on staff.rules: My employer's rule: while \"Short shifts\" is in force, each shift that ends makes 50% \
+         of its usual goods, rounded down for each kind."
+    );
+
+    let facts = town.advance(13 * HOUR);
+    let down: Vec<String> = of::<NoticeWithdrawn>(&facts)
+        .into_iter()
+        .filter_map(|(gone, _)| gone.notice().standing().map(str::to_owned))
+        .collect();
+    assert_eq!(down, ["short-shifts.1", "short-shifts.2"]);
+    let over = told(&town, &facts);
+    assert_eq!(over.len(), 1, "{over:?}");
+    assert_eq!(over[0].1, people(&town, &["alice", "bob", "carol", "dave"]));
+    assert!(
+        over[0]
+            .2
+            .ends_with("rule under \"Short shifts\" no longer applies.")
+    );
+}
+
+// ---- `produce_permille` (`ARC-386`; `pr-g20-a2-produce-permille.md` §3) -------------------------------------
+
+/// Each `items-produced` line of a day, as (item, count), in fact order.
+fn produced(town: &Town, facts: &[EventEnvelope]) -> Vec<(&'static str, u32)> {
+    of::<mineworld_inventory::ItemsProduced>(facts)
+        .into_iter()
+        .map(|(event, _)| {
+            let name = if event.item() == town.item("coffee") {
+                "coffee"
+            } else {
+                "croissant"
+            };
+            (name, event.count())
+        })
+        .collect()
+}
+
+/// §3.2: a static `produce_permille` scales each prorated count, rounded down; a kind scaled to nothing states
+/// nothing. Unscaled, the support day yields Alice 4 + 2, Bob 2 + 1, Carol 1 + 0.
+#[test]
+fn produce_permille_scales_each_prorated_count_rounded_down() {
+    let day = |section: &str| {
+        let mut town = town(section, IN_FORCE, false).expect("begins");
+        let facts = the_day(&mut town);
+        produced(&town, &facts)
+    };
+    assert_eq!(
+        day(r#"{ "parameters": [ { "per_late_minute": 10 } ] }"#),
+        [
+            ("coffee", 4),
+            ("croissant", 2),
+            ("coffee", 2),
+            ("croissant", 1),
+            ("coffee", 1)
+        ]
+    );
+    assert_eq!(
+        day(r#"{ "parameters": [ { "produce_permille": 500 } ] }"#),
+        [("coffee", 2), ("croissant", 1), ("coffee", 1)],
+        "half, rounded down: Bob's croissant and Carol's coffee scale to nothing"
+    );
+    assert!(
+        day(r#"{ "parameters": [ { "produce_permille": 0 } ] }"#).is_empty(),
+        "0: none"
+    );
+}
+
+/// §3.3: under `while:`, output halves from the first shift ending after the enactment and is unchanged
+/// before: the day-0 shift (ending 12:00) is whole; the day-1 shifts, after an enactment at 13:15, are halved.
+#[test]
+fn produce_permille_under_while_halves_output_from_the_enactment_on() {
+    let governance = "provisions:
+  lateness-fines: { quorum: 1, pass_permille: 501, voting_minutes: 15 }
+ballots:
+  - { provision: lateness-fines, change: enact, day: 0, at: \"13:00\" }
+";
+    let section = r#"{ "parameters": [ { "while": "lateness-fines", "produce_permille": 500 } ] }"#;
+    let mut town = town(section, governance, false).expect("begins");
+    let first = the_day(&mut town);
+    assert_eq!(
+        produced(&town, &first),
+        [
+            ("coffee", 4),
+            ("croissant", 2),
+            ("coffee", 2),
+            ("croissant", 1),
+            ("coffee", 1)
+        ],
+        "before the enactment: unchanged"
+    );
+    let mut facts = vote(&mut town, 1, 13 * HOUR + 60, 9);
+    facts.extend(town.advance(DAY + 13 * HOUR));
+    assert_eq!(
+        produced(&town, &facts),
+        [
+            ("coffee", 2),
+            ("croissant", 1),
+            ("coffee", 2),
+            ("croissant", 1)
+        ],
+        "day 1, after the enactment: Alice's and Carol's whole shifts each yield half (Bob and Dave absent)"
+    );
+}
+
+/// §3.4: 2 001 and a negative value are refused at decode, with line and column.
+#[test]
+fn produce_permille_out_of_bounds_is_refused_at_load() {
+    for (json, expected) in [
+        (
+            r#"{ "parameters": [ { "produce_permille": 2001 } ] }"#,
+            "'produce_permille' is 0 … 2000, not 2001",
+        ),
+        (
+            r#"{ "parameters": [ { "produce_permille": -1 } ] }"#,
+            "line 1",
+        ),
+    ] {
+        let refused =
+            Section::<EmploymentSystem>::deserialize(&mut serde_json::Deserializer::from_str(json))
+                .expect_err(json)
+                .to_string();
+        assert!(
+            refused.contains(expected) && refused.contains("line 1"),
+            "{refused}"
+        );
+    }
 }

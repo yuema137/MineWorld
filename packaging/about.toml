@@ -1,8 +1,9 @@
 # cargo-about configuration for the bundle's Rust third-party notices (docs/DECISIONS.md DEP-38).
-# The accepted licences are deny.toml's (DEP-22, ARC-55's eight plus Unicode-3.0); a crate under any
+# The accepted licences are deny.toml's (DEP-22, ARC-55's nine plus Unicode-3.0); a crate under any
 # other licence fails `cargo about generate`, so a new licence is a reviewed change in both files.
 # scripts/package.py runs it for the server binary's graph only (--manifest-path tools/cli/Cargo.toml).
 accepted = [
+    "LicenseRef-MITNC-1.0",
     "MIT",
     "Apache-2.0",
     "BSD-2-Clause",

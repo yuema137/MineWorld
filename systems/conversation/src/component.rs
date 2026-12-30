@@ -179,7 +179,8 @@ impl Speaking {
         Self { until, listener }
     }
 
-    /// When the line ends. For wording only ("still speaking until T"); nothing decides on it.
+    /// When the line ends. For wording ("still speaking until T") and the host-only scheduling channel
+    /// (`occasion.rs`, `ARC-398`); no rule decides on it.
     pub const fn until(&self) -> WorldTime {
         self.until
     }
