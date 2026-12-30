@@ -10,7 +10,8 @@ extends SceneTree
 ##    a doorway; the rear camera of a body there, at every pitch, is never above the ceiling, and its
 ##    boom never at its shortest, where the body fills the view. No part of a house is in the ceiling, and from inside a
 ##    place without one nobody looks up into a hollow house.
-## 2. **Lamps** are as many as §6 says, hang in no solid, and burn while their light can be seen and no longer.
+## 2. **Lamps** are as many as §6 says, hang in no solid, and burn while their light can be seen and no longer: they go out after
+##    the pack's `linger_s` and `fade_s`, with the room's probe, and come back as they were.
 ## 3. **The lamp behind a closed shop's window**, or any other indoors without a shadow, reaches into no plainly drawn room.
 ## 4. **A made-up world** of three places -- a room behind a house front, a hall, an open court -- whose tags, sizes and pack are
 ##    its own. A height, a thickness or a number of lamps that stands in the code instead of the pack fails here.
@@ -25,13 +26,17 @@ const RAYS := 72
 const JUMP_TOP_M := 1.77 + 0.45
 ## One physics tick, in seconds.
 const TICK := 1.0 / 60.0
+## How long the made-up lamps take to go, and stay on unseen: not what a pack gets that leaves them out.
+const FADE_S := 0.25
+const LINGER_S := 0.4
 const MADE_UP := {
 	"format": 1,
 	"materials": {"reed": {"colour": [0.5, 0.45, 0.3], "roughness": 0.9}},
 	"default": {"wall": {"material": "reed", "height_m": 3.4}},
 	"tags": {
 		"guildroom": {"ceiling": {"material": "reed", "height_m": 4.2, "thick_m": 0.2},
-			"lamps": {"spacing_m": 3.0, "at_most": 3, "colour": "#a0c0ff", "energy": 1.3, "range_m": 7.0}},
+			"lamps": {"spacing_m": 3.0, "at_most": 3, "colour": "#a0c0ff", "energy": 1.3, "range_m": 7.0,
+				"fade_s": FADE_S, "linger_s": LINGER_S}},
 		"unroofed": {"ceiling": null, "lamps": null},
 	},
 }
@@ -50,6 +55,7 @@ func _run() -> void:
 	_check_lid()
 	_check_window_lamp()
 	_check_lamp_places()
+	_check_refused()
 	await _check_made_up()
 	var worlds := Array(RecordedWorld.all())
 	for a in OS.get_cmdline_user_args():
@@ -60,7 +66,7 @@ func _run() -> void:
 		SlicePack.current = pack
 		for world in worlds:
 			await _check_world(world)
-	var parts := 4 + worlds.size() * packs.size()
+	var parts := 5 + worlds.size() * packs.size()
 	_check(_through == parts, "all %d parts of the check came to their end" % parts, "%d did" % _through)
 	_check(_rooms > 0, "%d rooms with a ceiling were looked at" % _rooms, "none")
 	print("shell_ceiling_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -414,6 +420,7 @@ func _check_made_up() -> void:
 		and absf(lamp.global_position.y - 3.9) < SAME_M, "made up: a lamp is as its pack says", "%s" % [[lamp.omni_range,
 		lamp.light_energy, lamp.light_color, lamp.global_position.y]])
 	_check_lit(shells, layout)
+	await _check_switch(stage, shells)
 	SliceDoors.rows.clear()
 	shells.forget()
 	_check(SliceShells.ways.is_empty(), "made up: no doorway is kept once the world is left", "%d" % SliceShells.ways.size())
@@ -433,6 +440,59 @@ func _check_lit(shells: SliceShells, _layout: SliceLayout) -> void:
 	_check(SliceShells.ways.size() == 2 and SliceShells.ways.all(func(way: Array) -> bool: return way[3] in ["moot", "garth"]),
 		"made up: both sides of the doorway between hall and court are known to the camera, the house's door is not twice",
 		"%s" % [SliceShells.ways])
+
+
+## The hall's lamps and its probe with a camera that goes behind the hall and comes back.
+func _check_switch(stage: Node3D, shells: SliceShells) -> void:
+	var lamps := shells.nodes["moot"].get_node("Lamps") as SliceShellLamps
+	var camera := Camera3D.new()
+	stage.add_child(camera)
+	camera.global_position = Vector3(65.0, 1.6, -3.5)
+	camera.make_current()
+	var full := func() -> bool: return lamps.probe.visible \
+		and is_equal_approx(lamps.probe.ambient_color_energy, SliceMain.INTERIOR_AMBIENT_ENERGY) \
+		and lamps.lamps.all(func(l: OmniLight3D) -> bool: return l.visible and is_equal_approx(l.light_energy, 1.3))
+	var out := func() -> bool: return not lamps.probe.visible \
+		and lamps.lamps.all(func(l: OmniLight3D) -> bool: return not l.visible)
+	# a look comes every LOOK_FRAMES, and one tick more or less is the sum's rounding
+	var looks := (SliceShellLamps.LOOK_FRAMES + 2) * TICK
+	for time in 2:
+		await _wait(LINGER_S + FADE_S + 2.0 * looks)
+		_check(full.call(), "made up: the hall's lamps and probe burn at full strength while one is in it (%d)" % time, _light(lamps))
+		camera.global_position = Vector3(75.0, 1.6, -3.5)
+		await _wait(LINGER_S - TICK)
+		_check(full.call(), "made up: they stay on for %.2f s unseen" % LINGER_S, _light(lamps))
+		var went := LINGER_S - TICK
+		while not out.call() and went < 3.0:
+			await physics_frame
+			went += TICK
+		_check(went >= LINGER_S + FADE_S - 2.0 * TICK and went <= LINGER_S + FADE_S + looks,
+			"made up: they are out %.2f s after, over the %.2f s of the pack" % [went, FADE_S], _light(lamps))
+		camera.global_position = Vector3(65.0, 1.6, -3.5)
+	camera.queue_free()
+
+
+func _light(lamps: SliceShellLamps) -> String:
+	return "probe %s at %.2f, lamps %s" % [lamps.probe.visible, lamps.probe.ambient_color_energy,
+		lamps.lamps.map(func(l: OmniLight3D) -> Array: return [l.visible, snappedf(l.light_energy, 0.01)])]
+
+
+func _wait(seconds: float) -> void:
+	for i in roundi(seconds / TICK):
+		await physics_frame
+
+
+## A ceiling one bumps against and a lamp too near it are not drawn, also from a pack nobody has validated.
+func _check_refused() -> void:
+	for case: Array in [[2.2, null, false, false], [2.3, null, true, true], [4.2, 4.1, true, true], [4.2, 4.15, true, false]]:
+		var lamps := {"spacing_m": 3.0, "colour": "#ffffff", "energy": 1.0, "range_m": 7.0}
+		if case[1] != null:
+			lamps["up_m"] = case[1]
+		var style := {"wall": {"height_m": 3.4}, "ceiling": {"height_m": case[0]}, "lamps": lamps}
+		var drawn := [SliceShellOverhead.has_ceiling(style), SliceShellOverhead.has_lamps(style)]
+		_check(drawn == [case[2], case[3]], "a ceiling at %s m with a lamp at %s m: drawn %s" % [case[0], case[1], drawn],
+			"%s wanted" % [[case[2], case[3]]])
+	_through += 1
 
 
 ## A tower with a shaft in it, and beside it a sheet: cut out from below, the tower is closed, the shaft stays open and the

@@ -8,6 +8,9 @@ extends RefCounted
 ## A field the file leaves out (`packages/src/shells/overhead.rs` states the same).
 const LEFT_OUT := {"thick_m": 0.1, "at_most": 8, "clear_m": 0.3, "fade_s": 0.5, "linger_s": 1.0, "shadow": true}
 const UNDER_M := 0.3
+## The lowest ceiling that is drawn, and how near under it a lamp may hang at most, metres (the packages crate refuses the same).
+const LOWEST_M := 2.3
+const CLOSE_M := 0.1
 const NEEDED := ["spacing_m", "colour", "energy", "range_m"]
 ## The one form and the one kind that are drawn.
 const FORM := "flat"
@@ -43,14 +46,21 @@ static func thickness(style: Dictionary) -> float:
 	return float(style["ceiling"].get("thick_m", LEFT_OUT["thick_m"]))
 
 
-## Whether `style` has a ceiling that can be drawn: it lies on walls.
+## Whether `style` has a ceiling that can be drawn: it lies on walls, and nobody bumps against it.
 static func has_ceiling(style: Dictionary) -> bool:
-	return style.get("wall") != null and style.get("ceiling") != null and style["ceiling"].get("form", FORM) == FORM
+	return style.get("wall") != null and style.get("ceiling") != null and style["ceiling"].get("form", FORM) == FORM \
+		and _asked_height(style) >= LOWEST_M
+
+
+## The height the pack asks for, before the solids of a place raise it.
+static func _asked_height(style: Dictionary) -> float:
+	return float(style["ceiling"].get("height_m", style["wall"].get("height_m", SliceClientBodies.WALL_TALL)))
 
 
 static func has_lamps(style: Dictionary) -> bool:
 	return has_ceiling(style) and style.get("lamps") != null and style["lamps"].get("kind", KIND) == KIND \
-		and NEEDED.all(func(field: String) -> bool: return style["lamps"].has(field))
+		and NEEDED.all(func(field: String) -> bool: return style["lamps"].has(field)) \
+		and float(style["lamps"].get("up_m", 0.0)) <= _asked_height(style) - CLOSE_M
 
 
 ## The height of the lamps over the floor.

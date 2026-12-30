@@ -28,7 +28,7 @@ extends SceneTree
 ##    a metre from the fence.
 ## 7. **Put elsewhere** the camera does as one that has just been made there: it keeps nothing of where it was.
 ##
-## 8. **At a doorway between two plainly drawn rooms** (PASSAGED), which is no drawn door, 1 and 2 hold as at a door, and 3 with
+## 8. **At a doorway between two plainly drawn rooms** of every recorded world that has one, which is no drawn door, 1 and 2 hold as at a door, and 3 with
 ##    ASIDE_PASSAGE_M (#1150).
 ##
 ## A body that begins to turn right beside an edge gives no warning: there the boom still shortens at once, which RUN_UP
@@ -69,7 +69,6 @@ const REVERSALS_A_SECOND := 1.5
 ## A change of length smaller than this is none.
 const STILL_M := 0.02
 const FENCED_WORLD := "lakeside"
-const PASSAGED := "bodies-yard"
 const LOW_FENCED := ["Cottages", "Square", "Shore", "Pier"]
 
 var _fails := 0
@@ -88,7 +87,10 @@ func _run() -> void:
 	await _check_world(WORLD)
 	await _check_fences(FENCED_WORLD)
 	await _check_half_fenced()
-	await _check_passages(PASSAGED)
+	var passaged := 0
+	for world in RecordedWorld.all():
+		passaged += int(await _check_passages(world))
+	_check(passaged > 0, "%d recorded worlds have doorways between plainly drawn rooms" % passaged, "none")
 	print("camera_doorway_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -253,11 +255,16 @@ func _check_fences(world: String) -> void:
 	await _settle()
 
 
-## The doorways of `world` that lead from one plainly drawn room to the next.
-func _check_passages(world: String) -> void:
-	var w := RecordedWorld.draw(world, root)
+## The doorways of `world` that lead from one plainly drawn room to the next; false where there is none.
+func _check_passages(world: String) -> bool:
+	var w := RecordedWorld.draw(world, root, RecordedWorld.PLAIN_FAR_FIELD)
 	await _settle()
 	var ways := SliceShells.ways.duplicate()
+	if ways.is_empty():
+		w.shells.forget()
+		w.stage.queue_free()
+		await _settle()
+		return false
 	_check(ways.size() >= 2, "%s: %d doorways between plainly drawn rooms" % [world, ways.size()], "at least two are wanted")
 	var rig := CameraRig.new()
 	w.stage.add_child(rig)
@@ -273,6 +280,7 @@ func _check_passages(world: String) -> void:
 	w.shells.forget()
 	w.stage.queue_free()
 	await _settle()
+	return true
 
 
 ## By how much the rear boom of a body `off` metres before `door`'s wall (behind it below 0) and `at` metres beside its

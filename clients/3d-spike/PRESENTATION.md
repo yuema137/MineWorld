@@ -344,6 +344,13 @@ corpus is `packages/tests/fixtures/shells/`. A missing file is not a fault: ever
 The client reads the file once; a faulty one is warned about and drawn plain grey. A texture slug the
 client's library does not hold is drawn with its colour alone.
 
+**Where the numbers come from.** Both shipped packs light a room at about 300 lux (`energy` 2.7, `range_m` 7, `spacing_m` 5): the
+Illuminating Engineering Society's figures are 108 to 215 lux for living rooms and 215 to 538 for a home office, as quoted by
+Penn State, EGEE 102, §8.3 (<https://courses.ems.psu.edu/egee102/node/2363>). The client knows no lux; that Lakeside's drawn
+rooms count as 100 lux is authored, so only the ratio is real. 2.3 m is a jumping body's top (1.77 m and 0.45 m) with a little
+room. Authored, with no reference: the packs' `spacing_m`, the defaults of `at_most`, `clear_m`, `thick_m`, `fade_s`, `linger_s`, the
+ceiling's 3 m and the lamps' colour.
+
 **A lamp says nothing about the world.** It burns day and night whoever is in, sleeps or has closed. Only the camera
 turns it off: a room's lamps and its reflection probe burn while the camera is in the room, has a free line to its
 doorway, or to the ground before it as far as the lamps reach (`scripts/places/shell_lamps.gd`), so many visited rooms
