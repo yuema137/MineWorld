@@ -57,7 +57,7 @@ impl System for Raft {
 
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
-            .depending_on::<PresenceSystem>()
+            .depending_on([PresenceSystem::ID])
             .providing::<Drift>()
             .providing::<SoundHorn>()
             .emitting::<Arrived>()
