@@ -19,8 +19,29 @@ if job.startswith("back-"):
     shutil.copy("back_film.gd","clients/3d-spike/scripts/checks/back_film.gd"); os.makedirs(f"out/{v}",exist_ok=True); sh(G+"--import")
     p=sh('KERB_OUT="$PWD/out/%s" timeout 1500 "${GODOT:-godot}" --path clients/3d-spike --fixed-fps 60 --disable-vsync --resolution 640x480 --script res://scripts/checks/back_film.gd'%v)
     pathlib.Path(f"out/{v}/back.log").write_text(p.stdout); keep(p,("WALK","[FAIL"))
+elif job.startswith("cfilm-"):
+    v=job[6:]; put(v); sh(G+"--import"); sh("python3 cfilm.py"); os.makedirs(f"out/{v}",exist_ok=True)
+    p=sh(f'export FILM="{open("frames.txt").read().strip()}" FILM_OUT="$PWD/out/{v}"; cd tools/character_pipeline && uv run --locked python cast.py feet --run /tmp/f --scene course'); rows.append(f"{v}: exit {p.returncode} "+str(len(os.listdir(f"out/{v}")))+" pictures")
 elif job.startswith("film-"):
     p=sh(f"python3 film.py {job[5:]}"); rows.append(f"exit {p.returncode} {job}"); print(p.stdout[-3000:])
+elif job.startswith("ramp-"):
+    v=job[5:]; put(v if v!="new" else "new"); t=probe
+    A="			off += dt if _seen[\"off\"] and z > 1.5 else 0.0\n"; assert t.count(A)==1
+    t=t.replace(A,A+"""			if z > 1.5:
+				var fg: FootGrounding = h._feet
+				var line := "RT %.0f %s z%.3f %s ease %.0f lift %.0f" % [deg, "b" if back else "f", at, "OFF" if _seen["off"] else "ok", h._ground.ease * 1000, h._ground.last_lift * 1000]
+				for side: String in ["left", "right"]:
+					var x: Dictionary = fg.feet[side]
+					var lo := INF
+					for pt: Vector3 in h._ground.points_by_side()[side]:
+						lo = minf(lo, (h.global_transform * pt).y - _ground((h.global_transform * pt).z))
+					line += " | %s low %.0f y %.0f raise %.0f need %.0f inf %.2f %s%s" % [side[0], lo * 1000, x["y"] * 1000, x["raise"] * 1000, x["need"] * 1000, x["influence"], "P" if x["planted"] else "-", "U" if x["unreached"] else ""]
+				print(line)
+""")
+    pathlib.Path(P).write_text(t); sh(G+"--import")
+    for fps in (60,144):
+        q=subprocess.run(f"timeout 900 {G}--fixed-fps {fps} --script res://scripts/checks/step_walk_check.gd",shell=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True); pathlib.Path(f"out/ramp-{fps}.txt").write_text(q.stdout); rows.append(f"## {v} {fps}"); keep(q,("WALK","HIPS","PUT","  put","RAMP","[FAIL"))
+    pathlib.Path(P).write_text(probe)
 elif job=="putbase":
     A="	await _put_case(stage)\n"; assert probe.count(A)==1
     B="	h.queue_free()\n	h = _person(stage, SMALL_M)\n	await _walk_case(h, false)\n	h.queue_free()\n	h = _person(stage)\n"
