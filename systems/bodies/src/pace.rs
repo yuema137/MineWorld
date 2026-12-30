@@ -275,14 +275,14 @@ impl Second {
     }
 
     /// The first other person whose way in this second the walker at index `me` would come too near on their way
-    /// to `to`; the people at the indexes `spared` do not count.
-    fn met(&self, me: usize, to: Point, spared: &[usize]) -> Option<usize> {
+    /// to `to`.
+    fn met(&self, me: usize, to: Point) -> Option<usize> {
         let mine = Way {
             to,
             ..self.ways[me]
         };
         (0..self.ways.len())
-            .filter(|index| *index != me && !spared.contains(index))
+            .filter(|index| *index != me)
             .filter(|index| self.ways[*index].moves())
             .find(|index| !mine.clear_of(&self.ways[*index]))
     }
@@ -325,14 +325,8 @@ pub(crate) fn stride(
         return answer;
     }
     let me = here.index_of(walker);
-    // Whoever was moved for this very stride (a wait of 0) has left its corridor: only the others' ways count.
-    let spared: Vec<usize> = answer
-        .displaced
-        .iter()
-        .map(|(person, _)| here.index_of(*person))
-        .collect();
     let Some(other) = second
-        .met(me, answer.reached, &spared)
+        .met(me, answer.reached)
         .or_else(|| second.reserved(here, me, answer.reached))
     else {
         return answer;
@@ -353,7 +347,7 @@ pub(crate) fn stride(
             piece.displaced.is_empty()
                 && piece.waits_until.is_none()
                 && piece.reached != start
-                && second.met(me, piece.reached, &[]).is_none()
+                && second.met(me, piece.reached).is_none()
                 && second.reserved(here, me, piece.reached).is_none()
         })
         .map_or_else(
