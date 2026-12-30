@@ -111,6 +111,20 @@ fn a_given_time_is_felt_before_the_first_meal_of_the_world() {
     );
 }
 
+/// A world that begins on a later day, after the time has passed: nobody missed a meal before the world began.
+#[test]
+fn no_meal_is_missed_before_the_world_begins() {
+    let begins = on(3, 14, 0);
+    let mut town = Town::from_assembled_at(
+        Kind::FoodEnergy,
+        begun_with(SWELLS, Some(NOON_FOR_HAL)),
+        begins,
+    );
+    assert_eq!(times(&town, "hal"), vec![(12 * 3_600, 500)], "as given");
+    town.pass_to(on(4, 14, 0));
+    assert_eq!(times(&town, "hal"), vec![(12 * 3_600, 250)], "missed once");
+}
+
 /// Several times, seconds, the least and the greatest strength, and a time the learning speed could not have made.
 #[test]
 fn every_given_time_is_kept_as_written() {
@@ -254,6 +268,9 @@ fn a_wrong_file_is_refused() {
         serde_json::from_str::<GivenMeals>(misspelt).is_err(),
         "an unknown field"
     );
+    let twice = r#"{ "people": { "hal": [["12:00", 500]], "ivo": [], "hal": [] } }"#;
+    let error = serde_json::from_str::<GivenMeals>(twice).expect_err("twice");
+    assert!(error.to_string().contains("hal is named twice"), "{error}");
 }
 
 /// Somebody who is not there, something that is no person, and a person without a reserve of kcal.

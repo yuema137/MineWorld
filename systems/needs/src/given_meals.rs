@@ -18,6 +18,7 @@ use std::fmt;
 use mineworld_contracts::{EntityKey, PersonId, Visibility};
 use mineworld_kernel::{Emission, WorldRead};
 use serde::Deserialize;
+use serde::de::{self, Deserializer, MapAccess, Visitor};
 
 use crate::codec;
 use crate::event::UsualMealsGiven;
@@ -30,7 +31,34 @@ pub struct GivenMeals {
     /// Where the times come from, for whoever reads the file.
     #[serde(default)]
     pub from: Option<String>,
+    #[serde(deserialize_with = "each_once")]
     people: BTreeMap<EntityKey, Habits>,
+}
+
+/// The people of the file; one written twice is refused, not taken from the last entry.
+fn each_once<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<EntityKey, Habits>, D::Error> {
+    struct People;
+    impl<'de> Visitor<'de> for People {
+        type Value = BTreeMap<EntityKey, Habits>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("people by key, each with their usual meal times")
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let mut people = BTreeMap::new();
+            while let Some((key, habits)) = map.next_entry::<EntityKey, Habits>()? {
+                if people.contains_key(&key) {
+                    return Err(de::Error::custom(format!("{key} is named twice")));
+                }
+                people.insert(key, habits);
+            }
+            Ok(people)
+        }
+    }
+    deserializer.deserialize_map(People)
 }
 
 /// One person's times, checked where they are written.

@@ -117,4 +117,5 @@ earlier entries give is Erin's. Hashes above (previous `d633c25a…`, `95b33535�
 `needs` is v6. Social Café installs no `needs`, so its save stands. Build: the `mineworld` debug binary of `feat/fn6-usual-meals` at `c8b2d622f`, macOS
 arm64. Same command as FR-1's, `--time-scale 12` included, SIGINT after 80 s, exit 0; the checkpoint printed `0|0|0` and left `world.sqlite-wal` at
 0 bytes, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. The visitor's last `person-entered-place` is `apartments` at 07:06:11,
-read from the save's own facts (entity 20). Hash above (previous `9104ffc8…`). Hand edits: none.
+read from the save's own facts (entity 20). It also begins with the café counter of #1187, which is on main since the save before it: 6 facts differ by that.
+Hash above (previous `9104ffc8…`). Hand edits: none.
