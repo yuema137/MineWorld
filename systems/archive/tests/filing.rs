@@ -3,8 +3,8 @@
 mod lighthouse;
 
 use lighthouse::{
-    By, Island, TIDES, UNDECLARED, WRECKS, asked, island, island_at, key, on_tides, statement,
-    words,
+    By, Island, LAMPS, TIDES, UNDECLARED, WRECKS, asked, island, island_at, key, on_tides,
+    statement, words,
 };
 use mineworld_archive::{ARCHIVE_UNCONFIGURED, EntryFiled, FILING_REFUSED};
 use mineworld_archive_filing::{Filed, Filing, TitlePart};
@@ -37,28 +37,35 @@ fn refusal(error: KernelError) -> (RejectionCode, String) {
 fn a_filer_sees_only_its_own_open_facts() {
     let mut island = island(true);
     let cases = [
-        (By::Everybody, "logged", 1),
-        (By::Room, "logged", 0),
-        (By::Named, "logged", 0),
-        (By::Taking, "logged", 0),
-        (By::Sealed, "sealed", 0),
-        (By::ForTheRecord, "stamped", 1),
-        (By::Ferry, "ferried", 0),
+        (By::Everybody, 1),
+        (By::Room, 0),
+        (By::Named, 0),
+        (By::Taking, 0),
+        (By::Sealed, 0),
+        (By::ForTheRecord, 1),
+        (By::Ferry, 0),
     ];
-    for (n, (by, kind, times)) in (1..).zip(cases) {
-        let before = asked(kind);
+    for (n, (by, times)) in (1..).zip(cases) {
         let subject = format!("from {by:?}");
         let facts = island
             .states(by, vec![on_tides(&subject, "High water at noon.")], n)
             .expect("stated");
-        // Other tests of this process ask too, never about these two kinds.
-        if matches!(kind, "sealed" | "ferried") {
-            assert_eq!(asked(kind) - before, 0, "{by:?} was asked about");
-        }
+        assert_eq!(asked(&subject), u32::from(times == 1), "{by:?}: asked");
         assert_eq!(filed(&facts), times, "{by:?}");
         let held = island.titles("sea-log", "waters").contains(&subject);
         assert_eq!(held, times == 1, "{by:?}");
     }
+}
+
+/// §3.3: what no heading of this world lists leaves nothing behind, not even a fact.
+#[test]
+fn a_topic_that_no_heading_lists_leaves_no_trace() {
+    let mut island = island(true);
+    let lamp = Filing::current(LAMPS, key("lamp"), statement(vec![words("Lamp")], "Lit."));
+    let facts = island
+        .states(By::Everybody, vec![lamp], 60)
+        .expect("stated");
+    assert_eq!((facts.len(), filed(&facts)), (1, 0));
 }
 
 /// Filing tells nobody anything, and an entry leads back to the fact it reports.
@@ -278,6 +285,23 @@ fn what_was_filed_last_comes_first_on_any_number_of_pages() {
     assert_eq!(titles[0], name(63));
     assert_eq!(titles[64], name(149));
     assert_eq!(titles.len(), 150);
+}
+
+/// Over the limit the entry filed longest ago leaves, on whichever page it stands.
+#[test]
+fn what_leaves_a_shelf_of_several_pages_is_the_oldest() {
+    let section = lighthouse::LOGBOOKS.replace("\"keep_entries\": 3", "\"keep_entries\": 100");
+    let mut island = island_at(Some(&section), &[], true);
+    let name = |n: usize| format!("shoal {n:03}");
+    for n in 0..5 {
+        let thirty = (30 * n..30 * (n + 1)).map(|n| on_tides(&name(n), "One."));
+        let at = i64::try_from(n).expect("small") + 1;
+        island
+            .states(By::Everybody, thirty.collect(), at)
+            .expect("stated");
+    }
+    let expected: Vec<String> = (50..150).rev().map(name).collect();
+    assert_eq!(island.titles("salvage", "all"), expected);
 }
 
 /// T-27, filing: every number and name of the section is the world's own.

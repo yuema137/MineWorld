@@ -196,6 +196,11 @@ impl System for ArchiveSystem {
 
 /// One `entry-filed` for each filing of `event` that changes the records.
 fn filed(read: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Emission>, KernelError> {
+    let filings = filings(read, event)?;
+    if filings.is_empty() {
+        // Nearly every fact heard here: the register is not decoded for it.
+        return Ok(Vec::new());
+    }
     let register = Register::read(read).map(|(_, register)| register);
     // While genesis runs the register may still be missing: `entry-filed` itself judges then.
     let changes = |filing: &_| {
@@ -203,7 +208,7 @@ fn filed(read: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Emission>, K
             .as_ref()
             .is_none_or(|register| register.changed_by(read, filing))
     };
-    Ok(filings(read, event)?
+    Ok(filings
         .into_iter()
         .filter(changes)
         .map(|filing| EntryFiled::new(filing).emission())

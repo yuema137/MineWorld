@@ -8,7 +8,7 @@
 //! ```
 //!
 //! A test process has one catalog of filers (`ARC-62`), so the files that use this one do not use the real
-//! owners'. The filer counts how often it is asked, by kind.
+//! owners'. The filer counts how often it is asked, by subject.
 
 #![allow(dead_code)]
 
@@ -38,16 +38,18 @@ use serde::{Deserialize, Serialize};
 
 pub const TIDES: Topic = Topic::from_static("office.tides");
 pub const WRECKS: Topic = Topic::from_static("office.wrecks");
+/// Declared by its pack, and listed by no heading of any world here.
+pub const LAMPS: Topic = Topic::from_static("office.lamps");
 pub const UNDECLARED: Topic = Topic::from_static("office.smuggling");
 
-/// How often the filer was asked about each kind, in this process.
+/// How often the filer was asked about each subject, in this process.
 static ASKED: Mutex<BTreeMap<String, u32>> = Mutex::new(BTreeMap::new());
 
-pub fn asked(kind: &str) -> u32 {
+pub fn asked(subject: &str) -> u32 {
     ASKED
         .lock()
         .expect("unpoisoned")
-        .get(kind)
+        .get(subject)
         .copied()
         .unwrap_or(0)
 }
@@ -204,7 +206,7 @@ impl Filer for Office {
     }
 
     fn topics(&self) -> Vec<Topic> {
-        vec![TIDES, WRECKS]
+        vec![TIDES, WRECKS, LAMPS]
     }
 
     fn kinds(&self) -> Vec<EventTypeId> {
@@ -221,8 +223,6 @@ impl Filer for Office {
     }
 
     fn file(&self, fact: &EventEnvelope, _: &WorldRead<'_>) -> Vec<Filing> {
-        let kind = fact.event_type().as_str().to_owned();
-        *ASKED.lock().expect("unpoisoned").entry(kind).or_default() += 1;
         let record = fact.payload();
         let bytes = record
             .payload_for::<Logged>()
@@ -230,7 +230,16 @@ impl Filer for Office {
             .or_else(|_| record.payload_for::<Stamped>())
             .or_else(|_| record.payload_for::<Ferried>())
             .expect("one of the four");
-        serde_json::from_slice(bytes).expect("decodes")
+        let filings: Vec<Filing> = serde_json::from_slice(bytes).expect("decodes");
+        for filing in &filings {
+            let subject = filing.key.to_string();
+            *ASKED
+                .lock()
+                .expect("unpoisoned")
+                .entry(subject)
+                .or_default() += 1;
+        }
+        filings
     }
 }
 

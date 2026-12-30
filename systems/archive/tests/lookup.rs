@@ -286,6 +286,25 @@ fn whoever_falls_asleep_has_read_nothing() {
     ));
 }
 
+/// C2's failure case: at the end there is nobody left who could have read anything.
+#[test]
+fn a_reader_who_is_gone_has_read_nothing() {
+    let mut island = island(true);
+    let mate = island.mate;
+    island
+        .states(By::Everybody, vec![wreck(1)], 100)
+        .expect("stated");
+    island.looks_up(mate, LOSSES, 200);
+    island.world.destroy_entity(mate).expect("destroyed");
+    let after = island.passes(1_000).expect("runs");
+    assert!(
+        after
+            .iter()
+            .all(|fact| fact.provenance().emitted_by().as_str() != "archive"),
+        "{after:?}"
+    );
+}
+
 /// T-13: what is in the reader's hands is what was on the shelf when they took it. The next look-up reads the new
 /// version, which says that there was one before; a withdrawn entry still says what it said.
 #[test]

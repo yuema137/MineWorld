@@ -310,29 +310,28 @@ struct Page {
 }
 
 impl Page {
-    fn bytes(world: &WorldRead<'_>, page: ProcessId) -> (Vec<u8>, Vec<u8>) {
-        let mut state = world
+    /// The index and the entries as stored, borrowed: an observation reads the index of a full page.
+    fn lines<'a>(world: &WorldRead<'a>, page: ProcessId) -> (&'a [u8], &'a [u8]) {
+        let state = world
             .process(page)
-            .and_then(|process| process.state_for::<PageProcess>().ok().map(<[u8]>::to_vec))
+            .and_then(|process| process.state_for::<PageProcess>().ok())
             .expect("the register lists pages that run");
         let end = state
             .iter()
             .position(|byte| *byte == b'\n')
             .expect("a page has two lines");
-        let entries = state.split_off(end + 1);
-        state.truncate(end);
-        (state, entries)
+        (&state[..end], &state[end + 1..])
     }
 
     fn index(world: &WorldRead<'_>, page: ProcessId) -> Vec<Indexed> {
-        serde_json::from_slice(&Self::bytes(world, page).0).expect("this pack wrote its page")
+        serde_json::from_slice(Self::lines(world, page).0).expect("this pack wrote its page")
     }
 
     fn read(world: &WorldRead<'_>, page: ProcessId) -> Self {
-        let (index, entries) = Self::bytes(world, page);
+        let (index, entries) = Self::lines(world, page);
         Self {
-            index: serde_json::from_slice(&index).expect("this pack wrote its page"),
-            entries: serde_json::from_slice(&entries).expect("this pack wrote its page"),
+            index: serde_json::from_slice(index).expect("this pack wrote its page"),
+            entries: serde_json::from_slice(entries).expect("this pack wrote its page"),
         }
     }
 

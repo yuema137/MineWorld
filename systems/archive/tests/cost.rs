@@ -63,9 +63,18 @@ fn measured(
     let start = Instant::now();
     let shown = on_record(&read, &log, &all, 10).expect("kept").len();
     let look = start.elapsed();
-    println!("{shelf}: filing {filing:?}, look-up {look:?}");
+    // Whoever is in the Place perceives when each heading was last added to.
+    let start = Instant::now();
+    let seen = island.observation(island.keeper);
+    let observed = start.elapsed();
+    assert!(!seen.affordances().is_empty());
+    println!("{shelf}: filing {filing:?}, look-up {look:?}, observation {observed:?}");
     assert_eq!(shown, 10);
     assert!(look <= Duration::from_millis(5), "a look-up took {look:?}");
+    assert!(
+        observed <= Duration::from_millis(5),
+        "an observation took {observed:?}"
+    );
     assert!(
         filing <= Duration::from_millis(20),
         "a filing took {filing:?}"

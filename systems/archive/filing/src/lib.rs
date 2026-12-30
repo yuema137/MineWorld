@@ -263,6 +263,9 @@ pub trait Filer: Send + Sync {
     }
 
     /// What `fact` leaves in the records; usually nothing. Pure: reads its arguments, keeps nothing.
+    ///
+    /// The archive checks which facts are shown, and cannot check what is read from `world`. Everybody may read what
+    /// is filed, so a filer takes from `world` only what is public as well, such as a title somebody gave a provision.
     fn file(&self, fact: &EventEnvelope, world: &WorldRead<'_>) -> Vec<Filing>;
 }
 

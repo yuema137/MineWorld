@@ -367,8 +367,9 @@ one Place; a value out of its bounds; more than 16 collections.
 
 | World | Effect of this PR |
 | --- | --- |
-| Without `archive` and without `employment` | none: facts, digests, observations and prompts are byte-identical, and older saves resume |
+| Without `archive`, `employment` and `recollection` | none: facts, digests, observations and prompts are byte-identical, and older saves resume |
 | **With `employment`, without `archive`: the exception to I-K7** | `publish_terms` becomes part of employment's configuration fact, and `terms-due` and `terms-published` of its declaration. **So that fact and the digests change, and saves from before are refused by name.** With `publish_terms` off neither fact is stated, and every other fact, observation and prompt is the same |
+| **With `recollection`, without `archive`** (correction of 2026-12-30, found in review) | its declaration gains `entry-read`, because it lists what every provider of the build teaches from (`ARC-405`). **So its composition digest changes, and saves from before are refused by name.** Its facts are the same. No shipped world has it |
 | With `archive` | new. From then on, adding a filer or a kind refuses that world's older saves (K-1) |
 
 - Because of the exception, KB-1 lands in the one save window, together with the other approved changes that refuse older saves, so
@@ -448,6 +449,7 @@ Two of these change a **frozen technical line** of the direction, and need appro
 **Limits to know**
 - Without words to search for, a look-up reads the newest `results` entries of a heading. Older ones cannot be reached until KB-2. A
   town with more than five ballots will notice this.
+- Reading time counts words at spaces. A line in a language written without them, such as Chinese, counts as one word and is read too fast.
 - Terms that hold **without any provision** are not recorded. An employer that has always fined lateness has no entry.
 
 ## 10. Acceptance
