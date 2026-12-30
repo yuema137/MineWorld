@@ -1,7 +1,7 @@
-name: lm-run-pages
+name: lm-run-oldpages
 on:
   push:
-    branches: ["lm-run/pages"]
+    branches: ["lm-run/oldpages"]
 permissions:
   contents: read
 jobs:
