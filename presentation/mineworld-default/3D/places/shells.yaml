@@ -1,6 +1,7 @@
 {
   "format": 1,
   "materials": {
+    "plaster_ceiling": { "colour": [0.92, 0.90, 0.86], "roughness": 0.95 },
     "plaster_warm": { "colour": [0.86, 0.82, 0.74], "roughness": 0.9, "texture": "painted_plaster_wall", "metres": 2.0 },
     "floor_boards": { "colour": [0.80, 0.70, 0.58], "roughness": 0.8, "texture": "wood_floor_worn", "metres": 2.0 },
     "setts": { "colour": [0.85, 0.83, 0.80], "roughness": 0.9, "texture": "cobblestone_floor_08", "metres": 2.0 },
@@ -8,13 +9,21 @@
     "timber": { "colour": [0.52, 0.40, 0.28], "roughness": 0.75 }
   },
   "default": {
-    "wall": { "material": "plaster_warm", "height_m": 2.7 },
+    "wall": { "material": "plaster_warm", "height_m": 3.0 },
     "floor": { "material": "floor_boards" },
     "opening": { "width_m": 2.0, "height_m": 2.1 },
     "solid": { "material": "timber" }
   },
   "tags": {
-    "street": { "wall": null, "floor": { "material": "setts" } },
-    "outdoor": { "floor": { "material": "paving" } }
+    "apartments": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "cafe": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "hall": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "indoor": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "station": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "store": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "ticket-office": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "workplace": { "ceiling": { "material": "plaster_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "street": { "ceiling": null, "lamps": null, "wall": null, "floor": { "material": "setts" } },
+    "outdoor": { "ceiling": null, "lamps": null, "floor": { "material": "paving" } }
   }
 }

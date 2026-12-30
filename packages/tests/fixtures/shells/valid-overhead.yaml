@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "materials": { "lime": { "colour": [0.9, 0.9, 0.9] } },
+  "default": { "wall": { "height_m": 2.6 }, "ceiling": { "material": "lime", "height_m": 4.2, "thick_m": 0.2, "form": "flat" }, "lamps": { "kind": "ceiling", "spacing_m": 3, "up_m": 4.1, "colour": "#cfe0ff", "energy": 1.5, "range_m": 9, "at_most": 3, "clear_m": 0, "fade_s": 0, "linger_s": 60, "shadow": false } },
+  "tags": { "quay": { "wall": null, "ceiling": null, "lamps": null }, "loft": { "lamps": { "energy": 0.4 } } }
+}

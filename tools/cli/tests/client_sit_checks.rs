@@ -522,6 +522,20 @@ fn the_wall_beside_an_opened_house_door_stays_solid() {
     );
 }
 
+/// #1150, #1152: with both shipped packs every plainly drawn room is closed overhead at the height its style and its solids
+/// say, streets and courts keep their sky, no camera is above a ceiling, nobody looks up into a hollow house, and the
+/// lamps are where the pack says; a made-up world with a pack of its own shows that none of it is written into the code
+/// (`clients/3d-spike/scripts/checks/shell_ceiling_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_plain_room_has_the_ceiling_and_the_lamps_its_pack_asks_for() {
+    run(
+        THREE_D,
+        "res://scripts/checks/shell_ceiling_check.gd",
+        "shell_ceiling_check: PASS",
+    );
+}
+
 /// #1143: beside a doorway the third-person cameras stay on the player's side of the wall, and shorten their boom in
 /// small steps when the player turns or walks towards an edge
 /// (`clients/3d-spike/scripts/checks/camera_doorway_check.gd`).

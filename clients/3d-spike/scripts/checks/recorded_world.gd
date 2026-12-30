@@ -39,6 +39,7 @@ static func draw(world: String, parent: Node, far_field := "") -> RecordedWorld:
 	if not far.ok() and far_field != "":
 		far = MineWorldFarField.load_for(pack, far_field, "3d")
 	w.drawn = w.depiction.build(w.stage, far, true)
+	w.depiction.art.assign(w.drawn.get_children())   # what is drawn before anything is added, as `SliceMain` does
 	w.layout.depiction = w.depiction
 	for frame in JSON.parse_string(FileAccess.get_file_as_string(RECORDED % world)):
 		w.seen.append(MineWorldObservation.new(frame))

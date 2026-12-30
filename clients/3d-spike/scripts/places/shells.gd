@@ -9,12 +9,14 @@
 ##                 stand on (`Build.LAYER_WORLD`), because the plan has no height
 ##   the walls     four walls outside the floor, as thick as the disclosed colliders, each split at
 ##                 every doorway by the one span function (`SliceSpans`), a lintel over each opening
+##   the ceiling   where the style asks for one, a slab on the walls, and its lamps (`SliceShellOverhead`)
 ##   the solids    a box of each shell solid's footprint and height (a solid that names no furnishing,
 ##                 `CORE_CONCEPTS.md` §6.5); furnished solids are `SliceFurnishings`'
 ##   the volume    the floor as the place's scene volume, so the body is reported in it
 ##
-## The walls and solids are drawing only: the colliders that stop the body stay `SliceClientBodies`',
-## built from the same numbers. Every place drawn stays drawn while this world instance lasts (`ARC-45`
+## The colliders that stop the body stay `SliceClientBodies`', built from the same numbers. The walls, lintels and the
+## ceiling stop the camera and the pointing ray as well (`Build.LAYER_ART`, which the body ignores), open at the drawn
+## doorways; a solid's box is drawing only. Every place drawn stays drawn while this world instance lasts (`ARC-45`
 ## point 2), and is dropped with the layout when the instance changes (`forget`).
 ##
 ## A shell place one doorway away that has not been stood in has no disclosed shape yet (the server
@@ -45,10 +47,13 @@ const VOLUME_H := 3.5
 ## stride the server accepts across a doorway (a size of a volume, not a rule).
 const THRESHOLD_DEPTH := 1.0
 ## The parts a style has.
-const PARTS := ["wall", "floor", "opening", "solid"]
+const PARTS := ["wall", "floor", "opening", "solid", "ceiling", "lamps"]
+## The parts that are absent until a file asks for them, and that `null` under any tag of a place takes away.
+const OVERHEAD := ["ceiling", "lamps"]
 ## The client's plain grey, per part (the box stub's colours).
 const PLAIN_COLOUR := {
 	"wall": Color(0.62, 0.62, 0.60), "floor": Color(0.48, 0.47, 0.44), "solid": Color(0.55, 0.55, 0.53),
+	"ceiling": Color(0.70, 0.70, 0.68),
 }
 const PLAIN_ROUGH := 0.85
 
@@ -57,13 +62,18 @@ var file := {}
 var problems: PackedStringArray = []
 ## place id -> its drawing node.
 var nodes := {}
-## place id -> [shape, origin] it was drawn from.
+## place id -> [shape, origin, style] it was drawn from.
 var _built := {}
+## The doorways in the drawn walls of shells that are no drawn door, as rows of `SliceDoors`: [the sill on the wall's outer face,
+## yaw of the outward normal, "", place, the wall's thickness, width, height]. `CameraRig` reads both.
+static var ways: Array = []
 ## place id -> its scene volume: the floor once drawn, else a threshold.
 var volumes := {}
 var _next := 0
 ## The scene root the volumes hang directly under (the depiction's world node).
 var _root: Node3D = null
+## What the depiction drew itself (`SliceDepiction.art`), for its lamps.
+var _art: Array = []
 
 
 ## Reads the pack's style file. A missing or faulty file leaves every place plain grey, named in
@@ -104,8 +114,8 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	return changed
 
 
-## The scene box a drawn shell's room stands in: its floor rectangle, from the floor up to the disclosed
-## colliders' wall height (`SliceClientBodies.WALL_TALL`); an empty box when `place` is not drawn yet.
+## The scene box a drawn shell's room stands in: its floor rectangle, from the floor up to the top of its walls, or of the
+## slab on them (`SliceShellOverhead.top`); an empty box when `place` is not drawn yet.
 func interior(place: String) -> AABB:
 	if not _built.has(place):
 		return AABB()
@@ -114,7 +124,12 @@ func interior(place: String) -> AABB:
 	var a := _at(origin, _m(floor_d.get("min", {})))
 	var b := _at(origin, _m(floor_d.get("max", {})))
 	var box := AABB(a, Vector3.ZERO).expand(b)
-	return box.expand(box.position + Vector3(0.0, SliceClientBodies.WALL_TALL, 0.0))
+	return box.expand(box.position + Vector3(0.0, SliceShellOverhead.top(_built[place][2], _built[place][0]), 0.0))
+
+
+## Whether the drawn shell of `place` has a ceiling.
+func has_ceiling(place: String) -> bool:
+	return _built.has(place) and SliceShellOverhead.has_ceiling(_built[place][2])
 
 
 ## The floor material of a place with `tags`, by its style (`style_for`); the plain grey when its style
@@ -175,6 +190,8 @@ func forget() -> void:
 			(nodes[place] as Node).queue_free()
 	nodes.clear()
 	_built.clear()
+	ways.clear()
+	SliceWindowLamps.limit(_art, [])
 	for place in volumes.keys():
 		_free_volume(place)
 	volumes.clear()
@@ -182,17 +199,29 @@ func forget() -> void:
 
 ## The style of a place with `tags`: the plain parts, changed by the file's default, then by the first
 ## tag (in disclosed order, each tried with its `.`-prefixes) the file binds. A part that is null is not
-## drawn (`"wall": null`: a street's edges are its neighbours' fronts).
+## drawn (`"wall": null`: a street's edges are its neighbours' fronts). A ceiling or lamps that any of the tags sets to null is
+## not drawn, whichever tag gives the rest: tags come in alphabetical order, and a terrace of a café keeps its sky.
 func style_for(tags: Array) -> Dictionary:
 	var style := _merge(_plain(), file.get("default", {}))
 	var by_tag: Variant = file.get("tags", {})
 	if typeof(by_tag) != TYPE_DICTIONARY:
 		return style
-	for t in tags:
-		for key in _prefixes(String(t)):
-			if by_tag.has(key) and typeof(by_tag[key]) == TYPE_DICTIONARY:
-				return _merge(style, by_tag[key])
+	var bound := tags.map(func(t: Variant) -> Dictionary: return _bound(by_tag, String(t))).filter(
+		func(over: Dictionary) -> bool: return not over.is_empty())
+	if not bound.is_empty():
+		style = _merge(style, bound[0])
+	for part in OVERHEAD:
+		if bound.any(func(over: Dictionary) -> bool: return over.has(part) and over[part] == null):
+			style[part] = null
 	return style
+
+
+## What the file binds `tag` to, tried with its `.`-prefixes; {} for nothing.
+static func _bound(by_tag: Dictionary, tag: String) -> Dictionary:
+	for key in _prefixes(tag):
+		if typeof(by_tag.get(key)) == TYPE_DICTIONARY:
+			return by_tag[key]
+	return {}
 
 
 # --- drawing -------------------------------------------------------------------------------------
@@ -213,16 +242,63 @@ func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictio
 	node.name = place.validate_node_name()
 	root.add_child(node)
 	nodes[place] = node
-	_built[place] = [shape, origin]
-	build(node, shape, layout.passages.get(place, []), origin, style_for(layout.tags.get(place, [])))
+	var style := style_for(layout.tags.get(place, []))
+	_built[place] = [shape, origin, style]
+	build(node, shape, layout.passages.get(place, []), origin, style)
+	var lamps := SliceShellOverhead.light(node, shape, origin, style)
+	var mine := _ways_of(place, shape, layout.passages.get(place, []), origin, style)
+	if lamps != null:
+		lamps.doorways = mine
+	ways = ways.filter(func(way: Array) -> bool: return way[3] != place)
+	ways.append_array(mine.filter(func(way: Array) -> bool: return not _has_door(way)))
+	_art = layout.depiction.art if layout.depiction != null else []
+	SliceWindowLamps.limit(_art, _walled())
 	var floor_d: Dictionary = shape.get("floor", {})
 	var lo := _m(floor_d.get("min", {}))
 	var hi := _m(floor_d.get("max", {}))
 	volumes[place] = _volume(world_root, origin, lo, hi)
 	layout.set_volume(place, volumes[place])
 	print("[shells] place %s drawn from its disclosure: floor %s..%s m, style %s"
-		% [place, lo, hi, JSON.stringify(style_for(layout.tags.get(place, [])))])
+		% [place, lo, hi, JSON.stringify(style)])
 	return true
+
+
+## The boxes of the drawn rooms that have walls.
+func _walled() -> Array[AABB]:
+	var out: Array[AABB] = []
+	for place: String in _built:
+		if _built[place][2]["wall"] != null:
+			out.append(interior(place))
+	return out
+
+
+## The doorways in the walls of `place` as rows of `ways`; none where its style draws no walls.
+func _ways_of(place: String, shape: Dictionary, passages: Array, origin: Vector3, style: Dictionary) -> Array:
+	if style["wall"] == null:
+		return []
+	var opening: Dictionary = style["opening"] if style["opening"] != null else {}
+	var floor_d: Dictionary = shape.get("floor", {})
+	var lo := _m(floor_d.get("min", {}))
+	var hi := _m(floor_d.get("max", {}))
+	var out := []
+	for p in passages:
+		if typeof(p) != TYPE_DICTIONARY or typeof(p.get("here")) != TYPE_DICTIONARY:
+			continue
+		var normal := outward(shape, p["here"])
+		var on := _m(p["here"]).clamp(lo, hi)
+		var edge := Vector2(hi.x if normal.x > 0.0 else lo.x if normal.x < 0.0 else on.x,
+			hi.y if normal.y > 0.0 else lo.y if normal.y < 0.0 else on.y)
+		var sill := _at(origin, edge + normal * SliceClientBodies.WALL_THICKNESS)
+		var facing := sill - _at(origin, edge)
+		out.append([sill, atan2(facing.x, facing.z), "", place, SliceClientBodies.WALL_THICKNESS,
+			float(opening.get("width_m", SliceClientBodies.DOOR_GAP)), float(opening.get("height_m", 2.1))])
+	return out
+
+
+## Whether a drawn door leads to the doorway `way`: its row is `SliceDoors`'.
+static func _has_door(way: Array) -> bool:
+	return SliceDoors.rows.any(func(door: Array) -> bool:
+		return SliceLayout.in_point(door).distance_to(way[0]) < SliceClientBodies.DOOR_GAP * 0.5)
 
 
 ## Draws one place's shell under `node`: `shape` its disclosed `place-shape`, `passages` as the layout
@@ -232,7 +308,7 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 	var lo := _m(floor_d.get("min", {}))
 	var hi := _m(floor_d.get("max", {}))
 	if style["floor"] != null:
-		_box(node, origin, lo, hi, -FLOOR_T, 0.0, _material("floor", style["floor"]), true)
+		_box(node, origin, lo, hi, -FLOOR_T, 0.0, _material("floor", style["floor"]), Build.LAYER_WORLD)
 	if style["wall"] != null:
 		var doors: Array = []
 		for p in passages:
@@ -240,7 +316,7 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 				doors.append(_m(p["here"]))
 		var t := SliceClientBodies.WALL_THICKNESS
 		var mat := _material("wall", style["wall"])
-		var tall := float(style["wall"].get("height_m", 2.7))
+		var tall := SliceShellOverhead.height(style, shape)
 		var opening: Dictionary = style["opening"] if style["opening"] != null else {}
 		var gap := float(opening.get("width_m", SliceClientBodies.DOOR_GAP))
 		var head := minf(float(opening.get("height_m", 2.1)), tall)
@@ -249,6 +325,10 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 		_wall(node, origin, Vector2(lo.x - t, hi.y), Vector2(hi.x + t, hi.y + t), doors, true, hi.y, tall, gap, head, mat)
 		_wall(node, origin, Vector2(lo.x - t, lo.y), Vector2(lo.x, hi.y), doors, false, lo.x, tall, gap, head, mat)
 		_wall(node, origin, Vector2(hi.x, lo.y), Vector2(hi.x + t, hi.y), doors, false, hi.x, tall, gap, head, mat)
+		if SliceShellOverhead.has_ceiling(style):
+			var over := Vector2(t, t)
+			_box(node, origin, lo - over, hi + over, tall, tall + SliceShellOverhead.thickness(style),
+				_material("ceiling", style["ceiling"]), Build.LAYER_ART)
 	var solids: Variant = shape.get("solids", [])
 	if style["solid"] != null and typeof(solids) == TYPE_ARRAY:
 		var mat := _material("solid", style["solid"])
@@ -256,7 +336,7 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 			if typeof(s) != TYPE_DICTIONARY or s.has("furnishing"):
 				continue
 			_box(node, origin, _m(s.get("min", {})), _m(s.get("max", {})), 0.0,
-				float(s.get("height", 0)) / 1000.0, mat, false)
+				float(s.get("height", 0)) / 1000.0, mat, 0)
 
 
 ## One wall from `a` to `b` (metres, place frame), split at every doorway within the colliders'
@@ -277,19 +357,19 @@ func _span(node: Node3D, origin: Vector3, a: Vector2, b: Vector2, along_x: bool,
 		bottom: float, top: float, mat: Material) -> void:
 	var lo := Vector2(from, a.y) if along_x else Vector2(a.x, from)
 	var hi := Vector2(to, b.y) if along_x else Vector2(b.x, to)
-	_box(node, origin, lo, hi, bottom, top, mat, false)
+	_box(node, origin, lo, hi, bottom, top, mat, Build.LAYER_ART)
 
 
-## A box of footprint `lo`..`hi` (metres, place frame), from `bottom` to `top` above the floor; a floor
-## the feet stand on collides on `Build.LAYER_WORLD`, nothing else here collides.
+## A box of footprint `lo`..`hi` (metres, place frame), from `bottom` to `top` above the floor, that collides on
+## `layer`: `Build.LAYER_WORLD` for a floor the feet stand on, 0 for nothing.
 static func _box(node: Node3D, origin: Vector3, lo: Vector2, hi: Vector2, bottom: float, top: float,
-		mat: Material, ground: bool) -> void:
+		mat: Material, layer: int) -> void:
 	if hi.x - lo.x <= 0.0 or hi.y - lo.y <= 0.0 or top - bottom <= 0.0:
 		return
 	var a := _at(origin, lo)
 	var b := _at(origin, hi)
 	Build.box(node, Vector3((a.x + b.x) * 0.5, origin.y + (bottom + top) * 0.5, (a.z + b.z) * 0.5),
-		Vector3(absf(b.x - a.x), top - bottom, absf(b.z - a.z)), mat, 0.0, ground, Build.LAYER_WORLD)
+		Vector3(absf(b.x - a.x), top - bottom, absf(b.z - a.z)), mat, 0.0, layer != 0, layer)
 
 
 ## A scene volume (an Area3D directly under `world_root`, as `SliceWorld.place_at` reads them) over the
@@ -364,10 +444,12 @@ func _material(part: String, spec: Variant) -> Material:
 
 static func _plain() -> Dictionary:
 	return {
-		"wall": {"height_m": 2.7},
+		"wall": {"height_m": SliceClientBodies.WALL_TALL},
 		"floor": {},
 		"opening": {"width_m": SliceClientBodies.DOOR_GAP, "height_m": 2.1},
 		"solid": {},
+		"ceiling": null,
+		"lamps": null,
 	}
 
 

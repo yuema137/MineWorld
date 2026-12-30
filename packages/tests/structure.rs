@@ -35,8 +35,20 @@ fn the_manifest_names_no_mineworld_dependency() {
 fn the_sources_name_no_other_mineworld_crate() {
     let mut named = Vec::new();
     let mut files = 0;
-    for entry in std::fs::read_dir(Path::new(ROOT).join("src")).expect("src") {
-        let path = entry.expect("an entry").path();
+    let mut folders = vec![Path::new(ROOT).join("src")];
+    let mut paths = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).expect("a folder of src") {
+            let path = entry.expect("an entry").path();
+            let to = if path.is_dir() {
+                &mut folders
+            } else {
+                &mut paths
+            };
+            to.push(path);
+        }
+    }
+    for path in paths {
         let text = std::fs::read_to_string(&path).expect("a source file");
         files += 1;
         for line in text
