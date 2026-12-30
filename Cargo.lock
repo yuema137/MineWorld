@@ -1324,7 +1324,6 @@ dependencies = [
  "acme-fishing",
  "mineworld-appearance",
  "mineworld-archive",
- "mineworld-archive-filing",
  "mineworld-attributes",
  "mineworld-bodies",
  "mineworld-calendar",

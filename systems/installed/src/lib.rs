@@ -51,7 +51,7 @@ mineworld_sdk::installed! {
     extension mineworld_sdk::advance::AdvanceStop => mineworld_sdk::advance::register_stops: [mineworld_sleep::SleepSystem,];
     extension mineworld_governance::ProvisionEffects => mineworld_governance::register_effects: [mineworld_conversation::ConversationSystem, mineworld_employment::EmploymentSystem, mineworld_motivation::MotivationSystem,];
     extension mineworld_presence::LessonProvider => mineworld_presence::register_lessons: [mineworld_economy::EconomySystem, mineworld_consumption::ConsumptionSystem, mineworld_governance::GovernanceSystem, mineworld_archive::ArchiveSystem,];
-    extension mineworld_archive_filing::Filer => mineworld_archive_filing::register_filers: [mineworld_governance::GovernanceSystem, mineworld_economy::EconomySystem,];
+    extension mineworld_archive::Filer => mineworld_archive::register_filers: [mineworld_governance::GovernanceSystem, mineworld_economy::EconomySystem,];
     Presence => mineworld_presence::PresenceSystem,
     Movement => mineworld_movement::MovementSystem,
     Conversation => mineworld_conversation::ConversationSystem,

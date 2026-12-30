@@ -2,7 +2,7 @@
 //! by name cannot notice a misspelled kind, and only a list written here makes a reviewer see that one more internal
 //! fact became public reading.
 
-use mineworld_archive_filing::registered_filers;
+use mineworld_archive::registered_filers;
 use mineworld_installed_systems::{AVAILABLE, Capability};
 use mineworld_kernel::SystemDeclaration;
 

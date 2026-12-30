@@ -49,6 +49,9 @@ pub use event::{
 };
 pub use hearing::FILING_REFUSED;
 pub use ids::{CollectionId, HeadingId};
+/// The catalog of what other packs file, for the crate that lists the packs of a build.
+pub use mineworld_archive_filing::{Filer, register_filers, registered_filers};
+
 pub use lookup::{LookUp, LookingUp, UNKNOWN_COLLECTION, UNKNOWN_HEADING};
 pub use shelf::{ArchiveProcess, Collection, Entry, Heading, PageProcess, Version, on_record};
 pub use system::{ARCHIVE_UNCONFIGURED, ArchiveSystem};
