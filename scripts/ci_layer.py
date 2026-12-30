@@ -69,7 +69,8 @@ ACCEPTANCE: dict[str, list[str]] = {
                           "with_motivated_seats_every_shift_is_still_present"],
     "punctuality": ["thirty_days_three_seeds_three_worlds_every_punctual_part_on_time",
                     "motivated_seats_are_on_time_at_least_nine_hundred_per_mille",
-                    "at_the_boundary_the_same_people_are_late"],
+                    "at_the_boundary_the_same_people_are_late", "market_town_walks_seldom_stall"],
+    "bodies_yard": ["thirty_days_of_bodies_yard_at_seeds_7_8_and_9"],
     "hosted_punctuality": ["hosted_punctuality_with_needs_and_sleep_on_two_worlds"],
     "posture_life": ["posture_life_long"],
     "station_visit": ["the_station_resumes_identically"],
@@ -118,6 +119,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # checker's own planted cases.
         ["python3", "scripts/check_client_rules.py", "--self-test"],
         ["python3", "scripts/check_client_rules.py", "--check-packs"],
+        # The plain scan of the client scripts, here too: a change to the checker alone runs only `fast` (#1103).
+        ["python3", "scripts/check_client_rules.py"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.

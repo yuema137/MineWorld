@@ -23,6 +23,10 @@ const MOST_SECONDS := 4294967295
 var _kept := {}
 ## The topic whose text the line asks for now, or "".
 var _asking := ""
+## Whether the line's question, for the text or for the minutes, is this form's.
+var _ours := false
+## topic -> the text the world accepted for it since its button was last pressed: posted, so not to be offered again.
+var _posted := {}
 ## token -> `{topic, text}` until the answer.
 var _sent := {}
 
@@ -31,8 +35,9 @@ func _init(a_line: MineWorldLineInput, a_send: Callable) -> void:
 	line = a_line
 	send = a_send
 	line.left.connect(func(text: String) -> void:
+		_ours = false
 		if _asking != "":
-			_kept[_asking] = text
+			_keep(_asking, text)
 			_asking = "")
 
 
@@ -41,12 +46,19 @@ func write(button: Dictionary) -> void:
 	var topic := String(button["fill"]["topic"])
 	if topic == _asking and line.is_open():
 		return
+	_posted.erase(topic)
 	line.ask(MineWorldText.text("board.publish.text", {"topic": topic}), PackedStringArray(),
 		func(said: String) -> void:
-			_kept[topic] = said
+			_keep(topic, said)
 			_ask_minutes(button, topic, said),
 		String(_kept.get(topic, "")))
 	_asking = topic
+	_ours = true
+
+
+func _keep(topic: String, text: String) -> void:
+	if _posted.get(topic) != text:
+		_kept[topic] = text
 
 
 func _ask_minutes(button: Dictionary, topic: String, text: String) -> void:
@@ -56,8 +68,10 @@ func _ask_minutes(button: Dictionary, topic: String, text: String) -> void:
 		PackedStringArray([least, most]),
 		func(minutes: String) -> void:
 			var token := String(send.call(button["affordance"], {"topic": topic, "text": text, "minutes": minutes}))
+			_kept[topic] = text
 			if token != "":
 				_sent[token] = {"topic": topic, "text": text})
+	_ours = true
 
 
 ## The typed minutes in seconds, as a request carries them. A line that is no whole number, or one the request
@@ -74,12 +88,17 @@ func answered(token: String, result: Variant) -> void:
 	var asked: Dictionary = _sent[token]
 	_sent.erase(token)
 	var accepted: bool = result.has("accepted") if typeof(result) == TYPE_DICTIONARY else str(result) == "accepted"
+	if accepted:
+		_posted[asked["topic"]] = asked["text"]
 	if accepted and _kept.get(asked["topic"]) == asked["text"]:
 		_kept.erase(asked["topic"])
 
 
-## Another world: its topics are other topics.
+## Another world: its topics are other topics, and a question open for the old one is closed.
 func reset() -> void:
 	_asking = ""
+	if _ours and line.is_open():
+		line.cancel()
 	_kept.clear()
+	_posted.clear()
 	_sent.clear()

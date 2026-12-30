@@ -7,7 +7,8 @@
 ## honest picture of a fast-forwarded world — else at the speed they were
 ## observed to move (capped at the player's jog, `Player.JOG_SPEED`), with the
 ## gait the player's own body uses (`NPC.step`, its cycle at the drawn speed),
-## facing its motion, and turns to the observed facing when it arrives. A figure first
+## facing its motion, and turns to the observed facing when it arrives. It goes by way of every
+## position it was given and has not reached, so it follows the world round a corner. A figure first
 ## seen, or more than PLACE_GAP behind its observed position (a crossing into
 ## view, a long correction), is PLACED there instead. A person who leaves view
 ## walks the last metres into the bound door nearest where they were last seen,
@@ -61,7 +62,10 @@ var leaves: Array = []
 ## id -> { at, yaw, speed, changed } -- the newest observed position and facing,
 ## the observed speed, and when the observed position last changed (seconds)
 var _goal := {}
-## id -> { node, to, door, speed } -- a person out of view, walking into a door
+## id -> the observed positions the figure has not reached yet, the oldest first. A figure that starts late (it turned
+## round first, or got up) goes the way the world went, not straight through what stands beside it (#1170).
+var _way := {}
+## id -> { node, way, door, speed } -- a person out of view, walking into a door
 var _going := {}
 ## id -> { at (the pelvis point), yaw, height, point (the sit point's `at`), depth, state } -- a person drawn
 ## seated (`SliceSeating`): held on the seat, not walked. `state`: "approach" (walking to the point, then turning to
@@ -104,7 +108,7 @@ func seat(id: String, at: Vector3, yaw: float, height: float, point := Vector3.I
 				% [id, height, n.body.seat_flexion(height)])
 		elif depth <= 0.0 and point != Vector3.INF:
 			print("[figures] CUT %s: seated at once (the recorded slide cannot carry the body from the point onto the seat)" % id)
-		n.global_position = at
+		_place(id, n, at)
 		n.rotation.y = yaw
 		if n.body != null:
 			n.body.sit_on(height)
@@ -141,6 +145,7 @@ func _on_settled(phase: String, offset: Vector3, id: String) -> void:
 	if phase == "up":
 		if n != null:
 			n.global_position += offset
+			n.set_meta("got_up", true)
 		_seated.erase(id)
 		print("[figures] STOOD %s" % id)
 	elif phase == "down":
@@ -149,13 +154,13 @@ func _on_settled(phase: String, offset: Vector3, id: String) -> void:
 
 ## One frame of a person walking to their sit point and turning to the seat; then sitting down.
 func _approach(id: String, n: NPC, s: Dictionary, delta: float) -> void:
-	if not _walk(n, s["point"], maxf(float(_goal[id]["speed"]) if _goal.has(id) else 0.0, Player.WALK_SPEED),
+	if not _walk(n, _way_to(id, s["point"]), maxf(float(_goal[id]["speed"]) if _goal.has(id) else 0.0, Player.WALK_SPEED),
 			delta, s["yaw"]):
 		return
-	if absf(angle_difference(n.rotation.y, float(s["yaw"]))) > deg_to_rad(5.0):
+	if not is_zero_approx(angle_difference(n.rotation.y, float(s["yaw"]))):
 		return
 	s["state"] = "seated"
-	n.global_position = s["at"]
+	_place(id, n, s["at"])
 	n.rotation.y = s["yaw"]
 	print("[figures] SIT_DOWN %s" % id)
 	n.body.sit_on(float(s["height"]), true, float(s["depth"]))
@@ -172,6 +177,13 @@ func observe(seen: Dictionary) -> Dictionary:
 		var s: Dictionary = seen[id]
 		var at: Vector3 = s["at"]
 		var n: NPC = nodes.get(id)
+		if n == null and _going.has(id):
+			# back in view on the way to the door: the same figure walks on from where it is drawn (#1078)
+			n = _going[id]["node"]
+			nodes[id] = n
+			_goal[id] = {"at": at, "yaw": s["yaw"], "speed": _going[id]["speed"], "changed": now}
+			_going.erase(id)
+			arrived.append(id)
 		if n == null:
 			n = _build(id, s)
 			nodes[id] = n
@@ -189,7 +201,7 @@ func observe(seen: Dictionary) -> Dictionary:
 		var gap := _flat(at - n.global_position).length()
 		var drawn := float(s.get("drawn_speed", 0.0))
 		if gap > maxf(PLACE_GAP, drawn * CATCH_UP) and not _seated.has(id):
-			n.global_position = at
+			_place(id, n, at)
 			placements.append({"id": id, "gap": gap, "first": false, "at": at})
 		var g: Dictionary = _goal[id]
 		var moved := _flat(at - (g["at"] as Vector3)).length()
@@ -201,6 +213,7 @@ func observe(seen: Dictionary) -> Dictionary:
 			if not (drawn <= 0.0 and g.get("on_walk", false)):
 				speed = minf(moved / clampf(now - changed, STEP_GAP_SHORTEST, STEP_GAP_LONGEST), Player.JOG_SPEED)
 			changed = now
+			_way_to(id, at)
 		if drawn > 0.0:
 			speed = drawn
 		_goal[id] = {"at": at, "yaw": s["yaw"], "speed": speed, "changed": changed, "on_walk": drawn > 0.0}
@@ -221,6 +234,7 @@ func clear() -> void:
 	nodes.clear()
 	_going.clear()
 	_goal.clear()
+	_way.clear()
 	_seated.clear()
 
 
@@ -238,7 +252,7 @@ func _process(delta: float) -> void:
 				_approach(id, nodes[id], _seated[id], delta)
 			continue
 		var g: Dictionary = _goal[id]
-		_walk(nodes[id], g["at"], g["speed"], delta, g["yaw"])
+		_walk(nodes[id], _way_to(id, g["at"]), g["speed"], delta, g["yaw"])
 	for id in _going.keys():
 		var w: Dictionary = _going[id]
 		var n: NPC = w["node"]
@@ -246,7 +260,7 @@ func _process(delta: float) -> void:
 		# "standing up, then walking"; red team R1, PR S34-f §15 session 14)
 		if n.body != null and n.body.is_sitting():
 			continue
-		if _walk(n, w["to"], w["speed"], delta, null):
+		if _walk(n, w["way"], w["speed"], delta, null):
 			leaves.append({"id": id, "at": n.global_position, "door": w["door"], "walked": true})
 			n.queue_free()
 			_going.erase(id)
@@ -257,24 +271,66 @@ func _process(delta: float) -> void:
 	SliceLabelDeclutter.settle(drawn, get_viewport().get_camera_3d(), delta)
 
 
-## One frame of walking toward `to`; true once the figure stands on it.
+## The places `id` still has to walk to, `to` the last of them.
+func _way_to(id: String, to: Vector3) -> Array:
+	var way: Array = _way.get_or_add(id, [])
+	if way.is_empty() or _flat(to - way[-1]).length() > 0.0005:
+		way.append(to)
+	return way
+
+
+## Put a figure somewhere at once: whatever way it was on is over.
+func _place(id: String, n: NPC, at: Vector3) -> void:
+	n.global_position = at
+	n.set_meta("on_its_way", false)
+	n.set_meta("got_up", false)
+	_way.erase(id)
+
+
+## One frame of walking along `way`; true once the figure stands at its end. Places it has reached are taken off it.
 ## `rest_yaw` (or null) is the facing it turns to when it stands there.
-func _walk(n: NPC, to: Vector3, speed: float, delta: float, rest_yaw: Variant) -> bool:
-	var d := _flat(to - n.global_position)
+##
+## A figure that stands turns as fast as a person does (`Player.TURN_DEG_PER_S`) before it sets off, and goes the way as
+## far as it faces it (#1170); on its way it faces where it goes. Only the short step from where a getting-up clip ends
+## onto the sit point (`got_up`) does not turn it.
+func _walk(n: NPC, way: Array, speed: float, delta: float, rest_yaw: Variant) -> bool:
+	while way.size() > 1 and _flat(way[0] - n.global_position).length() <= ON_GOAL:
+		way.pop_front()
+		n.set_meta("got_up", false)
+	var d := _flat(way[0] - n.global_position)
 	var dist := d.length()
+	var scale := maxi(1, time_scale)
+	var turn := deg_to_rad(Player.TURN_DEG_PER_S) * scale * delta
 	if dist <= ON_GOAL:
-		n.global_position = to
+		n.set_meta("on_its_way", false)
+		n.global_position = way[0]
 		if rest_yaw != null:
-			n.rotation.y = lerp_angle(n.rotation.y, float(rest_yaw), minf(1.0, delta * 8.0))
-		n.follow(delta, 0.0, float(maxi(1, time_scale)))
+			n.rotation.y = rotate_toward(n.rotation.y, float(rest_yaw), turn)
+		n.follow(delta, 0.0, float(scale))
 		return true
-	var v := minf(maxf(Player.JOG_SPEED, speed), maxf(speed, dist / CATCH_UP))
-	var m := minf(v * delta, dist)
-	var p := n.global_position + d / dist * m
-	n.global_position = Vector3(p.x, to.y, p.z)
-	n.rotation.y = atan2(d.x, d.z)
-	n.follow(delta, m / delta, float(maxi(1, time_scale)))
-	return m >= dist
+	var left := dist
+	for i in way.size() - 1:
+		left += _flat(way[i + 1] - way[i]).length()
+	var v := minf(maxf(Player.JOG_SPEED, speed), maxf(speed, left / CATCH_UP))
+	var ahead := atan2(d.x, d.z)
+	if n.get_meta("on_its_way", false):
+		n.rotation.y = ahead
+	elif not n.get_meta("got_up", false) or dist > Player.CAPSULE_RADIUS:
+		n.set_meta("got_up", false)
+		n.rotation.y = rotate_toward(n.rotation.y, ahead, turn)
+		var off := angle_difference(n.rotation.y, ahead)
+		n.set_meta("on_its_way", is_zero_approx(off))
+		v *= maxf(0.0, cos(off))
+	var m := minf(v * delta, left)
+	var go := m
+	while way.size() > 1 and go >= dist:
+		go -= dist
+		n.global_position = way.pop_front()
+		dist = _flat(way[0] - n.global_position).length()
+	var p := n.global_position + _flat(way[0] - n.global_position).limit_length(go)
+	n.global_position = Vector3(p.x, way[0].y, p.z)
+	n.follow(delta, m / delta, float(scale))
+	return m >= left
 
 
 ## A person no longer perceived: into the nearest drawn door bound to a place, if one is close,
@@ -286,6 +342,8 @@ func _leave(id: String) -> void:
 	var last: Vector3 = (_goal[id]["at"] as Vector3) if _goal.has(id) else n.global_position
 	var speed: float = maxf(float(_goal[id]["speed"]) if _goal.has(id) else 0.0, Player.WALK_SPEED)
 	_goal.erase(id)
+	var way: Array = _way.get(id, [])
+	_way.erase(id)
 	var best := Vector3.INF
 	var label := ""
 	var bound: Dictionary = layout.doors if layout != null else {}
@@ -301,8 +359,11 @@ func _leave(id: String) -> void:
 				best = q
 				label = door[2]
 	if best != Vector3.INF and _flat(best - last).length() <= DOOR_WALK:
-		_going[id] = {"node": n, "to": best, "door": label, "speed": speed}
+		way.append(best)
+		_going[id] = {"node": n, "way": way, "door": label, "speed": speed}
 		return
+	# a getting-up clip that `unseat` started ends with its figure: whoever comes back is not still rising (#1080)
+	_seated.erase(id)
 	leaves.append({"id": id, "at": n.global_position, "door": "", "walked": false})
 	n.queue_free()
 

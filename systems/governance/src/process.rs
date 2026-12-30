@@ -41,6 +41,9 @@ pub struct ProvisionsState {
     open: BTreeMap<ProvisionId, BallotId>,
     next_ballot: BallotId,
     next_scheduled: usize,
+    /// The index of the next scheduled ballot-free change not yet due (`ARC-385`).
+    #[serde(default)]
+    next_change: usize,
 }
 
 impl ProvisionsState {
@@ -58,6 +61,7 @@ impl ProvisionsState {
             open: BTreeMap::new(),
             next_ballot: BallotId::FIRST,
             next_scheduled: 0,
+            next_change: 0,
         }
     }
 
@@ -92,6 +96,32 @@ impl ProvisionsState {
             .ballots()
             .get(self.next_scheduled)
             .map(|ballot| ballot.opens_at)
+    }
+
+    /// The index of the next scheduled ballot-free change not yet due.
+    pub const fn next_change(&self) -> usize {
+        self.next_change
+    }
+
+    /// When the process is next due: the earlier of the next scheduled ballot's opening and the next
+    /// scheduled change, if any.
+    pub fn next_wake(&self) -> Option<WorldTime> {
+        let change = self
+            .configured
+            .scheduled()
+            .get(self.next_change)
+            .map(|change| change.at);
+        match (self.next_opening(), change) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    /// The state with the scheduled changes before `index` applied.
+    #[must_use]
+    pub fn changed_through(mut self, index: usize) -> Self {
+        self.next_change = index;
+        self
     }
 
     /// The state with the scheduled ballots before `index` passed.

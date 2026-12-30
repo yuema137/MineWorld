@@ -35,6 +35,8 @@ const TRADE_INPUTS := {
 ## module reads it: a text notice on a topic I may publish on.
 const BOARD_INPUTS := {
 	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
+	"subscribe": {"ask": [], "row": ["unfollowed"], "label": "board.follow"},
+	"unsubscribe": {"ask": [], "row": ["followed"], "label": "board.unfollow"},
 }
 
 ## The posture actions the walk-then-sit chain names (S34-e §5.2, `clients/shared/sitting/sit_chain.gd`): both are
@@ -63,6 +65,9 @@ const INPUTS := {
 	"invite": {"prompt": "ui.invite.prompt", "suggest": "suggest.invite-kind"},
 	"sleep": {"prompt": "ui.prompt.sleep", "suggest": ["suggest.sleep.nap", "suggest.sleep.night"]},
 }
+
+## The acts whose payload the world fills in: without one the world refuses the act now, and there is nothing to send.
+const FILLED_BY_WORLD := ["sleep-until"]
 
 ## The link whose `MineWorldClient` the requests go through.
 var link: Node
@@ -98,6 +103,11 @@ func trades(action_type: String) -> bool:
 ## Whether `action_type` is composed from the notice board (#1021).
 func posts(action_type: String) -> bool:
 	return BOARD_INPUTS.has(action_type)
+
+
+## Whether the world itself fills in `action_type`, so that an offer without a payload is a refusal, not a question.
+func filled_by_world(action_type: String) -> bool:
+	return FILLED_BY_WORLD.has(action_type)
 
 
 ## What the player supplies for `action_type`: `{}` (nothing: a choice is enough), `{point: true}`, or
@@ -158,6 +168,9 @@ func compose(affordance: Dictionary, input: Variant) -> String:
 			# The topic as the record names it and the text as typed (#1021). The minutes as typed, in seconds.
 			payload = {"topic": input.get("topic"), "body": {"text": input.get("text", "")},
 				"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}
+		"subscribe", "unsubscribe":
+			# The topic as the record names it (#1045).
+			payload = {"topic": input.get("topic")}
 		"talk":
 			payload = {"utterance": String(input)}
 		"invite":

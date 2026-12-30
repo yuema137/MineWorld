@@ -9,7 +9,8 @@
 ##   as offered, or `walk-to` the point first (the server's `too_far_away` on the offer), then the newest offer
 ##   on arrival (`walk_ended`). Seated: E sends the offered `stand` (`chain.leave`).
 ## - **Moving while seated** (Q-S34f-5): the first movement key press sends the offered `stand` once; the body
-##   does not move until an observation shows the player standing. Nothing is predicted.
+##   does not move until an observation shows the player standing. Nothing is predicted. A `stand` that is refused, or
+##   lost with the connection, leaves the player seated, and the next press asks again (#1071).
 ## - **The player's own body** is drawn seated only from the observer's disclosed `posture-state` (I-34f-2), on the
 ##   same pose the figures use (`SliceSeating.pose_of`), with the same recorded clips and the same `cut` rule
 ##   (`Human.seat_cut`, `SliceSeating.slide_of`). First it goes to the sit point and turns to the seat's facing, as
@@ -38,7 +39,8 @@ var log: Array[String] = []
 
 var _picks: Node3D = null
 var _picks_key := ""
-var _stand_sent := false
+## The request to stand that is under way (its token), or "": until it is answered, or the player stands, none is sent.
+var _stand := ""
 ## The seat drawn: its depth (the recorded slide, `SliceSeating.slide_of`) and whether it is `cut` for this body.
 var _depth := 0.0
 var _cut := false
@@ -103,6 +105,17 @@ func observe(obs: MineWorldObservation) -> void:
 		_seen_standing = true
 
 
+## The world's answer to a request of this client: a `stand` that was not accepted leaves the player seated.
+func answered(token: String, accepted: bool) -> void:
+	if token == _stand and not accepted:
+		_stand = ""
+
+
+## The connection dropped: whether a `stand` under way arrived is unknown, so the next press asks again.
+func connection_lost() -> void:
+	_stand = ""
+
+
 ## Forget everything tied to a connection or a place (the link calls it on a place change).
 func clear() -> void:
 	chain.cancel()
@@ -113,12 +126,13 @@ func clear() -> void:
 	_picks_key = ""
 
 
-func _carry_out(answer: Dictionary) -> void:
+## Sends what the chain answered; the token of the offer sent, or "".
+func _carry_out(answer: Dictionary) -> String:
 	if answer.has("submit"):
 		var offer: Dictionary = answer["submit"]
 		_log_line("SUBMIT %s %s" % [offer.get("action_type", ""), JSON.stringify(offer.get("payload", {}))])
-		link.intents.submit_offered(link.client, offer, link.actor_location())
-	elif answer.has("walk"):
+		return link.intents.submit_offered(link.client, offer, link.actor_location())
+	if answer.has("walk"):
 		var walk: Dictionary = answer["walk"]
 		var local: Dictionary = walk["local"]
 		var to := {"place": {"place": {"entity": String(walk["place"]), "entity_type": "place"},
@@ -128,6 +142,9 @@ func _carry_out(answer: Dictionary) -> void:
 			_walking = true
 			_walk_seen = false
 			_unseen_since_ms = Time.get_ticks_msec()
+		elif not link.client.is_seated():
+			link.intents.unsent.emit({"action": SliceIntents.SIT, "target": "", "about": ""})
+	return ""
 
 
 ## The walk to a seat, walked by the world (`ARC-391`): while the observer's own `walking` is disclosed it goes on;
@@ -151,12 +168,8 @@ func _follow(obs: MineWorldObservation) -> void:
 
 
 func _stand_once(obs: MineWorldObservation) -> void:
-	if _stand_sent:
-		return
-	var answer := chain.leave(obs)
-	if answer.has("submit"):
-		_stand_sent = true
-	_carry_out(answer)
+	if _stand == "":
+		_stand = _carry_out(chain.leave(obs))
 
 
 ## The observer is disclosed seated at `point`: the body goes there and sits, by the same pose and clips as a figure. One
@@ -180,7 +193,7 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 	_cut = human.seat_cut(_seat["height"]) or _depth <= 0.0
 	seated_point = point
 	phase = "approach"
-	_stand_sent = false
+	_stand = ""
 	chain.cancel()
 	_walking = false
 	link.player.hold()
@@ -193,18 +206,18 @@ func _sit(obs: MineWorldObservation, point: String) -> void:
 
 
 ## One tick on the way to the seat: the body goes to the sit point as the keys walk it, while it turns to the seat's facing.
-## Once the player has asked to stand, it goes no further.
+## Once the player has asked to stand, it goes no further, unless the world refuses that.
 func _physics_process(delta: float) -> void:
 	if phase != "approach":
 		return
 	var player := link.player
 	var here := player.global_position
 	var scale := maxi(1, player.time_scale)
-	if _stand_sent:
+	if _stand != "":
 		player.body.follow(delta, 0.0, float(scale))
 		return
 	var to: Vector3 = _seat["point"]
-	player.global_position = here.move_toward(to, minf(player.world_speed * scale, Player.KEY_CEILING) * delta)
+	player.global_position = here.move_toward(to, minf(player.world_speed * scale, MineWorldKeyReports.fastest(delta)) * delta)
 	player.turn_held(rotate_toward(player.held_yaw, _seat["yaw"], deg_to_rad(Player.TURN_DEG_PER_S) * scale * delta))
 	player.body.follow(delta, player.global_position.distance_to(here) / delta, float(scale))
 	if player.global_position.is_equal_approx(to) and is_zero_approx(angle_difference(player.held_yaw, _seat["yaw"])):
@@ -255,12 +268,12 @@ func _on_settled(which: String, _offset: Vector3) -> void:
 
 func _release() -> void:
 	# the world stands a person up at the sit point. One that never got there goes on from where it is: its next `move`
-	# says so. The others are put there; the next observation, which does it exactly, may be a while off
+	# says so. The others are put there, and exactly where the newest observation has them
 	var sat := phase != "approach"
 	if sat:
 		link.player.global_position = _seat["point"]
 	phase = ""
-	_stand_sent = false
+	_stand = ""
 	_seen_standing = true
 	link.player.release_hold()
 	_log_line("STOOD")

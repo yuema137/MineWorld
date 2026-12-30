@@ -1,0 +1,27 @@
+# One home and one person, for the save beside it (`../SOURCE.md`): the fewest packs `sleep` runs with, and nothing
+# configured, so that nothing else is met before `sleep`'s new version.
+world:
+  id: one-home
+  name: One Home
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - sleep
+
+places:
+  - home
+
+population:
+  - bob
+
+seats:
+  - bob
+
+begins: "07:00"

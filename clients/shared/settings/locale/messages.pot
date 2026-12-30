@@ -628,6 +628,10 @@ msgstr ""
 msgid "ui.result.unknown"
 msgstr ""
 
+#. {action}: not sent — there is no connection
+msgid "ui.result.not-sent"
+msgstr ""
+
 #. Money
 msgid "panel.wallet"
 msgstr ""
@@ -860,12 +864,36 @@ msgstr ""
 msgid "board.badge"
 msgstr ""
 
+#. Topics
+msgid "board.follow.title"
+msgstr ""
+
+#. {topic}  ·  you follow this
+msgid "board.follow.yes"
+msgstr ""
+
+#. {topic}  ·  you do not follow this
+msgid "board.follow.no"
+msgstr ""
+
+#. Follow
+msgid "board.follow"
+msgstr ""
+
+#. Stop following
+msgid "board.unfollow"
+msgstr ""
+
 #. Walk
 msgid "action.move"
 msgstr ""
 
 #. Walk to {target}
 msgid "action.walk-to"
+msgstr ""
+
+#. Walk to a place
+msgid "action.walk-to.unnamed"
 msgstr ""
 
 #. You set off towards {target}
@@ -1008,6 +1036,14 @@ msgstr ""
 msgid "action.sleep-until.done"
 msgstr ""
 
+#. Invite {target} to stay the night
+msgid "action.invite-to-stay"
+msgstr ""
+
+#. You invited {target} to stay the night
+msgid "action.invite-to-stay.done"
+msgstr ""
+
 #. Penalize {target}
 msgid "action.penalize"
 msgstr ""
@@ -1016,8 +1052,48 @@ msgstr ""
 msgid "action.vote"
 msgstr ""
 
+#. Vote yes
+msgid "action.vote.yes"
+msgstr ""
+
+#. Vote no
+msgid "action.vote.no"
+msgstr ""
+
+#. Vote yes: "{rule}" should come into force
+msgid "action.vote.yes.enact"
+msgstr ""
+
+#. Vote no: "{rule}" should not come into force
+msgid "action.vote.no.enact"
+msgstr ""
+
+#. Vote yes: "{rule}" should be repealed
+msgid "action.vote.yes.repeal"
+msgstr ""
+
+#. Vote no: "{rule}" should stay in force
+msgid "action.vote.no.repeal"
+msgstr ""
+
+#. You voted
+msgid "action.vote.done"
+msgstr ""
+
 #. Propose a vote
 msgid "action.propose"
+msgstr ""
+
+#. Propose a vote: "{rule}" should come into force
+msgid "action.propose.enact"
+msgstr ""
+
+#. Propose a vote: "{rule}" should be repealed
+msgid "action.propose.repeal"
+msgstr ""
+
+#. You proposed a vote
+msgid "action.propose.done"
 msgstr ""
 
 #. Pick up {item}
@@ -1048,6 +1124,10 @@ msgstr ""
 msgid "action.list-for-sale"
 msgstr ""
 
+#. Put something up for sale
+msgid "action.list-for-sale.unnamed"
+msgstr ""
+
 #. You put it up for sale
 msgid "action.list-for-sale.done"
 msgstr ""
@@ -1056,12 +1136,20 @@ msgstr ""
 msgid "action.set-price"
 msgstr ""
 
+#. Change a price
+msgid "action.set-price.unnamed"
+msgstr ""
+
 #. You changed the price
 msgid "action.set-price.done"
 msgstr ""
 
 #. Stop selling {item}
 msgid "action.withdraw"
+msgstr ""
+
+#. Stop selling something
+msgid "action.withdraw.unnamed"
 msgstr ""
 
 #. You stopped selling it
@@ -1108,19 +1196,19 @@ msgstr ""
 msgid "action.publish-notice.done"
 msgstr ""
 
-#. Subscribe to notices
+#. Follow a notice topic
 msgid "action.subscribe"
 msgstr ""
 
-#. You subscribed
+#. You follow the topic now
 msgid "action.subscribe.done"
 msgstr ""
 
-#. Unsubscribe from notices
+#. Stop following a notice topic
 msgid "action.unsubscribe"
 msgstr ""
 
-#. You unsubscribed
+#. You no longer follow the topic
 msgid "action.unsubscribe.done"
 msgstr ""
 
@@ -1418,6 +1506,14 @@ msgstr ""
 
 #. {employer}: you missed your shift. That is {level} ({count} lately).
 msgid "ui.notice.missed-shift"
+msgstr ""
+
+#. Invite {target} to (an activity, in your words):
+msgid "ui.invite.prompt"
+msgstr ""
+
+#. coffee, chat, walk
+msgid "suggest.invite-kind"
 msgstr ""
 
 #. Sleep for how many minutes?

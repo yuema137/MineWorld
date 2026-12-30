@@ -11,6 +11,7 @@
 ## (step-11 §22 SD-E6): each looks for the complete offer that matches and
 ## submits it unchanged; when none matches, it builds the same request by name
 ## and submits it anyway, so the server says why (`too_far_away`, `unavailable`).
+## #1082 adds `invite` and `sleep`, composed from the typed line as the 2D client composes them.
 ## PR 16d sends every complete affordance a menu offers unchanged (`submit_offered`), naming none of them.
 class_name SliceIntents
 extends RefCounted
@@ -20,6 +21,17 @@ const KICK := "kick"
 const THROW := "throw"
 const SHOVE := "shove"
 const WALK_TO := "walk-to"
+
+## What the player types for an act chosen in a menu (#1082): the wording keys of the line's prompt and of its
+## suggestions, as in the 2D client's `intents.gd`. What each payload holds is `compose`'s.
+const INPUTS := {
+	TALK: {"prompt": "ui.talk.prompt"},
+	"invite": {"prompt": "ui.invite.prompt", "suggest": ["suggest.invite-kind"]},
+	"sleep": {"prompt": "ui.prompt.sleep", "suggest": ["suggest.sleep.nap", "suggest.sleep.night"]},
+}
+
+## The acts whose payload the world fills in: without one the world refuses the act now, and there is nothing to send.
+const FILLED_BY_WORLD := ["sleep-until"]
 ## The posture pack's two actions, the action types S34-e's shared chain is given (`MineWorldSitChain.new`), as
 ## the 2D client gives its own (`clients/2d/scripts/intents.gd`). The chain sends their offers as offered.
 const SIT := "sit"
@@ -44,36 +56,74 @@ static func log_verb(action: String) -> String:
 	return LOG_VERBS.get(action, action)
 
 
+## A request that was not sent, because there is no connection. `request` is what [member _pending] would have noted.
+signal unsent(request: Dictionary)
+
 ## token -> { "action", "target", "words" } for a talk, { "action", "target", "about" } for an offer
 ## sent as offered, until its answer arrives
 var _pending := {}
+
+
+## Notes `request` under the token its sending returned; says so when there was no connection to send it on.
+func _note(client: MineWorldClient, tok: String, request: Dictionary) -> String:
+	if tok != "":
+		_pending[tok] = request
+	elif not client.is_seated():
+		unsent.emit(request)
+	return tok
 
 
 ## Ask to talk to `target`. Returns the request's token.
 func talk(client: MineWorldClient, target: String, utterance: String,
 		actor_location: Dictionary) -> String:
 	var tok := client.submit(TALK, target, { "utterance": utterance }, actor_location)
-	_pending[tok] = { "action": TALK, "target": target, "words": utterance }
-	return tok
+	return _note(client, tok, { "action": TALK, "target": target, "words": utterance })
 
 
 ## PR 16d: a complete affordance, sent exactly as the world offered it, whatever it said about it
 ## (`submit_affordance`, `ARC-34`). No action is named here: the affordance carries its own type.
 func submit_offered(client: MineWorldClient, affordance: Dictionary, actor_location: Dictionary) -> String:
 	var tok := client.submit_affordance(affordance, actor_location)
-	if tok != "":
-		var target: Variant = affordance.get("target")
-		_pending[tok] = { "action": String(affordance.get("action_type", "")),
-			"target": "" if target == null else String(target),
-			"about": SliceOfferMenu.about_of(affordance) }
-	return tok
+	return _note(client, tok, _request_of(affordance))
 
 
-## Whether this file composes an incomplete affordance of `action`: talk only (Q-16d-7), its words typed
-## by the player in the talk line (PR 16g1) and sent by `talk`. The seller actions are composed from the
+## What was being filled in for `affordance` when there was nobody left to send it to.
+func given_up(affordance: Dictionary) -> void:
+	unsent.emit(_request_of(affordance))
+
+
+static func _request_of(affordance: Dictionary) -> Dictionary:
+	var target: Variant = affordance.get("target")
+	return { "action": String(affordance.get("action_type", "")), "target": "" if target == null else String(target),
+		"about": SliceOfferMenu.about_of(affordance) }
+
+
+## Whether this file composes an incomplete affordance of `action` from words the player types (`INPUTS`): talk
+## (Q-16d-7, PR 16g1; sent by `talk`), invite and sleep (#1082). The seller actions are composed from the
 ## trade panel (`trades`); anything else incomplete is listed by the menus as not supported and never sent.
 static func composes(action: String) -> bool:
-	return action == TALK
+	return INPUTS.has(action)
+
+
+## Whether the world itself fills in `action`, so that an offer without a payload is a refusal, not a question.
+static func filled_by_world(action: String) -> bool:
+	return FILLED_BY_WORLD.has(action)
+
+
+## Composes an act the player typed `said` for, exactly as typed, whatever the observation says about it. Minutes that
+## are no number are 0, which the server refuses by its bound. Returns the token, or "" for another type.
+func compose(client: MineWorldClient, affordance: Dictionary, said: String, actor_location: Dictionary) -> String:
+	var payload: Dictionary
+	match String(affordance.get("action_type", "")):
+		"invite":
+			payload = {"kind": said}
+		"sleep":
+			payload = {"for": said.to_int()}
+		_:
+			return ""
+	var filled := affordance.duplicate()
+	filled["payload"] = payload
+	return submit_offered(client, filled, actor_location)
 
 
 ## S31-e: the seller actions this client composes from the trade panel, as the shared trade module reads
@@ -90,9 +140,11 @@ const TRADE_INPUTS := {
 }
 
 ## What this client composes from the notice board (#1021, `clients/shared/TRADE.md` §5.7), as the shared trade
-## module reads it: a text notice on a topic I may publish on.
+## module reads it: a text notice on a topic I may publish on, and following a topic or no longer (#1045).
 const BOARD_INPUTS := {
 	"publish-notice": {"ask": ["text", "minutes"], "row": ["topic"]},
+	"subscribe": {"ask": [], "row": ["unfollowed"], "label": "board.follow"},
+	"unsubscribe": {"ask": [], "row": ["followed"], "label": "board.unfollow"},
 }
 
 
@@ -106,19 +158,19 @@ static func posts(action: String) -> bool:
 	return BOARD_INPUTS.has(action)
 
 
-## Composes a text notice from the board's `input` `{topic, text, minutes}`: the topic as the record names it
-## and the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
-func compose_notice(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
+## Composes what the board asks for from its `input`: `{topic}` as the record names it, and for a notice
+## `{text, minutes}` with the text as typed. The minutes as typed, in seconds (`MineWorldNoticeForm.seconds`). Sent whatever the observation says. Returns the token, or "" for another type.
+func compose_board(client: MineWorldClient, affordance: Dictionary, input: Dictionary,
 		actor_location: Dictionary) -> String:
 	var action := String(affordance.get("action_type", ""))
 	if not posts(action):
 		return ""
-	var tok := client.submit(action, affordance.get("target"), {"topic": input.get("topic"),
-		"body": {"text": input.get("text", "")},
-		"valid_for": MineWorldNoticeForm.seconds(String(input.get("minutes", "")))}, actor_location)
-	if tok != "":
-		_pending[tok] = {"action": action, "target": "", "about": ""}
-	return tok
+	var payload := {"topic": input.get("topic")}
+	if action == "publish-notice":
+		payload["body"] = {"text": input.get("text", "")}
+		payload["valid_for"] = MineWorldNoticeForm.seconds(String(input.get("minutes", "")))
+	var tok := client.submit(action, affordance.get("target"), payload, actor_location)
+	return _note(client, tok, {"action": action, "target": "", "about": ""})
 
 
 ## Composes a seller action from the trade panel's `input` `{item, price, shop}`: the item reference exactly
@@ -143,10 +195,8 @@ func compose_trade(client: MineWorldClient, affordance: Dictionary, input: Dicti
 	# The offer's own target: the seller for a price offer to a person, the buyer for an accept (S31-h).
 	var target: Variant = affordance.get("target")
 	var tok := client.submit(action, target, payload, actor_location)
-	if tok != "":
-		_pending[tok] = {"action": action, "target": "" if target == null else String(target),
-			"about": SliceThings.ref(input.get("item"))}
-	return tok
+	return _note(client, tok, {"action": action, "target": "" if target == null else String(target),
+		"about": SliceThings.ref(input.get("item"))})
 
 
 ## The connection dropped: every unanswered request, forgotten and never resent (13b §4.6 point 5).
@@ -260,5 +310,4 @@ func _send(client: MineWorldClient, action: String, target: Variant, payload: Di
 	var record := request.duplicate()
 	record["offered"] = not offer.is_empty()
 	sent.append(record)
-	_pending[tok] = { "action": action, "target": about }
-	return tok
+	return _note(client, tok, { "action": action, "target": about })

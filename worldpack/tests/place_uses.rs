@@ -4,7 +4,7 @@
 //! ```text
 //! AC-2  "I can sleep there" is said of a place exactly when a request to sleep there is not refused for
 //!       the place, for every person and every place: Market Town, and a hamlet whose list turns the
-//!       pack's own rule round
+//!       pack's own rule round, and one where people sleep only at their own home
 //! AC-3  who is told what, where; and what goes when a pack is left out or disabled
 //! ```
 
@@ -104,6 +104,9 @@ impl Hamlet {
 /// The hamlet's list turned round: no sleeping at home, but on the park's bench.
 const TURNED: &str = "rules:\n  - { action: sleep, place: dwelling, effect: forbid }\n  \
                       - { action: sleep, place: bench-park, effect: permit }\n";
+
+/// People sleep at their own home only (`own_home_only`, `ARC-416`).
+const OWN_HOME_ONLY: &str = "parameters:\n  - { own_home_only: true }\n";
 
 /// A world begun with some of its people put elsewhere than their files say.
 struct Begun {
@@ -298,6 +301,39 @@ fn a_town_whose_list_turns_the_rule_round_is_told_the_turned_rule() {
     // And she hears it of her own day's place, not of her home.
     let ann = Begun::with(&turned.pack(), &[]);
     assert_eq!(ann.own("ann"), told(&[("park", SLEEP)]));
+}
+
+/// Somebody else's home is nobody's to sleep in under `own_home_only`, and nobody is told otherwise: the loft
+/// is a home (`residential`) and the place of Ann's evening, and hers is the flat.
+#[test]
+fn somebody_elses_home_is_not_told_of_where_people_sleep_only_at_their_own() {
+    let lodge = |id: &str, sleep| {
+        let hamlet = Hamlet::new(id, &["home", "schedule", "sleep"], sleep);
+        for (file, from, to) in [
+            ("world.yaml", "  - lane\n", "  - lane\n  - loft\n"),
+            ("people/ann.yaml", "place: park", "place: loft"),
+        ] {
+            let written = std::fs::read_to_string(hamlet.root.join(file)).expect("written");
+            assert!(written.contains(from), "{file}: {written}");
+            hamlet.write(file, &written.replace(from, to));
+        }
+        hamlet.write("places/loft.yaml", "tags: [residential]\n");
+        hamlet
+    };
+    for (id, sleep, homes) in [
+        ("hamlet-any-home", None, &["flat", "loft"][..]),
+        ("hamlet-own-home", Some(OWN_HOME_ONLY), &["flat"]),
+    ] {
+        let hamlet = lodge(id, sleep);
+        let expected: Vec<_> = homes.iter().map(|home| (*home, SLEEP)).collect();
+        assert_eq!(
+            agreed(&hamlet.pack()),
+            homes.iter().map(|home| (*home).to_owned()).collect(),
+            "{id}"
+        );
+        let ann = Begun::with(&hamlet.pack(), &[]);
+        assert_eq!(ann.own("ann"), told(&expected), "{id}");
+    }
 }
 
 #[test]

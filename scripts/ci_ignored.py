@@ -40,11 +40,8 @@ KNOWN_FAILING: dict[str, tuple[str, str]] = {
         ("#730", r"^FAIL .*(?:AC-Nc3-1 sleep per person per day|AC-Nc3-3 nobody famished)"),
     "rhythm::motivated_keeps_the_atus_rhythm_and_the_agenda":
         ("#920", r'^failed acceptance criteria: \["AC-DLb-4"\]'),
-    "fx24::agendas_stay_feasible_at_24_12_and_6_times": ("#920", r"^FX-24 fails at \["),
-    "punctuality::market_town_walks_seldom_stall": ("#920", r"^seed \d+: \d+ stalled$"),
+    "fx24::agendas_stay_feasible_at_24_12_and_6_times": ("#920", r"^FX-24 fails at \[[\d, ]+\]"),
     "station_visit::people_meet_at_the_station": ("#920", r"day \d+: someone speaks at the station$"),
-    "bodies_yard::thirty_days_of_bodies_yard_at_seeds_7_8_and_9":
-        ("#920", r"no stopped-short by an object in bucket \d+ over the seeds$"),
 }
 """Tests that fail on main, `{test: (its issue, what its output says when it fails for that reason)}`, the second a
 pattern searched in each line. A line that begins with `FAIL ` and does not match it is another failure. The
@@ -87,7 +84,7 @@ ELSEWHERE: dict[str, str] = {
     "perceived::a_resume_of_a_long_save_does_not_stall_the_world": "scripts/ci_stability.py replay",
     "mineworld-worldpack/place_uses::it_is_so_in_a_generated_town": "tools/worldgen/tests/test_town_real.py",
 }
-IGNORED = re.compile(r"#\[\s*(?:ignore\b|cfg_attr\s*\([^\]]*\bignore\b)")
+IGNORED = re.compile(r"#\s*(?P<inner>!\s*)?\[\s*(?:ignore|(?P<cfg>cfg_attr))\b")
 # What `code_of` blanks: comments (a block comment's nesting is counted by hand), strings and character literals.
 LITERAL = re.compile(r"""//[^\n]*|(?P<block>/\*)|\b(?:br|cr|r)(?P<hashes>\#*)".*?"(?P=hashes)|"(?:\\.|[^"\\])*"
                      |'(?:\\[^\n][^'\n]*|[^'\\\n])'""", re.DOTALL | re.VERBOSE)
@@ -135,16 +132,19 @@ def around(code: str, position: int) -> tuple[list[str], bool]:
 
 def ignored_in(target: str, source: str) -> tuple[set[str], list[int]]:
     """`<target>::<modules::fn>` of every ignored test in one file's text, and the lines of the `#[ignore]`s whose own
-    `fn` cannot be read: the attributes after it are stepped over, and then its `fn` must come."""
+    `fn` cannot be read: the attributes after it are stepped over, and then its `fn` must come. An `#![ignore]` stands
+    inside its `fn`, so it cannot be read either."""
     code = code_of(source)
     tests, unread = set(), []
     for mark in IGNORED.finditer(code):
         at = end_of(code, mark.start() + 1)
+        if mark["cfg"] and not re.search(r"\bignore\b", code[mark.start():at]):
+            continue
         while more := re.compile(r"\s*#\s*(?=\[)").match(code, at):
             at = end_of(code, more.end())
         found = FUNCTION.match(code, at)
         modules, in_macro = around(code, mark.start())
-        if found and not in_macro:
+        if found and not in_macro and not mark["inner"]:
             tests.add("::".join([target, *modules, found[1]]))
         else:
             unread.append(code.count("\n", 0, mark.start()) + 1)
@@ -307,10 +307,8 @@ STATUS = re.compile(r"\s+(?!SLOW\b)([A-Z][A-Z0-9 +-]*?) \[ *[0-9.]+s\] (?:\([^)]
 PASSES, AS_KNOWN, DIFFERENT = "PASSES NOW", "still fails", "FAILS DIFFERENTLY"
 
 
-def states(lines: list[str]) -> dict[str, str]:
-    """Each known failure's state, from nextest's status lines and the output it prints after each. LEAK is a pass (the
-    test passed and left a process); any status but FAIL, such as TIMEOUT or SIGSEGV, is another failure. A test without
-    a status line has no state."""
+def results(lines: list[str]) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Each test's status, from nextest's status lines, and the output it prints after each."""
     status: dict[str, str] = {}
     output: dict[str, list[str]] = {}
     current = None
@@ -320,6 +318,21 @@ def states(lines: list[str]) -> dict[str, str]:
             status.setdefault(current, found[1])
         elif current:
             output.setdefault(current, []).append(line.strip())
+    return status, output
+
+
+def matched(lines: list[str]) -> dict[str, str]:
+    """The words of each known failure's output that its pattern matches, for the log."""
+    _, output = results(lines)
+    return {test: "; ".join(dict.fromkeys(found[0] for line in output.get(test, [])
+                                               if (found := re.search(words, line))))
+            for test, (_, words) in KNOWN_FAILING.items()}
+
+
+def states(lines: list[str]) -> dict[str, str]:
+    """Each known failure's state. LEAK is a pass (the test passed and left a process); any status but FAIL, such as
+    TIMEOUT or SIGSEGV, is another failure. A test without a status line has no state."""
+    status, output = results(lines)
     return {test: PASSES if status[test] in ("PASS", "LEAK")
             else AS_KNOWN if status[test] == "FAIL"
             and any(re.search(words, line) for line in output.get(test, []))
@@ -348,9 +361,10 @@ def known_failing(command: list[str], notes: Path) -> int:
         lines.append(raw.decode("utf-8", "replace"))
         print(lines[-1], end="", flush=True)
     process.wait()
-    found = states(lines)
+    found, words = states(lines), matched(lines)
     for test, (issue, _) in KNOWN_FAILING.items():
-        print(f"[known failing] {test} ({issue}): {found.get(test, 'DID NOT RUN')}", flush=True)
+        print(f"[known failing] {test} ({issue}): {found.get(test, 'DID NOT RUN')}"
+              + (f": {words[test]}" if words[test] and found.get(test) in (AS_KNOWN, DIFFERENT) else ""), flush=True)
     said = summary(found)
     print("\n".join(f"[known failing] {line}" for line in said), flush=True)
     notes.parent.mkdir(parents=True, exist_ok=True)
@@ -363,8 +377,7 @@ def exit_code_cases() -> list[tuple[str, bool]]:
     """`known_failing` on a program that prints what nextest would, for each way a night can go."""
     said = {"needs_town": "FAIL market-town seed 1 (motivated): AC-Nc3-1 sleep per person per day in [7.0 h, 9.5 h]: 9.72 h",
             "rhythm": 'failed acceptance criteria: ["AC-DLb-4"]', "fx24": "FX-24 fails at [24, 12, 6]x",
-            "punctuality": "seed 7: 9 stalled", "station_visit": "lakeside day 1: someone speaks at the station",
-            "bodies_yard": "AO-2 (a): no stopped-short by an object in bucket 1 over the seeds"}
+            "station_visit": "lakeside day 1: someone speaks at the station"}
     first = next(iter(KNOWN_FAILING))
 
     def night(status: str = "FAIL", output: str | None = None, left_out: bool = False) -> int:
@@ -411,7 +424,13 @@ def elsewhere_cases(godot_targets: set[str]) -> list[tuple[str, bool]]:
 
     unused = without("pytest", worldgen) | {"no-workflow-names-this": [["uv", "run", "pytest", worldgen]]}
     renamed = ELSEWHERE | {"guide::cold_start": ".github/workflows/renamed.yml"}
+    # ci_layer.py holds `cold_start` only inside `ci_cold_start.py`; here a used layer runs it, so only the name is wrong.
+    inside, runner = "scripts/ci_layer.py", ["python3", "scripts/ci_layer.py", "self"]
+    held = {**ci_layer.LAYERS, "fast": [*ci_layer.LAYERS["fast"], runner]}
     return [
+        ("a listed file that a job runs and that holds the test's name only inside another name is an error",
+         "cold_start" in (ROOT / inside).read_text(encoding="utf-8") and
+         only("guide::cold_start", "it does not name the test", held, ELSEWHERE | {"guide::cold_start": f"{inside} self"})),
         ("a listed test whose subcommand no layer runs is an error, though another one of the file runs",
          any(replay in command and "restarts" in command for commands in without(replay, "replay").values()
              for command in commands) and only(resumed, "no job runs that", without(replay, "replay"))),
@@ -443,6 +462,11 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
          ignored_in("t", source) == ({"t::a", "t::c", "t::d", "t::e", "t::outer::inner::f", "t::outer::g"}, [])),
         ("an #[ignore] whose own fn cannot be read is an error, never the next fn", 
          ignored_in("t", macros) == (set(), [1, 4, 6])),
+        ("a cfg_attr is read to its own end, and one without ignore is not an ignored test",
+         ignored_in("t", "#[cfg_attr(windows, allow(x[0]), ignore)]\nfn a() {}\n#[cfg_attr(windows, allow(x))]\nfn b() {}\n"
+                         "#[ignore]\nfn c() {}\n") == ({"t::a", "t::c"}, [])),
+        ("an #![ignore] inside its fn is an error, never the fn after it",
+         ignored_in("t", "#[test]\nfn a() {\n    #![ignore]\n    fn helper() {}\n}\n") == (set(), [3])),
         ("a command runs its own crate's test only",
          [run_by(["cargo", "test", *crate, "--test", "t", "--", "--ignored"], {"t::a", "other/t::a"})
           for crate in (["-p", CLI], ["-p", "other"], [])]
@@ -466,11 +490,11 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
         ("a known failure's state is read from nextest's lines, and one that passes is said first",
          summary(states(["        \x1b[31mFAIL\x1b[0m [  23.5s] (15/20) mineworld-cli::station_visit people_meet_at_the_station\n",
                          "    lakeside day 1: someone speaks at the station\n",
-                         "     TIMEOUT [ 600.001s] (16/20) mineworld-cli::punctuality market_town_walks_seldom_stall\n",
+                         "     TIMEOUT [ 600.001s] (16/20) mineworld-cli::needs_town motivated_towns_sleep_by_the_two_process_model_and_go_for_food\n",
                          "        PASS [ 196.892s] ( 2/20) mineworld-cli::fx24 agendas_stay_feasible_at_24_12_and_6_times\n",
                          "        SLOW [>300.000s] (---) mineworld-cli::rhythm motivated_keeps_the_atus_rhythm_and_the_agenda\n"]))
          == ["fx24::agendas_stay_feasible_at_24_12_and_6_times passes now (#920): move it to ACCEPTANCE",
-             "punctuality::market_town_walks_seldom_stall fails differently from #920: read it",
+             "needs_town::motivated_towns_sleep_by_the_two_process_model_and_go_for_food fails differently from #730: read it",
              "known failures, run and not counted: #920 (1)"]),
         ("a workflow's layers are read from inputs, matrices and steps, not from comments",
          workflow_layers("  layer: one\n  # layer: two\n  - { layers: \"three four\", shard: \"1/4\" }\n"

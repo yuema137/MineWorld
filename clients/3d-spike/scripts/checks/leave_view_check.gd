@@ -15,6 +15,9 @@ extends SceneTree
 ## has none, walks into that door, and not into one that no place is bound to or that `SliceDoors` still holds from
 ## another town.
 ##
+## Somebody who turns round in a doorway is drawn once: back in view on the way to the door, they walk on as the same
+## figure, and when they leave again none stays behind (#1078).
+##
 ## Prints `[FAIL] …` lines and `leave_view_check: PASS|FAIL`; exits non-zero on a failure.
 
 const WORLDS := ["bodies-yard", "lakeside", "social-cafe", "market-town"]
@@ -41,6 +44,7 @@ func _run() -> void:
 	for world in WORLDS:
 		await _check_world(world)
 	await _check_own_doors()
+	await _check_turns_round()
 	print("leave_view_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -92,6 +96,56 @@ func _check_own_doors() -> void:
 		var left := await _leaves(stage, layout, others[other])
 		_check(left.size() == 1 and not left[0]["walked"], "a leaver beside %s goes at once" % other, str(left))
 	stage.queue_free()
+
+
+func _check_turns_round() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var layout := SliceLayout.new()
+	layout.depiction = OwnDoors.new()
+	layout.doors = {"with": 0}
+	var figures := SliceFigures.new()
+	figures.world_root = stage
+	figures.layout = layout
+	stage.add_child(figures)
+	var here := Vector3(20.0, 0.0, 2.4)
+	var seen := {WHO: {"at": here, "yaw": 0.0, "label": "Check"}}
+	figures.observe(seen)
+	var person: NPC = figures.nodes[WHO]
+	await _frames(1)
+	figures.observe({})
+	await _frames(80)  # it turns round first, half a turn at a person's rate (#1170)
+	var turned_at := person.global_position
+	var change := figures.observe(seen)
+	var same: bool = figures.nodes[WHO] == person
+	person = figures.nodes[WHO]
+	_check(turned_at.distance_to(here) > 0.05 and same and _drawn(stage) == [person],
+		"somebody back before the door is the same figure, drawn once", str(_drawn(stage)))
+	_check(person.global_position == turned_at and change["arrived"] == [WHO], "it goes on from where it is drawn",
+		"%s, then %s; %s" % [turned_at, person.global_position, change])
+	await _frames(180)  # half a turn again, then the walk back
+	_check(person.global_position.distance_to(here) < 0.02 and figures.leaves.is_empty(), "it walks back to its place",
+		"%s, leaves %s" % [person.global_position, figures.leaves])
+	figures.observe({})
+	await _frames(10)
+	figures.observe(seen)
+	await _frames(1)
+	figures.observe({})
+	await _frames(roundi(GONE_S * 60.0))
+	_check(_drawn(stage).is_empty() and figures.leaves.size() == 1, "after leaving again nobody is drawn",
+		"%s, leaves %s" % [_drawn(stage), figures.leaves])
+	stage.queue_free()
+
+
+## Every person drawn under `stage`; the hidden copies that measure a look are none.
+func _drawn(stage: Node3D) -> Array:
+	return stage.get_children().filter(func(c: Node) -> bool:
+		return c is NPC and not String(c.name).begins_with("Measure_"))
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
 
 
 ## Draws a person at `at`, then observes the place without them. What `SliceFigures.leaves` holds once they are gone,

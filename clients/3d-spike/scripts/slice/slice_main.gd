@@ -711,8 +711,10 @@ func _process(_d: float) -> void:
 			"problems": settings_store.problems, "look_scale": player.look_scale,
 			"invert_y": player.invert_look_y}
 	if _hud_place != null and player != null:
-		var p := SliceWorld.place_at(world, player.global_position)
-		_hud_place.text = MineWorldText.text("hud.place", {"place": p if p != "" else "-"})
+		# The name the world gave the place it has me in; without a world, or a name, nothing is known to say.
+		var obs: MineWorldObservation = link.client.latest if link != null and link.client != null else null
+		var named := link.place_words(obs.place()) if obs != null else ""
+		_hud_place.text = MineWorldText.text("hud.place", {"place": named if named != "" else "-"})
 	if _hud_looking != null and link != null:
 		_hud_looking.text = _looking_line()
 		hud.set_aiming(link.aiming != "")
@@ -741,8 +743,8 @@ func _aimed_record() -> Dictionary:
 
 
 ## The key that sends each interaction (step-11 §22 SD-E6, QE-5): an input
-## mapping, presentation only. An offer whose action has no key is listed by its
-## verb alone.
+## mapping, presentation only. An offer whose action has no key is left to the menus,
+## which name the thing or person it is about.
 const OFFER_KEYS := {
 	SliceIntents.TALK: "E", SliceIntents.SHOVE: "R", SliceIntents.KICK: "F", SliceIntents.THROW: "G",
 }
@@ -765,9 +767,16 @@ func _looking_line() -> String:
 		who = MineWorldText.text(OBJECT_NAMES.get(link.objects.shape_of(a["entity"]), "hud.object.box"))
 	if who == "":
 		return MineWorldText.text("hud.looking_at", {"who": "-"})
+	return looking_words(who, link.offers(a))
+
+
+## The line for `who` with the offers that have a key.
+static func looking_words(who: String, offers: Array) -> String:
 	var parts := PackedStringArray()
-	for o in link.offers(a):
-		var args := {"key": OFFER_KEYS.get(o["action"], ""), "verb": SliceIntents.verb(o["action"])}
+	for o in offers:
+		if not OFFER_KEYS.has(o["action"]):
+			continue
+		var args := {"key": OFFER_KEYS[o["action"]], "verb": SliceIntents.verb(o["action"])}
 		if o["available"]:
 			parts.append(MineWorldText.text("hud.offer", args))
 		else:
@@ -997,6 +1006,6 @@ func _talk_line() -> void:
 		if _holds == 0 and player.look_enabled:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	board_panel.form = MineWorldNoticeForm.new(talk_line.line, func(offered: Dictionary, input: Dictionary) -> String:
-		return link.intents.compose_notice(link.client, offered, input, link.actor_location()))
+		return link.intents.compose_board(link.client, offered, input, link.actor_location()))
 	link.client.resolved.connect(func(token: String, _id: String, result: Variant) -> void:
 		board_panel.form.answered(token, result))
