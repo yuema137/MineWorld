@@ -104,11 +104,11 @@ pub fn recollection(args: RecollectionArgs) -> Result<(), String> {
         let perception = PackPerception::new(composed.providers, composed.wordings);
         replay_until(&backend, composed.world, at, |world| {
             let now = world.now();
-            while let Some((key, wanted)) = asked.next_if(|(_, wanted)| *wanted <= now.as_seconds()) {
+            while let Some((key, wanted)) = asked.next_if(|(_, wanted)| *wanted <= now.seconds()) {
                 let person = ids[&EntityKey::new(&key).expect("a key")];
                 let context = PerceptionContext::new(world, person, now, &[]);
                 let seen = perception.observe(&context);
-                println!("{}", json!({ "person": key, "wanted": wanted, "at": now.as_seconds(), "observation": seen }));
+                println!("{}", json!({ "person": key, "wanted": wanted, "at": now.seconds(), "observation": seen }));
             }
         })
         .map_err(failed)?;
