@@ -118,6 +118,21 @@ pub(crate) fn terms(read: &WorldRead<'_>, person: EntityId, place: PlaceId) -> S
     interactions::parameters::<SleepSystem>(read, place, &sleeper(person))
 }
 
+/// Whether being spoken to wakes a sleeper.
+        woken_by_talk: bool = true, false ..= true;
+        /// The most minutes one may ask to sleep: an upper bound, not a norm.
+        longest_minutes: u16 = 840, 60 ..= 840;
+        /// The fewest minutes one may ask to sleep: a nap.
+        shortest_minutes: u16 = 15, 15 ..= 120;
+        /// The morning a sleeper is offered to sleep until, as a minute of the day (0 is midnight, 420 is
+        /// 07:00): the first such instant more than `shortest_minutes` ahead.
+        morning_minute: u16 = 420, 0 ..= 1439;
+        /// Whether a residential place may be slept in only by the people whose home it is. A rule about
+        /// `sleep` decides before this does.
+        own_home_only: bool = false, false ..= true;
+    }
+}
+
 /// The audience `fact` about `person` is stated with at `place`: the place unless the world's list
 /// narrows it.
 pub(crate) fn audience(

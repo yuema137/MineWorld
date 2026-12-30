@@ -309,6 +309,27 @@ impl PerceptionProvider for SleepSystem {
             .into_iter()
             .collect()
     }
+
+    /// To a person who is awake: that talk wakes the people who sleep here, where the world has that rule. It is told
+    /// about them, so nobody hears it in a room without a sleeper (`src/interactions.rs`, `talk_wakes_here`).
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<mineworld_presence::OwnLine> {
+        let awake = living_person(world, person) && !world.has_component::<Asleep>(person);
+        let Some(here) = located(world, person).filter(|_| awake) else {
+            return Vec::new();
+        };
+        let sleepers: Vec<EntityId> = world
+            .components::<Asleep>()
+            .map(|(sleeper, _)| sleeper)
+            .filter(|sleeper| located(world, *sleeper) == Some(here))
+            .collect();
+        if sleepers.is_empty() || !crate::interactions::talk_wakes_here(world, here) {
+            return Vec::new();
+        }
+        mineworld_sdk::wording::words("Talking to somebody asleep wakes them.", Vec::new())
+            .map(|words| mineworld_presence::OwnLine::state::<Asleep>(words).about(sleepers))
+            .into_iter()
+            .collect()
+    }
 }
 
 /// Whether `entity` is a living Person: the only one who sleeps.
