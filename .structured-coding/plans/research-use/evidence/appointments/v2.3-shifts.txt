@@ -1,0 +1,108 @@
+Market Town, 13 sessions
+shifts 221
+result
+   163  result=on time
+    31  result=late
+    27  result=absent
+asleep an hour before
+    58  result=on time | woken_by=upcoming | asleep_at_start=False
+    22  result=on time | woken_by=None | asleep_at_start=True
+     7  result=on time | woken_by=alarm | asleep_at_start=False
+     6  result=late | woken_by=upcoming | asleep_at_start=False
+     4  result=absent | woken_by=None | asleep_at_start=True
+     1  result=absent | woken_by=upcoming | asleep_at_start=False
+     1  result=late | woken_by=None | asleep_at_start=True
+     1  result=late | woken_by=alarm | asleep_at_start=False
+awake an hour before
+    37  result=on time | left_on=feeling
+    25  result=on time | left_on=upcoming
+    23  result=late | left_on=None
+    22  result=absent | left_on=None
+    14  result=on time | left_on=no go found
+asleep an hour before, how the sleep began
+    50  sleep=chosen | woken_by=upcoming
+    25  sleep=overcome | woken_by=None
+    15  sleep=overcome | woken_by=upcoming
+     6  sleep=overcome | woken_by=alarm
+     2  sleep=chosen | woken_by=None
+     2  sleep=chosen | woken_by=alarm
+woken by upcoming, how the sleep began
+    44  sleep=chosen | result=on time
+    14  sleep=overcome | result=on time
+     5  sleep=chosen | result=late
+     1  sleep=overcome | result=late
+     1  sleep=chosen | result=absent
+  woken by upcoming, their own alarm in time: 11, {'chosen': 10, 'overcome': 1}
+  woken by upcoming, their own alarm 1 to 20 min too late: 20, {'chosen': 20}
+  woken by upcoming, their own alarm more than 20 min too late: 34, {'chosen': 20, 'overcome': 14}
+  woken by upcoming, on time, own alarm too late: 49 {'chosen': 36, 'overcome': 13} of them at most 20 min: 18
+awake, left on upcoming: 25 of them with another thought in the hour before leave-by: 25
+awake, no thought but upcoming in the hour before leave-by: 32 of 121 {'on time': 21, 'absent': 5, 'late': 6}
+awake time in gaps of more than two hours: 54%
+awake, late or absent: 45 of them asked by upcoming at least once: 45
+present at the start but asleep: 22
+asleep an hour before, alarm set early enough for the walk: 18 of 100
+accepted `sleep` acts: 237 of exactly 480 minutes: 161
+with a shift in the next 12 hours
+    44  start_shown=True | alarm_after_start=True
+    38  start_shown=True | alarm_after_start=False
+the same, by length
+    26  length=480 | alarm_after_start=False
+    24  length=480 | alarm_after_start=True
+    20  length=another | alarm_after_start=True
+    12  length=another | alarm_after_start=False
+
+30 people, 2 sessions
+shifts 102
+result
+    54  result=on time
+    29  result=late
+    19  result=absent
+asleep an hour before
+     8  result=on time | woken_by=alarm | asleep_at_start=True
+     7  result=absent | woken_by=alarm | asleep_at_start=True
+     7  result=late | woken_by=upcoming | asleep_at_start=False
+     5  result=on time | woken_by=None | asleep_at_start=True
+     4  result=on time | woken_by=upcoming | asleep_at_start=False
+     3  result=absent | woken_by=None | asleep_at_start=True
+     3  result=absent | woken_by=upcoming | asleep_at_start=True
+     1  result=absent | woken_by=upcoming | asleep_at_start=False
+     1  result=late | woken_by=None | asleep_at_start=True
+     1  result=late | woken_by=upcoming | asleep_at_start=True
+awake an hour before
+    20  result=late | left_on=None
+    16  result=on time | left_on=no go found
+    10  result=on time | left_on=upcoming
+     8  result=on time | left_on=feeling
+     5  result=absent | left_on=None
+     3  result=on time | left_on=agenda
+asleep an hour before, how the sleep began
+    15  sleep=chosen | woken_by=alarm
+    14  sleep=chosen | woken_by=upcoming
+     7  sleep=overcome | woken_by=None
+     2  sleep=chosen | woken_by=None
+     2  sleep=overcome | woken_by=upcoming
+woken by upcoming, how the sleep began
+     8  sleep=chosen | result=late
+     4  sleep=chosen | result=absent
+     2  sleep=overcome | result=on time
+     2  sleep=chosen | result=on time
+  woken by upcoming, their own alarm in time: 0, {}
+  woken by upcoming, their own alarm 1 to 20 min too late: 0, {}
+  woken by upcoming, their own alarm more than 20 min too late: 16, {'chosen': 14, 'overcome': 2}
+  woken by upcoming, on time, own alarm too late: 4 {'overcome': 2, 'chosen': 2} of them at most 20 min: 0
+awake, left on upcoming: 10 of them with another thought in the hour before leave-by: 5
+awake, no thought but upcoming in the hour before leave-by: 39 of 62 {'late': 13, 'on time': 24, 'absent': 2}
+awake time in gaps of more than two hours: 47%
+awake, late or absent: 25 of them asked by upcoming at least once: 23
+present at the start but asleep: 14
+asleep an hour before, alarm set early enough for the walk: 1 of 40
+accepted `sleep` acts: 250 of exactly 480 minutes: 153
+with a shift in the next 12 hours
+    38  start_shown=True | alarm_after_start=True
+    35  start_shown=True | alarm_after_start=False
+the same, by length
+    27  length=another | alarm_after_start=False
+    25  length=480 | alarm_after_start=True
+    13  length=another | alarm_after_start=True
+     8  length=480 | alarm_after_start=False
