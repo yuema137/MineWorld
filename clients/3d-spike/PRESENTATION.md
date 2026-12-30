@@ -296,7 +296,7 @@ and the shell solids. It is S36-P5's input for its mesh-against-solid check.
 How the client draws a place **plainly from its disclosure** (`docs/decisions/ARC-52.md`). A place the
 server discloses and no depiction entry draws is glued into the scene at its passage and drawn by
 `scripts/places/shells.gd` (`SliceShells`) from its own `place-shape`: a floor slab, four walls outside
-the floor with an opening and a lintel at each doorway, and a box per shell solid (a solid that names no
+the floor with an opening and a lintel at each doorway, a ceiling with lamps where the style asks for them, and a box per shell solid (a solid that names no
 furnishing; furnishings are §5's). A world with no depiction at all is drawn this way entirely
 (`SlicePlainDepiction`, the HUD note `hud.depiction.plain`). The walls' positions are the server's; this
 optional file says only how they look. YAML's JSON-compatible subset (`DEP-16`).
@@ -309,12 +309,18 @@ optional file says only how they look. YAML's JSON-compatible subset (`DEP-16`).
     "setts": { "colour": [0.85, 0.83, 0.80], "roughness": 0.9, "texture": "cobblestone_floor_08", "metres": 2.0 }
   },
   "default": {
-    "wall": { "material": "plaster_warm", "height_m": 2.7 },
+    "wall": { "material": "plaster_warm", "height_m": 3.0 },
     "floor": { "material": "plaster_warm" },
     "opening": { "width_m": 2.0, "height_m": 2.1 },
     "solid": { "material": "plaster_warm" }
   },
-  "tags": { "street": { "wall": null, "floor": { "material": "setts" } } }
+  "tags": {
+    "indoor": {
+      "ceiling": { "material": "plaster_warm" },
+      "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 }
+    },
+    "street": { "wall": null, "ceiling": null, "lamps": null, "floor": { "material": "setts" } }
+  }
 }
 ```
 
@@ -322,22 +328,32 @@ optional file says only how they look. YAML's JSON-compatible subset (`DEP-16`).
 | --- | --- |
 | `materials.<slug>` | `colour` (linear RGB, each 0 to 2), `roughness` (0 to 1), and optionally `texture`, a slug of the client's texture library (`assets/textures/<slug>/`), repeated every `metres` (above 0, at most 100; default 2). Without `texture` the colour is drawn flat |
 | `default` | the style of a place no tag binds. Each part is optional; a part left out is the client's plain grey |
-| `default.wall` | `material`, and `height_m` (above 0, at most 20; default 2.7). The wall's thickness is the disclosed colliders' (0.20 m), so what is drawn is what stops the body |
+| `default.wall` | `material`, and `height_m` (above 0, at most 20; default 3.0). The wall's thickness is the disclosed colliders' (0.20 m), so what is drawn is what stops the body |
 | `default.floor`, `default.solid` | `material` |
 | `default.opening` | a doorway's drawn opening: `width_m` (default 2.0, the colliders' gap) and `height_m` (default 2.1), each above 0 and at most 10. A drawing size, never a rule: the server decides who passes |
-| `tags.<tag>` | the parts of the default this tag changes, key by key; `"wall": null` draws no walls (a street's edges are its neighbours' fronts). A place's tag is looked up as written, then by each shorter `.`-prefix; the first of the place's disclosed tags, in disclosed order, that binds is used |
+| `ceiling` | absent: the place is open to the sky. `material`; `height_m` (2.3 to 20; default the walls'), raised to the highest solid the place discloses, and the walls go up to it; `thick_m` (0.02 to 1; default 0.1); `form`, only `flat` yet. A ceiling lies on walls: with `"wall": null` it is refused |
+| `lamps` | absent: none. They hang under a ceiling, evenly along each side of the floor, `spacing_m` apart (1 to 20), at most `at_most` in a room (1 to 32; default 8; the spacing grows), `up_m` over the floor (default 0.3 under the ceiling, at most 0.1 under it). A lamp that would hang in a solid hangs at the nearest point `clear_m` clear of every solid (0 to 5; default 0.3), and where there is none, at the one farthest from them. `colour`, `energy`, `range_m` as a drawn room's lamps have them (§8); `shadow` (default true); `kind`, only `ceiling` yet |
+| `lamps.fade_s`, `lamps.linger_s` | how long a lamp takes to come and go (0 to 10; default 0.5), and how long it stays on out of sight (0 to 60; default 1) |
+| `tags.<tag>` | the parts of the default this tag changes, key by key; `"wall": null` draws no walls (a street's edges are its neighbours' fronts). A place's tag is looked up as written, then by each shorter `.`-prefix; the first of the place's disclosed tags, in disclosed order, that binds is used. For `ceiling` and `lamps` a `null` under **any** of the place's tags wins, so a terrace tagged `cafe` and `outdoor` keeps its sky. Ask for a ceiling by tag, not in `default`; `indoor` is the word for any other room |
 
 Every material a style names must be declared under `materials`. `mineworld packs validate` refuses a
 faulty file by code: `SHELLS_MALFORMED` (unparseable, an unknown key, a wrong type, `format` not 1),
-`SHELLS_OUT_OF_RANGE` (a number outside its range), `SHELLS_REFERENCE` (a material not declared); the
+`SHELLS_OUT_OF_RANGE` (a number outside its range), `SHELLS_REFERENCE` (a material not declared), `SHELLS_UNDRAWABLE` (a ceiling without walls or
+lower than 2.3 m, lamps without a ceiling or one of their needed fields, or too near it); the
 corpus is `packages/tests/fixtures/shells/`. A missing file is not a fault: every shell is plain grey.
 The client reads the file once; a faulty one is warned about and drawn plain grey. A texture slug the
 client's library does not hold is drawn with its colour alone.
 
-A shell builds **no collider** but its floor, which is ground (`Build.LAYER_WORLD`): the walls and solids
-that stop the body are `scripts/slice/client_bodies.gd`'s, from the same disclosure. Art a depiction
-draws collides on `Build.LAYER_ART`, which the body ignores wherever the current place discloses its
-walls (`ARC-52`).
+**A lamp says nothing about the world.** It burns day and night whoever is in, sleeps or has closed. Only the camera
+turns it off: a room's lamps and its reflection probe burn while the camera is in the room, has a free line to its
+doorway, or to the ground before it as far as the lamps reach (`scripts/places/shell_lamps.gd`), so many visited rooms
+do not cost many lights. A lamp of the houses' own art that hangs indoors without a shadow, as those behind closed
+shops' windows, reaches no farther than the next plainly drawn room (`scripts/places/window_lamps.gd`).
+
+A shell's floor is ground (`Build.LAYER_WORLD`). Its walls, lintels and ceiling stop the camera, the pointing ray and
+the geometry probe (`Build.LAYER_ART`), open at the drawn doorways; its solids are drawing only. What stops the body
+is `scripts/slice/client_bodies.gd`'s, from the same disclosure. Art a depiction draws collides on `Build.LAYER_ART`,
+which the body ignores wherever the current place discloses its walls (`ARC-52`).
 
 ### 6.1 Which places are drawn as shells (3D-UP layer 1)
 
@@ -358,8 +374,8 @@ A closed door a shell is bound behind is made a passage (`scripts/places/shell_d
 - Every art collider and occluder that meets the passage is switched off. The passage is the box from the
   door's sill to its in-point, the disclosed colliders' gap wide and their walls high. Once the shell is
   drawn, the same is done for the shell's room.
-- The room's drawn walls then stop the camera and the pointing ray in the art's place. Each is cut only at the
-  doorways that open in it, as it is drawn, so a door near a corner leaves the wall round the corner whole.
+- What is drawn of the art inside the room is cut out of it, up to the top of the room's ceiling. Over a place without
+  a ceiling what goes on above the cut is closed from below, so nobody looks up into a hollow house.
 - A threshold is drawn through the door's reveal: a `Build.step` from the sill to the room's inner face, its
   top at the drawn ground outside, walked onto from the room by its walk aid, in the shell's floor style.
 - The depiction's art drawn wholly inside the passage box is hidden: the leaf, its glazing and its reveal

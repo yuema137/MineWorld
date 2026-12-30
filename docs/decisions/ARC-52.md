@@ -35,3 +35,11 @@
 Still presentation only: which place the body is in remains the server's answer (`movement` decides every crossing). No server, protocol or world content changes.
 
 **Note, 2026-12-25 (issue #973).** Point 1 of the note above switched a whole art collider off when any part of it met the passage or the shell's room. A frontage's wall is one box many metres long, so the wall beside an opened house door no longer stopped the camera boom or the pointing ray, and the geometry probe found no scene there (79 samples of 100 mm on the street's south edge, 2 on the north). `SliceShellDoors` now cuts the passage and the room out of the collider and leaves boxes for the rest, so the wall beside the door stays solid; the passage is as open as before, and no picture changes. A collider that is no box, or stands at an angle to the scene's axes, is still switched off whole. Checked by `clients/3d-spike/scripts/checks/shell_door_walls_check.gd`. Known limitation (#976): once a shell is drawn, a ray through one of the frontage's windows passes into the shell, because the mass behind the window stood in the room and a shell's walls are drawing only.
+
+**Note, 2026-12-29 (#1150, #1152; `.structured-coding/plans/mvp0/pr-3d-room-ceilings.md`, frozen by the operator, items 49 and 50).** Plainly drawn rooms get ceilings and lamps. Three statements above change:
+
+1. Point 3, "It draws only; the colliders stay `SliceClientBodies`'": still true for the body. For the camera, the pointing ray and the geometry probe a shell's walls, lintels and ceiling now collide on `Build.LAYER_ART`, open at the drawn doorways. The camera's rule for doorways (#1143) reads the doorways of plain rooms that are no drawn door from `SliceShells.ways`.
+2. Point 4: a style has the parts `ceiling` and `lamps` as well. Both are absent until a file asks for them, and `null` under any of a place's tags takes them away. The walls' default height is 3.0 m, as the disclosed colliders'.
+3. The note of 2026-12-25: its known limitation (#976) ended with #1025 for rooms behind a house front, and with this for every shell.
+
+A house over a place without a ceiling is closed from below where it was cut. Lamps burn whatever the people in the room do: the world knows none, and a lamp that went out would tell something the server did not say.
