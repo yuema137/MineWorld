@@ -202,17 +202,45 @@ fn a_stopping_and_starting_person_keeps_their_feet_out_of_the_floor() {
     );
 }
 
-/// #1016: after a change of gait the leg and arm limits let the new clip's first pose through, and limit again from then
-/// on.
+/// #1016: after a change of gait the arms' limit lets the new clip's first pose through, and limits again from then on.
 #[test]
 #[ignore = "starts Godot"]
-fn a_change_of_gait_passes_the_limits_and_nothing_else_does() {
+fn a_change_of_gait_passes_the_limit_and_nothing_else_does() {
     run_with(
         &["--fixed-fps", "60"],
         THREE_D,
         "res://scripts/checks/gait_limit_check.gd",
         "gait_limit_check: PASS",
     );
+}
+
+/// #1020: no joint of a drawn person turns faster in a frame than a human joint can, or than the clip turns it.
+#[test]
+#[ignore = "starts Godot"]
+fn no_joint_turns_faster_than_a_persons() {
+    for fps in ["60", "144"] {
+        run_with(
+            &["--fixed-fps", fps],
+            THREE_D,
+            "res://scripts/checks/joint_speed_check.gd",
+            "joint_speed_check: PASS",
+        );
+    }
+}
+
+/// #1020: a person who walks over a step, either way, up or down, has neither a foot in it nor both feet off the ground
+/// for longer than today, and is not lifted when it is put beside one.
+#[test]
+#[ignore = "starts Godot"]
+fn a_walk_over_steps_keeps_the_feet_on_them() {
+    for fps in ["60", "144"] {
+        run_with(
+            &["--fixed-fps", fps],
+            THREE_D,
+            "res://scripts/checks/step_walk_check.gd",
+            "step_walk_check: PASS",
+        );
+    }
 }
 
 /// #699: the head lags behind the body by the game's time, by the reviewed length at any frame rate, and goes on from its
