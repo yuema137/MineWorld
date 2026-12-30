@@ -628,6 +628,10 @@ msgstr ""
 msgid "ui.result.unknown"
 msgstr ""
 
+#. {action}: not sent — there is no connection
+msgid "ui.result.not-sent"
+msgstr ""
+
 #. Money
 msgid "panel.wallet"
 msgstr ""
@@ -1030,6 +1034,14 @@ msgstr ""
 
 #. You went to sleep until morning
 msgid "action.sleep-until.done"
+msgstr ""
+
+#. Invite {target} to stay the night
+msgid "action.invite-to-stay"
+msgstr ""
+
+#. You invited {target} to stay the night
+msgid "action.invite-to-stay.done"
 msgstr ""
 
 #. Penalize {target}

@@ -825,12 +825,13 @@ def warm_3d_client(system: str, skips: dict[str, str]) -> None:
 
 def tests_targets(system: str, shard: str | None, impact: bool) -> tuple[list[str] | None, bool]:
     """The targets this `tests` run takes (None: every target) and whether IMPACT_OWN_JOB's are left out: on an
-    impact run, and in the nightly clients jobs of OWN_JOB_SYSTEMS (#746). The nightly's Linux shards also take
-    GODOT_NIGHTLY's."""
+    impact run, and in the nightly clients jobs of OWN_JOB_SYSTEMS (#746). The nightly's Linux run, sharded or not, also
+    takes GODOT_NIGHTLY's."""
     own = impact or system in OWN_JOB_SYSTEMS
     if shard is not None:
         return shard_targets(shard, own, runs_nightly_list(system, impact))[0], own
-    return ([t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB] if own else None), own
+    nightly = GODOT_NIGHTLY if runs_nightly_list(system, impact) else []
+    return ([t for t in GODOT_TESTS if t not in IMPACT_OWN_JOB] + nightly if own else None), own
 
 
 def runs_nightly_list(system: str, impact: bool) -> bool:
@@ -1099,6 +1100,10 @@ def self_test() -> int:
          not set(GODOT_NIGHTLY) & {t for system, shard, impact in (("Linux", "1,2,3/3", True), ("Windows", "1/1", False),
                                                                  ("Darwin", "1/1", False))
                                    for t in tests_targets(system, shard, impact)[0]}),
+        ("one unsharded Linux job of the nightly takes what its shards take, and an impact run no nightly-only target (#990)",
+         sorted(tests_targets("Linux", None, False)[0] or [])
+         == sorted(t for k in (1, 2, 3) for t in tests_targets("Linux", f"{k}/3", False)[0] or [])
+         and not set(GODOT_NIGHTLY) & set(tests_targets("Linux", None, True)[0] or [])),
         ("the nightly clients job on macOS keeps every target", tests_targets("Darwin", None, False) == (None, False)),
         ("each OS that leaves client_far_field out runs it in a nightly job of its own",
          all(f"\n  {job}:\n" in (ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8")

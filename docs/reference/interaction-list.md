@@ -246,6 +246,7 @@ A parameter entry may name `actor`, `target`, `place`.
 | `final_at` | whole number | no | `3` | 1 to 20 | How many make one final; read as at least `warning_at`. |
 | `grace_minutes` | whole number | no | `0` | 0 to 60 | Minutes after a shift begins before arriving counts as late. |
 | `per_late_minute` | whole number | no | `10` | 0 to 10000 | Minor units deducted per started minute late. |
+| `produce_permille` | whole number | no | `1000` | 0 to 2000 | Per mille of each `produces` count a shift yields, after its proration by time present, rounded down: 1 000 is the job's own output, 500 half, 0 none (`ARC-386`; T5's supply cut). |
 | `warning_at` | whole number | no | `2` | 1 to 20 | How many latenesses within the window make one a warning. |
 | `window_days` | whole number | no | `7` | 1 to 60 | Days a lateness counts towards the level of the next one. |
 
@@ -338,6 +339,7 @@ rules:
 | --- | --- | --- | --- | --- |
 | `fell-asleep` | `actor`, `place` | `place` | `participants` | yes |
 | `woke` | `actor`, `place` | `place` | `participants` | yes |
+| `invited-to-stay` | `actor`, `target`, `place` | `participants` | `participants` | yes |
 
 ### Parameters of `configure/sleep.yaml`
 
@@ -347,6 +349,7 @@ A parameter entry may name `actor`, `place`.
 | --- | --- | --- | --- | --- | --- |
 | `longest_minutes` | whole number | no | `840` | 60 to 840 | The most minutes one may ask to sleep: an upper bound, not a norm. |
 | `morning_minute` | whole number | no | `420` | 0 to 1439 | The morning a sleeper is offered to sleep until, as a minute of the day (0 is midnight, 420 is 07:00): the first such instant more than `shortest_minutes` ahead. |
+| `own_home_only` | true or false | no | `false` | — | Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does. |
 | `shortest_minutes` | whole number | no | `15` | 15 to 120 | The fewest minutes one may ask to sleep: a nap. |
 | `woken_by_talk` | true or false | no | `true` | — | Whether being spoken to wakes a sleeper. |
 

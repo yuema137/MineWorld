@@ -126,12 +126,13 @@ reason FR-1 #861 (ARC-396): sealed blocks only: the composition stated at the st
 reason MT-2 #871: summary: new `occasions` lines count when a person is asked; the sealed blocks moved too, as group-activity is version 4
 reason FN-1 #915 (ARC-401): contents only: the fact `needs-interactions-configured` is schema 5 (it gained fields; the new hunger is off), so the fingerprint and the sealed blocks moved
 reason RI-a #979 (ARC-400): sealed blocks only: relationships is version 4 (a person file may say whom its person already knows; no bundled person file does), re-recorded from one long record of main (Linux/x86_64, run 52094904544)
-summary-300 416 5000835392cc5a9db6a64dfd6086eb8f366c2cde79d31ec21a998e1be706926f
-summary-1000 1140 3bd669f8d93cbdb3f5b70ff24db544db251f161230199914de2d297b4cee7f15
-summary-300s 415 ee585cde6bf890df2d3d4cca4a123b75f4f1f40d9fe2cbc6da460ee3a4256923
+reason LT-s #977 (ARC-416): contents only: sleep is version 4, and the settings fact at the world's start (`sleep-interactions-configured`, now version 3) states `own_home_only: false`; the number of facts and every summary line but the fingerprint are equal over 30, 300 and 1,000 days. Every key from the long record of main d9dfec544 (Linux/x86_64, run 52645858722; four platforms equal), which equals key by key the record that a run of each merge step on its own gave for #977 (run 52519862330); #963 and #964 with #991 moved no world there
+summary-300 416 9ab709d740b68097cc6fb94e4bb56d56c180de25b403bfc734ca268a74c1f4b3
+summary-1000 1140 56969e24ead5772df9650c27ce61a53f119175f71125c727da9e4487f2ae5861
+summary-300s 415 895f5aad00088b674d29358f7cf387fbcd6c0af4b7888e44b0d476163eb36784
 facts-300s 13435 b06a13b1611e38a4376bf2662f9c93dd4a90f89d01341258bd61b7f332bc8d74
 journal-300s 4791 f9044242264a5f62e832da03098bdcbb82d2b95aaeeb6c49b293dc96f2e25228
-sealed-300s 102 9c08c4035330e72db70ae49bdc3d1d53c00ff5108fd7f257985bb7096ea44d55
+sealed-300s 102 248a70e15f1ea4c779786925d7d725ff5c5ccb983312bad628c9e120a714daab
 [world social-cafe]
 reason 13c #162: journal-300s re-recorded on main 9f853e1 (after #153, #157, #159); journal bytes moved in every world, summaries and facts did not (F-13c-impl-3)
 reason FG-a: re-recorded on mvp0/pr-fg-a eadc5df. Summaries and facts-300s were stale on main 6306977 (nightly issue #170, walking towns) and now equal that commit's own record; journal-300s moves at its genesis row only, which carries the composition (relationships v3, conversation v4, acquaintance-forgotten declared); no fact or summary moved by FG-a (pr-fg-a FA-1, F-FGA-16)

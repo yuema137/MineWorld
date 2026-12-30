@@ -492,6 +492,9 @@ msgstr "{action}: refused ({code})"
 msgid "ui.result.unknown"
 msgstr "{action}: unknown — check the world (nothing was resent)"
 
+msgid "ui.result.not-sent"
+msgstr "{action}: not sent — there is no connection"
+
 # Panels: the observer's own disclosed components, by component type.
 msgid "panel.wallet"
 msgstr "Money"
@@ -807,6 +810,12 @@ msgstr "Sleep until morning"
 
 msgid "action.sleep-until.done"
 msgstr "You went to sleep until morning"
+
+msgid "action.invite-to-stay"
+msgstr "Invite {target} to stay the night"
+
+msgid "action.invite-to-stay.done"
+msgstr "You invited {target} to stay the night"
 
 msgid "action.penalize"
 msgstr "Penalize {target}"

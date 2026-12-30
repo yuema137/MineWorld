@@ -58,6 +58,7 @@ mod route;
 mod section;
 mod shove;
 mod stride;
+mod wording;
 
 pub mod action;
 pub mod component;

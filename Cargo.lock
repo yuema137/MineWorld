@@ -1807,6 +1807,7 @@ version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
  "mineworld-conversation",
+ "mineworld-home",
  "mineworld-kernel",
  "mineworld-movement",
  "mineworld-needs-facts",

@@ -12,7 +12,9 @@ the previous record by at most 1 800 s, falls on the episode's day (`at // 86 40
 opens the next, and an episode opened by a placeless record keeps the place of the episode it closes. Its
 counterparts are the union of its records', a record's being the fact's participants other than the seat. A
 record is `ambient` when it is another person's coming or going (F-P4-2) or walk (QFGb-6): an `arrived`,
-`person-entered-place`, `walk-started` or `walk-ended` fact whose `person` is not the seat.
+`person-entered-place`, `walk-started` or `walk-ended` fact whose `person` is not the seat. So is the seat's own
+`arrived`, except where it stood when the world began. So is a fact of a kind without words, unless
+an action stated it, and a name or a first acquaintance at genesis, which stand on the page of themselves.
 
 Checks:
 
@@ -33,13 +35,33 @@ from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from mineworld_sdk.wire.contract import PerceivedEvent
+from mineworld_sdk.wire.contract import ActionCause, PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
 
 DAY = 86_400
 WEEK_DAYS = 7
 GAP = 1_800
 AMBIENT_KINDS = frozenset({"arrived", "person-entered-place", "walk-started", "walk-ended"})
+TOLD_KINDS = frozenset(
+    {
+        "arrived",
+        "became-acquainted",
+        "conversation-ended",
+        "conversation-started",
+        "listed",
+        "named",
+        "person-entered-place",
+        "price-set",
+        "relationship-changed",
+        "sold",
+        "spoke",
+        "walk-ended",
+        "walk-started",
+        "withdrawn",
+    }
+)
+"""The kinds the controller has a sentence for, written here. A fact its pack worded carries the words itself."""
+STANDING_KINDS = frozenset({"acquaintance-authored", "named"})
 COLUMNS: dict[str, tuple[str, ...]] = {
     "meta": ("key", "value"),
     "l0": ("event_id", "at", "kind", "place", "salience"),
@@ -100,12 +122,18 @@ class OracleEpisode:
 
 
 def _ambient(fact: PerceivedEvent, me: EntityId) -> bool:
+    if fact.wording is None and fact.event_type not in TOLD_KINDS:
+        return not isinstance(fact.caused_by, ActionCause)
+    if fact.caused_by == "world_genesis" and fact.event_type in STANDING_KINDS:
+        return True
     if fact.event_type not in AMBIENT_KINDS:
         return False
     body = fact.payload.payload
     person = body.get("person") if isinstance(body, dict) else None
     entity = person.get("entity") if isinstance(person, dict) else None
-    return isinstance(entity, str) and entity != me
+    if entity == me:
+        return fact.event_type == "arrived" and fact.caused_by != "world_genesis"
+    return isinstance(entity, str)
 
 
 def episodes(facts: Sequence[PerceivedEvent], me: EntityId) -> list[OracleEpisode]:
