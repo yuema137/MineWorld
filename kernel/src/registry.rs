@@ -53,11 +53,12 @@
 
 use std::collections::BTreeMap;
 
-use mineworld_contracts::{ActionTypeId, EventTypeId, SystemId};
+use mineworld_contracts::{ActionTypeId, EntityId, EventTypeId, Rejection, SystemId};
 
 use crate::error::KernelError;
 use crate::own_will::OwnWillActs;
 use crate::system::{DynSystem, SystemDeclaration};
+use crate::view::WorldRead;
 
 /// One installed system: what it declared, whether it is enabled, and the erased handle the world
 /// calls it through.
@@ -65,6 +66,8 @@ struct Entry {
     declaration: SystemDeclaration,
     /// Its acts of the actor's own will: beside the declaration, which a save holds (`ARC-407`).
     own_will: OwnWillActs,
+    /// Whether it may refuse a person's act, as it said when it joined (`ARC-414`).
+    restrains: bool,
     system: Box<dyn DynSystem>,
     enabled: bool,
 }
@@ -123,6 +126,34 @@ impl SystemRegistry {
             .iter()
             .filter_map(|system| self.entries.get(system))
             .flat_map(|entry| entry.own_will.acts())
+    }
+
+    /// The installed systems that may refuse a person's act ([`System::restraint`](crate::System::restraint)), in
+    /// registration order, a disabled one included.
+    pub fn restraining(&self) -> impl Iterator<Item = &SystemId> {
+        self.order.iter().filter(|system| {
+            self.entries
+                .get(*system)
+                .is_some_and(|entry| entry.restrains)
+        })
+    }
+
+    /// The first enabled system, in registration order, that refuses `actor` an act of this type, and its reason.
+    pub(crate) fn restrained(
+        &self,
+        world: &WorldRead<'_>,
+        actor: EntityId,
+        action: &ActionTypeId,
+    ) -> Option<(SystemId, Rejection)> {
+        self.restraining()
+            .filter(|system| self.is_enabled(system))
+            .find_map(|system| {
+                let refusal = self
+                    .system(system)?
+                    .restraint()?
+                    .restrains(world, actor, action);
+                refusal.err().map(|reason| (system.clone(), reason))
+            })
     }
 
     /// The installed systems, in registration order.
@@ -303,6 +334,7 @@ impl SystemRegistry {
         system: Box<dyn DynSystem>,
     ) {
         let id = declaration.system().clone();
+        let restrains = system.restraint().is_some();
         for action_type in declaration.provides() {
             self.routes.insert(action_type.clone(), id.clone());
         }
@@ -312,6 +344,7 @@ impl SystemRegistry {
             Entry {
                 declaration,
                 own_will,
+                restrains,
                 system,
                 enabled: true,
             },

@@ -84,6 +84,7 @@ pub mod own_will;
 pub mod process;
 pub mod registry;
 pub mod relations;
+pub mod restraint;
 pub mod schedule;
 pub mod snapshot;
 pub mod system;
@@ -107,6 +108,7 @@ pub use process::{
 };
 pub use registry::SystemRegistry;
 pub use relations::{RelationStore, RelationStoreSnapshot};
+pub use restraint::Restrains;
 pub use schedule::{ScheduleSnapshot, Scheduled, ScheduledEntry, Sequence};
 pub use snapshot::{InstalledSystemRecord, WorldSnapshot};
 pub use system::{Deferral, Emission, System, SystemDeclaration, SystemVersion};

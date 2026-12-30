@@ -9,7 +9,8 @@
 //! ```text
 //! a fact      the pack that owns its event type (E::OWNER), read off the emitter's declaration
 //! an offer    the pack that provides the action type (the kernel's route map)
-//! a refusal   the pack that provides the refused action type, which resolved it
+//! a refusal   the pack that provides the refused action type, which judged it; but a System that restrains the person
+//!             (`ARC-414`) words its own refusal, in the answer and in the offer
 //! ```
 //!
 //! A wording is presentation: nothing here writes, and the kernel never calls it. A pack's wording function that
@@ -200,12 +201,24 @@ impl Wordings {
         observer: EntityId,
     ) -> Option<Wording> {
         let provider = world.systems().provider(offer.action_type())?;
-        let words = self.pack(provider)?;
         let read = world.read();
+        if let Some(reason) = offer.unavailable_reason()
+            && let Some(restraining) = restraining(world, reason, offer.action_type(), observer)
+        {
+            let request = RefusedRequest {
+                action_type: offer.action_type(),
+                target: offer.target(),
+                payload: offer.payload(),
+            };
+            let words = self.pack(&restraining)?;
+            return guarded(|| words.refusal(reason, request, observer, &read));
+        }
+        let words = self.pack(provider)?;
         guarded(|| words.offer(offer, observer, &read))
     }
 
-    /// The resolving pack's wording of `rejection` of `request` for its actor `observer`.
+    /// The wording of `rejection` of `request` for its actor `observer`, by the pack that refused it: the one that provides
+    /// the act, or a System that restrains the person. `world` is as it was when the request was refused.
     pub fn refusal(
         &self,
         world: &World,
@@ -214,10 +227,24 @@ impl Wordings {
         observer: EntityId,
     ) -> Option<Wording> {
         let provider = world.systems().provider(request.action_type)?;
-        let words = self.pack(provider)?;
+        let restraining = restraining(world, rejection, request.action_type, observer);
+        let words = self.pack(restraining.as_ref().unwrap_or(provider))?;
         let read = world.read();
         guarded(|| words.refusal(rejection, request, observer, &read))
     }
+}
+
+/// The System whose restraint of `actor` this refusal is, if it is one.
+fn restraining(
+    world: &World,
+    refusal: &Rejection,
+    action: &ActionTypeId,
+    actor: EntityId,
+) -> Option<SystemId> {
+    world
+        .restrained(actor, action)
+        .filter(|(_, reason)| reason == refusal)
+        .map(|(system, _)| system)
 }
 
 /// Runs one wording function; a panic leaves the thing unworded and is counted.

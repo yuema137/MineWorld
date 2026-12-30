@@ -909,6 +909,11 @@ fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
 
     println!("{} ({})", pack.name(), pack.id());
     println!("  systems    {}", listed(pack.systems()));
+    // Which of them may refuse a person an act another provides (ARC-414); only for a world with one.
+    let restraining: Vec<_> = loaded.world().systems().restraining().collect();
+    if !restraining.is_empty() {
+        println!("  restrains  {}", listed(restraining));
+    }
     println!("  places     {}", listed(pack.places().keys()));
     println!("  people     {}", listed(pack.people().keys()));
     // Printed only when declared, so a pack without them reports exactly what it did before they

@@ -3,7 +3,7 @@
 //! `docs/CORE_CONCEPTS.md` §12 states it in one line, and this module is that line as code:
 //!
 //! ```text
-//! ActionIntent → route → validate → resolve → Event(s) → reduce → new world state
+//! ActionIntent → route → restrain → validate → resolve → Event(s) → reduce → new world state
 //! ```
 //!
 //! Each arrow is a decision about *who* is allowed to make it, and that is what the module is
@@ -11,6 +11,7 @@
 //!
 //! ```text
 //! route      the world decides, from the route map alone — no system is consulted (INV-10, BD-5)
+//! restrain   any system may refuse the person the act, reading only; the first refusal stands (ARC-414)
 //! validate   the one system that provides the action decides, reading only (BD-6)
 //! resolve    the same system decides the outcome and returns the facts it caused
 //! record     the kernel decides identity, instant, causation and provenance (INV-15, AC-9)
@@ -458,8 +459,8 @@ impl Dispatcher<'_> {
             });
         };
 
-        // Validate. The view is read-only, so "validation has no side effects" is the type's
-        // statement rather than a rule a system could break (`BD-6`).
+        // Restrain, then validate. The view is read-only, so "validation has no side effects" is the
+        // type's statement rather than a rule a system could break (`BD-6`).
         let read = WorldRead::new(
             self.entities,
             self.components,
@@ -467,7 +468,14 @@ impl Dispatcher<'_> {
             self.processes,
             self.at,
         );
-        if let Err(rejection) = system.validate(&read, intent) {
+        let restrained = self
+            .systems
+            .restrained(&read, intent.actor(), intent.action_type());
+        let judged = match restrained {
+            Some((_, reason)) => Err(reason),
+            None => system.validate(&read, intent),
+        };
+        if let Err(rejection) = judged {
             return Ok(Dispatched {
                 result: ActionResult::Rejected(rejection),
                 events: Vec::new(),

@@ -41,9 +41,11 @@
 //! observer and per subject — and then bounds the answer, because *what* may be known is the pack's
 //! judgement while *whom a record may be about* is not ([`disclosed`]).
 
+use std::collections::BTreeMap;
+
 use mineworld_contracts::{
-    Affordance, ComponentRecord, ComponentTypeId, EntityId, Location, Observation, PerceivedEntity,
-    Rejection, Relation, SpatialRequirement, WorldTime,
+    ActionTypeId, Affordance, ComponentRecord, ComponentTypeId, EntityId, Location, Observation,
+    PerceivedEntity, Rejection, Relation, SpatialRequirement, WorldTime,
 };
 use mineworld_kernel::{World, WorldRead};
 use serde_json::Value;
@@ -225,14 +227,15 @@ fn edges(read: &WorldRead<'_>, present: &[EntityId]) -> Vec<Relation> {
 
 /// Every offer every provider makes, priced by the server.
 ///
-/// Two filters and one evaluation, and none of the three knows what any action is:
+/// Two filters, one evaluation and one restraint, and none of them knows what any action is:
 ///
 /// 1. an action no enabled system provides is not offered at all — the route map decides, which is
 ///    the same `INV-10` answer dispatch would give the request;
 /// 2. what remains is evaluated against the declared requirement by
 ///    [`SpatialRequirement::evaluate`], the one implementation every system shares, so that an
 ///    affordance and a dispatch of the same request cannot disagree;
-/// 3. the verdict travels with its reason, because a client told only *no* can only grey something
+/// 3. an act that a System refuses this person now is unavailable for that System's reason, as dispatch would answer;
+/// 4. the verdict travels with its reason, because a client told only *no* can only grey something
 ///    out, while one told `TooFarAway` can say so.
 fn affordances(
     world: &World,
@@ -242,6 +245,8 @@ fn affordances(
     present: &[EntityId],
     providers: &[&dyn PerceptionProvider],
 ) -> Vec<Affordance<Value>> {
+    // Asked once for each type of act: the answer depends on nothing else of an offer (`ARC-414`).
+    let mut restrained: BTreeMap<ActionTypeId, Option<Rejection>> = BTreeMap::new();
     let targets = core::iter::once(None).chain(present.iter().copied().map(Some));
     let mut ranked = Vec::new();
     for target in targets {
@@ -250,7 +255,15 @@ fn affordances(
                 if world.systems().provider(offer.action_type()).is_none() {
                     continue;
                 }
-                ranked.push((offer.category(), verdict(read, here, target, &offer)));
+                let restraint = restrained
+                    .entry(offer.action_type().clone())
+                    .or_insert_with_key(|action| {
+                        world.restrained(observer, action).map(|(_, reason)| reason)
+                    });
+                ranked.push((
+                    offer.category(),
+                    verdict(read, here, target, &offer, restraint.as_ref()),
+                ));
             }
         }
     }
@@ -276,13 +289,14 @@ fn verdict(
     here: Option<Location>,
     target: Option<EntityId>,
     offer: &Offer,
+    restraint: Option<&Rejection>,
 ) -> Affordance<Value> {
     let requirement = offer.requirement();
     let there = target
         .and_then(|target| read.component::<Presence>(target))
         .map(Presence::location);
-    // The owning pack's own refusal comes first, as it does at dispatch (`ARC-34` note).
-    let evaluated = match (offer.refusal(), here) {
+    // As at dispatch: a System that restrains the person first, then the owning pack's own refusal (`ARC-34` note).
+    let evaluated = match (restraint.or(offer.refusal()), here) {
         (Some(reason), _) => Err(reason.clone()),
         (None, Some(here)) => requirement.evaluate(&here, there.as_ref(), offer.target_available()),
         (None, None) if requirement == SpatialRequirement::NONE => Ok(()),

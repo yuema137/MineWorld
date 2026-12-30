@@ -59,6 +59,7 @@ use crate::error::KernelError;
 use crate::own_will::OwnWillActs;
 use crate::process::{InterruptRequest, Process};
 use crate::relations::RelationStore;
+use crate::restraint::Restrains;
 use crate::view::{Declarations, WorldParts, WorldRead, WorldView};
 
 /// Which version of its own contract a system is.
@@ -561,6 +562,14 @@ pub trait System: SystemIdentity + Sized + 'static {
         OwnWillActs::none()
     }
 
+    /// What I may refuse of a person's acts, also of those other Systems provide (`ARC-414`). None by default.
+    ///
+    /// Returning the trait is the declaration: whether a System restrains is read at installation. Kept beside the
+    /// declaration, never in a save, so a System that changes its answer raises its [`VERSION`](Self::VERSION).
+    fn restraint(&self) -> Option<&dyn Restrains> {
+        None
+    }
+
     /// Declares the tables this system owns, once, as it joins a world.
     ///
     /// This hook exists because the two halves of a declaration live in different places:
@@ -683,6 +692,8 @@ pub(crate) trait DynSystem {
         owned: &[ComponentDeclaration],
     ) -> Result<(), KernelError>;
 
+    fn restraint(&self) -> Option<&dyn Restrains>;
+
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection>;
 
     fn resolve(
@@ -734,6 +745,10 @@ impl<T: System> DynSystem for InstalledSystem<T> {
     ) -> Result<(), KernelError> {
         let mut tables = Declarations::new(components, relations, &self.token, owned);
         self.system.install(&mut tables)
+    }
+
+    fn restraint(&self) -> Option<&dyn Restrains> {
+        self.system.restraint()
     }
 
     fn validate(&self, world: &WorldRead<'_>, intent: &ActionIntent) -> Result<(), Rejection> {

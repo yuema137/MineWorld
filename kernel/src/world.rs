@@ -45,8 +45,8 @@
 //! state its own event log could not explain (`AC-9`).
 
 use mineworld_contracts::{
-    Entity, EntityId, EntityKey, EntityType, LifecycleState, Metadata, Relation, SystemId, Tags,
-    WorldTime,
+    ActionTypeId, Entity, EntityId, EntityKey, EntityType, LifecycleState, Metadata, Rejection,
+    Relation, SystemId, Tags, WorldTime,
 };
 
 use crate::access::WriteAccess;
@@ -221,6 +221,18 @@ impl World {
     /// The systems this world is composed of.
     pub const fn systems(&self) -> &SystemRegistry {
         &self.systems
+    }
+
+    /// The first enabled system, in registration order, that refuses `actor` an act of this type now, and its reason
+    /// (`ARC-414`): the question [`dispatch`](World::dispatch) asks before the provider judges the request.
+    ///
+    /// For whoever shows what a person may do, so that an offer and a request cannot disagree.
+    pub fn restrained(
+        &self,
+        actor: EntityId,
+        action: &ActionTypeId,
+    ) -> Option<(SystemId, Rejection)> {
+        self.systems.restrained(&self.read(), actor, action)
     }
 
     /// Puts an installed system back in the pipeline: its actions are routed again and it reduces
