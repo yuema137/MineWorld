@@ -457,8 +457,12 @@ fn stepped(
     // 1. The last stride: did it end where it was asked, and did it get anywhere?
     let mut replan = false;
     let mut waiting = false;
+    let mut why = "the target moved";
     if let Some(last) = walking.progress {
         replan = *here != last.to;
+        let held = false;
+        why = if walking.moved_by.is_some() { "moved aside" } else if held { "cut short or turned for a way" }
+            else if walking.stopped_by.is_some() { "stopped by a person" } else { "stopped by something else" };
         let progressed = match (last.from.local(), here.local()) {
             (Some(from), Some(now)) if last.from.place() == here.place() => {
                 distance2(from, now) >= square(STALL_PROGRESS)
@@ -474,6 +478,7 @@ fn stepped(
         } else if waiting {
             walking.waits += 1;
             if walking.waits >= WAITS_MAX {
+                eprintln!("WAITSOUT");
                 return Step::End(Ended::Stalled);
             }
         } else {
@@ -531,6 +536,7 @@ fn stepped(
                 return Step::End(Ended::Stalled);
             }
         }
+        eprintln!("PLANNED {}", if replan { why } else { "a new leg" });
         let avoid = if replan { walking.stopped_by } else { None };
         // ARC-330 R3: when the plan round the person who stopped the walker finds no way — their
         // grown box can cover a narrow doorway — plan once more without them; the next stride meets
