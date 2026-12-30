@@ -219,7 +219,9 @@ def validate(
     resolved and checked (B2 §3): `heard` is the words that triggered the answer (the trigger's), `locale` the seat's,
     which selects the stop list. A failing recall is left out of `recalls` and recorded in `quoted`; only a `fill` is
     `Unattributed` for it. `names_in` is everything the person was shown, for the name check; `None` leaves it off.
-    `gone` is the name of who spoke to me, when they are not here any more."""
+    `gone` is the name of who spoke to me, when they are not here any more. A person may be named as the page shows
+    them, with the mark of a sleeper."""
+    choice = choice.model_copy(update={"to": situation.person_called(choice.to)})
     if choice.act == "fill":
         proposal = _fill(choice, fillables)
         if isinstance(proposal, ContentFailure):

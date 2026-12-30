@@ -32,6 +32,8 @@ mineworld-kernel = { workspace = true }
 mineworld-movement = { workspace = true }
 # `biography` shows people by name, through naming's own projection of its own facts (ARC-31).
 mineworld-naming = { workspace = true }
+# `run --usual-meals`: the file's form, its checks and the facts it becomes are needs' own (ARC-401).
+mineworld-needs = { path = "../../systems/needs" }
 # `mineworld packs`: package identities, checked by the crate that says what a package is (ARC-53).
 mineworld-packages = { workspace = true }
 mineworld-persistence = { workspace = true }
@@ -71,8 +73,6 @@ serde-saphyr = { workspace = true }
 mineworld-appearance = { workspace = true }
 # The sleep loader test asks to sleep and reads Asleep with sleep's own types.
 mineworld-sleep = { path = "../../systems/sleep" }
-# The needs loader test reads Needs with needs' own type.
-mineworld-needs = { path = "../../systems/needs" }
 # station_visit reads each station place's floor from bodies' own `place-shaped` facts (S29-a C6).
 mineworld-bodies = { path = "../../systems/bodies" }
 # posture_life reads sat-down, stood-up and the sit points a world was authored with by posture's own types

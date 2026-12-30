@@ -51,7 +51,7 @@ fn checks_before(file: &str, signature: &str, call: &str) {
 fn every_resuming_host_checks_the_configuration_before_it_resumes_or_verifies() {
     checks_before(
         "run.rs",
-        "fn new(pack: &WorldPack, save: Option<&Path>)",
+        "fn new(\n        pack: &WorldPack,",
         "PersistentWorld::resume(",
     );
     // `persisted` moved to serve.rs with `serve` (step-12 S11-B, D-SA10).
