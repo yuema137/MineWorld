@@ -251,6 +251,8 @@ func _process(delta: float) -> void:
 			if _seated[id]["state"] == "approach":
 				_approach(id, nodes[id], _seated[id], delta)
 			continue
+		if nodes[id].body != null and nodes[id].body.is_sitting():
+			continue   # still leaving a seat it left without a clip
 		var g: Dictionary = _goal[id]
 		_walk(nodes[id], _way_to(id, g["at"]), g["speed"], delta, g["yaw"])
 	for id in _going.keys():
