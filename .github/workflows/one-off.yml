@@ -1,0 +1,32 @@
+name: mutants
+on:
+  push:
+    branches: ["words-run/**"]
+permissions:
+  contents: read
+jobs:
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install && cargo fetch --locked
+      - run: |
+          cat > muts.json <<'MUTEND'
+          [["silence >= gap", "cognition/rule-controller/src/words.rs", "> self.talk_ends_after.seconds()", ">= self.talk_ends_after.seconds()", "cargo test --locked -p mineworld-rule-controller --lib words"], ["the pack's 300 in the code", "cognition/rule-controller/src/words.rs", "> self.talk_ends_after.seconds()", "> CONVERSATION_GAP.seconds()", "cargo test --locked -p mineworld-rule-controller --lib words"], ["every line greeted back", "cognition/rule-controller/src/words.rs", "self.opens_a_talk(history, speaker)\n", "true\n", "cargo test --locked -p mineworld-rule-controller --lib words"], ["no line greeted back", "cognition/rule-controller/src/words.rs", "self.opens_a_talk(history, speaker)\n", "false\n", "cargo test --locked -p mineworld-rule-controller --lib words"], ["no tells still answers", "cognition/rule-controller/src/words.rs", "if self.tells.is_empty() {", "if false {", "cargo test --locked -p mineworld-rule-controller --lib words"], ["rule is not told the gap", "cognition/rule-controller/src/model.rs", "parameters.conversation.clone().in_a_world(gap)", "{ let _ = gap; parameters.conversation.clone() }", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"], ["motivated is not told the gap", "cognition/motivated/src/model.rs", "Some(parameters.clone().in_a_world(gap))", "{ let _ = gap; Some(parameters.clone()) }", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"], ["the host reads remembered as gap", "tools/cli/src/remembering.rs", "entry: |fields| fields.gap,\n", "entry: |fields| fields.remembered.map(u32::from),\n", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"], ["the host says 300", "tools/cli/src/remembering.rs", "SimDuration::from_seconds(i64::from(gap))", "{ let _ = gap; SimDuration::from_seconds(300) }", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"], ["the host says the world's gap to everybody", "tools/cli/src/remembering.rs", "entry: |fields| fields.gap,\n", "entry: |_| None,\n", "cargo test --locked -p mineworld-cli --test own_words -- --skip nobody_in_a_town"]]
+          MUTEND
+          cat > muts.py <<'MUTEND'
+          import json,subprocess,pathlib
+          for name,f,old,new,cmd in json.loads(open("muts.json").read()):
+              p=pathlib.Path(f); t=p.read_text()
+              if t.count(old)!=1: print("MUT",name,"NOT-APPLIED",t.count(old),flush=True); continue
+              p.write_text(t.replace(old,new))
+              r=subprocess.run(cmd,shell=True,capture_output=True,text=True); out=r.stdout+r.stderr
+              p.write_text(t)
+              red=[l.split()[1] for l in out.splitlines() if l.startswith("test ") and l.rstrip().endswith("FAILED")]
+              v="SURVIVED" if r.returncode==0 else "CAUGHT" if red else "DOES-NOT-COMPILE"
+              print("MUT",name,v,*red,flush=True)
+              if v=="DOES-NOT-COMPILE": print(*[l for l in out.splitlines() if l.startswith("error")][:4],sep="\n",flush=True)
+          MUTEND
+          python3 muts.py
