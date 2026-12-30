@@ -11,6 +11,7 @@ use mineworld_contracts::Tag;
 use mineworld_rule_controller::commute::Commute;
 use mineworld_rule_controller::governance::GovernancePolicy;
 use mineworld_rule_controller::price::Pricing;
+use mineworld_rule_controller::words::Conversation;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -240,6 +241,8 @@ pub struct Settings {
     pub pricing: Pricing,
     /// How the seat votes: `rule`'s block, a stance per provision (`ARC-380`).
     pub governance: GovernancePolicy,
+    /// What the seat says: `rule`'s sentences, shared (`ARC-423`).
+    pub conversation: Conversation,
 }
 
 /// The default of [`Base::eat`] (#600, F-Nc3-1; the operator's ruling of 2026-12-05: at least 300).
@@ -334,6 +337,7 @@ impl Settings {
             attributes: Vec::new(),
             pricing: Pricing::DEFAULT,
             governance: GovernancePolicy::default(),
+            conversation: Conversation::default(),
         }
     }
 }
