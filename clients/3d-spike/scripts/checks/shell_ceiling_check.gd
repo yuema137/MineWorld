@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Ceilings and lamps of plainly drawn rooms (#1150, #1152; `PRESENTATION.md` §6), headless:
 ##
-##   godot --headless --path clients/3d-spike --script res://scripts/checks/shell_ceiling_check.gd [-- --presentation=<3D pack>]
+##   godot --headless --path clients/3d-spike --script res://scripts/checks/shell_ceiling_check.gd [-- --presentation=<3D pack> --world=<one recorded world>]
 ##
 ## 1. **Every recorded world.** A room whose style asks for a ceiling is covered at GRID by GRID points, at one height, as its
 ##    style and its solids say; every other plainly drawn place is open to the sky. Nothing the world discloses stands through
@@ -30,7 +30,7 @@ const MADE_UP := {
 	"default": {"wall": {"material": "reed", "height_m": 3.4}},
 	"tags": {
 		"guildroom": {"ceiling": {"material": "reed", "height_m": 4.2, "thick_m": 0.2},
-			"lamps": {"spacing_m": 3.0, "at_most": 3, "colour": "#a0c0ff", "energy": 1.3, "range_m": 5.0}},
+			"lamps": {"spacing_m": 3.0, "at_most": 3, "colour": "#a0c0ff", "energy": 1.3, "range_m": 7.0}},
 		"unroofed": {"ceiling": null, "lamps": null},
 	},
 }
@@ -50,7 +50,10 @@ func _run() -> void:
 	_check_window_lamp()
 	_check_lamp_places()
 	await _check_made_up()
-	var worlds := RecordedWorld.all()
+	var worlds := Array(RecordedWorld.all())
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--world="):
+			worlds = [a.trim_prefix("--world=")]
 	for world in worlds:
 		await _check_world(world)
 	_check(_through == 4 + worlds.size(), "all %d parts of the check came to their end" % (4 + worlds.size()), "%d did" % _through)
@@ -304,12 +307,12 @@ func _check_lamp_places() -> void:
 		var lamps := {"spacing_m": 5.0, "colour": "#ffffff", "energy": 1.0, "range_m": 6.0}
 		lamps.merge(more, true)
 		return {"wall": {"height_m": 3.0}, "ceiling": {}, "lamps": lamps}
-	for case: Array in [[8.0, 6.0, {}, 2], [9.0, 7.0, {}, 2], [12.0, 9.0, {}, 4], [1.5, 1.5, {}, 1], [30.0, 30.0, {}, 8],
-			[30.0, 30.0, {"at_most": 5}, 5], [30.0, 30.0, {"at_most": 32}, 32], [30.0, 4.0, {"spacing_m": 3.0}, 8]]:
+	for case: Array in [[8.0, 6.0, {}, 2], [9.0, 7.0, {}, 2], [12.0, 9.0, {}, 4], [1.5, 1.5, {}, 1], [30.0, 30.0, {}, 4],
+			[30.0, 30.0, {"at_most": 9}, 9], [30.0, 30.0, {"at_most": 32}, 25], [30.0, 4.0, {"spacing_m": 3.0}, 8]]:
 		var found := SliceShellOverhead.lamp_points(style.call(case[2]), shape.call(case[0], case[1], []))
 		var most := int((case[2] as Dictionary).get("at_most", 8))
 		var room := Rect2(0.0, 0.0, case[0], case[1])
-		_check(found.size() <= most and (found.size() == case[3] or case[3] >= 5 and found.size() > most / 2) and found.all(func(p: Vector2) -> bool:
+		_check(found.size() <= most and found.size() == case[3] and found.all(func(p: Vector2) -> bool:
 			return room.has_point(p)), "a room of %s by %s m with %s: %d lamps" % [case[0], case[1], case[2], found.size()],
 			"%d wanted" % case[3])
 	# one lamp would hang in the middle of a 4 by 4 m room, where a post of 1 m stands, nearer to the east side
@@ -348,7 +351,7 @@ func _check_made_up() -> void:
 	shells.file = MADE_UP
 	var places := {
 		"loft": [["guildroom"], Vector3(12.6, 0.0, -5.3), Vector2(5.4, 4.2), [{"here": {"x": 5000, "y": 1700}, "to": "lane"}]],
-		"moot": [["guildroom"], Vector3(60.0, 0.0, 0.0), Vector2(11.0, 7.0), [{"here": {"x": 400, "y": 3500}, "to": "garth"}]],
+		"moot": [["guildroom"], Vector3(60.0, 0.0, -1.5), Vector2(11.0, 4.0), [{"here": {"x": 400, "y": 2000}, "to": "garth"}]],
 		"garth": [["guildroom", "unroofed"], Vector3(40.0, 0.0, 0.0), Vector2(19.0, 7.0), [{"here": {"x": 18600, "y": 3500}, "to": "moot"}]],
 	}
 	for place: String in places:
@@ -370,7 +373,7 @@ func _check_made_up() -> void:
 	_check(count.call("moot") == 3 and count.call("garth") == 0, "made up: three lamps in the hall and none in the court",
 		"%d and %d" % [count.call("moot"), count.call("garth")])
 	var lamp: OmniLight3D = shells.nodes["moot"].find_children("*", "OmniLight3D", true, false)[0]
-	_check(lamp.omni_range == 5.0 and is_equal_approx(lamp.light_energy, 1.3) and lamp.light_color.is_equal_approx(Color.html("#a0c0ff"))
+	_check(lamp.omni_range == 7.0 and is_equal_approx(lamp.light_energy, 1.3) and lamp.light_color.is_equal_approx(Color.html("#a0c0ff"))
 		and absf(lamp.global_position.y - 3.9) < SAME_M, "made up: a lamp is as its pack says", "%s" % [[lamp.omni_range,
 		lamp.light_energy, lamp.light_color, lamp.global_position.y]])
 	_check_lit(shells, layout)
