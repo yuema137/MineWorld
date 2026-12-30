@@ -2,7 +2,8 @@
 
 usage: count.py once|open LABEL=SAVE ...
   once   a line has one instant: its end (before ARC-429)
-  open   it has another one second after each end of a line of the listener's own, while it is the latest of its conversation
+  open   it has another one second after each end of a line of the listener's own, while it is the latest of its conversation,
+         if the conversation in which the listener said that line still runs then
 Reads `world.sqlite` and writes nothing; older history is in zstd blocks, so the `zstd` program is needed.
 """
 
@@ -89,12 +90,18 @@ def count(rule, label, save):
             later[k] + 1 if k < len(later) else 1 << 60,
             next((end for end in ends[pair] if end > at), 1 << 60),
         )
-        instants = [first]
+        instants, untold = [first], False
         if rule == "open":
             k = max(0, bisect_left(mine, (first,)) - 1)
             while k < len(mine) and mine[k][1] + 1 < closes:
-                if mine[k][1] + 1 > first:
-                    instants.append(mine[k][1] + 1)
+                begun, done, other = mine[k]
+                if done + 1 > first:
+                    # The listener is told of the end of their line only while that conversation runs.
+                    over = ends[frozenset((listener, other))]
+                    if any(begun < end <= done + 1 for end in over):
+                        untold = True
+                    else:
+                        instants.append(done + 1)
                 k += 1
         said = mine[max(0, bisect_left(mine, (at,)) - 1) : bisect_left(mine, (until,))]
         busy = any(to != speaker and done > at for _, done, to in said) or any(
@@ -124,7 +131,7 @@ def count(rule, label, save):
             verdict = "let pass"
         if verdict is None:
             verdict = "never considered"
-            lost[reasons[-1]] += 1
+            lost["my own conversation was over" if untold else reasons[-1]] += 1
             lost_third += busy
         total[verdict] += 1
     print(

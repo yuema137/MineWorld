@@ -90,9 +90,10 @@ fn running_conversations(me: &PerceivedEntity<Value>) -> Vec<Running> {
 /// ```
 ///
 /// What I said is not disclosed, so the end of my own line is derived from my running conversations. The latest line of
-/// one is mine when it is not the newest I heard from the other. When it is theirs, mine had ended when theirs
-/// began, for nobody can speak to me while I speak. A line I heard and do not keep (`remember: off`) is taken for
-/// mine.
+/// one is mine when it is not the newest I heard from the other. When it is theirs, a line of mine to that same person
+/// had ended when theirs began, for two lines of one pair never overlap. Their beginning may be later than that end:
+/// until they began, the latest line was mine and showed the end itself, so the open lines were considered there, and
+/// this is one more look at them. A line I heard and do not keep (`remember: off`) is taken for mine.
 ///
 /// So a line can come up at more than one consult. A model therefore draws by the line
 /// ([`mineworld_decision::Draw::of_stimulus`]), and not by the instant.
