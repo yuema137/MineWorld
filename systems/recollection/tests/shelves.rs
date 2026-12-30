@@ -34,6 +34,9 @@ const DAY: i64 = 86_400;
 const OPENS: i64 = 9 * HOUR + 10 * MINUTE;
 const GOODS: i64 = 13 * HOUR + 40 * MINUTE;
 
+/// One look at a shelf: when, where, each kind with its price, and how many more there were.
+type Look = (i64, String, Vec<(String, u64)>, u32);
+
 /// What a test may change of the harbour.
 struct Plan {
     /// The lines of `configure/economy.yaml` after the currency.
@@ -217,7 +220,7 @@ impl Harbour {
     }
 
     /// Every look `who` was told of: when, where, what as (kind, price), how many more.
-    fn looks(&self, who: &str) -> Vec<(i64, String, Vec<(String, u64)>, u32)> {
+    fn looks(&self, who: &str) -> Vec<Look> {
         let named = |id: EntityId| {
             self.ids
                 .iter()
