@@ -75,7 +75,7 @@ fn town(name: &str, plan: &Plan) -> Scratch {
     write(
         "world.yaml",
         &format!(
-            "world: {{ id: herring-quay, name: Herring Quay, version: 0.1.0, license: MIT }}\nsettlement: {{ kind: none }}\n\
+            "world: {{ id: {name}-town, name: Herring Quay, version: 0.1.0, license: MIT }}\nsettlement: {{ kind: none }}\n\
              begins: \"07:00\"\nsystems:\n  - presence\n  - movement\n  - schedule\n  - conversation\n  - group-activity\n  \
              - naming\n  - item\n  - inventory\n  - employment\n  - economy\n  - consumption\n  - home\n  - sleep\n  \
              - needs\n  - motivation\n{memory}configure: [economy, needs, sleep]\norganizations: [smokers, bakers, netters]\n\

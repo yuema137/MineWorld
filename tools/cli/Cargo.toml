@@ -45,6 +45,8 @@ mineworld-rule-controller = { workspace = true }
 # The scheduled band the hosts run before a seat's model, and the acts already submitted they rebuild from
 # the journal (pr-scheduled-acts.md §4.2, D-SA-1).
 mineworld-scheduled = { workspace = true }
+# The hour a shop's sign and a shift both name (`src/signs.rs`).
+mineworld-schedule = { workspace = true }
 # The packs' wording registry the perception adapter holds (`ARC-396`).
 mineworld-sdk = { workspace = true }
 mineworld-server = { workspace = true }
@@ -68,7 +70,6 @@ tokio-tungstenite = { workspace = true }
 # fields the command selects by (step-09 C6, rules §25).
 mineworld-group-activity = { workspace = true }
 mineworld-relationships = { workspace = true }
-mineworld-schedule = { workspace = true }
 # The reference test decodes each printed example from a YAML stream, as the loader does (DEP-10,
 # pr-s25a-reference.md SD-25a-8): the workspace's own parser, already a dependency of the loader.
 serde-saphyr = { workspace = true }
