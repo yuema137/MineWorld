@@ -126,6 +126,11 @@
             "description": "Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does.",
             "type": "boolean"
           },
+          "perceives_while_asleep": {
+            "default": false,
+            "description": "Whether a sleeper goes on learning what happens around them, as somebody awake there would. Decided when they fall asleep, for that whole sleep. What happens to them or is addressed to them they always learn.",
+            "type": "boolean"
+          },
           "place": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
@@ -243,6 +248,11 @@
                 "own_home_only": {
                   "default": false,
                   "description": "Whether a residential place may be slept in only by the people whose home it is. A rule about `sleep` decides before this does.",
+                  "type": "boolean"
+                },
+                "perceives_while_asleep": {
+                  "default": false,
+                  "description": "Whether a sleeper goes on learning what happens around them, as somebody awake there would. Decided when they fall asleep, for that whole sleep. What happens to them or is addressed to them they always learn.",
                   "type": "boolean"
                 },
                 "place": {

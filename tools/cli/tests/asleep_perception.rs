@@ -1,5 +1,5 @@
 //! What a sleeper learns, through the real binary (`docs/decisions/ARC-408.md`; `pr-asleep-perception.md` T1, T5, T9),
-//! in `tests/worlds/sleep-home`, a world of the tests with its own people, homes and instants: no bundled one.
+//! in `tests/worlds/bunkhouse`, a world of the tests where three people sleep in one room: no bundled one.
 //!
 //! ```text
 //! three nights   everybody's `mineworld perceived` equals a second derivation from the log, which reads each fact's
@@ -7,7 +7,8 @@
 //!                back what the rule before would have told them
 //! resumed        the state read off the world that the save resumes into equals the one folded from its facts, while
 //!                somebody sleeps
-//! old save       one from before the rule prints what it printed: a sleep in it says nothing of closed senses
+//! watchman       this world lets watchmen perceive while asleep: theirs is the rule of before, and their sleep's fact says
+//!                nothing of closed senses, as no fact did before the rule (`sleep`'s tests hold its bytes equal)
 //! ```
 //!
 //! The oracle shares no code with `audience.rs` or `sleep`: it reads the wire of the facts.
@@ -25,14 +26,9 @@ use mineworld_presence::audience::Whereabouts;
 use mineworld_worldpack::WorldPack;
 use serde_json::Value;
 
-const WORLD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/sleep-home");
-const PEOPLE: [&str; 3] = ["ann", "ben", "cy"];
-/// A save of a bundled world from before the rule, with people asleep in it.
-const OLD: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/visitor-in-flats/market-town"
-);
-const OLD_WORLD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../worlds/market-town");
+const WORLD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/bunkhouse");
+const PEOPLE: [&str; 3] = ["ida", "jon", "kai"];
+const WATCHMAN: &str = "kai";
 
 fn run(save: &Path, days: &str) {
     let save = save.to_str().expect("a path");
@@ -144,14 +140,32 @@ fn a_sleeper_is_told_only_what_names_them_and_every_reader_agrees() {
     for person in PEOPLE {
         let (told, kept) = learned(&facts, ids[person]);
         assert_eq!(perceived(WORLD, &save, person), told, "{person}");
+        assert!(
+            person != WATCHMAN || kept.is_empty(),
+            "{person} perceives while asleep: {kept:?}"
+        );
         held_back.extend(kept.into_values());
     }
     assert!(
-        held_back.contains("arrived") && held_back.contains("woke"),
-        "comings and goings, and other people's waking, went on beside sleepers: {held_back:?}"
+        held_back.contains("arrived") && held_back.contains("fell-asleep"),
+        "others came in and lay down beside sleepers: {held_back:?}"
+    );
+    let alarms: BTreeSet<(bool, bool)> = facts
+        .iter()
+        .filter(|fact| fact.event_type().as_str() == "alarm-set")
+        .map(|fact| {
+            let watchman = fact.participants().contains(&ids[WATCHMAN])
+                || fact.subjects().contains(&ids[WATCHMAN]);
+            (watchman, body(fact).get("senses_closed").is_some())
+        })
+        .collect();
+    assert_eq!(
+        alarms,
+        BTreeSet::from([(true, false), (false, true)]),
+        "everybody slept, and only the watchman's fact says nothing of closed senses"
     );
 
-    // A live server seeds its state from the world a save resumes into. Stopped at 21:00 and later, with
+    // A live server seeds its state from the world a save resumes into. Stopped at 02:00 and later, with
     // somebody asleep at some of the instants, both readings give one state.
     let composed = WorldPack::read(WORLD)
         .expect("reads")
@@ -185,33 +199,4 @@ fn a_sleeper_is_told_only_what_names_them_and_every_reader_agrees() {
         asleep += usize::from(people.iter().any(|person| !fold.senses_open(*person)));
     }
     assert!(asleep > 0, "somebody slept at an instant that was compared");
-}
-
-/// A sleep recorded before the rule carries no word of closed senses, and its sleeper learned what was around them: the
-/// offline reader still says so, whatever this build's default is.
-#[test]
-fn a_save_from_before_the_rule_prints_what_it_printed() {
-    let save = fresh("asleep-perception-old");
-    std::fs::create_dir_all(&save).expect("a directory");
-    std::fs::copy(
-        Path::new(OLD).join("world.sqlite"),
-        save.join("world.sqlite"),
-    )
-    .expect("copied");
-    let facts = facts_of(&save);
-    let slept: BTreeSet<String> = facts
-        .iter()
-        .filter(|fact| fact.event_type().as_str() == "alarm-set")
-        .map(|fact| body(fact)["person"]["entity"].to_string())
-        .collect();
-    let beside: BTreeMap<String, EntityId> = ids(OLD_WORLD)
-        .into_iter()
-        .filter(|(_, id)| slept.contains(&serde_json::to_string(id).expect("an id")))
-        .collect();
-    assert!(beside.len() >= 2, "people sleep in it: {beside:?}");
-    for (key, id) in beside {
-        let (told, held_back) = learned(&facts, id);
-        assert!(held_back.is_empty(), "{key}: nothing is held back");
-        assert_eq!(perceived(OLD_WORLD, &save, &key), told, "{key}");
-    }
 }

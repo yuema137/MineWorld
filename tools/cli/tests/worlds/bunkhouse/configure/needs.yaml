@@ -1,0 +1,4 @@
+# Nothing here is eaten, so hunger is not restored (and `consumption` is not required).
+parameters:
+  - tiredness_model: three-process
+    restore: { hunger: [], tiredness: [sleeping] }

@@ -1,0 +1,9 @@
+routine:
+  - { from: "07:00", place: yard, label: out }
+  - { from: "23:30", place: bunkroom, label: bed }
+
+location:
+  place: bunkroom
+  position: { x: 2000, y: 1000 }
+
+needs: { tiredness: 40 }

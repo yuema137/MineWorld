@@ -1,0 +1,44 @@
+# Bunkhouse: a test-only World Pack (`pr-asleep-perception.md` T1, T5, T9), not a reference world.
+#
+# One room with three beds, and a yard. Ida goes to bed first; Jon comes in at 23:30 and Kai at 01:00, both beside
+# somebody asleep. Kai is a watchman, and in this world a watchman goes on perceiving while asleep (`configure/sleep.yaml`).
+# It begins at 02:00, so a save of whole days ends while they sleep.
+#
+# Nothing in any crate names this world; `tools/cli/tests/asleep_perception.rs` reads it by path.
+
+world:
+  id: bunkhouse
+  name: Bunkhouse
+  version: 0.1.0
+  license: MIT
+
+settlement: { kind: none }
+
+mineworld: "^0.1"
+
+systems:
+  - presence
+  - movement
+  - schedule
+  - sleep
+  - needs
+
+configure:
+  - needs
+  - sleep
+
+places:
+  - bunkroom
+  - yard
+
+population:
+  - ida
+  - jon
+  - kai
+
+seats:
+  - ida
+  - jon
+  - kai
+
+begins: "02:00"

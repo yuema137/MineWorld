@@ -376,7 +376,7 @@ fn motivated_seats_ask_nobody_to_stay_and_sleep_at_home() {
     nobody_has_a_guest_by_chance("sleep-home-motivated", &["--decisions", ALL_MOTIVATED]);
 }
 
-/// `ARC-370`'s precedent: `sleep` is version 4, so a save it wrote as version 3 is refused before anything is
+/// `ARC-370`'s precedent: `sleep` is version 5, so a save it wrote as version 3 is refused before anything is
 /// read from it, and not a row of it changes.
 #[test]
 fn a_save_from_before_own_home_only_is_refused_by_name() {
@@ -407,7 +407,7 @@ fn a_save_from_before_own_home_only_is_refused_by_name() {
     let said = format!("{}{}", stderr(&output), headless::stdout(&output));
     assert!(!output.status.success(), "{said}");
     assert!(
-        said.contains("system 'sleep' is v4 here, but the save was written by the older v3"),
+        said.contains("system 'sleep' is v5 here, but the save was written by the older v3"),
         "{said}"
     );
     Tables::read(&save).assert_same_history(&before, "a refused save");

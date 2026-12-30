@@ -1,0 +1,2 @@
+parameters:
+  - { actor: watchman, perceives_while_asleep: true }
