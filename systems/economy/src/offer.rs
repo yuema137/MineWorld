@@ -111,7 +111,7 @@ pub(crate) fn shop_stock(world: &WorldRead<'_>, observer: EntityId) -> ShopStock
                     .filter(|item| held.is_some_and(|held| held.count(*item) > 0))
                     .filter(|_| on_sale)
                     .collect();
-                Some(StockedShop::new(place, open, stocked))
+                Some(StockedShop::new(place, shop.sign(), open, stocked))
             })
             .collect(),
     )

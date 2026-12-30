@@ -10,7 +10,11 @@
 //!   symbol_at: before   # before | after
 //! price_modifiers:                                         # optional; at most 32; (during, shop) unique
 //!   - { during: market-day, shop: store, permille: 900 }   # 10 % off at the store on market days
+//! goods_seen: on                                           # optional, off: people are told what they see on a shelf
+//! goods_seen_kinds: 32                                     # optional, 1 … 63: the most kinds one look states
 //! ```
+//!
+//! `goods_seen` requires `recollection`, the pack that keeps what people saw (`ARC-420`): without it nobody could.
 //!
 //! No currency name, symbol or exponent is a constant anywhere in code: a world states its own, and a
 //! fantasy world may declare a coin no ISO table holds (`DEP-63`).
@@ -31,6 +35,57 @@ use serde::{Deserialize, Serialize};
 
 /// The most price modifiers one world may configure.
 pub const MODIFIERS_MAX: usize = 32;
+
+/// The most kinds of goods one look at a shelf may state: a look teaches a row for each and one for itself, and one fact
+/// teaches at most 64 (`recollection`'s `LESSONS_MAX`; a test there holds the two together).
+pub const GOODS_SEEN_KINDS_MAX: u8 = 63;
+
+/// How many kinds of goods one look at a shelf states: 1 to [`GOODS_SEEN_KINDS_MAX`], in item order; 32 unless a world says
+/// otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(try_from = "u64", into = "u8")]
+#[schemars(with = "u8", extend("minimum" = 1, "maximum" = GOODS_SEEN_KINDS_MAX))]
+pub struct GoodsSeenKinds(u8);
+
+impl GoodsSeenKinds {
+    /// The number.
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
+impl Default for GoodsSeenKinds {
+    fn default() -> Self {
+        Self(32)
+    }
+}
+
+impl TryFrom<u64> for GoodsSeenKinds {
+    type Error = String;
+
+    fn try_from(kinds: u64) -> Result<Self, Self::Error> {
+        u8::try_from(kinds)
+            .ok()
+            .filter(|kinds| (1..=GOODS_SEEN_KINDS_MAX).contains(kinds))
+            .map(Self)
+            .ok_or_else(|| format!("goods_seen_kinds is 1 to {GOODS_SEEN_KINDS_MAX}, not {kinds}"))
+    }
+}
+
+impl From<GoodsSeenKinds> for u8 {
+    fn from(kinds: GoodsSeenKinds) -> Self {
+        kinds.0
+    }
+}
+
+/// `on` or `off`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum Switch {
+    On,
+    #[default]
+    Off,
+}
 
 /// A price multiplier per mille, 100 … 10 000: 900 is 10 % off, 1 500 half as much again.
 #[derive(
@@ -105,12 +160,14 @@ impl<P> PriceModifier<P> {
     }
 }
 
-/// Economy's world configuration: its one currency, and the price modifiers it answers happenings with.
+/// Economy's world configuration: its one currency, the price modifiers it answers happenings with, and whether people are
+/// told what they see on a shelf.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "RawConfiguration")]
 pub struct EconomyConfiguration {
     currency: Currency,
     price_modifiers: Vec<PriceModifier<EntityKey>>,
+    goods_seen: Option<GoodsSeenKinds>,
 }
 
 /// The schema is the file's shape: deserializing goes through [`RawConfiguration`].
@@ -145,6 +202,14 @@ struct RawConfiguration {
     /// once.
     #[serde(default)]
     price_modifiers: Vec<PriceModifier<EntityKey>>,
+    /// Whether a person is told what is on sale when they enter an open shop, and when it changes while they are inside.
+    /// `on` needs `recollection` in the world, which keeps it.
+    #[serde(default)]
+    goods_seen: Switch,
+    /// The most kinds of goods one look states, 1 to 63; 32 when left out. How many were left out is said. Only with
+    /// `goods_seen: on`.
+    #[serde(default)]
+    goods_seen_kinds: Option<GoodsSeenKinds>,
 }
 
 impl TryFrom<RawConfiguration> for EconomyConfiguration {
@@ -168,9 +233,21 @@ impl TryFrom<RawConfiguration> for EconomyConfiguration {
                 ));
             }
         }
+        let goods_seen = match (raw.goods_seen, raw.goods_seen_kinds) {
+            (Switch::On, kinds) => Some(kinds.unwrap_or_default()),
+            (Switch::Off, None) => None,
+            (Switch::Off, Some(_)) => {
+                return Err(
+                    "goods_seen_kinds says how much a look states: write `goods_seen: on` \
+                            with it, or leave it out"
+                        .to_owned(),
+                );
+            }
+        };
         Ok(Self {
             currency: raw.currency,
             price_modifiers: modifiers,
+            goods_seen,
         })
     }
 }
@@ -184,6 +261,11 @@ impl EconomyConfiguration {
     /// The modifiers, in file order.
     pub fn price_modifiers(&self) -> &[PriceModifier<EntityKey>] {
         &self.price_modifiers
+    }
+
+    /// How many kinds one look at a shelf states; [`None`]: nobody is told what they see.
+    pub const fn goods_seen(&self) -> Option<GoodsSeenKinds> {
+        self.goods_seen
     }
 }
 

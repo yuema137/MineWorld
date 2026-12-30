@@ -61,6 +61,9 @@ pub struct Scene {
     pub offers: Vec<Offer>,
     /// Further records about me.
     pub mine: Vec<(&'static str, u32, Value)>,
+    pub signs: Vec<(u64, Value)>,
+    /// What I remember.
+    pub rows: Vec<Value>,
 }
 
 impl Scene {
@@ -77,6 +80,8 @@ impl Scene {
             theirs: Vec::new(),
             offers: vec![("walk-to", None, None, None)],
             mine: vec![("home", 1, json!({ "place": typed(HOME, "place") }))],
+            signs: Vec::new(),
+            rows: Vec::new(),
         }
     }
 
@@ -160,6 +165,55 @@ impl Scene {
         self.record("holdings", 1, json!({ "held": held, "capacity": 6 }))
     }
 
+    /// The sign of the shop `at`: hours as "HH:MM to HH:MM", and the goods times it announces.
+    pub fn sign(mut self, at: u64, hours: &[(&str, &str)], goods_at: &[&str]) -> Self {
+        let hours: Vec<Value> = hours
+            .iter()
+            .map(|(from, until)| json!({ "from": from, "until": until }))
+            .collect();
+        self.signs
+            .push((at, json!({ "hours": hours, "goods_at": goods_at })));
+        self
+    }
+
+    /// My last look at the shop `at`, at `instant` and taught by fact `look`: how many kinds there were, and the rows I still
+    /// hold as (kind, price, the fact that taught it).
+    pub fn looked(
+        mut self,
+        at: u64,
+        instant: i64,
+        look: u64,
+        counted: u64,
+        rows: &[(u64, u64, u64)],
+    ) -> Self {
+        let entity = |raw: u64| json!({ "entity": id(raw) });
+        let row = |subject, slot: &str, key: Value, value, fact: u64| {
+            json!({ "subject": subject, "slot": slot, "key": key, "value": value, "source": "witnessed",
+                "first_at": 0, "last_at": instant, "days": 1, "cites": ["1", fact.to_string()] })
+        };
+        self.rows.push(row(
+            entity(at),
+            "economy.looked-at",
+            Value::Null,
+            counted,
+            look,
+        ));
+        self.rows.extend(rows.iter().map(|(item, price, fact)| {
+            row(
+                entity(*item),
+                "economy.on-sale-at",
+                entity(at),
+                *price,
+                *fact,
+            )
+        }));
+        self
+    }
+
+    pub fn purse(self, balance: u64) -> Self {
+        self.record("wallet", 1, json!({ "balance": balance }))
+    }
+
     /// An act on `item` that a system refuses with its own `code`.
     pub fn item_refused(mut self, act: &'static str, item: u64, code: &str) -> Self {
         let payload = json!({ "item": typed(item, "item"), "price": 5 });
@@ -239,7 +293,12 @@ impl Scene {
             .iter()
             .map(|(at, open, stocked)| {
                 let stocked: Vec<Value> = stocked.iter().map(|raw| typed(*raw, "item")).collect();
-                json!({ "place": typed(*at, "place"), "open": open, "stocked": stocked })
+                let mut shop =
+                    json!({ "place": typed(*at, "place"), "open": open, "stocked": stocked });
+                if let Some((_, sign)) = self.signs.iter().find(|(of, _)| of == at) {
+                    shop["sign"] = sign.clone();
+                }
+                shop
             })
             .collect();
         let mut mine = vec![
@@ -257,6 +316,9 @@ impl Scene {
             ),
             record(ME, "shop-stock", 2, &json!({ "shops": shops })),
         ];
+        if !self.rows.is_empty() {
+            mine.push(record(ME, "recollection", 1, &json!({ "rows": self.rows })));
+        }
         if !self.far.is_empty() {
             let ways: Vec<Value> = self
                 .far

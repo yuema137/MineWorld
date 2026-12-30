@@ -49,6 +49,7 @@ use crate::decisions::{self, DecisionArgs};
 use crate::lockstep::{self, hearing::Hearing};
 use crate::perceive::PackPerception;
 use crate::scheduled::{self, SeatSchedule};
+use crate::signs;
 use crate::{described, saved_genesis};
 
 mod consult;
@@ -58,8 +59,10 @@ mod host;
 #[cfg(test)]
 mod occasion_tests;
 mod occasions;
+mod outlook;
 mod schedule;
 use occasions::Occasions;
+use outlook::Outlooks;
 use schedule::{Beginning, ConsultSchedule, Going};
 
 /// How often each seat is consulted: every fifteen simulated minutes. Ten in S7 (step-08 HD-2); raised
@@ -216,6 +219,13 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
             "walks      {}",
             tally.walks(&seats, schedule.end - schedule.start.0)
         );
+        let ran = (schedule.start.0, schedule.end);
+        for line in tally.outlooks.lines(&seats, ran, !external.is_empty()) {
+            println!("{line}");
+        }
+    }
+    for line in signs::lines(&signs::untrue(&begun.driven.world().read())) {
+        println!("sign       {line}");
     }
     for (k, line) in begun.occasions.lines(pace) {
         println!("occasions  {}: {line}", seats[k]);
@@ -705,6 +715,7 @@ struct Tally {
     /// Accepted requests by (bucket, seat, action type).
     activity: BTreeMap<(i64, EntityKey, String), u64>,
     history: Fingerprint,
+    outlooks: Outlooks,
 }
 
 impl Tally {
@@ -717,6 +728,7 @@ impl Tally {
             by_type: BTreeMap::new(),
             activity: BTreeMap::new(),
             history: Fingerprint::new(),
+            outlooks: Outlooks::default(),
         };
         tally.facts(began);
         tally

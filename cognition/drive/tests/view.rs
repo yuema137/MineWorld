@@ -42,7 +42,7 @@ fn an_hour_later_with_nothing_changed_the_view_is_equal() {
 #[test]
 fn the_source_reads_no_clock_no_intensity_no_remote_stock_and_no_need() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut read = 0;
+    let (mut read, mut instants) = (0, 0);
     for file in std::fs::read_dir(source).expect("src") {
         let path = file.expect("an entry").path();
         let text = std::fs::read_to_string(&path).expect("readable");
@@ -50,7 +50,13 @@ fn the_source_reads_no_clock_no_intensity_no_remote_stock_and_no_need() {
         let code = text
             .lines()
             .filter(|line| !line.trim_start().starts_with("//"));
+        instants += text.matches("observation.at()").count();
+        // One function reads the instant, for the signs that have come true since a look (`ARC-420`).
+        let shelf = path.ends_with("shelf.rs");
         for (number, line) in code.enumerate() {
+            if shelf && line.trim() == "let now = observation.at().seconds();" {
+                continue;
+            }
             for word in [
                 ".elapsed",
                 ".period",
@@ -75,4 +81,5 @@ fn the_source_reads_no_clock_no_intensity_no_remote_stock_and_no_need() {
         }
     }
     assert!(read >= 8, "read {read} files");
+    assert_eq!(instants, 1, "the instant is read in one place");
 }

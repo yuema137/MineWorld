@@ -25,6 +25,9 @@ mineworld-conversation = { workspace = true }
 # The decision list and the models that drive each seat: the trait hosts hold seats by, and this build's
 # installed models (`MODULE_SPEC.md` §5.1; pr-dl-a-decision-list.md SD-DLa-13).
 mineworld-decision = { workspace = true }
+# What a shop's sign says against the shifts that fill the shop: `mineworld validate` and the run report (ARC-420).
+mineworld-economy = { path = "../../systems/economy" }
+mineworld-employment = { path = "../../systems/employment" }
 mineworld-installed-models = { workspace = true }
 mineworld-kernel = { workspace = true }
 # `run` steps a seat while movement says its person is walking (`is_walking`), and a hosted seat knows

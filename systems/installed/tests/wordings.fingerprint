@@ -10,6 +10,8 @@ bodies person-shoved actor	I shoved {0}.
 bodies person-shoved other	{0} shoved me.
 economy deduction-unpaid actor	I could not pay the {0} deducted from my pay.
 economy deduction-unpaid other	{0} could not pay the {1} deducted from their pay.
+economy goods-seen actor	On sale here: {0} for {1} and 4 more kinds.
+economy goods-seen other	On sale here: {0} for {1} and 4 more kinds.
 economy listed actor	I put {0} on sale for {1}.
 economy listed actor	{0} went on sale for {1} at {2}.
 economy listed other	{0} put {1} on sale for {2}.
