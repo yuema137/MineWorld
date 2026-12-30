@@ -9,7 +9,6 @@ never writes a payload. Every member is pure: no clock, no randomness, no enviro
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -49,9 +48,9 @@ class Filler(Protocol):
         ...
 
     @property
-    def due_events(self) -> Mapping[str, str]:
-        """The perceived fact types that raise a `due` consult while this filler lists itself, each with the line
-        `WHAT JUST HAPPENED` reads for it."""
+    def new_day(self) -> str | None:
+        """For an action whose work is daily: the line `WHAT JUST HAPPENED` reads for the `due` consult that a new day
+        raises while this filler lists itself (`new_day.NewDay`). `None` when a day is no occasion for it."""
         ...
 
     def listed(
@@ -100,6 +99,3 @@ class Fillable:
     number: str
     filler: Filler
     shown: FillShown
-
-    def due_events(self) -> Mapping[str, str]:
-        return self.filler.due_events

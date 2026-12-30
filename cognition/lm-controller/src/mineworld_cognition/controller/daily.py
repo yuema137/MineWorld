@@ -22,7 +22,7 @@ needs no trigger of its own.
 
 `rhythm` is a declared interim parameter, "interim until the motivation pack, then off by default" (operator,
 2026-12-13): `think_every_minutes = 0` turns it off; any consult restarts it; each seat's first tick has a seeded phase.
-No kind here is due while I am asleep: a sleeper perceives nothing (the world rule is G-29's).
+No kind here is due while I am asleep: a sleeper learns nothing around them (the world rule is `ARC-408`).
 
 Every function is pure in world time (I-LDL-4). `DailyState` is what a seat holds between observations; the lockstep
 seat persists it (`SeatState.daily`), the hosted seat keeps it in process memory. `reached` is anchored on the

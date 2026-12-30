@@ -209,6 +209,11 @@ class ScopeView(Protocol):
 
     def record(self, event: EventId) -> tuple[FactRecord, Reading]: ...
 
+    def when(self, fact: FactRecord) -> str | None:
+        """The words for when a held fact was, as this person knows it (`memory.nights`); `None` when its own line
+        says it."""
+        ...
+
     def held_between(self, first_at: int, last_at: int, limit: int) -> tuple[EventId, ...]:
         """The held events with `first_at <= at <= last_at`, newest first, at most `limit`."""
         ...

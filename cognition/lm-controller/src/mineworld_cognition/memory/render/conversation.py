@@ -127,7 +127,7 @@ def conversation_ended(fact: PerceivedEvent, me: EntityId, names: NameBook) -> R
     gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'exchange')})"
     gist += _closing(payload.how, speaker, listener, me, names)
     importance = ENDED_WITH_ME if me in (speaker, listener) else ENDED_WITHOUT_ME
-    return Rendered(gist, counterparts(fact, me), "notable", began, importance)
+    return Rendered(gist, counterparts(fact, me), "notable", began, importance, dated=True)
 
 
 def _closing(

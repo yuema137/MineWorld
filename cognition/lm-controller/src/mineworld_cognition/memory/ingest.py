@@ -30,6 +30,7 @@ from mineworld_cognition.compress.summarize import StructuralSummarizer
 from mineworld_cognition.memory.acts import Acts
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import NightKeeper
 from mineworld_cognition.memory.records import event_key, event_of
 from mineworld_cognition.memory.render import render
 from mineworld_cognition.memory.scopes.world import ConflictingFact
@@ -90,7 +91,8 @@ def ingest(
         names = NameBook.load(store)
         stable = Stable(store)
         acts = Acts(store)
-        summarizer = StructuralSummarizer()
+        nights = NightKeeper(store)
+        summarizer = StructuralSummarizer(nights)
         episodes = Episodes(store, names, summarizer, stable)
         cursor = store.cursor()
         cursor_key = "" if cursor is None else event_key(cursor)
@@ -115,6 +117,7 @@ def ingest(
             if key <= bound:
                 raise OutOfOrder(fact.id, event_of(bound))
             rendered = acts.told(fact, render(fact, me, names))
+            nights.heard(fact, rendered)
             for entity, name in rendered.names:
                 names.learn(entity, name, fact.id)
             involved = me in fact.participants  # derived, never stored (F-S28a-7)

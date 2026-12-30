@@ -35,6 +35,7 @@ from mineworld_cognition.controller.said import SPEECH_RULE, checks_names
 from mineworld_cognition.controller.situation import Situation, anchors_of, ties_of
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import Nights
 from mineworld_cognition.memory.retrieve import RecallQuery, with_reasons
 from mineworld_cognition.memory.scopes.host import ScopeDefect
 from mineworld_cognition.memory.scopes.stack import MemoryStack
@@ -101,7 +102,11 @@ def prepare(
         controller.recall_episodes,
     )
     memory = with_recollection(
-        said_from.annotate(recalled.section), observation, names, trigger.words
+        said_from.annotate(recalled.section),
+        observation,
+        names,
+        trigger.words,
+        Nights.load(store),
     )
     if reasons is not None:
         # Last: every line has its place by now, so a reason costs neither a memory nor a row of the recollection.

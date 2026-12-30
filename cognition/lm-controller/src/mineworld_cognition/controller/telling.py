@@ -25,6 +25,7 @@ from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import NEVER_ASLEEP, Nights
 
 
 class Item(CognitionModel):
@@ -69,7 +70,9 @@ class Telling[StateT: TellState[Any]](ABC):
         self._kept = state
 
     @abstractmethod
-    def observed(self, observation: Observation, names: NameBook) -> Notice | None:
+    def observed(
+        self, observation: Observation, names: NameBook, nights: Nights = NEVER_ASLEEP
+    ) -> Notice | None:
         """What there is to tell now; `None` when nothing waits or did."""
 
     def _raises(self, item: Item) -> bool:

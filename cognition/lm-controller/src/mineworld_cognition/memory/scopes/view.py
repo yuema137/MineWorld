@@ -17,6 +17,7 @@ from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId
 from mineworld_cognition.memory.anchors import Anchor, AnchorKind
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import Nights
 from mineworld_cognition.memory.records import EventKey, Salience, event_key, event_of
 from mineworld_cognition.memory.scopes import reads
 from mineworld_cognition.memory.scopes.errors import AccessDenied
@@ -26,7 +27,7 @@ from mineworld_cognition.memory.scopes.interface import FactRecord, Reading, Sco
 class GuardedView:
     """One seat's held facts for the scope `scope`, read through the seat's access join."""
 
-    __slots__ = ("_names", "_scope", "_seat_view", "_shown")
+    __slots__ = ("_names", "_nights", "_scope", "_seat_view", "_shown")
 
     def __init__(
         self,
@@ -37,6 +38,7 @@ class GuardedView:
         self._seat_view = seat_view
         self._scope = scope
         self._names: NameBook | None = None
+        self._nights: Nights | None = None
         self._shown = shown
         """The ranges (first key, last key) the lines admitted earlier in this recall cite (pr-s28d §5.5)."""
 
@@ -90,6 +92,11 @@ class GuardedView:
             anchors=tuple(Anchor(EntityId(entity), kind) for entity, kind in anchors),
         )
         return fact, reading
+
+    def when(self, fact: FactRecord) -> str | None:
+        if self._nights is None:
+            self._nights = Nights.load(self._seat_view)
+        return self._nights.when(fact.at, fact.event)
 
     def held_between(self, first_at: int, last_at: int, limit: int) -> tuple[EventId, ...]:
         view = self._seat_view

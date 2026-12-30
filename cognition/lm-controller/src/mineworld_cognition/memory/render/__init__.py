@@ -53,6 +53,8 @@ class Rendered:
     """Names the fact disclosed, which ingestion teaches the `NameBook`."""
     fallback: bool = False
     """A plug-in could not decode the payload and the generic rendering stands in (counted)."""
+    dated: bool = False
+    """The line says by itself when the thing was, and the fact may be stated later (`memory.nights`)."""
     anchors: tuple[Anchor, ...] = ()
     """The fact's payload anchors (`memory.anchors`), filled by `render` for every renderer (pr-s28d §5.2)."""
 

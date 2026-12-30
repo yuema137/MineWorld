@@ -18,9 +18,6 @@ The record shapes are the packs' JSON encodings: an opaque id is a decimal strin
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from types import MappingProxyType
-
 from mineworld_sdk.wire.contract import Observation
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, JsonValue
 
@@ -40,7 +37,6 @@ LINES_MAX = 32
 """The notices pack's `PRICE_LINES_MAX`."""
 PRICE_MAX = 1_000_000_000_000
 """The notices pack's `NOTICE_PRICE_MAX`."""
-DAY_BEGAN = "day-began"
 KEY = "notice"
 DAY_S = 86_400
 """The limit's rolling window, and a day of world time."""
@@ -94,8 +90,8 @@ class PublishNoticeFiller:
         return KEY
 
     @property
-    def due_events(self) -> Mapping[str, str]:
-        return MappingProxyType({DAY_BEGAN: "A new day began."})
+    def new_day(self) -> str | None:
+        return "A new day began."
 
     def listed(
         self, observation: Observation, names: NameBook, settings: FillConfig

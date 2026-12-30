@@ -71,7 +71,7 @@ class Trigger(CognitionModel):
     )
     """`feeling` (S35 N-e): a change in how I feel, or my waking; `words` is the line the seat is told. `received`: I got an item (`received`).
     `told`: a notice, a ballot, a wage or another fact told to me (`told`). `due`
-    (S31-d §5.8.4): a fact a listed filler names, such as calendar's `day-began`; `words` is its line. The rhythm's
+    (S31-d §5.8.4): a day I had not seen, for a listed filler whose work is daily (`new_day`); `words` is its line. The rhythm's
     kinds (`reached`, `agenda`, `rhythm`) carry their perceived line in `words` too."""
     speaker: EntityId | None
     words: str

@@ -78,6 +78,7 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
+from mineworld_cognition.controller.new_day import DayState, NewDay
 from mineworld_cognition.controller.parts import decide, unmet_after, was_answered
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
@@ -92,7 +93,7 @@ from mineworld_cognition.controller.scheduled import (
     submitted_from_logs,
 )
 from mineworld_cognition.controller.seat import layer_policies
-from mineworld_cognition.controller.situation import Situation, learn_from, observer_asleep
+from mineworld_cognition.controller.situation import Situation, learn_from
 from mineworld_cognition.controller.telling import Telling
 from mineworld_cognition.controller.told import Told, ToldState
 from mineworld_cognition.controller.triggers import (
@@ -116,6 +117,7 @@ from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import Nights
 from mineworld_cognition.memory.records import StoreIdentity, event_key
 from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retention.absorb import absorb
@@ -169,6 +171,8 @@ class SeatState(CognitionModel):
     daily: DailyState | None = None
     """The daily-life triggers' state (pr-lm-daily-life D-LDL-7); `None` in a file written before them, and the
     first observation then sets the baseline."""
+    new_day: DayState | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The last day handled, and what waits of it (`new_day`)."""
     walk_end: WalkEnd | None = Field(default=None, exclude_if=lambda value: value is None)
     """How my last walk ended, when the world told me and I did not choose it (`walk_end`)."""
     served_through: int | None = None
@@ -255,7 +259,7 @@ class LockstepSeat:
         self._asked: Asked | None = None
         self._daily: DailyState | None = None
         self._walk_end: WalkEnd | None = None
-        self._asleep_dropped = 0
+        self._new_day = NewDay()
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
         self._handbacks = 0
@@ -345,8 +349,7 @@ class LockstepSeat:
             await self._scheduled(self._band, observation, answered)
         here = None if observation.self_location is None else observation.self_location.place
         heard_at = {fact.id: fact.at for fact in fresh}
-        due = fill.due_events(fill.listed(observation, NameBook.load(store), self._fill))
-        arguments = (
+        found = detect(
             fresh,
             observation.observer,
             store,
@@ -355,14 +358,10 @@ class LockstepSeat:
             self._greetings.greeted,
             self._controller.greet_cooldown_s,
         )
-        found = detect(*arguments, due_events=due) if due else detect(*arguments)
         if self._told is not None:
             self._told.covered({trigger.event for trigger in found})
-        asleep = observer_asleep(observation)
         for trigger in found:
-            if trigger.kind == "arrived" and asleep:
-                self._asleep_dropped += 1  # D-LDL-6: an interim measure until G-29
-            elif trigger.kind == "arrived":
+            if trigger.kind == "arrived":
                 self._greetings.arrived(trigger, heard_at[trigger.event])
             elif self._guard.admits(trigger, store, observation):
                 self._reach.heard(trigger)
@@ -381,9 +380,8 @@ class LockstepSeat:
             received_at=0.0,
             end=self._walk_end,
         )
-        if asleep:
-            self._asleep_dropped += self._greetings.drop_waiting()
         self._greetings.offer(observation, self._pending, 0.0)
+        self._offer_new_day(store, observation)
         self._offer_tellings(store, observation)
         if self._reasons is not None:
             self._reasons.observed(
@@ -543,13 +541,21 @@ class LockstepSeat:
         trigger = Trigger(event=event, kind="feeling", speaker=None, words=words)
         self._pending.offer(trigger, observation.at, 0.0)
 
+    def _offer_new_day(self, store: SeatView, observation: Observation) -> None:
+        """The `due` trigger: a day I had not seen, for a filler whose work is daily (`new_day`)."""
+
+        def line() -> str | None:
+            return fill.new_day(fill.listed(observation, NameBook.load(store), self._fill))
+
+        self._new_day.offer(observation, line, store, self._pending, 0.0)
+
     def _tellings(self) -> tuple[Telling[Any], ...]:
         return tuple(each for each in (self._received, self._told) if each is not None)
 
     def _offer_tellings(self, store: SeatView, observation: Observation) -> None:
         """What I have got and was told since, last of all: it joins what waits already (`Pending.add`)."""
         for telling in self._tellings():
-            notice = telling.observed(observation, NameBook.load(store))
+            notice = telling.observed(observation, NameBook.load(store), Nights.load(store))
             if notice is not None:
                 event = store.cursor() or EventId("0")
                 trigger = Trigger(event=event, kind=telling.KIND, speaker=None, words=notice.words)
@@ -564,6 +570,7 @@ class LockstepSeat:
     ) -> ConsultRecord:
         store = self._store_or_raise()
         self._reach.consulted(trigger)
+        self._new_day.consulted(trigger)
         for telling in self._tellings():
             telling.consulted(trigger)
         told = None if self._reasons is None else self._reasons.told(NameBook.load(store))
@@ -707,7 +714,6 @@ class LockstepSeat:
         return counters_from(self._records).model_copy(
             update={
                 "handbacks": self._handbacks,
-                "asleep_dropped": self._asleep_dropped,
                 "held_replies": self._held_replies,
                 "dropped_held": self._dropped_held,
                 "reply_out_of_reach": self._reach.count,
@@ -759,6 +765,7 @@ class LockstepSeat:
             felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
             asked=None if self._asked is None else (self._asked.from_at, self._asked.at),
             daily=self._daily,
+            new_day=None if self._new_day.state.handled is None else self._new_day.state,
             walk_end=self._walk_end,
             last_line={str(speaker): line for speaker, line in self._last_line.items()},
             checkpoint_at=checkpoint_at,
@@ -803,6 +810,7 @@ class LockstepSeat:
         )
         self._last_line = {EntityId(speaker): line for speaker, line in state.last_line.items()}
         self._daily = state.daily
+        self._new_day = NewDay(state.new_day)
         self._walk_end = state.walk_end
         self._resume_at = state.checkpoint_at
         self._served_through = state.served_through

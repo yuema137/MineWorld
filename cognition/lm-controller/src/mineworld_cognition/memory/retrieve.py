@@ -45,10 +45,11 @@ from mineworld_cognition.compress.stable import (
     stable_text,
     tie_text,
 )
-from mineworld_cognition.compress.summarize import DAY_S, clock, day_number
+from mineworld_cognition.compress.summarize import DAY_S
 from mineworld_cognition.memory import fts, provenance
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import Nights
 from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import (
     Citation,
@@ -439,9 +440,10 @@ def _with(
     rows += store.connection.execute(
         sql + "DESC LIMIT ?", (*arguments, max(0, section.budget.lines - WITH_FIRST))
     ).fetchall()
+    nights = Nights.load(store)
     for key, at, gist, mine in sorted(set(rows)):
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}",
+            nights.told(at, event_of(key), gist),
             Citation.of(event_of(key)),
             mine=bool(mine),
         ):
@@ -583,12 +585,13 @@ def _recent(
         "ORDER BY a.event_key DESC",
         (store.seat_id, query.at - window_s, query.at),
     ).fetchall()
+    nights = Nights.load(store)
     for key, at, gist, mine in rows:
         if any(first <= key <= last for first, last in covered):
             continue
         event = event_of(key)
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}",
+            nights.told(at, event_of(key), gist),
             Citation.of(event),
             mine=bool(mine),
         ):

@@ -31,6 +31,7 @@ from mineworld_cognition.controller.situation import (
 from mineworld_cognition.controller.telling import Item, Notice, Telling, TellState
 from mineworld_cognition.controller.triggers import person_of
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import NEVER_ASLEEP, Nights
 from mineworld_cognition.memory.render import Payload, decode
 from mineworld_cognition.memory.render.economy import ItemRef, Sold
 
@@ -126,8 +127,12 @@ class Received(Telling[ReceivedState]):
         if handed:
             self._now(handed=(*self.state.handed, *handed))
 
-    def observed(self, observation: Observation, names: NameBook) -> Notice | None:
-        """What there is to tell now; `None` when nothing waits or did."""
+    def observed(
+        self, observation: Observation, names: NameBook, nights: Nights = NEVER_ASLEEP
+    ) -> Notice | None:
+        """What there is to tell now; `None` when nothing waits or did. I notice what I hold only when I am awake, so
+        nothing here was learned in a night."""
+        del nights
         if observer_asleep(observation):
             return None
         state, held, at = self.state, holdings(observation), observation.at

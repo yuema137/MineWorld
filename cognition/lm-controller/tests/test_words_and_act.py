@@ -18,9 +18,8 @@ The hosted and the lockstep seat's side is in `test_words_and_act_seats.py`.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -820,7 +819,7 @@ class _Post:
 
     action_type = ActionTypeId("post")
     key = "post"
-    due_events: Mapping[str, str] = MappingProxyType({})
+    new_day = None
 
     def listed(
         self, observation: Observation, names: NameBook, settings: FillConfig

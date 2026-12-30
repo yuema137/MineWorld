@@ -15,9 +15,7 @@ and a fill's text as its filler declares it (`Filler.delivered`, by default ever
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 from pathlib import Path
-from types import MappingProxyType
 from typing import Literal
 
 import pytest
@@ -310,7 +308,7 @@ class _MessageFiller:
 
     action_type = ActionTypeId("post-message")
     key = "message"
-    due_events: Mapping[str, str] = MappingProxyType({})
+    new_day = None
 
     def listed(
         self, observation: Observation, names: NameBook, settings: FillConfig

@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Protocol
 
-from mineworld_sdk.wire.ids import EntityId
+from mineworld_sdk.wire.ids import EntityId, EventId
 
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Episode, L0Record
@@ -43,19 +43,30 @@ class Summarizer(Protocol):
     ) -> str: ...
 
 
+class Awake(Protocol):
+    """Who can say whether I know the time of a fact from having been awake to it (`memory.nights.NightKeeper`)."""
+
+    def awake(self, at: int, event: EventId) -> bool: ...
+
+
 class StructuralSummarizer:
+    def __init__(self, awake: Awake | None = None) -> None:
+        self._awake = awake
+        """`None`: whose records these are never slept."""
+
     def episode(
         self, records: Sequence[L0Record], names: NameBook, *, place: EntityId | None
     ) -> str:
         """`Day 12, 09:10\N{EN DASH}09:40, somewhere: with Bob Achterberg; 6 notable moments, 3 mine;
-        4 others came and went; Bob Achterberg said to me: «…»`."""
-        first, last = records[0], records[-1]
+        4 others came and went; Bob Achterberg said to me: «…»`. The times are of what I was awake to; `Day 12, while I
+        slept, somewhere: …` when I was awake to none of it."""
         notable = [record for record in records if record.salience == "notable"]
         company = list(dict.fromkeys(c for record in notable for c in record.counterparts))
         everyone = dict.fromkeys(c for record in records for c in record.counterparts)
         others = [entity for entity in everyone if entity not in company]
-        head = f"Day {day_number(first.at)}, {clock(first.at)}\N{EN DASH}{clock(last.at)}, "
-        head += f"{names.place(place)}: "
+        seen = [r for r in records if self._awake is None or self._awake.awake(r.at, r.event)]
+        when = f"{clock(seen[0].at)}\N{EN DASH}{clock(seen[-1].at)}" if seen else "while I slept"
+        head = f"Day {day_number(records[0].at)}, {when}, {names.place(place)}: "
         head += f"with {names.people(company)}" if company else "alone"
         parts = [head]
         if notable:

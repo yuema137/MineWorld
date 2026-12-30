@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal
@@ -92,6 +92,7 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
+from mineworld_cognition.controller.new_day import NewDay
 from mineworld_cognition.controller.parts import decide, unmet_after, was_answered
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
@@ -107,7 +108,7 @@ from mineworld_cognition.controller.scheduled import (
     logged_answer,
     submitted_from_logs,
 )
-from mineworld_cognition.controller.situation import Situation, observer_asleep
+from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.telling import Telling
 from mineworld_cognition.controller.told import Told
 from mineworld_cognition.controller.triggers import (
@@ -132,6 +133,7 @@ from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.home.errors import HolderInvariantBroken
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import Nights
 from mineworld_cognition.memory.records import StoreIdentity, event_key
 from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retention.absorb import absorb
@@ -262,7 +264,6 @@ class SeatRunner:
                 "scope_defects",
                 "held_replies",
                 "dropped_held",
-                "asleep_dropped",
             ),
             0,
         )
@@ -275,6 +276,7 @@ class SeatRunner:
         """Requests whose answer is awaited whatever becomes of their consult (`_send_for`), and writes of reasons."""
         self._work_failed: BaseException | None = None
         self._told: Told | None = None
+        self._new_day: NewDay | None = None
         self._unmet: tuple[str, ...] = ()
         """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
         self._asked: Asked | None = None
@@ -385,6 +387,7 @@ class SeatRunner:
                 )
             self._held = held = await self._homes.hold(identity)
             self._store = held.view
+            self._new_day = NewDay.load(held.view)
             if self._controller.notice_received:
                 self._received = Received.load(held.view)
             if self._controller.keep_reasons:
@@ -527,7 +530,7 @@ class SeatRunner:
                 self._told.heard(fresh, seat.observer)
             here, now_at = self._here()
             heard_at = {fact.id: fact.at for fact in fresh}
-            arguments = (
+            found = detect(
                 fresh,
                 seat.observer,
                 store,
@@ -536,18 +539,12 @@ class SeatRunner:
                 self._greetings.greeted,
                 self._controller.greet_cooldown_s,
             )
-            # A seat no filler lists detects exactly as before fillers (I-d-8): no `due_events` is passed.
-            due = self._due_events(store)
-            found = detect(*arguments, due_events=due) if due else detect(*arguments)
             if self._told is not None:
                 self._told.covered({trigger.event for trigger in found})
                 self._told.keep(store)
             newest = None if self._newest is None else self._newest.frame.observation
-            asleep = newest is not None and observer_asleep(newest)
             for trigger in found:
-                if trigger.kind == "arrived" and asleep:
-                    self._runner_counts["asleep_dropped"] += 1  # D-LDL-6, interim until G-29
-                elif trigger.kind == "arrived":
+                if trigger.kind == "arrived":
                     self._greetings.arrived(trigger, heard_at[trigger.event])
                 elif self._guard.admits(trigger, store, newest):
                     self._reach.heard(trigger)
@@ -555,14 +552,17 @@ class SeatRunner:
             if self._newest is not None:
                 self._offer_greetings(self._newest.frame.observation)
 
-    def _due_events(self, store: SeatView) -> Mapping[str, str]:
-        """The fact types that raise a `due` consult now: those of the fillers the newest observation lists
-        (S31-d §5.8.4). None before the first observation, and none for a seat no filler lists."""
-        if self._newest is None:
-            return {}
-        return fill.due_events(
-            fill.listed(self._newest.frame.observation, NameBook.load(store), self._fill)
-        )
+    def _offer_new_day(self, observation: Observation) -> None:
+        """The `due` trigger: a day I had not seen, for a filler whose work is daily (`new_day`)."""
+        store = self._store
+        if store is None or self._new_day is None:
+            return
+
+        def line() -> str | None:
+            return fill.new_day(fill.listed(observation, NameBook.load(store), self._fill))
+
+        self._new_day.offer(observation, line, store, self._pending, self._clock())
+        self._new_day.keep(store)
 
     async def _absorb(
         self, store: SeatView, events: tuple[PerceivedEvent, ...], through: EventId
@@ -634,6 +634,7 @@ class SeatRunner:
                 )
                 self._resume_walk()
             self._offer_greetings(seen.frame.observation)
+            self._offer_new_day(seen.frame.observation)
             self._offer_tellings(seen.frame.observation)
 
     # ── The person's own reasons (`reason_keeper`) ────────────────────────────────────────────────
@@ -721,10 +722,7 @@ class SeatRunner:
             raise
 
     def _offer_greetings(self, observation: Observation) -> None:
-        """The waiting arrivals the observation lets me talk to; asleep, none: they are forgotten and counted
-        (D-LDL-6, interim until G-29)."""
-        if observer_asleep(observation):
-            self._runner_counts["asleep_dropped"] += self._greetings.drop_waiting()
+        """The waiting arrivals the observation lets me talk to."""
         self._greetings.offer(observation, self._pending, self._clock())
 
     def _tellings(self) -> tuple[Telling[Any], ...]:
@@ -736,7 +734,7 @@ class SeatRunner:
         if store is None:
             return
         for telling in self._tellings():
-            notice = telling.observed(observation, NameBook.load(store))
+            notice = telling.observed(observation, NameBook.load(store), Nights.load(store))
             telling.keep(store)
             if notice is not None:
                 event = store.cursor() or EventId("0")
@@ -906,6 +904,9 @@ class SeatRunner:
             for telling in self._tellings():
                 # From here on: an observation that arrives before the consult has begun must not queue the line again.
                 telling.consulted(trigger)
+            if self._new_day is not None and self._store is not None:
+                self._new_day.consulted(trigger)
+                self._new_day.keep(self._store)
             if self._breaker_open() and self._hosted_here(seat):
                 # Opened by a decision whose words were refused, which hands nothing back itself (`_handback_due`): it
                 # acts now, before the next decision is begun. This trigger is the fallback's, and I do not take it up

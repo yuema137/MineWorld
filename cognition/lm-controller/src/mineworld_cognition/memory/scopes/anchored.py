@@ -23,7 +23,7 @@ from typing import Annotated, ClassVar, Literal, Self
 from mineworld_sdk.wire.ids import EntityId, EventId
 from pydantic import Field, model_validator
 
-from mineworld_cognition.compress.summarize import clock, day_number
+from mineworld_cognition.compress.summarize import day_number
 from mineworld_cognition.memory.anchors import AnchorKind
 from mineworld_cognition.memory.records import Citation, event_key
 from mineworld_cognition.memory.retrieve import LINE_BYTES, cut
@@ -195,7 +195,8 @@ class AnchoredScope:
                 continue
             fact, reading = view.record(event)
             name = _name(view, gists[event], kinds[gists[event]])
-            text = f"{name}, Day {day_number(fact.at)} {clock(fact.at)}: {reading.gist}"
+            when = view.when(fact)
+            text = f"{name}: {reading.gist}" if when is None else f"{name}, {when}: {reading.gist}"
             if not section.offer(text, event):
                 break
             cited.add(event)

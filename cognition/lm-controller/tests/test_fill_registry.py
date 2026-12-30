@@ -48,7 +48,7 @@ def test_the_registry_is_closed_and_holds_the_publish_notice_filler() -> None:
     assert list(fill.FILLERS) == ["publish-notice"]
     filler = fill.FILLERS[ActionTypeId("publish-notice")]
     assert filler.key == "notice"
-    assert dict(filler.due_events) == {"day-began": "A new day began."}
+    assert filler.new_day == "A new day began."
 
 
 def test_a_filler_lists_itself_only_when_offered_available_with_a_book_and_a_topic() -> None:
@@ -59,22 +59,18 @@ def test_a_filler_lists_itself_only_when_offered_available_with_a_book_and_a_top
     assert _listed("dollar", FillConfig()) == ()
 
 
-def test_due_events_are_the_listed_fillers_only() -> None:
-    assert dict(fill.due_events(_listed("dollar", settings()))) == {"day-began": "A new day began."}
-    assert dict(fill.due_events(())) == {}
+def test_a_new_day_is_an_occasion_for_the_listed_fillers_only() -> None:
+    (daily,) = _listed("dollar", settings())
+    assert fill.new_day((daily,)) == "A new day began."
+    assert fill.new_day((daily, daily)) == "A new day began.", "the same line once"
+    assert fill.new_day(()) is None
 
 
-def test_a_day_began_fact_is_a_due_trigger_only_for_a_listed_seat() -> None:
+def test_the_worlds_fact_at_midnight_is_no_trigger() -> None:
+    """A new day is what I see (`new_day.NewDay`): somebody asleep at midnight does not learn the fact."""
     day = fact(501, 86_400, "day-began", {"day": 1}, subjects=[], participants=[], place=None)
     with seat_view() as store:
-        unlisted = detect([day], ALICE, store, None, 86_400, {}, 1800)
-        listed = detect(
-            [day], ALICE, store, None, 86_400, {}, 1800, {"day-began": "A new day began."}
-        )
-    assert unlisted == []
-    assert listed == [
-        Trigger(event=EventId("501"), kind="due", speaker=None, words="A new day began.")
-    ]
+        assert detect([day], ALICE, store, None, 86_400, {}, 1800) == []
 
 
 def _social() -> Situation:

@@ -18,17 +18,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mineworld_sdk.wire.ids import EntityId, EventId
 from scripted_seat import OBSERVER, PLACE, spoke
 from support import completion
 from test_lockstep_seat import NOTHING, hello, serve, step
 
 from mineworld_cognition.backend.model import Completion, CompletionRequest
 from mineworld_cognition.backend.scripted import ScriptedBackend
-from mineworld_cognition.controller import lockstep
 from mineworld_cognition.controller.log import read_decisions
-from mineworld_cognition.controller.prompt import Trigger
-from mineworld_cognition.controller.triggers import Greetings
 
 PARK = "4"
 H = 3600
@@ -147,69 +143,3 @@ def test_a_go_the_world_accepted_ends_in_one_reached_consult_and_a_refused_one_i
         "walk_to": None,
         "part_since": 14 * H,
     }
-
-
-def _arrival(*_arguments: object, **_named: object) -> list[Trigger]:
-    """`detect`, patched: one arrival of person 5, on the fact at 02:00."""
-    return [Trigger(event=EventId(str(2 * H)), kind="arrived", speaker=EntityId("5"), words="")]
-
-
-@pytest.mark.parametrize("asleep", [True, False])
-def test_an_arrival_while_i_sleep_is_dropped_and_counted_and_one_while_awake_is_held(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, asleep: bool
-) -> None:
-    held: list[Trigger] = []
-    monkeypatch.setattr(lockstep, "detect", _arrival)
-    original = Greetings.arrived
-
-    def arrived(self: Greetings, trigger: Trigger, at: int) -> None:
-        held.append(trigger)
-        original(self, trigger, at)
-
-    monkeypatch.setattr(Greetings, "arrived", arrived)
-    # The fact the patched `detect` reports as an arrival (its id, `heard_at`'s key); a line not to me, so only the
-    # arrival can raise a consult.
-    fact = spoke(str(2 * H), speaker="5", listener="6", at=2 * H)
-    frames = [hello(), _day_step(2 * H, fact, asleep=asleep), {"t": "bye"}]
-    status, _ = serve(tmp_path, frames, ScriptedBackend(lambda _: completion(NOTHING)))
-    assert status == 0
-    lines = (tmp_path / "store" / "alice.decisions.jsonl").read_text(encoding="utf-8").splitlines()
-    counters = [json.loads(line) for line in lines if '"kind":"counters"' in line.replace(" ", "")]
-    assert counters and counters[-1]["asleep_dropped"] == (1 if asleep else 0)
-    assert len(held) == (0 if asleep else 1)
-
-
-def _arrival_on_its_fact(
-    fresh: tuple[Any, ...], *_arguments: object, **_named: object
-) -> list[Trigger]:
-    """`detect`, patched: person 5's arrival, only in the step that carries its fact (id 7200)."""
-    return _arrival() if any(str(fact.id) == str(2 * H) for fact in fresh) else []
-
-
-def _talk_to_5(frame: dict[str, Any]) -> dict[str, Any]:
-    offer = _offer("talk")
-    offer["target"] = "5"
-    frame["observation"]["affordances"].append(offer)
-    return frame
-
-
-def test_an_arrival_held_while_awake_is_dropped_when_i_fall_asleep(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The arrival waits for reach while I am awake; I fall asleep before Bob is in reach: no greeting consult while
-    asleep (the C3 run found three such before this was closed), one counted drop."""
-    monkeypatch.setattr(lockstep, "detect", _arrival_on_its_fact)
-    fact = spoke(str(2 * H), speaker="5", listener="6", at=2 * H)
-    frames = [
-        hello(),
-        _day_step(2 * H, fact),
-        _talk_to_5(_day_step(2 * H + 30, asleep=True)),
-        {"t": "bye"},
-    ]
-    status, _ = serve(tmp_path, frames, ScriptedBackend(lambda _: completion(NOTHING)))
-    assert status == 0
-    path = tmp_path / "store" / "alice.decisions.jsonl"
-    assert [d.input.trigger.kind for d in read_decisions(path)] == []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    counters = [json.loads(line) for line in lines if '"kind":"counters"' in line.replace(" ", "")]
-    assert counters[-1]["asleep_dropped"] == 1

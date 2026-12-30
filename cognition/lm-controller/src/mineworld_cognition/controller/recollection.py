@@ -32,9 +32,9 @@ from mineworld_sdk.wire.contract import EntityRef, KindRef, Observation, Wording
 from mineworld_sdk.wire.ids import EntityId, EventId, JsonValue
 from pydantic import ValidationError
 
-from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.situation import item_names
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.nights import NEVER_ASLEEP, Nights
 from mineworld_cognition.memory.records import Citation
 from mineworld_cognition.memory.render import worded
 from mineworld_cognition.memory.retrieve import (
@@ -142,7 +142,11 @@ def kinds_of(rows: Iterable[Row], observation: Observation, names: NameBook) -> 
 
 
 def with_recollection(
-    memory: MemorySection, observation: Observation, names: NameBook, words: str
+    memory: MemorySection,
+    observation: Observation,
+    names: NameBook,
+    words: str,
+    nights: Nights = NEVER_ASLEEP,
 ) -> MemorySection:
     """`memory` with the section added after its others, still at most `MEMORY_BYTES` in all: where the rows need the
     room, the last of "People I know" gives way. A line of "The last day" about a fact that a row of my own states is
@@ -150,7 +154,7 @@ def with_recollection(
     Unchanged when there is nothing to add. What gave way is recorded (`MemorySection.gave_way`)."""
     rows = rows_of(observation)
     kinds = kinds_of(rows, observation, names)
-    picked = chosen(rows, here(observation, names, kinds, words), names, kinds)
+    picked = chosen(rows, here(observation, names, kinds, words), names, kinds, nights)
     if not picked:
         return memory
     heading = SectionHeading(key=KEY, header=HEADER)
@@ -254,11 +258,16 @@ def here(
 
 
 def held(
-    rows: Sequence[Row], names: NameBook, kinds: Mapping[EntityId, str]
+    rows: Sequence[Row],
+    names: NameBook,
+    kinds: Mapping[EntityId, str],
+    nights: Nights = NEVER_ASLEEP,
 ) -> list[tuple[Row, SectionLine]]:
     """Every row the section could show, each with its line, newest first."""
     pairs = [
-        (row, line) for row in _distinct(rows) if (line := _line(row, names, kinds)) is not None
+        (row, line)
+        for row in _distinct(rows)
+        if (line := _line(row, names, kinds, nights)) is not None
     ]
     pairs.sort(key=lambda pair: pair[0].age, reverse=True)
     return pairs
@@ -269,9 +278,10 @@ def chosen(
     now: Here,
     names: NameBook,
     kinds: Mapping[EntityId, str],
+    nights: Nights = NEVER_ASLEEP,
 ) -> list[tuple[Row, SectionLine]]:
     """The rows the section shows, each with its line, newest first."""
-    pairs = held(rows, names, kinds)
+    pairs = held(rows, names, kinds, nights)
     about = [pair for pair in pairs if now.holds(pair[0].subject)]
     own = sorted((pair for pair in pairs if pair[0].own), key=lambda pair: not pair[0].lasting)
 
@@ -313,7 +323,9 @@ def _distinct(rows: Sequence[Row]) -> list[Row]:
     return kept
 
 
-def _line(row: Row, names: NameBook, kinds: Mapping[EntityId, str]) -> SectionLine | None:
+def _line(
+    row: Row, names: NameBook, kinds: Mapping[EntityId, str], nights: Nights
+) -> SectionLine | None:
     """The row as a line, or nothing when it is about a kind of thing whose name I never learned (`kinds_of`)."""
     if any(
         isinstance(ref, KindRef) and EntityId(ref.kind) not in kinds for ref in row.wording.refs
@@ -323,7 +335,7 @@ def _line(row: Row, names: NameBook, kinds: Mapping[EntityId, str]) -> SectionLi
     text = worded.read(row.wording, names, kinds).text
     return SectionLine(
         level=KEY,
-        text=cut(f"Day {day_number(row.last_at)} {clock(row.last_at)}: {text}", citation),
+        text=cut(nights.told(row.last_at, row.newest, text), citation),
         citation=citation,
         mine=row.source == MINE,
     )

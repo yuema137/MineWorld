@@ -43,13 +43,13 @@ def listed(observation: Observation, names: NameBook, settings: FillConfig) -> t
     return tuple(found)
 
 
-def due_events(fillables: tuple[Fillable, ...]) -> Mapping[str, str]:
-    """The union of the listed fillers' due fact types, each with its line; empty when none is listed."""
-    events: dict[str, str] = {}
-    for fillable in fillables:
-        for event, line in fillable.due_events().items():
-            events.setdefault(event, line)
-    return MappingProxyType(events)
+def new_day(fillables: tuple[Fillable, ...]) -> str | None:
+    """What a new day says to the listed fillers whose work is daily, each different line once; `None` when it is an
+    occasion for none of them."""
+    lines = dict.fromkeys(
+        line for fillable in fillables if (line := fillable.filler.new_day) is not None
+    )
+    return "\n".join(lines) or None
 
 
 __all__ = [
@@ -58,6 +58,6 @@ __all__ = [
     "FillShown",
     "Fillable",
     "Filler",
-    "due_events",
     "listed",
+    "new_day",
 ]

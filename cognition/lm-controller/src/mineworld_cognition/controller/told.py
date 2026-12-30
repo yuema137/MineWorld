@@ -10,7 +10,7 @@ it is told here  its kind is not in `LEFT_OUT`, and it is no part of an item cha
 
 The line is the owner's own sentence. What my stand-in did when no model answered for me is mine too: it joins a thought,
 and never raises one, or a model that does not answer would be asked again for each act of its stand-in. What was told
-while I slept is told when I wake, with its time in front.
+while I slept is told when I wake, with "While I slept:" in front (`memory.nights`).
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ from mineworld_sdk.wire.contract import EntitiesAudience, Observation, Perceived
 from mineworld_sdk.wire.ids import EntityId, EventId, EventIdField
 from pydantic import Field
 
-from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.received import ITEMS_TRANSFERRED, SOLD
 from mineworld_cognition.controller.situation import item_names, observer_asleep
 from mineworld_cognition.controller.telling import Item, Notice, Telling, TellState
 from mineworld_cognition.memory.names import NameBook, one_line
+from mineworld_cognition.memory.nights import NEVER_ASLEEP, Nights
 from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import worded
 
@@ -149,7 +149,9 @@ class Told(Telling[ToldState]):
         """No model answered at `at`, and my stand-in is asked to act there."""
         self._now(replaced_at=at)
 
-    def observed(self, observation: Observation, names: NameBook) -> Notice | None:
+    def observed(
+        self, observation: Observation, names: NameBook, nights: Nights = NEVER_ASLEEP
+    ) -> Notice | None:
         state = self.state
         if state.since is None:
             self._now(since=observation.at)
@@ -164,12 +166,9 @@ class Told(Telling[ToldState]):
         kinds = item_names(observation)
         lines: list[str] = []
         for news in waiting:
-            when = (
-                f"Day {day_number(news.at)} {clock(news.at)}: "
-                if news.late or news.stand_in
-                else ""
-            )
-            lines.append(when + one_line(worded.read(news.wording, names, kinds).text))
+            line = one_line(worded.read(news.wording, names, kinds).text)
+            late = news.late or news.stand_in
+            lines.append(nights.told(news.at, news.event, line) if late else line)
         told = "\n".join(lines)
         joins = all(news.stand_in or (news.unanswered and state.joins) for news in waiting)
         self._now(back=(), waiting=waiting, told=told)
