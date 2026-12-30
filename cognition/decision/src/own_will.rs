@@ -12,7 +12,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use mineworld_contracts::{
-    ActionRequest, ActionTypeId, Affordance, EntityId, EventEnvelope, Observation, WorldTime,
+    ActionRequest, ActionTypeId, Affordance, EntityId, EventEnvelope, Observation, SimDuration,
+    WorldTime,
 };
 use serde_json::Value;
 
@@ -82,6 +83,13 @@ impl SeatModel for LeavesOwnWill {
 
     fn lines_counted(&self) -> usize {
         self.model.lines_counted()
+    }
+
+    fn in_a_world(&self, gap: SimDuration) -> Option<Arc<dyn SeatModel>> {
+        Some(Arc::new(Self {
+            model: self.model.in_a_world(gap)?,
+            acts: self.acts.clone(),
+        }))
     }
 
     fn occasions(&self) -> Occasions {
