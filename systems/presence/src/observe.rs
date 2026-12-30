@@ -8,7 +8,8 @@
 //! ```text
 //! entities     the place you are in, and everybody this pack knows to be in it
 //! self         where you are, so a controller can decide to move before deciding to act
-//! components   what each pack says this observer may know about each of them — asked, never assumed
+//! components   what each pack says this observer may know about each of them — asked, never assumed;
+//!              and what the observer can do at the places of their own ([`crate::uses`])
 //! relations    the present-in edges this pack wrote, for the entities you perceive
 //! affordances  what you may attempt, each with the server's verdict (ENGINEERING_RULES §8)
 //! events       nothing — see below
@@ -50,6 +51,7 @@ use serde_json::Value;
 use crate::component::Presence;
 use crate::interaction::{Offer, PerceptionProvider};
 use crate::system::present_in;
+use crate::uses::place_uses;
 
 /// What `observer` perceives of `world` at `at`, and what it may attempt.
 ///
@@ -135,9 +137,13 @@ fn perceived(
         let Some(record) = read.entity(entity) else {
             continue;
         };
+        let mut components = disclosed(world, read, observer, entity, providers);
+        if entity == observer {
+            components.extend(place_uses(world, read, observer, providers));
+        }
         let perceived = PerceivedEntity::new(record.id(), record.entity_type())
             .with_tags(record.tags().clone())
-            .with_components(disclosed(world, read, observer, entity, providers));
+            .with_components(components);
         entities.push(match read.component::<Presence>(entity) {
             Some(presence) => perceived.at(presence.location()),
             None => perceived,
@@ -193,7 +199,7 @@ fn disclosed(
 /// whether that system is enabled. Disabling a pack therefore removes its state from every
 /// observation in the world with no edit anywhere — and this function never learns what the component
 /// is, exactly as [`affordances`] never learns what an action is.
-fn owned_by_an_enabled_system(world: &World, component_type: &ComponentTypeId) -> bool {
+pub(crate) fn owned_by_an_enabled_system(world: &World, component_type: &ComponentTypeId) -> bool {
     world
         .components()
         .declarations()

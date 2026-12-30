@@ -1,8 +1,9 @@
 //! The installable system: what it declares, and the one thing it does — reduce.
 
 use mineworld_contracts::{
-    ComponentRecord, EntityId, EntityType, EntityTypeSet, Event, EventEnvelope, EventTypeId,
-    PersonId, Rejection, RejectionCode, RelationTypeDeclaration, RelationTypeId, SystemId,
+    Causation, ComponentRecord, EntityId, EntityType, EntityTypeSet, Event, EventEnvelope,
+    EventTypeId, PersonId, Rejection, RejectionCode, RelationTypeDeclaration, RelationTypeId,
+    SystemId,
 };
 use mineworld_conversation::Spoke;
 use mineworld_group_activity::{GroupActivityEnded, InvitationAccepted, InvitationDeclined};
@@ -13,15 +14,20 @@ use mineworld_kernel::{
 use mineworld_presence::PerceptionProvider;
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions as section;
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::codec;
 use crate::component::{Acquaintances, RelationshipValues};
 use crate::decay::CurveName;
-use crate::event::{AcquaintanceForgotten, BecameAcquainted, RelationshipChanged};
+use crate::event::{
+    AcquaintanceAuthored, AcquaintanceForgotten, BecameAcquainted, RelationshipChanged,
+};
 use crate::interactions::{
     RelationshipParameters, audience, decay_rule, increments, known_at_most, may_acquaint,
+    may_have_acquainted,
 };
+use crate::wording;
 
 /// What one exchange of words adds to familiarity, in both directions (SD-6 (1)).
 pub const SPOKE_FAMILIARITY: i32 = 10;
@@ -36,13 +42,32 @@ pub const ACTIVITY_REGARD: i32 = 20;
 // Since S17's PR IL-e the five values above are the compiled defaults of the section's parameters
 // (`spoke_familiarity` … `activity_regard`, `crate::interactions`), which a world may change.
 
-/// Which of this pack's facts belong in a person's objective biography (`ARC-29`): all three (QFGA-5:
-/// forgetting somebody is part of a life, as meeting them is).
+/// Which of this pack's facts belong in a person's objective biography (`ARC-29`): all four. Forgetting
+/// somebody is part of a life, as meeting them is (QFGA-5), and a life opens with the ties it began with
+/// (`ARC-400`).
 pub const BIOGRAPHICAL: &[EventTypeId] = &[
+    AcquaintanceAuthored::EVENT_TYPE,
     BecameAcquainted::EVENT_TYPE,
     RelationshipChanged::EVENT_TYPE,
     AcquaintanceForgotten::EVENT_TYPE,
 ];
+
+/// The codes this pack refuses an authored tie with (`ARC-400`).
+pub mod code {
+    use mineworld_contracts::RejectionCode;
+
+    /// An `acquaintance-authored` not caused by genesis: a tie in a running world forms by contact.
+    pub const AUTHORED_AFTER_GENESIS: RejectionCode =
+        RejectionCode::from_static("authored-after-genesis");
+    /// A person's file lists that person.
+    pub const KNOWS_ONESELF: RejectionCode = RejectionCode::from_static("knows-oneself");
+    /// The holder already knows the counterpart: one tie per pair and direction.
+    pub const ALREADY_KNOWN: RejectionCode = RejectionCode::from_static("already-known");
+    /// An unconditional `acquaint` rule of the world forbids the pair.
+    pub const ACQUAINT_FORBIDDEN: RejectionCode = RejectionCode::from_static("acquaint-forbidden");
+    /// More people than the holder keeps (`known_at_most`). Never evicted at genesis.
+    pub const KNOWS_TOO_MANY: RejectionCode = RejectionCode::from_static("knows-too-many");
+}
 
 /// Who knows whom.
 ///
@@ -57,11 +82,27 @@ impl SystemIdentity for RelationshipsSystem {
 
 /// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): its
 /// biographical facts, and its section of the World's Interaction List (`ARC-63`, since S17's PR
-/// IL-e), which is its configuration. It owns no authored section.
+/// IL-e), which is its configuration. It owns the `knows:` section of a person's file (`ARC-400`,
+/// `src/section.rs`), and words the ties it states (`src/wording.rs`).
 impl SystemPack for RelationshipsSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     const BIOGRAPHICAL: &'static [EventTypeId] = BIOGRAPHICAL;
+    mineworld_sdk::owns_section!();
     mineworld_sdk::interactions!();
+
+    /// A tie from before the world, worded for its holder (`ARC-396`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        wording::fact(fact, observer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        wording::samples()
+    }
 }
 
 /// The edge this pack declares.
@@ -79,16 +120,19 @@ impl System for RelationshipsSystem {
     /// 2 since S17's PR IL-e: the declaration gained the section's component and configured fact.
     /// 3 since S24's PR FG-a: the section's parameters gained decay (the configured fact's payload
     /// grows) and the declaration the fact `acquaintance-forgotten` (D-FGA-9).
-    const VERSION: SystemVersion = SystemVersion::new(3);
+    /// 4 since PR RI-a: the declaration gained the fact `acquaintance-authored` (`ARC-400`).
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     /// No `depending_on`, no `providing`: it hears facts and writes only its own state.
     fn declaration(&self) -> SystemDeclaration {
         section::declare::<Self>(
             SystemDeclaration::of::<Self>()
                 .owning::<Acquaintances>()
+                .emitting::<AcquaintanceAuthored>()
                 .emitting::<BecameAcquainted>()
                 .emitting::<RelationshipChanged>()
                 .emitting::<AcquaintanceForgotten>()
+                .subscribing_to::<AcquaintanceAuthored>()
                 .subscribing_to::<Spoke>()
                 .subscribing_to::<InvitationAccepted>()
                 .subscribing_to::<InvitationDeclined>()
@@ -116,12 +160,111 @@ impl System for RelationshipsSystem {
         if section::reduce(world, event)? {
             return Ok(Vec::new());
         }
+        if *event.event_type() == AcquaintanceAuthored::EVENT_TYPE {
+            reduce_authored(world, event)?;
+            return Ok(Vec::new());
+        }
         let changes = changes(&world.read(), event)?;
         let mut emissions = Vec::new();
         for change in changes {
             emissions.extend(apply(world, event, &change)?);
         }
         Ok(emissions)
+    }
+}
+
+/// Reduces a tie from before the world into the holder's entry and its edge, written together, and states
+/// nothing: nobody met, and no level was crossed. Refused by name: any causation but genesis, a pair already
+/// known, a pair the world's unconditional `acquaint` rules forbid, and one tie more than the holder keeps.
+fn reduce_authored(
+    world: &mut WorldView<'_, RelationshipsSystem>,
+    event: &EventEnvelope,
+) -> Result<(), KernelError> {
+    let tie: AcquaintanceAuthored = codec::event_payload(event.payload())?;
+    let holder = tie.person().entity_id();
+    let refuse = |world: &WorldView<'_, RelationshipsSystem>, code, detail| {
+        refused_tie(&world.read(), event, holder, code, detail)
+    };
+    if *event.caused_by() != Causation::WorldGenesis {
+        return Err(refuse(
+            world,
+            code::AUTHORED_AFTER_GENESIS,
+            "a tie is authored only at genesis; afterwards people come to know each other by contact"
+                .to_owned(),
+        ));
+    }
+    let whom = named(&world.read(), tie.counterpart());
+    if !may_have_acquainted(&world.read(), tie.person(), tie.counterpart()) {
+        return Err(refuse(
+            world,
+            code::ACQUAINT_FORBIDDEN,
+            format!("the world's `acquaint` rules forbid them to know {whom}"),
+        ));
+    }
+    let mut known = world
+        .read()
+        .component::<Acquaintances>(holder)
+        .cloned()
+        .unwrap_or_default();
+    let (_, new) = known.entry(
+        tie.counterpart(),
+        RelationshipValues::authored(event.at(), event.id(), tie.familiarity(), tie.regard()),
+    );
+    if !new {
+        return Err(refuse(
+            world,
+            code::ALREADY_KNOWN,
+            format!("they already know {whom}"),
+        ));
+    }
+    let at_most = known_at_most(&world.read(), tie.person());
+    if known.len() > at_most {
+        return Err(refuse(
+            world,
+            code::KNOWS_TOO_MANY,
+            format!("{whom} is one more than the {at_most} people they keep (`known_at_most`)"),
+        ));
+    }
+    world.relate(&knows(), holder, tie.counterpart().entity_id())?;
+    world.insert(holder, known)?;
+    Ok(())
+}
+
+/// A person as a refusal names them: by key.
+fn named(world: &WorldRead<'_>, person: PersonId) -> String {
+    world.entity(person.entity_id()).map_or_else(
+        || format!("entity #{}", person.entity_id().raw()),
+        |entity| format!("'{}'", entity.key()),
+    )
+}
+
+/// The refusal of an authored tie: the author's error at genesis (`ARC-370`), a stating system's otherwise.
+fn refused_tie(
+    world: &WorldRead<'_>,
+    event: &EventEnvelope,
+    holder: EntityId,
+    code: RejectionCode,
+    detail: String,
+) -> KernelError {
+    let key = world.entity(holder).map(|entity| entity.key().clone());
+    match (event.caused_by(), key) {
+        (Causation::WorldGenesis, Some(subject)) => KernelError::InvalidGenesisContent {
+            system: RelationshipsSystem::ID,
+            subject,
+            code,
+            field: <RelationshipsSystem as mineworld_authoring::AuthoredSection>::SECTION
+                .as_str()
+                .into(),
+            detail: detail.into(),
+        },
+        _ => KernelError::FactRefusedByOwner {
+            system: RelationshipsSystem::ID,
+            event_type: event.event_type().clone(),
+            reason: Rejection::System {
+                code,
+                detail: Some(detail),
+            },
+        },
     }
 }
 
@@ -407,13 +550,46 @@ fn fact<E: Event>(
     }
 }
 
+/// A holder's `Acquaintances` as disclosed to them: the record as it reads now, and beside each tie from
+/// before the world its words (`ARC-400`). A tie formed in the world carries none, so its entry is exactly
+/// the stored shape.
+#[derive(Serialize)]
+struct Disclosed<'a> {
+    known: Vec<DisclosedTie<'a>>,
+}
+
+#[derive(Serialize)]
+struct DisclosedTie<'a> {
+    counterpart: PersonId,
+    values: &'a RelationshipValues,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    words: Option<mineworld_contracts::Wording>,
+}
+
+impl<'a> Disclosed<'a> {
+    fn of(now: &'a Acquaintances) -> Self {
+        Self {
+            known: now
+                .known()
+                .iter()
+                .map(|entry| DisclosedTie {
+                    counterpart: entry.counterpart(),
+                    values: entry.values(),
+                    words: wording::tie(entry.counterpart(), entry.values()),
+                })
+                .collect(),
+        }
+    }
+}
+
 impl PerceptionProvider for RelationshipsSystem {
     /// A person's `Acquaintances`, **to that person and nobody else** (SD-9, `INV-13`): how Alice
     /// regards Bob is Alice's to know.
     ///
     /// The same record as stored, with each familiarity and regard read at the world's instant —
     /// faded by the world's decay (`ARC-86`, D-FGA-2). A world that configures no decay discloses the
-    /// stored values. A curve this build does not know withholds the record rather than show
+    /// stored values. An entry from before the world also carries its words, written from the values as
+    /// they read at that instant, so they follow the tie as it changes. A curve this build does not know withholds the record rather than show
     /// undecayed values (§5.3).
     fn discloses(
         &self,
@@ -438,7 +614,7 @@ impl PerceptionProvider for RelationshipsSystem {
             .map(|now| {
                 vec![ComponentRecord::new::<Acquaintances>(
                     observer,
-                    codec::to_value(&now),
+                    codec::to_value(&Disclosed::of(&now)),
                 )]
             })
             .unwrap_or_default()

@@ -8,6 +8,7 @@
 //!             agenda-changed       at each boundary, caused by the person's routine process
 //! owns        Routine, Agenda      on the person; and one `routine` Process per person
 //! discloses   Agenda (+ next)      to its holder only; `next` is the part that begins at `until`
+//! own places  the part's, the next's   as disclosed (`ARC-417`)
 //! publishes   next_part_start      on the host-only scheduling channel (`ARC-398`)
 //! depends on  nothing              and states no other pack's facts — so it moves nobody
 //! ```

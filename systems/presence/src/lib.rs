@@ -8,6 +8,9 @@
 //! ```text
 //! owns        Presence               where a person is, semantically (INV-5)
 //!             present-in             the edge that says which place a person is in
+//!             place-uses             what a person can do at the places that are their own, joined from
+//!                                    what each pack says and told to that person alone; never stored
+//!                                    ([`uses`], ARC-417)
 //! provides    nothing                who may move a person is another system's decision (ARC-26)
 //! emits       arrived                somebody is now somewhere — at genesis, through `arrival`
 //!             person-entered-place   somebody is now in another place: an occupancy change
@@ -83,6 +86,7 @@ pub mod observe;
 pub mod occasion;
 pub mod resolve;
 pub mod system;
+pub mod uses;
 
 pub use component::Presence;
 pub use event::{Arrived, PersonEnteredPlace, StoppedShort, admit, arrival, arrivals};
@@ -98,3 +102,7 @@ pub use resolve::{
     require_registered,
 };
 pub use system::{PresenceSystem, present_in, present_in_declaration};
+pub use uses::{
+    DISCLOSED_PLACES, DISCLOSED_USES, DisclosedUse, OwnPlace, PlaceUses, USE_WORDS_BYTES, Use,
+    UsesOfPlace,
+};

@@ -54,7 +54,7 @@ def rss_bound(platform: str) -> int:
 def check(run: ScaleRun) -> list[str]:
     """Every S-n violation of the run, as text; empty when every check holds."""
     bounds = run.bounds
-    out: list[str] = []
+    out = unseen(run)
     for home in run.homes:
         for seat in home.seats:
             if seat.largest_size > bounds.bound:
@@ -110,6 +110,44 @@ def check(run: ScaleRun) -> list[str]:
                 f"S-7a {home.path}: shared part {home.shared_physical} B > {SHARED_STATE} * {shareable} B"
             )
     out.extend(unjudged_rules([seat for home in run.homes for seat in home.seats]))
+    return out
+
+
+def unseen(run: ScaleRun) -> list[str]:
+    """S-0: what the other checks would pass over in silence, because there was nothing to look at (#923). Nobody or
+    too few people, a person without a fact, an empty sample, a reading of 0: each is INCONCLUSIVE, never a pass."""
+    seats = [seat for home in run.homes for seat in home.seats]
+    sampled = [seat for seat in seats if seat.dump_sha256 is not None]
+    out: list[str] = []
+
+    def nothing(check: str, subject: str, why: str) -> None:
+        out.append(f"{check} {subject}: INCONCLUSIVE, {why}")
+
+    if not run.people or len(seats) != run.people:
+        nothing("S-0", "run", f"{len(seats)} of {run.people} people absorbed")
+    if len(sampled) != min(run.spec.sample, run.people):
+        nothing("S-5", "run", f"{len(sampled)} of {run.spec.sample} seats sampled")
+    if run.spec.continuity and not sampled:
+        nothing("S-8", "run", "nobody was followed, so S-8, S-9 and S-9b looked at nobody")
+    for home in run.homes:
+        readings = [("S-2", home.physical), ("S-3", home.file_bytes), ("S-4", home.peak_rss)]
+        if run.spec.steady:
+            readings.append(("S-7a", home.shared_physical))
+        for name, reading in readings:
+            if not reading:
+                nothing(name, home.path, "read as 0 B")
+    for seat in seats:
+        if not seat.facts:
+            nothing("S-0", seat.seat, "perceived nothing")
+        if not seat.largest_size:
+            nothing("S-1", seat.seat, "its view read as 0 B")
+        if not seat.passes:
+            nothing("S-1", seat.seat, "no pass to measure after")
+        watched = run.spec.continuity and seat.dump_sha256 is not None
+        if watched and seat.most_met_in_l3 is None:
+            nothing("S-8", seat.seat, "the most-met counterpart was not asked for")
+        if (watched or run.spec.window_checks) and seat.losses is None:
+            nothing("S-9b", seat.seat, "followed without its rules")
     return out
 
 

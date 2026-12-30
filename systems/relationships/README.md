@@ -7,7 +7,8 @@ happened between two people.
 declares    knows                  a directed edge, Person → Person
 owns        Acquaintances          per counterpart: familiarity, regard, exchanges, activities shared
 subscribes  spoke, invitation-accepted, invitation-declined, group-activity-ended
-emits       became-acquainted, relationship-changed (only when a level is crossed, up or down),
+section     knows:                 in a person file: whom they knew before the world began (ARC-400)
+emits       acquaintance-authored (at genesis, one per `knows:` entry), became-acquainted, relationship-changed (only when a level is crossed, up or down),
             acquaintance-forgotten (when the acquaintance cap evicts somebody)
 provides    nothing
 depends on  nothing
@@ -23,6 +24,20 @@ How Alice regards Bob is disclosed to Alice and to nobody else.
 By default nothing fades and a person keeps at most 150 acquaintances, which no reference world
 reaches. A world that wants people to forget each other says so in its configuration (below). Without
 it, every pair that keeps meeting reaches its top level within weeks and stays there.
+
+## People who already know each other
+
+```yaml
+# people/maria-lopez.yaml
+knows:
+  - { person: daniel-lopez, level: close }
+  - { person: mrs-kay, familiarity: 700, regard: -200 }    # knows her well, dislikes her
+```
+
+One direction only: how Daniel regards Maria is in Daniel's file. It is prior history, so nobody "becomes
+acquainted" at the start and `first_met` is null. Maria is told in words, in her own record and in one genesis
+fact that only she perceives; the words follow the values as they change. The exact rules are in
+[`MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.1 and [`ARC-400`](../../docs/decisions/ARC-400.md).
 
 ```sh
 cargo test -p mineworld-relationships

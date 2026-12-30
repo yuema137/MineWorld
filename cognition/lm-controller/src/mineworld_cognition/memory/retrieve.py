@@ -8,7 +8,11 @@ reached; a line that does not fit is not emitted, even in part:
   them, other than the line just heard: the first `WITH_FIRST` (the first words, which `consolidate` keeps)
   and then the newest, shown oldest first;
 - **L3** stable facts: the counterparts met most often (ties: the earliest first meeting, then the
-  entity id string);
+  entity id string). When the world discloses standing ties in words (`RecallQuery.ties`, `ARC-400`), the
+  people the query names come first, then the other ties in their record's order, then the rest as above;
+  a tie's line holds the owner's words, and is shown before any fact involves the person. Whoever I know no name
+  of has no line, a tie included, until I learn one: a stranger's would tell nobody apart, and a shop that sells
+  to me is a counterpart too and nobody I know (#995);
 - **L2** chapters, newest first;
 - **L1** episodes: first those with a counterpart the query names, newest first; then, for the trigger's
   words, those holding a notable record FTS5 (or `LIKE`) matches, ranked by the number of distinct terms
@@ -35,7 +39,12 @@ from pydantic import Field
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
 from mineworld_cognition.compress.episodes import load_episodes
-from mineworld_cognition.compress.stable import stable_facts, stable_text
+from mineworld_cognition.compress.stable import (
+    stable_facts,
+    stable_facts_about,
+    stable_text,
+    tie_text,
+)
 from mineworld_cognition.compress.summarize import DAY_S, clock, day_number
 from mineworld_cognition.memory import fts, provenance
 from mineworld_cognition.memory.home import SeatView
@@ -50,6 +59,7 @@ from mineworld_cognition.memory.records import (
     event_of,
 )
 from mineworld_cognition.memory.render.conversation import EXCHANGE_KINDS
+from mineworld_cognition.memory.render.worded import read
 from mineworld_cognition.memory.scopes.interface import RecallQuery as RecallQuery
 from mineworld_cognition.memory.scopes.interface import SectionKey
 from mineworld_cognition.memory.scopes.interface import SectionLine as SectionLine
@@ -87,6 +97,8 @@ LEVELS: tuple[SectionLevel, ...] = tuple(BUDGETS)
 """The person scope's sections in render order; equal to `memory.scopes.interface.PERSON_SECTIONS`."""
 UNCITED: frozenset[str] = frozenset({"L3"})
 """Sections rendered without citation tokens (DM-20261128-4 A5): "People I know"."""
+ONE_FACT: frozenset[str] = frozenset({"with", "L0"})
+"""Sections of which every line is one fact; a line of the others may stand for more than one, or for a person."""
 WITH_FIRST = 2
 """How many of the first exchanges with the speaker the `with` section shows before the newest."""
 
@@ -174,16 +186,18 @@ class MemorySection(CognitionModel):
 
     def own_lines_holding(self, quote: str) -> tuple[SectionLine, ...]:
         """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token. A quote that needs
-        the line's reason comes back without citations: what I cited then supports what I said, never why I did it."""
+        the line's reason is my own whatever the line is, and comes back without citations: what I cited then supports
+        what I said, never why I did it."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
         found: dict[str, SectionLine] = {}
         for line in self.lines:
-            if not line.mine or line.level in UNCITED:
+            if line.level in UNCITED:
                 continue
             if holds(line.text, wanted):
-                found.setdefault(line.citation.token(), line)
+                if line.mine:
+                    found.setdefault(line.citation.token(), line)
             elif line.reason is not None and _within(line.shown, wanted):
                 found.setdefault(line.citation.token(), line.model_copy(update={"cites": ()}))
         return tuple(found.values())
@@ -344,7 +358,7 @@ def retrieve(
     names = NameBook.load(store)
     speaker = None if query.speaker is None else names.person(query.speaker)
     lines: list[SectionLine] = _with(store, query, speaker, budgets)
-    lines += _stable(store, names, budgets)
+    lines += _stable(store, query, names, budgets)
     lines += _chapters(store, budgets)
     shown = _episodes(store, query, budgets)
     lines += shown.lines
@@ -356,11 +370,13 @@ def retrieve(
 
 def with_reasons(section: MemorySection, store: SeatView) -> MemorySection:
     """`section` with my own reasons beside the acts it already remembers, the newest first, while they fit
-    `REASONS_BYTES`. Called after the memories are chosen, which are then the same with a reason or without."""
+    `REASONS_BYTES`. Called after the memories are chosen, which are then the same with a reason or without. Which facts
+    are of my acts is what `provenance.reasons` knows; a line can carry one where it is a record of my own or tells one
+    fact. A summary that begins with my act, or a row about somebody else's doing that rests on it, never does."""
     why, left = provenance.reasons(store), REASONS_BYTES
     beside: dict[str, Reason] = {}
-    acts = [line for line in section.lines if line.mine and line.level not in UNCITED]
-    for line in sorted(acts, key=_first_key, reverse=True):
+    can = [line for line in section.lines if _can_carry_a_reason(line)]
+    for line in sorted(can, key=_first_key, reverse=True):
         reason = why.get(_first_key(line))
         if reason is None:
             continue
@@ -369,10 +385,16 @@ def with_reasons(section: MemorySection, store: SeatView) -> MemorySection:
             break
         beside[line.citation.token()] = reason
     lines = tuple(
-        line.model_copy(update={"reason": beside.get(line.citation.token())}) if line.mine else line
+        line.model_copy(update={"reason": beside.get(line.citation.token())})
+        if _can_carry_a_reason(line)
+        else line
         for line in section.lines
     )
     return section.model_copy(update={"lines": lines})
+
+
+def _can_carry_a_reason(line: SectionLine) -> bool:
+    return line.level in ONE_FACT or (line.mine and line.level not in UNCITED)
 
 
 def _first_key(line: SectionLine) -> EventKey:
@@ -427,10 +449,28 @@ def _with(
     return section.lines
 
 
-def _stable(store: SeatView, names: NameBook, budgets: Budgets) -> list[SectionLine]:
+def _stable(
+    store: SeatView, query: RecallQuery, names: NameBook, budgets: Budgets
+) -> list[SectionLine]:
     section = _Section("L3", budgets)
-    for fact in stable_facts(store, section.budget.lines):
-        if not section.offer(stable_text(fact, names), fact.citation()):
+    met = {fact.entity: fact for fact in stable_facts(store, section.budget.lines)}
+    words = {tie.entity: read(tie.words, names).text for tie in query.ties}
+    order = list(met)
+    if words:
+        met |= stable_facts_about(store, {*query.counterparts, *words})
+        present = [person for person in query.counterparts if person in words or person in met]
+        order = list(dict.fromkeys([*present, *words, *order]))
+    for person in order:
+        fact = met.get(person)
+        if names.name(person) is None:
+            continue
+        if person in words:
+            text = tie_text(person, words[person], fact, names)
+        elif fact is not None:
+            text = stable_text(fact, names)
+        else:
+            continue
+        if not section.offer(text, Citation.of() if fact is None else fact.citation()):
             break
     return section.lines
 

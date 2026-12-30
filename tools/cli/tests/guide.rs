@@ -14,7 +14,8 @@
 //! page: a `...` or `[..]` that still matches is kept, every other line is written literally, and prose,
 //! directives, commands and the other blocks are never touched. The new block is copied into the page's
 //! `*.zh-CN.md` mirror where the mirror's block was the English block byte for byte; anywhere else the mirror
-//! guard stays red for a person. A block whose exit code differs still fails. Review the diff, then run the test
+//! guard stays red for a person. A block whose exit code differs still fails, and so does a block with `...` when no
+//! printed line clearly stands for a changed line; it is left as it was. Review the diff, then run the test
 //! again without the variable: it must pass. Only the real guide's test reads the variable.
 
 #[path = "guide/cold_start.rs"]
@@ -35,10 +36,14 @@ mod page_run;
 mod report;
 #[path = "guide/rewrite.rs"]
 mod rewrite;
+#[path = "guide/rewrite_tests.rs"]
+mod rewrite_tests;
 #[path = "guide/run_guide.rs"]
 mod run_guide;
 #[path = "guide/substitutes.rs"]
 mod substitutes;
+#[path = "guide/successor.rs"]
+mod successor;
 
 use std::path::{Path, PathBuf};
 
@@ -824,7 +829,7 @@ fn write_mode_keeps_a_shorter_backtick_line_inside_longer_fences() {
     let source =
         "Prose before.\n\n````console\n$ mineworld --version\nstale\n````\n\nProse after.\n";
     let actual = "before\n```\nafter\n";
-    let output = rewrite::recorded("stale\n", actual);
+    let output = rewrite::recorded("stale\n", actual).expect("a block without `...` is recorded");
     let lines: Vec<String> = std::iter::once("$ mineworld --version")
         .chain(output.lines())
         .map(str::to_owned)

@@ -12,8 +12,9 @@ extends SceneTree
 ## once it is a passage, once the shell behind it is drawn too, and after `forget`:
 ##
 ## 1. Beside the passage (`SliceClientBodies.DOOR_GAP` wide) a query that the façade stopped before is stopped
-##    at the same place. Once the room is drawn, the solid mass that stood in it is gone (3D-UP R-1), so a
-##    query through a window, which only that mass stopped, is not compared then.
+##    at the same place. Once the room is drawn, the solid mass that stood in it is gone (3D-UP R-1): a query
+##    through a window, which only that mass stopped, must still be stopped, no deeper than the room's inner
+##    face (#976).
 ## 2. In the passage no art stops one on its way from the sill to the door's in-point; and once the room is
 ##    drawn, no art collider stands in the passage or in the room.
 ## 3. After `forget` every query is stopped where it was at first, and no box is left over.
@@ -22,6 +23,9 @@ extends SceneTree
 ##
 ## `SliceShellDoors.rest_of` with two holes: each point of a box lies in exactly one piece, or in a hole and in
 ## none. Two doors opened at once in one wall leave it solid between and beside them, and both passages open.
+##
+## The colliders of a drawn room's walls are the walls `SliceShells` draws, up to the lintels: with a street door near a
+## corner the wall round the corner stays whole (#1034), and a room drawn without walls gets none.
 ##
 ## And in front of each door of the pack's place art stands a drawn step (`Build.STEP_GROUP`), as its builder
 ## put it there: the group is how the geometry probe tells it from a wall.
@@ -52,6 +56,9 @@ func _init() -> void:
 func _run() -> void:
 	_check_rest_of()
 	_check_two_doors()
+	_check_two_doorways()
+	_check_corner_doorway()
+	_check_no_walls()
 	for world in WORLDS:
 		await _check_world(world)
 	print("shell_door_walls_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -93,6 +100,8 @@ func _check_world(world: String) -> void:
 	for place in closed:
 		_compare("%s, place %s, a passage" % [world, place], layout.door_of(place), before[place], INF)
 	for place in closed:
+		# as `SliceLink` does: the place's own doorways are learned before it is drawn
+		layout.learn(by_place[place])
 		shells.observe(by_place[place], layout, drawn)
 	opener.observe(layout, shells, drawn)
 	await _settle()
@@ -179,8 +188,8 @@ func _stops(door: Array) -> Dictionary:
 	return out
 
 
-## The queries now against those `before`: all of them, or, with `facade_m`, those beside the passage that were
-## stopped nearer than that.
+## The queries now against those `before`: all of them, or, with `facade_m`, those beside the passage. One that
+## went as deep as `facade_m`, through a window, need only be stopped no deeper than before.
 func _compare(label: String, door: Array, before: Dictionary, facade_m := -1.0) -> void:
 	var now := _stops(door)
 	var half := SliceClientBodies.DOOR_GAP * 0.5
@@ -191,10 +200,10 @@ func _compare(label: String, door: Array, before: Dictionary, facade_m := -1.0) 
 	for query in now:
 		var width := CameraRig.PROBE_RADIUS if query[0] == "the camera" else 0.0
 		if facade_m < 0.0 or absf(query[1]) > half + width + SAME_M:
-			if facade_m >= 0.0 and before[query] >= facade_m - width - SAME_M:
-				continue
 			beside += 1
 			var same: bool = now[query] == before[query] or absf(now[query] - before[query]) <= SAME_M
+			if facade_m >= 0.0 and before[query] >= facade_m - width - SAME_M:
+				same = now[query] <= before[query] + SAME_M
 			if not same:
 				changed.append("%s %.1f m from the door, %.1f m up: stopped after %.2f m, before %.2f m"
 					% [query[0], query[1], query[2], now[query], before[query]])
@@ -260,6 +269,69 @@ func _check_two_doors() -> void:
 	_check(clear and absf(volume - want) < 1e-3, "two doors opened at once in one wall leave the rest of it, %.2f m3" % want,
 		"%.2f m3, the passages %s" % [volume, "open" if clear else "not open"])
 	stage.queue_free()
+
+
+## A drawn room of eight metres by six with its street door in the south and a second doorway in the east.
+func _check_two_doorways() -> void:
+	_check_walls("two doorways", [{"x": 2000, "y": 400}, {"x": 7600, "y": 3000}])
+
+
+## The same room with its one door 0.7 m from the south-west corner: the west wall stays whole.
+func _check_corner_doorway() -> void:
+	_check_walls("a doorway 0.7 m from a corner", [{"x": 700, "y": 400}])
+
+
+## A drawn room of eight metres by six with doorways `here`: at every point of a grid through its walls, below the
+## lintels, a collider stands where a wall is drawn and nowhere else.
+func _check_walls(label: String, here: Array) -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var layout := SliceLayout.new()
+	layout.passages = {"room": here.map(func(p: Dictionary) -> Dictionary: return {"here": p})}
+	var shells := SliceShells.new()
+	var shape := {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 8000, "y": 6000}}}
+	var pictured := Node3D.new()
+	stage.add_child(pictured)
+	shells.build(pictured, shape, layout.passages["room"], Vector3.ZERO, shells.style_for([]))
+	var solid := Node3D.new()
+	stage.add_child(solid)
+	SliceShellDoors.new()._room_walls(solid, layout, shells, "room", AABB(Vector3(0.0, 0.0, -6.0), Vector3(8.0, 3.0, 6.0)))
+	var walls := _boxes(pictured, "MeshInstance3D")
+	var stops := _boxes(solid, "CollisionShape3D")
+	var wrong := []
+	var standing := 0
+	for x in 84:
+		for z in 64:
+			var p := Vector3(-0.2 + (x + 0.5) * 0.1, 1.0, -6.2 + (z + 0.5) * 0.1)
+			var has_wall := walls.any(func(b: AABB) -> bool: return b.has_point(p))
+			standing += 1 if has_wall else 0
+			if has_wall != stops.any(func(b: AABB) -> bool: return b.has_point(p)):
+				wrong.append("%s: %s" % [p, "a drawn wall that stops nothing" if has_wall else "stopped, and no wall is drawn"])
+	_check(standing > 0 and wrong.is_empty(), "%s: a collider at each of %d points of the drawn walls, and nowhere else"
+		% [label, standing], "%d points are wrong: %s" % [wrong.size(), "; ".join(PackedStringArray(wrong.slice(0, 3)))])
+	var low := stops.filter(func(b: AABB) -> bool: return absf(b.position.y) > SAME_M or absf(b.size.y - 3.0) > SAME_M)
+	_check(low.is_empty(), "%s: each collider is as high as the disclosed walls" % label, str(low.slice(0, 3)))
+	stage.queue_free()
+
+
+## A place whose style draws no walls gets no colliders for them.
+func _check_no_walls() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var shells := SliceShells.new()
+	shells.file = {"default": {"wall": null}}
+	SliceShellDoors.new()._room_walls(stage, SliceLayout.new(), shells, "yard", AABB(Vector3.ZERO, Vector3(8.0, 3.0, 6.0)))
+	var stops := _boxes(stage, "CollisionShape3D").size()
+	_check(stops == 0, "a place drawn without walls gets no colliders for them", "%d" % stops)
+	stage.queue_free()
+
+
+## The scene boxes of the nodes of `kind` under `top`.
+func _boxes(top: Node3D, kind: String) -> Array:
+	return top.find_children("*", kind, true, false).map(func(n: Node) -> AABB:
+		var bounds: AABB = (n as CollisionShape3D).shape.get_debug_mesh().get_aabb() if n is CollisionShape3D \
+			else (n as MeshInstance3D).get_aabb()
+		return (n as Node3D).global_transform * bounds)
 
 
 func _shapes(drawn: Node3D) -> int:
