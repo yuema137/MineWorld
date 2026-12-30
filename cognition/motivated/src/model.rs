@@ -205,9 +205,10 @@ fn reply(
     if draw.below(1_000, REPLY_DRAW) >= threshold {
         return None;
     }
-    let said = settings
-        .conversation
-        .answer(observation, &history, *speaker)?;
+    let said =
+        settings
+            .conversation
+            .answer(observation, &history, *speaker, (draw, GREETING_DRAW))?;
     Some(Some(
         ActionRequest::new(context.me, act::record(&Talk::new(said))).with_target(*speaker),
     ))
@@ -249,6 +250,14 @@ impl DecisionModel for Motivated {
         fact: &EventEnvelope,
     ) -> Option<mineworld_contracts::WorldTime> {
         read::addresses(observer, fact)
+    }
+
+    fn in_a_world(
+        &self,
+        parameters: &MotivatedParameters,
+        gap: SimDuration,
+    ) -> Option<MotivatedParameters> {
+        Some(parameters.clone().in_a_world(gap))
     }
 
     fn lines_counted(&self, parameters: &MotivatedParameters) -> usize {

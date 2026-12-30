@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use mineworld_contracts::EntityKey;
+use mineworld_contracts::{EntityKey, SimDuration};
 use serde::Serialize;
 
 use crate::format::{ClassRef, Roster};
@@ -253,6 +253,18 @@ impl<C: Catalog> DecisionList<C> {
 }
 
 impl ResolvedDecisions {
+    /// The same list in a world where a silence longer than `gap(seat)` ends a talk with that seat's Person.
+    #[must_use]
+    pub fn in_a_world(mut self, gap: impl Fn(&EntityKey) -> SimDuration) -> Self {
+        for seat in &mut self.seats {
+            seat.drives = seat
+                .drives
+                .take()
+                .map(|drives| drives.in_a_world(gap(&seat.seat)));
+        }
+        self
+    }
+
     /// Where the list came from.
     pub fn source(&self) -> Source {
         self.source

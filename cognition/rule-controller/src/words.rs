@@ -5,17 +5,20 @@
 //! ```text
 //! count    the lines I remember from this speaker that began at or after my agenda's `since`
 //!          (no agenda: every line I remember from them)
-//! answer   the count-th tell that can be filled; past the last one, nothing
+//! answer   the count-th tell that can be filled; past the last one, a greeting for a line that opens a new talk
+//!          (they had said nothing to me for longer than the world's own gap), else nothing
 //! ```
 //!
 //! Every sentence is a setting of the decision list. The names a sentence may hold in braces are the parts of a
 //! disclosed agenda; no word that was heard enters an answer, so an answer cannot quote. Shared by `rule` and
-//! `motivated`. No draw is taken for an answer and nothing is kept between consults (`ARC-27`).
+//! `motivated`. No draw is taken for a tell and nothing is kept between consults (`ARC-27`).
 
 use std::borrow::Cow;
 
-use mineworld_contracts::{EntityId, Observation, WorldTime};
-use mineworld_conversation::{ConversationHistory, UTTERANCE_MAX_BYTES, Utterance};
+use mineworld_contracts::{EntityId, Observation, SimDuration, WorldTime};
+use mineworld_conversation::{
+    CONVERSATION_GAP, ConversationHistory, UTTERANCE_MAX_BYTES, Utterance,
+};
 use mineworld_decision::Draw;
 use mineworld_schedule::{DisclosedAgenda, LABEL_MAX_BYTES, TimeOfDay};
 use schemars::JsonSchema;
@@ -206,6 +209,11 @@ pub struct Conversation {
     /// A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda.
     #[schemars(length(max = 8))]
     tells: Vec<Sentence>,
+    /// The silence that ends a talk in my world. Not a key of the list: the host reads it from the world and says so
+    /// ([`Conversation::in_a_world`]).
+    #[serde(skip)]
+    #[schemars(skip)]
+    talk_ends_after: SimDuration,
 }
 
 impl Default for Conversation {
@@ -213,6 +221,7 @@ impl Default for Conversation {
         Self {
             greetings: DEFAULT_GREETINGS.map(Sentence::shipped).to_vec(),
             tells: DEFAULT_TELLS.map(Sentence::shipped).to_vec(),
+            talk_ends_after: CONVERSATION_GAP,
         }
     }
 }
@@ -229,19 +238,31 @@ impl Conversation {
         self.tells.len()
     }
 
+    /// The same sentences in a world where a silence longer than `gap` ends a talk.
+    #[must_use]
+    pub fn in_a_world(mut self, gap: SimDuration) -> Self {
+        self.talk_ends_after = gap;
+        self
+    }
+
     /// The greeting `draw` chooses at index `n`.
     pub fn greeting(&self, draw: &Draw, n: u64) -> Option<Utterance> {
         let index = usize::try_from(draw.below(self.greetings.len() as u64, n)).ok()?;
         self.greetings.get(index)?.filled(None)
     }
 
-    /// What I answer the newest line of `speaker` in `history`, or nothing when I have told them everything.
+    /// What I answer the newest line of `speaker` in `history`. When I have told them everything: a greeting, chosen by
+    /// `draw` at index `n`, if their line opens a new talk, else nothing.
     pub fn answer(
         &self,
         observation: &Observation<Value>,
         history: &ConversationHistory,
         speaker: EntityId,
+        (draw, n): (&Draw, u64),
     ) -> Option<Utterance> {
+        if self.tells.is_empty() {
+            return None;
+        }
         let agenda = disclosed_agenda(observation);
         let since = agenda.as_ref().map(|disclosed| disclosed.agenda.since());
         let told = history
@@ -256,6 +277,29 @@ impl Conversation {
             .iter()
             .filter_map(|tell| tell.filled(agenda.as_ref()))
             .nth(nth)
+            .or_else(|| {
+                self.opens_a_talk(history, speaker)
+                    .then(|| self.greeting(draw, n))?
+            })
+            .or_else(|| {
+                eprintln!("SILENT {} {speaker} {}", observation.observer(), observation.at().seconds());
+                None
+            })
+    }
+
+    /// Whether the newest line of `speaker` comes after a silence of theirs, or is the first I remember.
+    fn opens_a_talk(&self, history: &ConversationHistory, speaker: EntityId) -> bool {
+        let mut theirs = history
+            .heard()
+            .iter()
+            .rev()
+            .filter(|heard| heard.speaker().entity_id() == speaker);
+        match (theirs.next(), theirs.next()) {
+            (Some(newest), Some(before)) => {
+                newest.at().seconds() - before.until().seconds() > self.talk_ends_after.seconds()
+            }
+            (newest, _) => newest.is_some(),
+        }
     }
 }
 
@@ -289,6 +333,13 @@ impl RuleConversation {
     /// Out of 100: how often a line is answered.
     pub fn answers_percent(&self) -> u64 {
         u64::from(self.answers_percent)
+    }
+
+    /// [`Conversation::in_a_world`].
+    #[must_use]
+    pub fn in_a_world(mut self, gap: SimDuration) -> Self {
+        self.words = self.words.in_a_world(gap);
+        self
     }
 
     /// The sentences.
@@ -326,6 +377,7 @@ fn words(
     let read = Conversation {
         greetings: greetings.unwrap_or(default.greetings),
         tells: tells.unwrap_or(default.tells),
+        ..default
     };
     if !(1..=GREETINGS_AT_MOST).contains(&read.greetings.len()) {
         return Err(format!(
