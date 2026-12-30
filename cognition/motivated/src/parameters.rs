@@ -164,11 +164,11 @@ pub struct MotivatedParameters {
     #[serde(skip_serializing_if = "GovernancePolicy::is_empty")]
     pub governance: GovernancePolicy,
     /// Minutes, 15 … 840: how long a person means to sleep where their body tells how sleepy they are; `rule`'s
-    /// setting (`ARC-419`). Elsewhere `wake_at` says when a sleeper wakes.
+    /// setting (`ARC-425`). Elsewhere `wake_at` says when a sleeper wakes.
     #[serde(skip_serializing_if = "is_usual_sleep")]
     #[schemars(range(min = 15, max = 840))]
     pub usual_sleep_minutes: u16,
-    /// When a person is ready for bed where their body tells how sleepy they are: `rule`'s block (`ARC-419`).
+    /// When a person is ready for bed where their body tells how sleepy they are: `rule`'s block (`ARC-425`).
     /// Elsewhere `sleep_from` says it.
     #[serde(skip_serializing_if = "ReadyForBed::is_default")]
     pub ready_for_bed: ReadyForBed,

@@ -166,7 +166,7 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
     }
 
     /// What `parameters` sets that this model does not read in the world `observation` shows its person, as a
-    /// sentence naming the settings and why (`ARC-419`). [`None`], the default, when it reads all it was given.
+    /// sentence naming the settings and why (`ARC-425`). [`None`], the default, when it reads all it was given.
     /// A setting at its default is not named: it asks for nothing. A host says the sentence once at start; it
     /// is no refusal, because one decision list may serve several worlds.
     fn unread(

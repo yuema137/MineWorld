@@ -12,7 +12,7 @@
 //! asleep     my own `asleep` disclosed      → `wake` when a punctual part's commute is due, else nothing
 //! eat        hunger ≥ eat_from               → the held kind that nourishes most (ties: lowest ItemId)
 //! bed        `sleep` available here, and past "ready for bed" (`ready.rs`) at any hour where my body discloses
-//!            how sleepy I am apart from having just woken (`ARC-419`); elsewhere tiredness ≥ exhausted_from, or tiredness ≥ tired_from inside
+//!            how sleepy I am apart from having just woken (`ARC-425`); elsewhere tiredness ≥ exhausted_from, or tiredness ≥ tired_from inside
 //!            [night.from + offset, night.until), offset = mix(seed, observer) mod (spread + 1) minutes
 //!            for = max(shortest, min(longest, L, minutes until the commute's leave-by)), where L is
 //!            minutes to the next end of the night plus my wake offset, mix(seed, observer) mod
@@ -263,7 +263,7 @@ pub struct NeedsPolicy {
     #[serde(skip_serializing_if = "is_usual_sleep")]
     #[schemars(range(min = 15, max = 840))]
     pub usual_sleep_minutes: u16,
-    /// When this person is ready for bed where their body tells how sleepy they are (`ARC-419`); elsewhere
+    /// When this person is ready for bed where their body tells how sleepy they are (`ARC-425`); elsewhere
     /// `tired_from` and `exhausted_from` say it.
     #[serde(skip_serializing_if = "ReadyForBed::is_default")]
     pub ready_for_bed: ReadyForBed,
@@ -742,7 +742,7 @@ impl NeedsPolicy {
         // Q-S35-OP1 (a): a sleep runs to the end of the night — the one I am in, or for the fully
         // exhausted who go to bed before it, the next — so that nobody wakes rested at 03:00; then on
         // by my wake offset, so a town does not wake all at once (operator ruling 2026-11-30).
-        // By a disclosed sleepiness bed comes at any hour (`ARC-419`): a sleep begun outside the night is a usual
+        // By a disclosed sleepiness bed comes at any hour (`ARC-425`): a sleep begun outside the night is a usual
         // one, not one to the next night's end, and nobody predicts when such a body is rested.
         let night_end =
             || self.minutes_to_night_end(now) + self.wake_offset(seed, observation.observer());

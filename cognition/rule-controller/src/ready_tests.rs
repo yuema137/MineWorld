@@ -1,4 +1,4 @@
-//! "Ready for bed" from a disclosed sleepiness (`pr-ready-for-bed.md` D2 and D3; AC-RB-4, AC-RB-5; `ARC-419`),
+//! "Ready for bed" from a disclosed sleepiness (`pr-ready-for-bed.md` D2 and D3; AC-RB-4, AC-RB-5; `ARC-425`),
 //! from records written as the world discloses them.
 
 use mineworld_contracts::{

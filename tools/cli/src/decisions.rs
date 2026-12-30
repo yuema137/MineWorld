@@ -71,7 +71,7 @@ pub fn seat_models(resolved: &ResolvedDecisions, world: &World) -> Vec<Option<Ar
         .collect()
 }
 
-/// Says once, for each different sentence, what the decision list sets and `world` does not read (`ARC-419`):
+/// Says once, for each different sentence, what the decision list sets and `world` does not read (`ARC-425`):
 /// asked of each seat's in-process model with what its person perceives now. Nothing is refused: one decision
 /// list may serve several worlds.
 pub fn say_unread(resolved: &ResolvedDecisions, world: &World, perception: &PackPerception) {

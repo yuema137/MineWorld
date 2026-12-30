@@ -85,7 +85,7 @@ struct Words {
 struct Sleepiness {
     kss_tenths: u16,
     /// The same without sleep inertia: how sleepy I am apart from having just woken, from which a controller
-    /// reads "ready for bed" (`ARC-419`). A present state, never a prediction. The word stays the felt one's.
+    /// reads "ready for bed" (`ARC-425`). A present state, never a prediction. The word stays the felt one's.
     settled_kss_tenths: u16,
     word: SleepinessWord,
 }

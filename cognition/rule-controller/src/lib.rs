@@ -193,7 +193,7 @@ pub mod price;
 /// Observation readers shared by the decision models: what an observation discloses, decoded once
 /// (`pr-dl-b-motivated.md` SD-DLb-1).
 pub mod read;
-/// "Ready for bed", for both controllers (`ARC-419`).
+/// "Ready for bed", for both controllers (`ARC-425`).
 pub mod ready;
 
 pub use model::{Rule, RuleParameters};

@@ -242,9 +242,9 @@ pub struct Settings {
     pub pricing: Pricing,
     /// How the seat votes: `rule`'s block, a stance per provision (`ARC-380`).
     pub governance: GovernancePolicy,
-    /// How long a sleep is meant to last where the body tells how sleepy a person is: `rule`'s setting (`ARC-419`).
+    /// How long a sleep is meant to last where the body tells how sleepy a person is: `rule`'s setting (`ARC-425`).
     pub usual_sleep_minutes: u16,
-    /// When a person is ready for bed there: `rule`'s block (`ARC-419`).
+    /// When a person is ready for bed there: `rule`'s block (`ARC-425`).
     pub ready_for_bed: ReadyForBed,
 }
 

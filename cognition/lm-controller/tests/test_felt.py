@@ -124,7 +124,7 @@ def test_a_recording_without_felt_reads_its_words_map_as_before() -> None:
 
 
 def test_the_sleepiness_apart_from_having_just_woken_reaches_no_prompt() -> None:
-    """AC-RB-7 (`ARC-419`): the controllers' number changes no byte of what a model is asked."""
+    """AC-RB-7 (`ARC-425`): the controllers' number changes no byte of what a model is asked."""
     me = recorded()["observer"]
     plain = with_felt(recorded(), me, "needs", [HUNGRY, SLEEPY])
     needs = next(c for c in entity(plain, me)["components"] if c["component_type"] == "needs")

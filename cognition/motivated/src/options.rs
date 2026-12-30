@@ -273,7 +273,7 @@ impl<'a> Context<'a> {
 /// `wake_at`; bounded by the world's sleep bounds and, when a commute policy is given, by a punctual part's
 /// leave-by (`needs::sleep_minutes_until`, SD-Nc-4).
 ///
-/// Where my body discloses how sleepy I am apart from having just woken (`ARC-419`), sleep is a choice only once I
+/// Where my body discloses how sleepy I am apart from having just woken (`ARC-425`), sleep is a choice only once I
 /// am ready for bed, and lasts as long as I usually sleep: nobody predicts when such a body is rested.
 fn sleep_for(
     observation: &Observation<Value>,

@@ -207,7 +207,7 @@ fn needs_considerations(
     }
 }
 
-/// `pressure` at my points past "ready for bed" (`ARC-419`) plus `more`: where my body does not tell how sleepy I
+/// `pressure` at my points past "ready for bed" (`ARC-425`) plus `more`: where my body does not tell how sleepy I
 /// am, the margin of my tiredness over the upper threshold `sleep_from` at this minute of the day.
 fn pressure(
     context: &Context<'_>,

@@ -1,5 +1,5 @@
 //! "Ready for bed", read alike by `rule` and `motivated` from what a person's own body tells them
-//! (`pr-ready-for-bed.md` D2; `ARC-419`).
+//! (`pr-ready-for-bed.md` D2; `ARC-425`).
 //!
 //! `needs` has more than one model of tiredness, and the same number of `tiredness` means something else in
 //! each. A body that knows how sleepy its person is apart from having just woken discloses it as

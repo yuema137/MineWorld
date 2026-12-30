@@ -90,7 +90,7 @@ fn a_seven_o_clock_riser_feels_each_word_at_the_fixtures_minute() {
     assert!((15 * 60 + 35..=15 * 60 + 50).contains(&drowsy), "{drowsy}");
 }
 
-/// `pr-ready-for-bed.md` D1 (AC-RB-4; `ARC-419`): beside the felt KSS the record says how sleepy she is apart from
+/// `pr-ready-for-bed.md` D1 (AC-RB-4; `ARC-425`): beside the felt KSS the record says how sleepy she is apart from
 /// having just woken. After a night she is groggy and yet not ready for bed before the evening; woken after two
 /// hours of it she is ready at once.
 #[test]

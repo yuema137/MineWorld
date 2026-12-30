@@ -1,5 +1,5 @@
 //! Going to bed by the sleepiness a body discloses, through the real binary, in a world that is none of the bundled
-//! ones (`pr-ready-for-bed.md` AC-RB-5, AC-RB-6, AC-RB-10; `ARC-419`). `tests/worlds/lantern-quay` says who is who.
+//! ones (`pr-ready-for-bed.md` AC-RB-5, AC-RB-6, AC-RB-10; `ARC-425`). `tests/worlds/lantern-quay` says who is who.
 //!
 //! ```text
 //! default     every seat `rule`, then every seat `motivated`: bed in the first evening; Rune sleeps after his shift

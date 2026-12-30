@@ -2924,7 +2924,7 @@ refused.
   `struggling-to-stay-awake`, `fighting-sleep` (MineWorld's own words for the KSS anchors' meaning; the
   instrument's text is not reproduced); asleep, neither; `rates` without the tiredness rates. The numeric
   `tiredness` stays. `settled_kss_tenths` is the same KSS without sleep inertia, the value `overcome_from_kss_tenths` is
-  compared with: how sleepy the person is apart from having just woken, a present state and no prediction (`ARC-419`). The
+  compared with: how sleepy the person is apart from having just woken, a present state and no prediction (`ARC-425`). The
   controllers read "ready for bed" from it; the word stays that of `kss_tenths`. The felt KSS includes sleep inertia, from the person's last waking — at genesis, the latest
   time their routine (`schedule`) left their home (`home`) at or before genesis, else genesis.
 
@@ -3513,7 +3513,7 @@ models:
   MVP-0), `tired` (0 → 0, 600 → 700, 900 → 1 000) and `wakeful` (its inverse) are overridable, input
   0 … 1 000. Without `needs`, no choice and no consideration is added. Nobody greets, approaches or invites
   a person disclosed asleep.
-- **Ready for bed** (`ARC-419`). `usual_sleep_minutes` and `ready_for_bed` are `rule`'s settings below, with the same
+- **Ready for bed** (`ARC-425`). `usual_sleep_minutes` and `ready_for_bed` are `rule`'s settings below, with the same
   defaults. Where the `needs` record discloses `settled_kss_tenths`, `sleep` is a choice only from the level, for
   `usual_sleep_minutes` or until the commute's leave-by, and `pressure`, a home door and `wakeful` read the points of
   `ready_for_bed`; the curves `sleep_from` and `wake_at` are then not read.
@@ -3545,7 +3545,7 @@ needs:
     past_points_per_tenth: 9    # 0 … 100: points for each tenth above the level
 ```
 
-**Where the `needs` record discloses `settled_kss_tenths`** (`ARC-419`; under `three-process`, awake) bed is chosen at any
+**Where the `needs` record discloses `settled_kss_tenths`** (`ARC-425`; under `three-process`, awake) bed is chosen at any
 hour from `ready_for_bed.from_kss_tenths`, and `tired_from`, `exhausted_from` and `bedtime_spread_minutes` are not read. `L`
 below is then: inside `night` with `night-end`, as there; otherwise `usual_sleep_minutes`. Every sleepiness under the level is
 under 0 points, whatever `before` says. Elsewhere the two new settings are not read. A setting that a decision list sets and
