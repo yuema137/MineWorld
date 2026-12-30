@@ -249,6 +249,16 @@ impl Needs {
         })
     }
 
+    /// The same needs with `usual` as the person's usual meal times. `None` for a unitless person, whose hunger
+    /// has no reserve and never swells.
+    #[must_use]
+    pub fn with_usual_meals(self, usual: UsualMeals) -> Option<Self> {
+        matches!(self.hunger, Hunger::FoodEnergy(_)).then_some(Self {
+            usual_meals: Some(usual),
+            ..self
+        })
+    }
+
     /// Both needs brought to `at`, moving in `mode` from then on. A reserve drains at one rate asleep
     /// and awake, so it is left as stored.
     #[must_use]

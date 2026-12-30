@@ -401,6 +401,10 @@ async fn a_player_takes_alice_from_her_controller_and_she_is_the_same_person() {
         // Economy's `shop-stock` (S35 N-h, ARC-360): every shop's stocked kinds, computed when disclosed;
         // a purchase can empty a kind.
         "shop-stock",
+        // Presence's `own-state` (ARC-421): what the packs tell her of herself, computed when disclosed, never
+        // stored. Here it is inventory's "With me" and economy's "My money", which move when the holdings and the
+        // wallet do, whoever drives her.
+        "own-state",
     ]
     .into_iter()
     .collect();

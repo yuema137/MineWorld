@@ -378,6 +378,26 @@
             }
           },
           "schema_version": 3
+        },
+        {
+          "component_type": "own-state",
+          "entity": "7",
+          "payload": [
+            {
+              "words": {
+                "refs": [
+                  {
+                    "kind": "3"
+                  },
+                  {
+                    "kind": "4"
+                  }
+                ],
+                "text": "With me: 2 × {0}, 2 × {1}."
+              }
+            }
+          ],
+          "schema_version": 1
         }
       ],
       "entity_type": "person",

@@ -19,11 +19,12 @@ use serde_json::Value;
 use crate::codec;
 use crate::component::{Hunger, Needs, Nourishment};
 use crate::disclose::disclosed;
-use crate::event::{NeedsAssigned, NourishmentAssigned, StartingHunger};
+use crate::event::{NeedsAssigned, NourishmentAssigned, StartingHunger, UsualMealsGiven};
 use crate::food_energy::Reserve;
 use crate::interactions::{HungerModel, NeedsParameters, base_parameters, parameters, rates};
 use crate::level::{Level, Mode};
 use crate::portion::portion_fed;
+use crate::usual_meals::UsualMeals;
 use crate::waking::awake_since;
 use crate::watch::{
     OvercomeWatch, WatchState, Watched, has_watch, next_due, rested_at, slept_enough,
@@ -40,6 +41,9 @@ pub const INITIAL_ENERGY_OUT_OF_RANGE: RejectionCode =
 /// A `portion-used` this pack cannot fold: its `of` is not how this world divides the kind (`ARC-375`).
 pub const PORTION_COUNT_DIFFERS: RejectionCode =
     RejectionCode::from_static("needs-portion-count-differs");
+
+/// Usual meal times given to somebody without a kcal reserve: no `needs:`, or a unitless world (`ARC-401`).
+pub const NO_RESERVE: RejectionCode = RejectionCode::from_static("needs-usual-meals-no-reserve");
 
 /// Hunger and tiredness.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -63,7 +67,8 @@ impl System for NeedsSystem {
     /// is eaten by the portion (`ARC-375`): `meal_kcal`, and inventory's `portion-used` heard. 4 since
     /// `tiredness_model` (PS-1, Q-PS-12): the resolved section it owns changed encoding. 5 since
     /// `hunger_feeling` (`ARC-401`): the same, and under `meal-swells` [`Needs`] keeps usual meal times.
-    /// 7 since `rested` (`ARC-428`): with it the same log means other wakings. 6 is another change's.
+    /// 6 since `usual-meals-given`: one more fact emitted and heard. 7 since `rested` (`ARC-428`): with it the same
+    /// log means other wakings.
     const VERSION: SystemVersion = SystemVersion::new(7);
 
     /// Depends on nothing in the registry: it hears inventory's `items-consumed` and sleep's
@@ -77,8 +82,10 @@ impl System for NeedsSystem {
                 .owning::<Nourishment>()
                 .emitting::<NeedsAssigned>()
                 .emitting_internal::<NourishmentAssigned>()
+                .emitting_internal::<UsualMealsGiven>()
                 .subscribing_to::<NeedsAssigned>()
                 .subscribing_to::<NourishmentAssigned>()
+                .subscribing_to::<UsualMealsGiven>()
                 .subscribing_to::<ItemsConsumed>()
                 .subscribing_to::<PortionUsed>()
                 .subscribing_to::<FellAsleep>()
@@ -103,6 +110,8 @@ impl System for NeedsSystem {
     ///   model and, for a reserve, the person's daily use: at genesis a contradiction is the author's
     ///   ([`KernelError::InvalidGenesisContent`]), otherwise a stating system's
     ///   ([`KernelError::FactRefusedByOwner`]);
+    /// - `usual-meals-given` sets the usual meal times of a person with a reserve; of anybody else it is
+    ///   refused as above ([`NO_RESERVE`]);
     /// - `items-consumed` by a person with needs, when `eating` restores hunger: a unitless person's
     ///   hunger falls by the kind's `hunger` × count; a reserve rises by its `energy_kcal` × count,
     ///   capped. A kind with none, or with 0, writes nothing. Under `meal-swells` the act also teaches the
@@ -142,6 +151,10 @@ impl System for NeedsSystem {
             let item = assigned.item().entity_id();
             agrees(&world.read(), event, item, assigned.nourishment())?;
             world.insert(item, assigned.nourishment().clone())?;
+        } else if *kind == UsualMealsGiven::EVENT_TYPE {
+            let given: UsualMealsGiven = codec::event_payload(event.payload())?;
+            let needs = accustomed(&world.read(), event, &given)?;
+            world.insert(given.person().entity_id(), needs)?;
         } else if *kind == ItemsConsumed::EVENT_TYPE {
             let consumed: ItemsConsumed = codec::event_payload(event.payload())?;
             if let Some(needs) = fed(&world.read(), &consumed, at)? {
@@ -400,6 +413,28 @@ fn starting(
             mismatch(model, "food-energy"),
         )),
     }
+}
+
+/// The person's needs with the usual meal times they were given.
+fn accustomed(
+    read: &WorldRead<'_>,
+    event: &EventEnvelope,
+    given: &UsualMealsGiven,
+) -> Result<Needs, KernelError> {
+    let person = given.person().entity_id();
+    let needs = read.component::<Needs>(person).copied();
+    UsualMeals::given(given.times(), event.at())
+        .and_then(|usual| needs?.with_usual_meals(usual))
+        .ok_or_else(|| {
+            contradiction(
+                read,
+                event,
+                person,
+                NO_RESERVE,
+                "usual meal times",
+                "usual meal times need a person whose hunger is a reserve of kcal".to_owned(),
+            )
+        })
 }
 
 /// Whether an item's nourishment is in the world's model.

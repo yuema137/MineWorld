@@ -710,6 +710,7 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Nb-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
+        // 6 is the fact `usual-meals-given`, 7 is `rested`; neither moved a default.
         assert_eq!(NeedsSystem::VERSION.get(), 7);
         let defaults = NeedsParameters::default();
         assert_eq!(
