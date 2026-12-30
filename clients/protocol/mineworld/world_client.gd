@@ -60,7 +60,8 @@ signal observed(observation: MineWorldObservation)
 signal perceived(events: Array, through: String)
 
 ## The world's answer to one submitted request: the token this client chose, the identity the
-## **server** allocated, and an `ActionResult`.
+## **server** allocated, and an `ActionResult`: always a dictionary whose first key says what kind of answer it is (see
+## [method _answer]).
 signal resolved(token: String, action_id: String, result: Dictionary)
 
 ## The frame was not something the protocol accepts, and nothing happened.
@@ -169,6 +170,10 @@ var hold_seconds: int = 0
 ## The secret that re-takes this seat after a dropped socket — a fresh one on every welcome — or
 ## `null` from a server older than S11-B. Used by [member reconnect]; never printed, logged or emitted.
 var resume: Variant = null
+
+## With a refusal `rate_limited`, the wall milliseconds after which the server admits a request again (`PROTOCOL.md`
+## §5.5), as [signal refused] is emitted; `0` with every other refusal.
+var retry_after_ms: int = 0
 
 ## Why the server last closed this connection (`closing.reason`), or `""`.
 var close_reason: String = ""
@@ -347,6 +352,16 @@ func submit_affordance(affordance: Dictionary, actor_location: Variant = null) -
 	return submit(
 		action_type, affordance.get("target"), _as_sent(affordance["payload"]), actor_location
 	)
+
+
+## A `result` as every handler gets it. A plain word on the wire, as `unavailable` is, comes as `{word: word}`: Godot does
+## not call a handler that takes a dictionary with a string. What is no word and says no kind either comes as
+## `{"unknown": "unknown"}`, so that the request is over and the player is told.
+static func _answer(result: Variant) -> Dictionary:
+	if typeof(result) == TYPE_DICTIONARY and not (result as Dictionary).is_empty():
+		return result
+	var word: String = result if typeof(result) == TYPE_STRING and result != "" else "unknown"
+	return {word: word}
 
 
 ## A parsed JSON value with every whole-number double turned back into the integer it was on the
@@ -548,10 +563,11 @@ func _receive(text: String) -> void:
 			resolved.emit(
 				String(frame.get("token", "")),
 				String(frame.get("action_id", "")),
-				frame.get("result", {}),
+				_answer(frame.get("result")),
 			)
 		"refused":
 			var code := String(frame.get("code", ""))
+			retry_after_ms = int(frame.get("retry_after_ms", 0))
 			refused.emit(code, String(frame.get("token", "")), String(frame.get("detail", "")))
 			if state == State.JOINING and _attempt > 0:
 				_refused_while_reconnecting(code)
