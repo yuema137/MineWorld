@@ -1,0 +1,88 @@
+name: asleep-run
+on:
+  push:
+    branches: ["check/asleep-**"]
+permissions:
+  contents: read
+jobs:
+  binary:
+    name: "907, 908: through the binary"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - shell: bash
+        run: |
+          code=0; cargo test --locked --no-fail-fast -p mineworld-cli --test asleep_perception --test asleep_acts --test reference --test sleep_sections --test overcome --test decisions --test sleep_until --test sleep_home --test lateness --test asleep_at_work --test posture_life --test price_survey > out.txt 2>&1 || code=$?
+          grep -a "FAILED\|panicked\|^error\|^  left\|^ right\|could not compile\|test result" -A8 out.txt | cut -c1-600 || tail -40 out.txt; exit $code
+  controller:
+    name: "905: the controller, part ${{ matrix.part }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", python-version: "3.12", enable-cache: false }
+      - run: cargo build --locked -p mineworld-cli
+      - shell: bash
+        run: |
+          ls cognition/lm-controller/tests/test_*.py | sort | awk 'NR % 3 == ${{ matrix.part }} - 1' > part.txt
+          MINEWORLD_BIN="$GITHUB_WORKSPACE/target/debug/mineworld" uv run --locked pytest -q $(cat part.txt)
+  clients:
+    name: "908: skip and stay, both clients, a real server"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/cast-lfs
+        with: { role: body, bodies: nils-aaltonen }
+      - uses: ./.github/actions/godot
+      - shell: bash
+        run: |
+          code=0; cargo test --locked -p mineworld-cli --test client_advance -- --include-ignored --test-threads=1 --nocapture > out.txt 2>&1 || code=$?
+          grep -a "^test \|panicked\|WALKED\|ADVANCE\|SCRIPT ERROR\|FAIL\|test result\|^error" out.txt || tail -40 out.txt; exit $code
+  rust:
+    name: "clippy and every crate"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - shell: bash
+        run: |
+          code=0; cargo build --locked -p mineworld-cli
+          cargo test --locked --no-fail-fast --workspace --exclude mineworld-cli > out.txt 2>&1 || code=1
+          grep -a "FAILED\|panicked\|^error" -A10 out.txt | cut -c1-600 || true
+          cargo clippy --locked --workspace --all-targets --keep-going -- -D warnings > lint.txt 2>&1 || code=1
+          grep -a -A14 "^error" lint.txt | head -200 || true; exit $code
+  exits:
+    name: "1221: seat exits, clean and three planted faults"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, path: probe, sparse-checkout: .github }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: check/1221-b, path: tree }
+      - run: mv tree/.[!.]* tree/* .
+      - uses: ./.github/actions/cast-lfs
+        with: { role: body, bodies: nils-aaltonen }
+      - uses: ./.github/actions/godot
+      - shell: bash
+        run: |
+          bad=0
+          judge() {
+            S=$SECONDS
+            timeout 800 godot --headless --fixed-fps 60 --path clients/3d-spike --script res://scripts/checks/seat_exit_check.gd "${@:2}" > out.txt 2>&1 || true
+            echo "== $1 after $((SECONDS-S)) s"; grep -a "^IN\|STANDS\|FAIL\|PASS\|SCRIPT ERROR\|not judged\|SKIP" out.txt || true
+          }
+          judge clean; grep -aq "seat_exit_check: PASS" out.txt || bad=1
+          for p in stays door limit; do
+            python3 probe/.github/plants.py $p; judge "plant $p" -- nils-aaltonen "chair.dining,chair.painted"; git checkout -q -- clients
+            grep -aq "seat_exit_check: FAIL" out.txt || { echo "NOT CAUGHT: $p"; bad=1; }
+          done
+          exit $bad
