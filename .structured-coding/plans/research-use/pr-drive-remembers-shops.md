@@ -1,13 +1,18 @@
 # A hungry person remembers what they found in a shop (#962)
 
-## DRAFT. Not frozen; nothing here is implemented
+## DESIGN FROZEN (operator approved 2026-12-29, item 28)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: a hungry person who found nothing in a shop looks there again when it opens again, when its sign says that new goods arrive, or when they have enough money for what they saw (28a); if no shop is left they live on hungry, and the report says for how many hours (28b); saves are refused once, together with the next such change (28c).
+**Earlier rulings this changes:** `person-memory.md` §3.9 ("This setting alone switches `goods-seen` on"), by the note of §4.2, which this approval includes and which now stands there; D-MT2-8 and the shop filter of [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md), by one more condition.
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
 
 **Audit base:** `origin/main @ 68d6968f0` (#983 and #979 included). **Evidence date:** 2026-12-27. All figures are EXPLORATORY: one run per cell, no pre-registration.
-**Revision:** 3 (N1 to N3 of the second red-team reading; revision 2 made M1 to M5).
+**Revision:** 4, 2026-12-29: frozen; how many kinds a look states is a parameter (§4.2), §11 added.
 **Closes when built:** #962 (gap G-MT2-5), for worlds that use it. **Then possible, under §8:** #1006 and its draft #1008.
 **Builds on:** [`person-memory.md`](person-memory.md) (model of §3 frozen; pack `recollection`, `ARC-405`, #912), [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) (premises P1 to P6), `ARC-398`.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1 to E-9); `CORE_CONCEPTS.md` §§4.6, 5.3, INV-4, INV-13; `ARC-43`.
-**Decision record:** one new record, numbered when the design is frozen. `ARC-398` gets a note.
+**Decision record:** one new record, numbered when it is built. `ARC-398` gets a note.
 
 ---
 
@@ -73,7 +78,7 @@ goods-seen { place, on_sale: [(item, price)], more: n }        audience: that pe
 ```
 
 - **When:** a person enters a shop that is open; and, for each person inside an open shop, when the set of kinds on sale or a price there changes (the last one is sold, goods are put on the shelf, a new price). Whether a sleeper perceives it is `presence`'s rule, as for every fact (known gap G-29).
-- **What:** the kinds this person could buy there if they had the money and a free hand, at the price they would be asked. A keeper, who may not buy in their own shop, is told none, as `shop-stock` does today. At most 32 kinds in item order; `more` says how many were left out.
+- **What:** the kinds this person could buy there if they had the money and a free hand, at the price they would be asked. A keeper, who may not buy in their own shop, is told none, as `shop-stock` does today. At most `goods_seen_kinds` kinds in item order (default 32); `more` says how many were left out.
 - **Entering prompts no second thought**, since the arrival already does. For `drive` a change of the shelf does prompt one, as every perceived fact.
 - **Words:** `economy` words it ("On sale here: bread for $2.67, apple for $0.79."). It goes into `LEFT_OUT` of `controller/told.py` (#960), so a change of a shelf does not make every language-model person in the shop think, and the memory home files it as ambient.
 
@@ -87,13 +92,13 @@ It teaches two slots:
 A thing that is missing states nothing, so its old row stays. A row belongs to the last look when its newest fact is the same fact as that of `looked-at`. An older row says "it was there once", which stays true.
 
 **A forgotten row must not make a full shop look empty (M1).** When a person holds more rows than `rows_max`, the most crowded slot gives up its oldest, and that is `on-sale-at`. So a look counts as complete only while the person holds **as many rows of that look as `looked-at` says there were**. If one is missing, or was never listed, they know that they do not know, and they go and look. An empty shelf is complete with zero rows.
-The other side of this: a shop with more than 32 kinds is never ruled out, and with a very small `rows_max` people may walk again as in #962. Both err towards going. The largest shop today sells six kinds, and `walks` shows it.
+The other side of this: a shop with more than `goods_seen_kinds` kinds is never ruled out, and with a very small `rows_max` people may walk again as in #962. Both err towards going. The largest shop today sells six kinds, and `walks` shows it.
 
-**The switch.** `configure/economy.yaml` gains `goods_seen: on | off`, default `off`. Off: no fact, no new field anywhere, the same facts and prompts as today. On without `recollection` in the world: refused by the loader, since nobody could keep it.
+**The switch.** `configure/economy.yaml` gains `goods_seen: on | off`, default `off`, and `goods_seen_kinds`, 1 to 128, default 32 (the source: `person-memory.md` §3.3, authored; the largest bundled shop sells six). Off: no fact, no new field anywhere, the same facts and prompts as today. On without `recollection` in the world: refused by the loader, since nobody could keep it.
 
-**The save break.** `economy` must hear arrivals and state a new fact, so its declaration changes and its version goes from 7 to 8. Every save of a world with `economy` made before is then refused once, by name (`kernel/src/world.rs`, `check_composition`). It is merged **together with the next change that breaks these saves**, and never between the arms of a study. A pack of its own would have spared these saves, and was declined: two owners for one shelf, for good (review of 2026-12-27, M5).
+**The save break.** `economy` must hear arrivals and state a new fact, so its declaration changes and its version goes from 7 to 8. Every save of a world with `economy` made before is then refused once, by name (`kernel/src/world.rs`, `check_composition`). It is merged **in the one save window**, together with the other changes that break saves, and never between the arms of a study. A pack of its own would have spared these saves, and was declined: two owners for one shelf, for good (review of 2026-12-27, M5).
 
-**The note this needs in `person-memory.md` §3.9**, which is frozen. Only the operator approves it:
+**The note this needs in `person-memory.md` §3.9**, which is frozen. Approved with item 28c, and added there:
 
 > *Note (date):* `goods-seen` has a switch of its own, `goods_seen: on | off`, default `off`, so that it can be used before `rule` people shop by what they saw. `stock_known: where-seen` requires it to be on. "This setting alone switches `goods-seen` on" no longer holds. The owner, `economy`, and the names of the slots stay; `looked-at` is added.
 
@@ -209,7 +214,7 @@ The test: take the memory away and the walking is back; put bread on the shelf w
 
 | Test | Proves | Mutant that must fail it |
 | --- | --- | --- |
-| T-1 | entering an empty shop, a full one, one with 33 kinds, a closed one, one's own: the fact is as §4.2 says, and only the visitor hears it | the audience is the place |
+| T-1 | entering an empty shop, a full one, one with one kind more than `goods_seen_kinds`, a closed one, one's own: the fact is as §4.2 says, and only the visitor hears it | the audience is the place |
 | T-2 | somebody in the shop when goods arrive or the last one is sold is told, once | a change states no fact |
 | T-3 | bread seen at noon and gone at one o'clock is known as gone, and its old row is still held | the row counts without the "same look" condition |
 | T-4 | **`rows_max` small, bread in the shop, its row forgotten: the person goes** | complete without comparing the counts |
@@ -250,13 +255,13 @@ G-3 is a check on the result, not a limit in the model. Everybody on `drive`, an
 - **Left out of this version:** asking somebody for food or money, buying on credit, selling one's things, eating at a friend's, picking food up (#936); hearing from others that a shop is empty; announced sales (`prices-adjusted`); learning a shop's rhythm; `rule` people; showing remembered shelves to language-model people (§6).
 - **A known simplification:** what somebody saw stops counting as a whole. A person with one cent looks again after every opening and goods time, although prices rarely fall. That is a few walks a day.
 
-## 9. Questions for the operator
+## 9. The operator's answers, 2026-12-29 (item 28)
 
-| ID | Question | Cost | Recommendation |
-| --- | --- | --- | --- |
-| Q-DS-1 | A hungry person found a shop empty or too expensive. When should they try there again? **When it opens again, when the shop's sign says new goods arrive, or when they have enough money for what they saw.** Shops can then show a sign such as "new goods at 14:00", which everybody can read | whoever builds a town must keep the sign true | Yes |
-| Q-DS-2 | No shop can feed them. What should they do? **Go on with their day and stay hungry. The report says for how many hours.** Asking others for food or money comes later, as a design of its own | — | Yes |
-| Q-DS-3 | This needs a change in the shop system. Saves made before it, of every world with shops, can then no longer be continued. It also needs a short note in the approved memory design (`person-memory.md` §3.9; the text is in §4.2): seeing a shelf gets a switch of its own, off by default. All right? | Old reports stay valid. It is done together with the next change of that kind, and never in the middle of a study. The other way keeps those saves, but two parts of the program would then be responsible for one shelf | Yes |
+| ID | Answer |
+| --- | --- |
+| Q-DS-1 (28a) | they look again when the shop opens again, when its sign says new goods arrive, or when they have enough money for what they saw. A sign is checked against the shifts; whoever builds a world keeps it true |
+| Q-DS-2 (28b) | they go on with their day and stay hungry, and the report says for how many hours. Asking others for food or money comes later, as a design of its own |
+| Q-DS-3 (28c) | saves with shops are refused once, together with the next change of that kind and never in the middle of a study; the note in `person-memory.md` §3.9 is approved |
 
 **For now only rule-driven people act on this memory. People driven by a language model see the shelf in the shop, but are not reminded of it elsewhere until the memory page is settled.**
 
@@ -272,5 +277,17 @@ None of this can be used before the decisions on the memory's size limit and on 
 | Agreement with the lane of MA-2b on §§3, 4.2 | [ ] |
 | Second red-team reading | [x] 2026-12-27: ready for the operator; N1 to N3 before the freeze |
 | Revision 3: N1 to N3, the sentence and Q-DS-3 in §9 | [x] §§4.3, 4.6, 6, 7, 9 |
-| Operator's rulings Q-DS-1 to Q-DS-3 | [ ] |
-| Freeze | [ ] |
+| Operator's rulings Q-DS-1 to Q-DS-3 | [x] 2026-12-29, item 28 |
+| Freeze | [x] 2026-12-29, revision 4 |
+
+## 11. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | none. Shops, goods and people in this text are examples from one town. A shop is a place where something is on sale; food is what nourishes |
+| 2. Numbers | `goods_seen_kinds` (kinds, 32) in `configure/economy.yaml`. The goods times stand at each shop. How long a row is held and how many a person holds are parameters of `recollection`. There is no waiting time and no limit on walks |
+| 3. Kinds | any place that sells and any thing that nourishes, from any pack. One list in code names fact kinds: `LEFT_OUT` of `controller/told.py` (#960) gets `goods-seen`. That list exists; letting a pack declare such facts itself would be a contract of its own and is not proposed here |
+| 4. Data | hours, goods times and what a shift makes stay in the World Pack |
+| 5. Proof | T-GEN: a made-up world with two shops of other names, one that never closes and has goods times, one filled by nobody, other foods and prices, and `goods_seen_kinds: 2` with three kinds on sale. The person goes back at the authored time and not before, and the shop with three kinds is never ruled out. It fails if 32, 14:00 or a shop's key is written into the code |
+| 6. No abstraction | no general "places that disappointed me": food is the only want with this fault today |
+| 7. Changed by the condition | the 32 of the draft is a parameter now |
