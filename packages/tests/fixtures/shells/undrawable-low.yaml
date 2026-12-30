@@ -1,0 +1,5 @@
+{
+  "format": 1,
+  "default": { "wall": { "height_m": 2.2 }, "ceiling": {} },
+  "tags": {}
+}

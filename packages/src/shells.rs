@@ -3,14 +3,14 @@
 //!
 //! A place the server discloses and no depiction draws is drawn plainly from its disclosure: its floor,
 //! walls outside the floor with an opening at each doorway, and a box per shell solid. This optional
-//! file says how those plain shells look, by the place's tags. It never says where a wall is: that is
-//! the server's `place-shape`.
+//! file says how those plain shells look, by the place's tags, and which have a ceiling with lamps
+//! ([`overhead`]). It never says where a wall is: that is the server's `place-shape`.
 //!
 //! ```json
 //! {
 //!   "format": 1,
 //!   "materials": { "plaster_grey": { "colour": [0.62, 0.62, 0.60], "roughness": 0.85 } },
-//!   "default": { "wall": { "material": "plaster_grey", "height_m": 2.7 } },
+//!   "default": { "wall": { "material": "plaster_grey", "height_m": 3.0 } },
 //!   "tags": { "street": { "wall": null } }
 //! }
 //! ```
@@ -18,7 +18,7 @@
 //! The order of the checks, which the client's reader keeps when it falls back to its plain grey:
 //!
 //! ```text
-//! SHELLS_MALFORMED → SHELLS_OUT_OF_RANGE → SHELLS_REFERENCE
+//! SHELLS_MALFORMED → SHELLS_OUT_OF_RANGE → SHELLS_REFERENCE → SHELLS_UNDRAWABLE
 //! ```
 
 use std::collections::BTreeMap;
@@ -28,6 +28,10 @@ use std::path::Path;
 use serde::{Deserialize, Deserializer};
 
 use crate::error::PackageError;
+
+pub mod overhead;
+
+use overhead::{Ceiling, Lamps};
 
 /// The file, relative to a Presentation Pack's folder.
 pub const SHELLS_FILE: &str = "places/shells.yaml";
@@ -41,11 +45,18 @@ pub enum ShellsCode {
     OutOfRange,
     /// A material that the file's `materials` table does not declare.
     Reference,
+    /// A style whose parts, as it is used, do not go together.
+    Undrawable,
 }
 
 impl ShellsCode {
     /// Every code, in the order the checks run.
-    pub const ALL: [Self; 3] = [Self::Malformed, Self::OutOfRange, Self::Reference];
+    pub const ALL: [Self; 4] = [
+        Self::Malformed,
+        Self::OutOfRange,
+        Self::Reference,
+        Self::Undrawable,
+    ];
 
     /// The code as users, logs and tests see it.
     #[must_use]
@@ -54,6 +65,7 @@ impl ShellsCode {
             Self::Malformed => "SHELLS_MALFORMED",
             Self::OutOfRange => "SHELLS_OUT_OF_RANGE",
             Self::Reference => "SHELLS_REFERENCE",
+            Self::Undrawable => "SHELLS_UNDRAWABLE",
         }
     }
 }
@@ -115,6 +127,13 @@ pub struct Style {
     /// The shell solids (a disclosed solid that names no furnishing).
     #[serde(default)]
     pub solid: Option<Surface>,
+    /// The ceiling; none where neither the default nor the tag asks for one. `Some(None)` is `null`, which wins whichever of a
+    /// place's tags says it.
+    #[serde(default, deserialize_with = "present")]
+    pub ceiling: Option<Option<Ceiling>>,
+    /// The lamps, under the same rule as the ceiling.
+    #[serde(default, deserialize_with = "present")]
+    pub lamps: Option<Option<Lamps>>,
 }
 
 /// The walls of a shell.
@@ -178,6 +197,7 @@ pub fn parse(text: &str) -> Result<Shells, (ShellsCode, String)> {
     }
     check_ranges(&shells)?;
     check_references(&shells)?;
+    overhead::check_used(&shells)?;
     Ok(shells)
 }
 
@@ -259,6 +279,7 @@ fn check_ranges(shells: &Shells) -> Result<(), Refusal> {
                 within(&format!("{name}.opening.height_m"), height, 0.0, 10.0)?;
             }
         }
+        overhead::check_ranges(&name, style)?;
     }
     Ok(())
 }
@@ -281,6 +302,14 @@ fn check_references(shells: &Shells) -> Result<(), Refusal> {
             (
                 "solid",
                 style.solid.as_ref().and_then(|s| s.material.as_ref()),
+            ),
+            (
+                "ceiling",
+                style
+                    .ceiling
+                    .as_ref()
+                    .and_then(|c| c.as_ref())
+                    .and_then(|c| c.material.as_ref()),
             ),
         ];
         for (part, material) in named {

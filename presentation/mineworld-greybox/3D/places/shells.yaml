@@ -1,18 +1,28 @@
 {
   "format": 1,
   "materials": {
+    "grey_ceiling": { "colour": [0.70, 0.70, 0.68], "roughness": 0.9 },
     "grey_wall": { "colour": [0.62, 0.62, 0.60], "roughness": 0.85 },
     "grey_floor": { "colour": [0.48, 0.47, 0.44], "roughness": 0.9 },
     "grey_street": { "colour": [0.42, 0.42, 0.42], "roughness": 0.9 },
     "grey_solid": { "colour": [0.55, 0.55, 0.53], "roughness": 0.85 }
   },
   "default": {
-    "wall": { "material": "grey_wall", "height_m": 2.7 },
+    "wall": { "material": "grey_wall", "height_m": 3.0 },
     "floor": { "material": "grey_floor" },
     "opening": { "width_m": 2.0, "height_m": 2.1 },
     "solid": { "material": "grey_solid" }
   },
   "tags": {
-    "street": { "wall": null, "floor": { "material": "grey_street" } }
+    "apartments": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "cafe": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "hall": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "indoor": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "station": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "store": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "ticket-office": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "workplace": { "ceiling": { "material": "grey_ceiling" }, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+    "outdoor": { "ceiling": null, "lamps": null },
+    "street": { "ceiling": null, "lamps": null, "wall": null, "floor": { "material": "grey_street" } }
   }
 }

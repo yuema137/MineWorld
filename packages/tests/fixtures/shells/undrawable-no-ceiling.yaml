@@ -1,0 +1,5 @@
+{
+  "format": 1,
+  "default": { "wall": { "height_m": 3.0 }, "ceiling": {}, "lamps": { "spacing_m": 5.0, "colour": "#ffe0b0", "energy": 2.7, "range_m": 7.0 } },
+  "tags": { "quay": { "ceiling": null } }
+}

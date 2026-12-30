@@ -35,7 +35,7 @@ fn code_of(stem: &str) -> Option<ShellsCode> {
 
 #[test]
 fn every_planted_shells_file_is_refused_by_its_code_and_names_the_field() {
-    let rows: [(&str, ShellsCode, &str); 5] = [
+    let rows: [(&str, ShellsCode, &str); 15] = [
         ("malformed", ShellsCode::Malformed, "roof"),
         ("malformed-format", ShellsCode::Malformed, "format"),
         (
@@ -52,6 +52,48 @@ fn every_planted_shells_file_is_refused_by_its_code_and_names_the_field() {
             "reference",
             ShellsCode::Reference,
             "tags.cafe.floor.material: 'oak_boards'",
+        ),
+        ("malformed-form", ShellsCode::Malformed, "flat"),
+        ("malformed-kind", ShellsCode::Malformed, "ceiling"),
+        (
+            "out-of-range-ceiling",
+            ShellsCode::OutOfRange,
+            "tags.loft.ceiling.height_m",
+        ),
+        (
+            "out-of-range-lamps",
+            ShellsCode::OutOfRange,
+            "default.lamps.at_most",
+        ),
+        (
+            "reference-ceiling",
+            ShellsCode::Reference,
+            "default.ceiling.material: 'lime'",
+        ),
+        (
+            "undrawable-no-walls",
+            ShellsCode::Undrawable,
+            "tags.quay.ceiling: nothing carries it",
+        ),
+        (
+            "undrawable-low",
+            ShellsCode::Undrawable,
+            "default.ceiling: 2.2 m",
+        ),
+        (
+            "undrawable-no-ceiling",
+            ShellsCode::Undrawable,
+            "tags.quay.lamps:",
+        ),
+        (
+            "undrawable-incomplete",
+            ShellsCode::Undrawable,
+            "default.lamps.range_m",
+        ),
+        (
+            "undrawable-lamp-high",
+            ShellsCode::Undrawable,
+            "tags.loft.lamps.up_m: 2.95",
         ),
     ];
     for (stem, code, names) in rows {
@@ -88,7 +130,7 @@ fn every_corpus_file_gives_the_code_its_name_states() {
         assert_eq!(got, code_of(&stem), "{stem}");
         read += 1;
     }
-    assert!(read >= 7, "the corpus was read ({read} files)");
+    assert!(read >= 18, "the corpus was read ({read} files)");
 }
 
 /// The shipped 3D packs' shells files are valid, and a pack without one is valid too.
