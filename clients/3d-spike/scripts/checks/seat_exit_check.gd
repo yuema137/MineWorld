@@ -30,6 +30,8 @@ const NEAR_M := 0.05
 ## The longest way is 0.65 m in a cross-fade of 12 frames, 54 mm a frame at an even pace; the rise comes on top.
 const HIPS_M := 0.09
 const FRAMES := 60
+## Whoever walks off turns to where they go first, at 125 degrees a second: half round takes 1.4 s.
+const WALK_FRAMES := 150
 const PARTS: PackedStringArray = ["Hips", "Spine", "Chest", "UpperChest", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg",
 	"RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes"]
 ## What belongs to the seat: within AROUND_M of the pelvis point, off the floor by FLOOR_M.
@@ -327,7 +329,7 @@ func _walk_off(stage: Node3D, seat: Dictionary, spec: Array, who: String, throug
 	await _watch(it, "%s, walking off at once %s" % [who, how], seat, false, stood, true)
 	var gone := Vector2(it.npc.global_position.x - seat["point"].x, it.npc.global_position.z - seat["point"].z).length()
 	if gone < NEAR_M:
-		_fail("%s, %s: has not walked off after %.1f s" % [who, how, FRAMES / 60.0])
+		_fail("%s, %s: has not walked off after %.1f s" % [who, how, WALK_FRAMES / 60.0])
 	it.free_all()
 	await process_frame
 
@@ -348,7 +350,7 @@ func _watch(it: Variant, what: String, seat: Dictionary, down: bool, stood: floa
 	var off := INF
 	var clear := roundi(CLEAR_S * 60.0)
 	# sitting down, nothing is judged after `clear` but the hips, which are over the seat then
-	for i in clear + 1 if down else FRAMES:
+	for i in clear + 1 if down else WALK_FRAMES if walks else FRAMES:
 		var deep := await _depth_in(body, seat)
 		var into := deep > (stood + DEEP_M if stood > 0.0 else 0.0)
 		var now := (body.skeleton.global_transform * body.skeleton.get_bone_global_pose(hips)).origin
