@@ -626,7 +626,8 @@ fn the_typed_line_takes_real_keys() {
 #[test]
 #[ignore = "starts Godot"]
 fn nobody_hangs_over_a_seat() {
-    run(
+    run_with(
+        &["--fixed-fps", "60"],
         THREE_D,
         "res://scripts/checks/seat_hang_check.gd",
         "seat_hang_check: PASS",
