@@ -600,8 +600,8 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 	# (0, 0, -180) where (82, 0, -4) had been set). The engine's own state machine plays the recorded clips
 	# (SD-34f-2): per set, `<set>_down` -> `<set>_idle` at the clip's end, `<set>_idle` -> `<set>_up` on request,
 	# `<set>_up` -> `move` at the clip's end; `move` <-> `<set>_idle` directly for a seat taken or left without
-	# a transition (a person first seen seated, the probes, a cut seat): into the seated loop by the same cross-fade as
-	# the others (`SEAT_XFADE_S`; the hidden measurements start the loop at once, `_play(..., true)`), out of it at once.
+	# a transition (a person first seen seated, the probes, a cut seat), by the same cross-fade as the others
+	# (`SEAT_XFADE_S`; the hidden measurements start their states at once, `_play(..., true)`).
 	var machine := AnimationNodeStateMachine.new()
 	machine.add_node(MOVE_STATE, move, Vector2(0, 0))
 	var row := 1
@@ -615,7 +615,7 @@ func _build_tree(inst: Node, _grip: bool, body: Body, lib_key: Variant = null) -
 		_seat_transition(machine, kind + "_idle", kind + "_up", false)
 		_seat_transition(machine, kind + "_up", MOVE_STATE, true)
 		_seat_transition(machine, MOVE_STATE, kind + "_idle", false)
-		_seat_transition(machine, kind + "_idle", MOVE_STATE, false, 0.0)
+		_seat_transition(machine, kind + "_idle", MOVE_STATE, false)
 		row += 1
 	# a body plays its locomotion from its first frame, as before the seat states: the machine advances from Start to
 	# `move` by itself (an ENABLED transition waits for a travel, and a body nobody sat or stood again stayed in its
@@ -996,7 +996,7 @@ func _seat_frame() -> void:
 		seat._fit_seat()
 	if _feet:
 		# a seat clip moves the legs while the body stays put: no residual of the last frame is carried
-		_feet.pose_still = seat._seat_phase not in ["down", "up", "measure"]
+		_feet.pose_still = seat._seat_phase not in ["down", "up", "off", "measure"]
 
 
 ## One blink: 70 ms closing, 30 ms shut, 120 ms opening -- the lid comes down
