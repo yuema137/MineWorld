@@ -490,3 +490,35 @@ fn eating_is_scored_by_the_level_of_a_record_with_a_felt_hunger() {
     assert_eq!(recorded, eat(&without_a_feeling));
     assert!(recorded > eat(&less_empty));
 }
+
+/// `observation`, in which its observer is also told of their own state (`own-state`, `ARC-419`).
+fn told_of_myself(observation: &Observation<Value>) -> Observation<Value> {
+    let mut seen = serde_json::to_value(observation).expect("encodes");
+    let me = seen["observer"].clone();
+    let line = |text: &str| json!({ "words": { "text": text, "refs": [], "rule": null } });
+    let lines = json!([line("With me: nothing."), line("I am eating.")]);
+    let mine = seen["entities"].as_array_mut().expect("a list");
+    let mine = mine.iter_mut().find(|each| each["id"] == me).expect("me");
+    mine["components"]
+        .as_array_mut()
+        .expect("a list")
+        .push(json!({
+            "entity": me, "component_type": "own-state", "schema_version": 1, "payload": lines,
+        }));
+    serde_json::from_value(seen).expect("decodes")
+}
+
+#[test]
+fn what_i_am_told_of_my_own_state_changes_no_decision() {
+    for needs in [None, Some((0, 0)), Some((900, 0)), Some((0, 900))] {
+        for at in [12 * 3_600, NIGHT] {
+            let seen = view(at, needs).build();
+            let told = told_of_myself(&seen);
+            assert_ne!(told, seen);
+            for seed in 0..SEEDS {
+                let chosen = |seen| decide(&Settings::defaults(), seed, PACE, PACE, seen);
+                assert_eq!(chosen(&told), chosen(&seen), "seed {seed}, {needs:?}");
+            }
+        }
+    }
+}
