@@ -139,6 +139,13 @@ Of the new plans 1,785 (1,869 with the carton) follow a stride turned or cut sho
 **Tests:** two at one door with a wait of one second and of three; two whose ways meet at every angle and at different speeds; three in a chain and in a ring; two doorways side by side;
 the same at a door in the world made for this item, with other names and a wait of two seconds.
 
+**The time of one second.** 100 people who all walk, release build, 120 seconds, a hosted Linux machine (run 52739466678), `main` / now:
+
+| room | median | 95th | longest |
+| --- | --- | --- | --- |
+| 40 × 40 m | 3.3 / 7.7 ms | 4.0 / 10.1 ms | 4.5 / 11.6 ms |
+| 20 × 20 m | 7.5 / 17.9 ms | 8.9 / 25.0 ms | 10.2 / 32.6 ms |
+
 ## Found in review (2026-12-30)
 
 - **A wait ends with its walk.** The saved wait names the walk that asked for room, by when it began. Without that, a world with a wait of three seconds or more held the next walk
