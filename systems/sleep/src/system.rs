@@ -11,7 +11,9 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem, Use};
+use mineworld_presence::{
+    Arrived, Offer, OwnLine, PerceptionProvider, Presence, PresenceSystem, Use,
+};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
 use serde_json::Value;
@@ -20,7 +22,7 @@ use crate::action::{InviteToStay, Sleep, SleepUntil, Wake};
 use crate::codec;
 use crate::component::{Asleep, SleepTerms, StayInvitations};
 use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
-use crate::interactions::{audience, terms};
+use crate::interactions::{audience, talk_wakes_here, terms};
 use crate::offer::{disclosed, offered};
 use crate::place::may_sleep_at;
 use crate::process::{SleepProcess, SleepState};
@@ -373,6 +375,27 @@ impl PerceptionProvider for SleepSystem {
     fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
         (living_person(world, person) && may_sleep_at(world, person, place).is_ok())
             .then(|| Use::act::<Sleep>("I can sleep there"))
+            .into_iter()
+            .collect()
+    }
+
+    /// To a person who is awake: that talk wakes the people who sleep here, where the world has that rule. It is told
+    /// about them, so nobody hears it in a room without a sleeper (`src/interactions.rs`, `talk_wakes_here`).
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
+        let awake = living_person(world, person) && !world.has_component::<Asleep>(person);
+        let Some(here) = located(world, person).filter(|_| awake) else {
+            return Vec::new();
+        };
+        let sleepers: Vec<EntityId> = world
+            .components::<Asleep>()
+            .map(|(sleeper, _)| sleeper)
+            .filter(|sleeper| located(world, *sleeper) == Some(here))
+            .collect();
+        if sleepers.is_empty() || !talk_wakes_here(world, here) {
+            return Vec::new();
+        }
+        crate::wording::talk_wakes()
+            .map(|words| OwnLine::state::<Asleep>(words).about(sleepers))
             .into_iter()
             .collect()
     }
