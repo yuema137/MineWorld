@@ -124,6 +124,20 @@ def test_an_offered_act_is_sent_as_the_world_offers_it_now() -> None:
     assert due(at_bob, _seen(ENDS, _affordance("ring-bell", BOB)), 600) == at_bob.request
 
 
+def test_an_offered_act_keeps_its_target_when_two_are_offered() -> None:
+    """Two bells can be rung, each with a payload of its own. The bell I chose is rung, wherever it is in the list."""
+    near = _affordance("ring-bell", BOB, {"strokes": 2})
+    far = _affordance("ring-bell", "6", {"strokes": 9})
+    chosen = _held("ring-bell", {"strokes": 2}, as_offered=True, target=BOB)
+    for offers in ((near, far), (far, near)):
+        assert due(chosen, _seen(ENDS, *offers), 600) == chosen.request
+    louder = _affordance("ring-bell", BOB, {"strokes": 3})
+    becomes = due(chosen, _seen(ENDS, far, louder), 600)
+    assert isinstance(becomes, ActionRequest)
+    assert (becomes.target, becomes.payload.payload) == (BOB, {"strokes": 3})
+    assert due(chosen, _seen(ENDS, far), 600) == Lapsed(NOT_OPEN)
+
+
 def test_what_i_do_meanwhile_ends_it_and_a_lapse_is_told_once() -> None:
     ended: list[tuple[str, str | None]] = []
     acts = HeldActs(lambda _act, _at, became, reason: ended.append((became, reason)))

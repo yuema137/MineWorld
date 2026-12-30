@@ -47,8 +47,9 @@ from test_words_and_act_seats import (
 )
 
 from mineworld_cognition.backend.model import ModelBackend
-from mineworld_cognition.controller.held_act import HeldActs
+from mineworld_cognition.controller.held_act import SOMETHING_ELSE, HeldActs
 from mineworld_cognition.controller.log import replay_log
+from mineworld_cognition.controller.scheduled import ScheduledAct
 from mineworld_cognition.record import RecordingBackend
 
 ON: dict[str, object] = {"words_with_act": True, "acts_after_words": ["moor", "go-ashore"]}
@@ -108,6 +109,7 @@ class _Quay(FakeRun):
 
     lasts = 8
     shut = False
+    refuses: tuple[str, ...] = ()
 
     def __init__(self, frames: list[dict[str, Any]], **_given: object) -> None:
         super().__init__(frames)
@@ -124,7 +126,7 @@ class _Quay(FakeRun):
     def write(self, line: str) -> None:
         frame = json.loads(line)
         kind = frame["request"]["action_type"] if frame["t"] == "submit" else None
-        busy = kind == "moor" and (self.shut or self._at < self._ends)
+        busy = (kind == "moor" and (self.shut or self._at < self._ends)) or kind in self.refuses
         self._facts += 1
         event = str(self._facts)
         self._result = {"rejected": "busy"} if busy else {"accepted": {"events": [event]}}
@@ -247,6 +249,35 @@ def test_lockstep_what_i_do_before_the_line_ends_takes_its_place(
     assert isinstance(fake, _Quay)
     last = "purchase" if act is BREAD else "moor"
     assert fake.sent() == ["talk", "moor", last], "choosing nothing changes nothing"
+
+
+NOTICE = {
+    "act": "publish-notice",
+    "at": "00:01",
+    "day": 1,
+    "instant": 60,
+    "window_minutes": 15,
+    "fields": {"topic": "tides", "text": "High water at noon.", "valid_for_minutes": 60},
+    "source": {"file": "decisions.yaml", "line": 1, "column": 1},
+}
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
+def test_lockstep_a_scheduled_act_of_the_same_step_takes_its_place(
+    tmp_path: Path, quay: type[_Quay], refused: bool
+) -> None:
+    """Whether the world took the notice or not: the person did something else first."""
+    quay.refuses = ("publish-notice",) if refused else ()
+    sixty = _step(60)
+    board = {**sixty["observation"]["affordances"][2], "action_type": "publish-notice"}
+    sixty["observation"]["affordances"].append(board)
+    frames = [hello(), FIRST, sixty, _step(90), ENDING]
+    model, acts = _Turns(BOTH, QUIET), (ScheduledAct.model_validate(NOTICE),)
+    _status, fake = serve(tmp_path, frames, model, controller=ON, scheduled=acts)
+    assert isinstance(fake, _Quay)
+    assert fake.sent() == ["talk", "moor", "publish-notice"]
+    (over,) = _log(tmp_path)
+    assert (over["became"], over["reason"], over["at"]) == ("lapsed", SOMETHING_ELSE, 60)
 
 
 @pytest.mark.usefixtures("quay")
