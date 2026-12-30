@@ -637,7 +637,8 @@ def _wanted(part: PartName, choice: PartsChoice, shown: Situation) -> str | None
         if choice.talk in (None, "none"):
             return None
         known = (*shown.talk_to, *shown.talk_after, *shown.end_with)
-        them = choice.to if choice.to in known else None
+        named = shown.person_called(choice.to)
+        them = named if named in known else None
         if choice.talk == "end" and not choice.words:
             return "My taking leave" + (f" of {them}" if them else "") + " did not happen"
         return "What I wanted to say" + (f" to {them}" if them else "") + " was not said"
