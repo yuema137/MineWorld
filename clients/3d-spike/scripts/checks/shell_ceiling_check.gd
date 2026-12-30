@@ -153,10 +153,12 @@ func _check_place(label: String, shells: SliceShells, place: String, drawn: Node
 		inside.size(), out.size()])
 
 
-## Level rays from the middle of the room end at its walls, or leave through a doorway.
+## Level rays from the middle of the room end at its walls, which are as thick as `SliceClientBodies` has them (a ray can end
+## on the side of a doorway), or leave through a doorway.
 func _check_walls(label: String, room: AABB, node: Node3D) -> void:
 	var space := root.get_world_3d().direct_space_state
 	var doorways: Array = (node.get_node("Lamps") as SliceShellLamps).doorways
+	var walled := room.grow(SliceClientBodies.WALL_THICKNESS + SAME_M)
 	var away := []
 	for up: float in [1.0, 1.6, 2.6]:
 		var from := room.get_center()
@@ -165,7 +167,7 @@ func _check_walls(label: String, room: AABB, node: Node3D) -> void:
 			var way := Vector3(sin(TAU * k / RAYS), 0.0, cos(TAU * k / RAYS))
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 60.0, Build.LAYER_ART))
 			var end: Vector3 = hit["position"] if not hit.is_empty() else from + way * 60.0
-			if room.grow(SAME_M).has_point(end):
+			if walled.has_point(end):
 				continue
 			var through := doorways.any(func(d: Array) -> bool:
 				var out := Vector3(sin(float(d[1])), 0.0, cos(float(d[1])))
