@@ -104,6 +104,8 @@ var _posture: Posture
 var _ground: GroundContact
 ## Each planted foot on its own ground (`foot_grounding.gd`, PR S36-P4); null when [member foot_grounding] was off.
 var _feet: FootGrounding
+## The body goes where its back is. Set before [method set_gait] by who moves it.
+var backward := false
 ## The standing arms clear the body (`arm_clearance.gd`, PR S26-ac): null for a body with no baked table (the town
 ## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
 var _arms: ArmClearance
@@ -827,6 +829,8 @@ func _move_share() -> float:
 ## the body every frame passes less than 1, so the one blends into the other and never switches in one frame (#1016).
 ##
 ## `ground_mps` is the body's own speed over the ground, where the legs' `speed_mps` only follows it; below 0 they are one.
+##
+## Going [member backward], the clips play backward: played forward, the foot that stands would slide at twice the speed.
 func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := -1.0) -> void:
 	if _tree == null:
 		return
@@ -856,7 +860,7 @@ func set_gait(speed_mps: float, time_scale := 1.0, follow := 1.0, ground_mps := 
 	if want > _walk_mps or blend > want:
 		rate = want / blend
 	_tree.set("parameters/move/Locomotion/blend_position", blend)
-	_tree.set("parameters/move/Rate/scale", rate)
+	_tree.set("parameters/move/Rate/scale", -rate if backward else rate)
 	# the joints of a time-lapse turn as many times faster as it is played: so do the limits that only stop pops
 	var lapse := clampf(rate, 1.0, maxf(time_scale, 1.0))
 	if _arms:

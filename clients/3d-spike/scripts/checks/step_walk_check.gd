@@ -10,6 +10,7 @@ extends SceneTree
 ## one walks the town figure over STEPS steps each way, each at another phase of the stride, and measures both:
 ## 1. for how long a foot is in the ground, per step;
 ## 2. for how long both feet are off it, per step, and how many separate hops that is;
+##    and how high the lower foot then is (printed only). Also that the foot that stands does not slide on level ground;
 ## 3. after the body was put beside a step, whether both feet are drawn off the ground when those of a person who walked
 ##    there are not (`_put_case`): the leap is not a step of the feet;
 ## 4. for how long both feet are off a slope, up and backward down (`_ramp_case`): a slope is not a step.
@@ -24,6 +25,9 @@ const EVERY_M := 0.05
 const NEAR_M := 0.8
 ## Off the ground: the foot course's own bound for a standing foot (`floor.float.planted`), metres.
 const OFF_M := 0.010
+## The foot that stands moves over the ground by at most this, m/s: 0.4 to 0.5 today, forward and backward. A clip that is
+## played the wrong way round slides it at twice the walking pace, and the grounding takes the other foot for the standing one.
+const MOST_SLIDE_MPS := 1.0
 const PUTS := 18
 ## A foot that the body's new place put into the step comes out of it in two frames, and in the first may pass its top by
 ## this much, metres: it is on its way to where the foot of the one who walked there stands. A little more than today (27 mm).
@@ -109,11 +113,15 @@ func _walk_case(h: Human, back: bool) -> void:
 	h.global_position = Vector3(0.0, 0.0, z)
 	h.set_gait(0.0)
 	await _frames(30)
+	h.backward = back
 	h.set_gait(pace)
 	var dt := root.get_process_delta_time()
+	var slid := 0.0
+	var stood := 0.0
+	var last := {}
 	var sum := {}
 	for way: String in ["up", "down", "level"]:
-		sum[way] = {"in": 0.0, "off": 0.0, "none": 0.0, "hops": 0}
+		sum[way] = {"in": 0.0, "off": 0.0, "none": 0.0, "hops": 0, "high": [], "run": 0, "longest": 0}
 	var was_off := false
 	while z < _edges[_edges.size() - 1] + 2.0:
 		z += pace * dt
@@ -121,13 +129,26 @@ func _walk_case(h: Human, back: bool) -> void:
 		await process_frame
 		var seen := _seen
 		var near := _near(z)
+		if near == "level" and seen["at"].has("side") and last.get("side", "") == seen["at"]["side"]:
+			slid += Vector3(seen["at"]["p"] - last["p"]).length()
+			stood += dt
+		last = seen["at"]
 		if near != "":
 			sum[near]["in"] += dt if seen["in"] else 0.0
 			sum[near]["off"] += dt if seen["off"] else 0.0
 			sum[near]["none"] += dt if seen["none"] else 0.0
 			sum[near]["hops"] += int(seen["off"] and not was_off)
+			sum[near]["run"] = int(sum[near]["run"]) + 1 if seen["off"] else 0
+			sum[near]["longest"] = maxi(sum[near]["longest"], sum[near]["run"])
+			if seen["off"]:
+				(sum[near]["high"] as Array).append(float(seen["low"]) * 1000.0)
 		was_off = seen["off"]
+	h.backward = false
 	h.set_gait(0.0)
+	var slides := slid / maxf(stood, dt)
+	print("WALK %s, level: the foot that stands slides at %.2f m/s" % ["backward" if back else "forward", slides])
+	_check(stood > 0.0 and slides <= MOST_SLIDE_MPS, "%s: the foot that stands slides at more than %.1f m/s" % [
+		"backward" if back else "forward", MOST_SLIDE_MPS])
 	print("WALK %s, level: a foot in the ground for %.0f ms, both feet off it for %.0f ms, no foot on it for %.0f ms in 2 m" % [
 		"backward" if back else "forward", sum["level"]["in"] * 1000.0, sum["level"]["off"] * 1000.0,
 		sum["level"]["none"] * 1000.0])
@@ -135,6 +156,12 @@ func _walk_case(h: Human, back: bool) -> void:
 		print("WALK %s, %s: a foot in the ground for %.0f ms a step, both feet off it for %.0f ms a step, no foot on it for %.0f ms a step, %d hops at %d steps" % [
 			"backward" if back else "forward", way, sum[way]["in"] / STEPS * 1000.0, sum[way]["off"] / STEPS * 1000.0,
 			sum[way]["none"] / STEPS * 1000.0, sum[way]["hops"], STEPS])
+		var high: Array = sum[way]["high"]
+		high.sort()
+		if not high.is_empty():
+			print("HIGH %s, %s: in %d frames with both feet off it, the lower foot is %.0f mm up (median), %.0f mm (95th percentile), %.0f mm at most; %d frames over 20 mm; at most %d in a row" % [
+				"backward" if back else "forward", way, high.size(), high[high.size() / 2], high[int(0.95 * (high.size() - 1))],
+				high[-1], high.filter(func(mm: float) -> bool: return mm > 20.0).size(), sum[way]["longest"]])
 		var what := "%s, %s" % ["backward" if back else "forward", way]
 		_check(sum[way]["in"] / STEPS <= MOST_IN_S, "%s: a foot is in the ground for longer than %.0f ms a step" % [what,
 			MOST_IN_S * 1000.0])
@@ -226,6 +253,7 @@ func _ramp_case(stage: Node3D, h: Human, deg: float) -> void:
 	h.set_gait(PACE_MPS)
 	var dt := root.get_process_delta_time()
 	for back: bool in [false, true]:
+		h.backward = back
 		var off := 0.0
 		var z := 0.5
 		while z < RAMP_M - 0.5:
@@ -238,6 +266,7 @@ func _ramp_case(stage: Node3D, h: Human, deg: float) -> void:
 			off * 1000.0, RAMP_M - 2.0])
 		_check(off <= RAMPS_DEG[deg], "a slope of %.1f degrees: both feet are off it for longer than %.0f ms" % [deg,
 			RAMPS_DEG[deg] * 1000.0])
+	h.backward = false
 	_slope = 0.0
 
 
@@ -247,6 +276,7 @@ func _look(h: Human) -> void:
 	var sunk := false
 	var low := INF
 	var stands := false
+	var at_ := {}
 	for side: String in FootGrounding.SIDES:
 		var over := INF
 		for p: Vector3 in drawn[side]:
@@ -254,9 +284,14 @@ func _look(h: Human) -> void:
 			over = minf(over, at.y - _ground(at.z))
 			# in it: also past the edge by that much, so a sole that touches the riser is not in the step
 			sunk = sunk or (at.y - minf(_ground(at.z - _sink), _ground(at.z + _sink)) < -_sink)
+		if over < low and over <= OFF_M:
+			var sum := Vector3.ZERO
+			for p: Vector3 in drawn[side]:
+				sum += h.global_transform * p
+			at_ = {"side": side, "p": sum / drawn[side].size()}
 		low = minf(low, over)
 		stands = stands or absf(over) <= OFF_M
-	_by[h] = {"in": sunk, "off": low > OFF_M, "low": low, "none": not stands}
+	_by[h] = {"in": sunk, "off": low > OFF_M, "low": low, "none": not stands, "at": at_}
 	_seen = _by[h]
 
 
