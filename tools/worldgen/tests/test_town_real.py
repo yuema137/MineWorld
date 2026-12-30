@@ -53,6 +53,64 @@ def _without_bodies(pack: Path) -> None:
         path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
 
 
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("residents", [30, 100])
+def test_every_resident_starts_with_food_and_with_money_for_more(
+    binary: Path, tmp_path: Path, residents: int, seed: int
+) -> None:
+    """R-1 and R-3 (pr-day-one-residents.md §4.2), judged by the world itself and not by the generator."""
+    out = tmp_path / f"larkfield-{residents}"
+    write(generate(load_spec(SPEC), TABLES, residents, seed, binary, "ibc"), out)
+    fed = _check_residents(binary, out)
+    assert fed.returncode == 0, fed.stdout + fed.stderr
+    rows = [line for line in fed.stdout.splitlines() if " kcal " in line]
+    assert len(rows) == residents, fed.stdout
+    assert all(row.count("PASS") == 2 for row in rows), fed.stdout
+
+
+def test_a_resident_whose_food_is_taken_away_is_named(binary: Path, tmp_path: Path) -> None:
+    pack = _write(binary, tmp_path, 30, "ibc")
+    robbed = sorted((pack / "people").glob("*.yaml"))[0]
+    doc = cast(dict[str, object], yaml.safe_load(robbed.read_text(encoding="utf-8")))
+    del doc["holdings"]
+    robbed.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    refused = _check_residents(binary, pack)
+    assert refused.returncode == 1
+    assert refused.stderr.rstrip().endswith(f": {robbed.stem}"), refused.stderr
+
+
+def test_a_town_with_numbers_of_its_own_passes_its_own_check(binary: Path, tmp_path: Path) -> None:
+    """The generator takes the spec's days in place of the table's; so does the check, given the spec after it."""
+    document = cast(dict[str, object], yaml.safe_load(SPEC.read_text(encoding="utf-8")))
+    first = cast(dict[str, object], document["first_food"])
+    source = next(iter(cast(dict[str, object], document["sources"])))
+    first |= {
+        "days_least": {"value": 0.1, "source": source},
+        "days_most": {"value": 0.2, "source": source},
+    }
+    own = tmp_path / SPEC.name
+    own.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    out = tmp_path / "larkfield-30"
+    write(generate(load_spec(own), TABLES, 30, 1, binary, "ibc"), out)
+    assert _check_residents(binary, out, own).returncode == 0
+    assert (
+        _check_residents(binary, out).returncode == 1
+    )  # by the table's days, which this town does not use
+
+
+def _check_residents(binary: Path, pack: Path, *spec: Path) -> subprocess.CompletedProcess[str]:
+    command = [str(binary), "validate", str(pack), "--residents", "resident"]
+    for file in (REPOSITORY / "tools/worldgen/data/groceries.yaml", *spec):
+        command += ["--first-food", str(file)]
+    command += [
+        "--packs",
+        str(REPOSITORY / "entities"),
+        "--packs",
+        str(REPOSITORY / "presentation"),
+    ]
+    return subprocess.run(command, capture_output=True, text=True, check=False)
+
+
 PACE = 900
 """`run`'s default pace, in world seconds."""
 

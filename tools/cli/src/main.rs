@@ -5,6 +5,7 @@
 //!                                       host the pack (persisted with --save) for clients with the
 //!                                       invite; in-server controllers drive seats nobody plays
 //! mineworld validate <world>            load it, say what it is, and stop
+//!               [--residents TAG --first-food FILE]  and what each resident starts with (D1-a)
 //! mineworld replay <world> --save DIR   re-execute a save's whole history and check it
 //! mineworld run <world> --headless --seed N --days N [--save DIR] [--decisions FILE]
 //!               [--seat-model SEAT=MODEL]...
@@ -81,6 +82,7 @@ mod perceive;
 mod perceived;
 mod recollection;
 mod reference;
+mod residents;
 mod run;
 mod schedule_report;
 mod scheduled;
@@ -98,7 +100,7 @@ use clap::Parser;
 use mineworld_contracts::{EntityKey, WorldTime};
 use mineworld_packages::PACKS_VARIABLE;
 use mineworld_persistence::{Durability, SqliteBackend, verify};
-use mineworld_worldpack::{PackError, PackRoots, SettlementKind, WorldPack};
+use mineworld_worldpack::{LoadedWorld, PackError, PackRoots, SettlementKind, WorldPack};
 
 /// Where the server listens when nothing says otherwise: the local player's own machine.
 const DEFAULT_LISTEN: &str = "127.0.0.1:7878";
@@ -180,6 +182,8 @@ enum Subcommand {
     Validate {
         /// The World Pack directory.
         world: PathBuf,
+        #[command(flatten)]
+        residents: residents::ResidentsArgs,
         #[command(flatten)]
         packs: PackDirs,
     },
@@ -606,8 +610,13 @@ async fn main() -> ExitCode {
         closed_stdout::exit_quietly_when_the_reader_closes();
     }
     let outcome = match cli.command {
-        Subcommand::Validate { world, packs } => {
-            packs.roots().and_then(|roots| validate(&world, &roots))
+        Subcommand::Validate {
+            world,
+            residents,
+            packs,
+        } => {
+            let checked = packs.roots().and_then(|roots| validate(&world, &roots));
+            checked.and_then(|loaded| residents::check(residents, loaded))
         }
         Subcommand::Replay { world, save, packs } => packs
             .roots()
@@ -898,7 +907,7 @@ fn not_yet(command: &str) -> Result<(), String> {
 /// consistent*, and loading answers *can the world it describes be composed at all* — a dependency
 /// between systems is the kernel's judgement, and a `validate` that skipped it would pass a pack the
 /// server then refused to host.
-fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
+fn validate(world: &PathBuf, roots: &PackRoots) -> Result<LoadedWorld, String> {
     let pack = WorldPack::read_with(world, roots).map_err(described)?;
     let loaded = pack.load(WorldTime::EPOCH).map_err(described)?;
     // The authoring gate: every world says whether it is a town (ARC-105, MODULE_SPEC §4.3). `run` and
@@ -966,7 +975,7 @@ fn validate(world: &PathBuf, roots: &PackRoots) -> Result<(), String> {
         loaded.genesis().len(),
     );
     println!("{} is a valid World Pack.", world.display());
-    Ok(())
+    Ok(loaded)
 }
 
 /// Re-executes a save's whole history from genesis and reports what it compared.

@@ -26,6 +26,7 @@ TABLES = (
     "names-surname",
     "atus-timing",
     "wages",
+    "groceries",
 )
 STATUSES = ("read", "authored", "verify")
 SHARE_TOLERANCE = 1e-6
@@ -158,15 +159,22 @@ class Spec:
     sources: dict[str, Node]
     path: Path
 
-    def cited(self, *path: str) -> int:
-        """The whole number at `path`, a `{value, source}` pair whose source is declared and read."""
+    def number(self, *path: str) -> int | float:
+        """The number at `path`, a `{value, source}` pair whose source is declared and read."""
         node: object = self.document
         for step in path:
             node = _mapping(node, ".".join(path)).get(step)
         entry = _mapping(node, ".".join(path))
         _cited_by(entry, self.sources, "spec: " + ".".join(path))
         value = entry.get("value")
-        if not isinstance(value, int) or isinstance(value, bool):
+        if not isinstance(value, int | float) or isinstance(value, bool):
+            raise TownRefused("spec: " + ".".join(path), f"value {value!r} is not a number")
+        return value
+
+    def cited(self, *path: str) -> int:
+        """The whole number at `path`, as `number` reads it."""
+        value = self.number(*path)
+        if not isinstance(value, int):
             raise TownRefused("spec: " + ".".join(path), f"value {value!r} is not a whole number")
         return value
 

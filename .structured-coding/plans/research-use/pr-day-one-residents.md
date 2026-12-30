@@ -176,6 +176,20 @@ A row whose pack is not in the world reads `not in this world`, never PASS. The 
 | C2 | [ ] `tools/worldgen/town_food.py`; `town.py` calls it; README line | [ ] `tests/test_town_food.py`: Saltmarsh (its main food is hardtack, by energy; other days and another cap); Saltmarsh without hardtack (no food covers the least days: fish, three an adult, and the cap reached); with `items_most` 2 there, refused by name with the settings to change; `items_most` above what a person holds, refused; a household too poor for the least days, dealt what it can buy and named; households of 1, 2 and 4; the cap; the money ceiling; a grocery that sells no food is refused by name; same seed, same bytes. **The distribution:** over 1 000 drawn households of each size, the days dealt average within 0.1 of the days drawn, and no household is further from its draw than 0.6 day (1 adult), 0.3 (2) or 0.15 (4). R-1 and R-3 pass for all at 30 and 100 residents, seeds 1 to 5 | [ ] |
 | C3 (Q-6) | [ ] Market Town's person files: food, and the tag `resident` for the six who live there without it. **The same six person files of Social Café get the tag too**, because `ARC-35` check 3 demands equal values in both; nobody there gets food (`holdings` is a market section). Fingerprints, `scripts/baselines.txt` and recordings of both towns by their documented writers | [ ] R-1 and R-3 for its 10 residents, the visitor listed as `not a resident`; `tests/acceptance/tests/ac1_composability.rs`; both towns' existing suites | [ ] |
 
+**Ledger, D1-a (live; started 2026-12-29 on main `d53e97741`, branch `impl/d1a-first-food`)**
+
+| Commit | Implementation | Validation | Review |
+| --- | --- | --- | --- |
+| C1 | [x] `tools/cli/src/residents.rs`; `MODULE_SPEC.md` §8.1 | [x] `tools/cli/tests/residents.rs`, 8 tests on Saltmarsh, PASS; 8 planted mistakes, 8 caught. Market Town today: Carol, Dev, Erin and Otto fail R-1, nobody fails R-3, as planned | [ ] |
+| C2 | [x] `town_food.py`, `data/groceries.yaml`, Larkfield's spec | [x] `tests/test_town_food.py`, 18 PASS. Real program: R-1 and R-3 hold for every resident at 30 and 100 residents, seeds 1 to 5, and a resident whose food is taken away is named. 11 planted mistakes, 11 caught | [ ] |
+| C3 | waits for the paid comparison (D-a3) | | |
+
+- **A key the design did not name.** The spec says in `first_food.shops` where the first groceries are bought (Larkfield: `store`). Without it the generator would have to know which kind of shop is a grocery.
+- **The 34 %** was read at USDA ERS, Charts of Note 79054; the EIB-196 PDF does not show it in that form. `groceries.yaml` cites what was read.
+- **Corrected in review (a town with its own numbers failed its own check).** The check takes the generator's table and, after it, the town's spec, whose numbers win one by one as they do in the generator. It has no default for either number.
+- **The generator gives everybody the same energy a day**, the first entry of the world's `needs` parameters. Only the check looks at each person's own; it names somebody of a hungrier class whom the generator did not deal enough.
+- A world without `needs` or without an economy gets rows that say so. If nothing at all could be judged, that is refused with status 1, as a tag nobody carries is: it must not read as passed.
+
 **Mutants to catch:** a kind named in the code; a default used where the town states another value; the whole household's food to one adult; days drawn from 0; coffee counted as food; another person's hands counted; a refill after genesis; whole items dealt until the target is passed; a resident without the tag left out silently.
 
 ## 5. D1-b: the names of one's own town
