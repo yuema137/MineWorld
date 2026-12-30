@@ -61,6 +61,8 @@ mod occasion_tests;
 mod occasions;
 mod outlook;
 mod schedule;
+#[cfg(test)]
+mod shelf_tests;
 use occasions::Occasions;
 use outlook::Outlooks;
 use schedule::{Beginning, ConsultSchedule, Going};

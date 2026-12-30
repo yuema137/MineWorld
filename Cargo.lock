@@ -1026,6 +1026,7 @@ dependencies = [
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-decision",
+ "mineworld-drive",
  "mineworld-economy",
  "mineworld-employment",
  "mineworld-group-activity",
