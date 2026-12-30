@@ -19,17 +19,26 @@
 ## A thing of many triangles is summed with G. Barill, N. Dickson, R. Schmidt, D. Levin, A. Jacobson, "Fast Winding
 ## Numbers for Soups and Clouds", ACM Trans. Graph. 37(4), 2018: a group of triangles further away than FAR times its
 ## radius counts as one dipole, its summed area vectors at their middle; what is nearer is summed exactly. Where that sum
-## is within CLOSE of INSIDE, the exact one decides, so the answer never hangs on the short cut.
+## is within CLOSE of INSIDE, it is taken again with groups CAREFUL times further, so the answer never hangs on the short cut.
+##
+## Many points are asked about the same thing, so the answer is kept by cell. The number jumps by one through a face and
+## changes otherwise only through openings: moved by `h` at a distance of 2 `h` from a straight open edge, by a twelfth
+## at the most. So a cell whose middle has no face within twice its half diagonal, and whose number there is further than
+## SETTLED from INSIDE, has one answer. In every other cell each point is asked by itself.
 class_name SliceDrawnInside
 extends RefCounted
 
 const INSIDE := 0.5
-## The paper's beta. Its first-order sum was at most 0.031 off the exact one at 3 (`drawn_inside_check.gd` measures it).
-const FAR := 3.0
-## Three times that.
-const CLOSE := 0.1
+## The paper's beta.
+const FAR := 2.0
+const CLOSE := 0.15
+const CAREFUL := 4.0
+## The cells' edge, metres, and how far from INSIDE the number in a cell's middle must be to hold for the whole cell.
+const CELL_M := 0.02
+const SETTLED := 0.25
 ## Triangles in a group that is not divided further.
 const LEAF := 8
+enum { OUT, IN, MIXED }
 
 ## All triangles, three corners each, sorted into the groups of the tree.
 var faces := PackedVector3Array()
@@ -38,10 +47,12 @@ var box := AABB()
 var _from := PackedInt32Array()
 var _to := PackedInt32Array()
 var _second := PackedInt32Array()
-# the area vectors' sum, where it acts, and (FAR * radius)^2
+# the area vectors' sum, where it acts, and the square of its radius
 var _area := PackedVector3Array()
 var _middle := PackedVector3Array()
-var _far2 := PackedFloat32Array()
+var _radius2 := PackedFloat32Array()
+# cell -> OUT, IN or MIXED
+var _cells := {}
 
 
 ## Of the triangles `of`, three corners each, clockwise seen from outside (Godot's front faces, `Mesh.get_faces()`).
@@ -73,10 +84,46 @@ static func triangles(mi: MeshInstance3D) -> PackedVector3Array:
 
 ## Whether `p` is inside the thing. What is outside its box is outside it.
 func has(p: Vector3) -> bool:
-	if not box.has_point(p):
+	if _from.is_empty() or not box.has_point(p):
 		return false
+	var cell := Vector3i((p / CELL_M).floor())
+	var known: Variant = _cells.get(cell)
+	if known == null:
+		known = _of_cell((Vector3(cell) + Vector3.ONE * 0.5) * CELL_M)
+		_cells[cell] = known
+	return _asked(p) > INSIDE if known == MIXED else known == IN
+
+
+func _asked(p: Vector3) -> float:
 	var number := winding(p)
-	return (winding(p, true) if absf(number - INSIDE) < CLOSE else number) > INSIDE
+	return winding(p, FAR * CAREFUL) if absf(number - INSIDE) < CLOSE else number
+
+
+func _of_cell(middle: Vector3) -> int:
+	if _near(middle, CELL_M * sqrt(3.0)):
+		return MIXED
+	var number := _asked(middle)
+	return MIXED if absf(number - INSIDE) < SETTLED else IN if number > INSIDE else OUT
+
+
+## Whether a face may be within `reach` of `p`: whether the box of one is.
+func _near(p: Vector3, reach: float) -> bool:
+	var todo := PackedInt32Array([0])
+	while not todo.is_empty():
+		var g := todo[-1]
+		todo.resize(todo.size() - 1)
+		var far := reach + sqrt(_radius2[g])
+		if p.distance_squared_to(_middle[g]) > far * far:
+			continue
+		if _second[g] != 0:
+			todo.append(g + 1)
+			todo.append(_second[g])
+			continue
+		for t in range(_from[g] * 3, _to[g] * 3, 3):
+			var face := AABB(faces[t], Vector3.ZERO).expand(faces[t + 1]).expand(faces[t + 2])
+			if p.distance_squared_to(p.clamp(face.position, face.end)) <= reach * reach:
+				return true
+	return false
 
 
 ## Appends the group of the triangles `order` and, below it, its halves.
@@ -102,7 +149,7 @@ func _group(of: PackedVector3Array, middles: PackedVector3Array, order: Array) -
 	_second.append(0)
 	_area.append(area)
 	_middle.append(middle)
-	_far2.append(radius2 * FAR * FAR)
+	_radius2.append(radius2)
 	if order.size() <= LEAF:
 		for t: int in order:
 			for k in 3:
@@ -117,18 +164,19 @@ func _group(of: PackedVector3Array, middles: PackedVector3Array, order: Array) -
 	_to[at] = faces.size() / 3
 
 
-## The winding number at `p`. `exact`: every triangle on its own.
-func winding(p: Vector3, exact := false) -> float:
+## The winding number at `p`, a group of triangles further than `far` times its radius counted as one; INF: none is.
+func winding(p: Vector3, far := FAR) -> float:
 	if _from.is_empty():
 		return 0.0
 	var sum := 0.0
+	var far2 := far * far
 	var todo := PackedInt32Array([0])
 	while not todo.is_empty():
 		var g := todo[-1]
 		todo.resize(todo.size() - 1)
 		var to := _middle[g] - p
 		var d2 := to.length_squared()
-		if not exact and d2 > _far2[g]:
+		if d2 > _radius2[g] * far2:
 			sum += _area[g].dot(to) / (d2 * sqrt(d2))
 		elif _second[g] != 0:
 			todo.append(g + 1)
