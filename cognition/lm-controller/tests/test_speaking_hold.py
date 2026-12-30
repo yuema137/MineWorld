@@ -47,12 +47,13 @@ from test_lockstep_seat import hello, serve
 
 from mineworld_cognition.backend.model import Completion, CompletionRequest, ModelBackend
 from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
-from mineworld_cognition.config import CognitionConfig
+from mineworld_cognition.config import CognitionConfig, default_acts_after_words
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.hold import MovedOn, stale, waits
 from mineworld_cognition.controller.homes import SeatHomes
 from mineworld_cognition.controller.log import read_decisions
 from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.scheduled import ScheduledAct
 from mineworld_cognition.controller.seat import SeatRunner
 from mineworld_cognition.controller.triggers import detect
 from mineworld_cognition.gateway import Budget, ModelGateway, Router
@@ -219,7 +220,8 @@ def _runner(
     backend: ModelBackend,
     clock: FakeClock,
     breaker: dict[str, Any] | None = None,
-    **controller: bool,
+    scheduled: tuple[ScheduledAct, ...] = (),
+    **controller: object,
 ) -> SeatRunner:
     config = CognitionConfig.model_validate(
         {
@@ -240,7 +242,7 @@ def _runner(
     budget = Budget.of(BudgetPolicy(), MemoryLedger(), _Wall())
     return SeatRunner(
         config,
-        LmSeat(key=ALICE, memory=None),
+        LmSeat(key=ALICE, memory=None, scheduled=scheduled),
         router=Router({"social": ModelGateway(backend, budget)}, budget),
         connector=server,
         invite=Invite(INVITE),
@@ -563,14 +565,14 @@ def test_setting_out_after_the_line_makes_what_is_held_for_it_stale_and_before_i
     assert isinstance(trigger, Trigger) and trigger.until == 45
     observation = Observation.model_validate(_observation(40, speaking_until=45))
 
-    before = MovedOn()
+    before = MovedOn(default_acts_after_words())
     before.acted(_walk_to(), accepted=True, cursor=EventId("3"))
     assert stale(trigger.event, EntityId(BOB), store, observation, before) is None
 
-    refused = MovedOn()
+    refused = MovedOn(default_acts_after_words())
     refused.acted(_walk_to(), accepted=False, cursor=EventId("4"))
     assert stale(trigger.event, EntityId(BOB), store, observation, refused) is None
 
-    after = MovedOn()
+    after = MovedOn(default_acts_after_words())
     after.acted(_walk_to(), accepted=True, cursor=EventId("4"))
     assert stale(trigger.event, EntityId(BOB), store, observation, after) == "moved-on"
