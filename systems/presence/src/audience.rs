@@ -16,6 +16,10 @@
 //!                  after this fact is applied, is p
 //! ```
 //!
+//! While a pack has **closed** a person's senses ([`crate::closed`], `ARC-408`), a `Public` or a `Place` fact reaches
+//! them only when they are one of its participants or subjects. The other audiences stay as they are: they name whom
+//! the fact is addressed to.
+//!
 //! # Judged against where people were when it happened
 //!
 //! A `Place` fact is heard by the people in that place *at that moment*. So the rule reads
@@ -26,21 +30,22 @@
 //!
 //! # What this reads
 //!
-//! The envelope only, and of payloads only this pack's own `arrived`. It names no other pack's event
-//! type: a fact narrowed by a world's interaction rules arrives here with its narrowed
+//! The envelope only, and of payloads only this pack's own `arrived`; what closes a person's senses is asked of the
+//! packs that registered an answer. It names no other pack's event type: a fact narrowed by a world's interaction rules arrives here with its narrowed
 //! [`Visibility`] already stated, and needs nothing from this function to be honoured.
 
 use std::borrow::Borrow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use mineworld_contracts::{EntityId, Event, EventEnvelope, EventId, PlaceId, Visibility};
+use mineworld_contracts::{EntityId, Event, EventEnvelope, EventId, PlaceId, SystemId, Visibility};
 use mineworld_kernel::WorldRead;
 
+use crate::closed::{Closed, registered_closers};
 use crate::codec;
 use crate::component::Presence;
 use crate::event::Arrived;
 
-/// Which place each person is in, as far as this pack's facts have said so far.
+/// Which place each person is in, as far as this pack's facts have said so far, and whose senses are closed.
 ///
 /// The same state as the [`Presence`] components, at the resolution the audience rule needs — the
 /// place, not the position in it — and kept as a fold rather than read off the world, so that it can
@@ -50,6 +55,8 @@ use crate::event::Arrived;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Whereabouts {
     places: BTreeMap<EntityId, PlaceId>,
+    /// Whose senses are closed, and by which pack: two packs that close the same person do not undo each other.
+    closed: BTreeSet<(SystemId, EntityId)>,
 }
 
 impl Whereabouts {
@@ -58,21 +65,44 @@ impl Whereabouts {
         Self::default()
     }
 
-    /// Where everybody is in `world` now, read off this pack's own [`Presence`] components.
+    /// Where everybody is in `world` now, read off this pack's own [`Presence`] components, and whose senses are
+    /// closed, asked of the packs that close them.
     ///
     /// The seed for a fold that continues from a running world rather than from its first fact.
     pub fn from_world(world: &WorldRead<'_>) -> Self {
-        world
+        let mut whereabouts: Self = world
             .components::<Presence>()
             .map(|(person, presence)| (person, presence.location().place()))
-            .collect()
+            .collect();
+        for closer in registered_closers() {
+            for (person, what, _) in closer.closed_in(world) {
+                if what == Closed::Senses {
+                    whereabouts.closed.insert((closer.closed_by(), person));
+                }
+            }
+        }
+        whereabouts
     }
 
-    /// Advances the fold past `fact`: an `arrived` moves its person; every other fact moves nobody.
+    /// Advances the fold past `fact`: an `arrived` moves its person, every other fact moves nobody; and each pack that
+    /// closes people's senses says whether this fact closes or opens somebody's.
     ///
     /// Total. An `arrived` whose payload this pack cannot read is a fact this pack's reducer would
     /// have refused, so it never reaches a log; it is ignored here rather than treated as an error.
     pub fn apply(&mut self, fact: &EventEnvelope) {
+        for closer in registered_closers() {
+            for change in closer.change(fact) {
+                if change.what() != Closed::Senses {
+                    continue;
+                }
+                let entry = (closer.closed_by(), change.person());
+                if change.why().is_some() {
+                    self.closed.insert(entry);
+                } else {
+                    self.closed.remove(&entry);
+                }
+            }
+        }
         if *fact.event_type() != Arrived::EVENT_TYPE {
             return;
         }
@@ -86,13 +116,19 @@ impl Whereabouts {
     pub fn place_of(&self, person: EntityId) -> Option<PlaceId> {
         self.places.get(&person).copied()
     }
+
+    /// Whether no pack has closed `person`'s senses.
+    pub fn senses_open(&self, person: EntityId) -> bool {
+        !self.closed.iter().any(|(_, closed)| *closed == person)
+    }
 }
 
-/// A hand-assembled state: each person in the place given, the last one given winning.
+/// A hand-assembled state: each person in the place given, the last one given winning, with everybody's senses open.
 impl FromIterator<(EntityId, PlaceId)> for Whereabouts {
     fn from_iter<I: IntoIterator<Item = (EntityId, PlaceId)>>(people: I) -> Self {
         Self {
             places: people.into_iter().collect(),
+            closed: BTreeSet::new(),
         }
     }
 }
@@ -102,15 +138,16 @@ impl FromIterator<(EntityId, PlaceId)> for Whereabouts {
 /// Total over [`Visibility`]: every audience a world can state has one answer, and the safe one for
 /// bookkeeping (`SystemInternal`) is nobody.
 pub fn admits(whereabouts: &Whereabouts, fact: &EventEnvelope, observer: EntityId) -> bool {
+    let named = || fact.participants().contains(&observer) || fact.subjects().contains(&observer);
     match fact.visibility() {
         Visibility::SystemInternal => false,
-        Visibility::Public => true,
+        Visibility::Public => whereabouts.senses_open(observer) || named(),
         Visibility::Participants => fact.participants().contains(&observer),
         Visibility::Entities(audience) => audience.contains(&observer),
         Visibility::Place(place) => {
-            fact.participants().contains(&observer)
-                || fact.subjects().contains(&observer)
-                || whereabouts.place_of(observer) == Some(*place)
+            named()
+                || (whereabouts.place_of(observer) == Some(*place)
+                    && whereabouts.senses_open(observer))
         }
     }
 }

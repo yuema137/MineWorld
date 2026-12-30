@@ -20,7 +20,8 @@
 //! subscribes  arrived                whoever stated it, which is how the state above is a
 //!                                    projection of the log
 //! judges      who learns of a fact   [`audience`]: one rule over a fact's Visibility and where
-//!                                    people were when it was recorded (ARC-43)
+//!                                    people were when it was recorded (ARC-43), and whose senses
+//!                                    another pack has closed ([`closed`], ARC-408)
 //! ```
 //!
 //! # Owning where people are, and not deciding it
@@ -78,6 +79,7 @@
 mod codec;
 
 pub mod audience;
+pub mod closed;
 pub mod component;
 pub mod event;
 pub mod interaction;
@@ -88,6 +90,10 @@ pub mod resolve;
 pub mod system;
 pub mod uses;
 
+pub use closed::{
+    Closed, ClosedChange, ClosesPeople, register_closers, registered_closers, require_closers,
+    senses_open,
+};
 pub use component::Presence;
 pub use event::{Arrived, PersonEnteredPlace, StoppedShort, admit, arrival, arrivals};
 pub use interaction::{Offer, PerceptionProvider};
