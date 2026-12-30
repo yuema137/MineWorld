@@ -163,7 +163,7 @@ static func light(node: Node3D, shape: Dictionary, origin: Vector3, style: Dicti
 		var l: Dictionary = style["lamps"]
 		out.fade_s = float(l.get("fade_s", LEFT_OUT["fade_s"]))
 		out.linger_s = float(l.get("linger_s", LEFT_OUT["linger_s"]))
-		out.reach_m = float(l["range_m"])
+		out.lit_m = float(l["range_m"])
 		out.energy = float(l["energy"])
 		var colour := Color.html(String(l["colour"]))
 		var up := lamp_height(style, shape)
@@ -172,7 +172,7 @@ static func light(node: Node3D, shape: Dictionary, origin: Vector3, style: Dicti
 			var lamp := OmniLight3D.new()
 			lamp.light_color = colour
 			lamp.light_energy = out.energy
-			lamp.omni_range = out.reach_m
+			lamp.omni_range = out.lit_m
 			lamp.omni_attenuation = DepictionInteriors.ATTENUATION
 			lamp.shadow_enabled = bool(l.get("shadow", LEFT_OUT["shadow"]))
 			lamp.position = at

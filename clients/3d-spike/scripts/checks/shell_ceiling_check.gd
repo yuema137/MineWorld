@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ##   godot --headless --path clients/3d-spike --script res://scripts/checks/shell_ceiling_check.gd [-- --world=<one recorded world>]
 ##
-## 1. **Every recorded world**, with each of PACKS. A room whose style asks for a ceiling is covered at GRID by GRID points, at one height, as its
+## 1. **Every recorded world**, with the selected pack and every other 3D pack beside it (`_packs`). A room whose style asks for a ceiling is covered at GRID by GRID points, at one height, as its
 ##    style and its solids say; every other plainly drawn place is open to the sky. Nothing the world discloses stands through
 ##    a ceiling, and a body that jumps does not reach it. A level ray from the middle of a room ends at a wall or leaves through
 ##    a doorway; the rear camera of a body there, at every pitch, is never above the ceiling and never as near as hides
@@ -17,7 +17,6 @@ extends SceneTree
 ##
 ## Prints `[FAIL] …` lines and `shell_ceiling_check: PASS|FAIL`; exits non-zero on a failure.
 
-const PACKS := ["presentation/mineworld-default/3D", "presentation/mineworld-greybox/3D"]
 const GRID := 20
 const SAME_M := 0.01
 const RAYS := 72
@@ -55,15 +54,28 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--world="):
 			worlds = [a.trim_prefix("--world=")]
-	for pack: String in PACKS:
-		SlicePack.current = SlicePack.open(pack)
+	var packs := _packs()
+	for pack in packs:
+		SlicePack.current = pack
 		for world in worlds:
 			await _check_world(world)
-	var parts := 4 + worlds.size() * PACKS.size()
+	var parts := 4 + worlds.size() * packs.size()
 	_check(_through == parts, "all %d parts of the check came to their end" % parts, "%d did" % _through)
 	_check(_rooms > 0, "%d rooms with a ceiling were looked at" % _rooms, "none")
 	print("shell_ceiling_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
+
+
+## The selected pack and the 3D packs in the folders beside it that draw plain rooms.
+func _packs() -> Array[SlicePack]:
+	var mine := SlicePack.select()
+	var out: Array[SlicePack] = [mine]
+	var shelf := mine.dir.get_base_dir().get_base_dir()
+	for folder in DirAccess.get_directories_at(shelf):
+		var other := SlicePack.open(shelf.path_join(folder).path_join(mine.dir.get_file()))
+		if other.dir != mine.dir and other.ok() and FileAccess.file_exists(other.dir.path_join(SliceShells.BINDING_FILE)):
+			out.append(other)
+	return out
 
 
 func _check_world(world: String) -> void:
@@ -370,7 +382,7 @@ func _check_made_up() -> void:
 	var shells := SliceShells.new()
 	shells.file = MADE_UP
 	var places := {
-		"loft": [["guildroom"], Vector3(12.6, 0.0, -5.3), Vector2(5.4, 4.2), [{"here": {"x": 5000, "y": 1700}, "to": "lane"}]],
+		"loft": [["guildroom"], Vector3(12.6, 0.0, -5.3), Vector2(5.4, 4.2), [{"here": {"x": 5000, "y": 1700}, "to": "byway"}]],
 		"moot": [["guildroom"], Vector3(60.0, 0.0, -1.5), Vector2(11.0, 4.0), [{"here": {"x": 400, "y": 2000}, "to": "garth"}]],
 		"garth": [["guildroom", "unroofed"], Vector3(40.0, 0.0, 0.0), Vector2(19.0, 7.0), [{"here": {"x": 18600, "y": 3500}, "to": "moot"}]],
 	}
