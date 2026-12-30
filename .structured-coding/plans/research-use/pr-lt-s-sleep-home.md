@@ -770,6 +770,19 @@ ended entry still named.
 | M-s13, M-s14 | caught by `own_home.rs`; so are two more: a stranger's home still refused by `PermissionDenied`, and every refusal worded, which is M-s15 at its source |
 | M-s15 at the reader (`test_needs_prompt.py`) | caught: the prompt's line left out; an offer with a payload read as a refusal; an available offer read as a refusal (missed at first, so the test has such an offer now) |
 
+- 2026-12-30, r4 (§10a, branch `impl/lt-s-r4`), hosted Linux runners, debug build:
+
+| Check | Result |
+| --- | --- |
+| clippy `-D warnings`, all targets, on sleep, both controllers and the CLI | PASS |
+| `mineworld-sleep` | PASS, 80 tests, 1 ignored; again after main was merged in |
+| `mineworld-installed-systems` (wording gate), `mineworld-rule-controller`, `mineworld-motivated` | PASS; again after main was merged in |
+| CLI `sleep_home`, `sleep_sections`, `sleep_until`, `overcome` | PASS; again after main was merged in |
+| the panels of the 2D client, in Godot | PASS |
+| Mutants of this change | 14 of 14 caught: who reads each record, old entries kept, the key by place alone, the first entry instead of the latest, `<=` for `<` on both sides, the occasions, the sentences exchanged, "a place of your own" kept or never given, 07:00 written into the code. One of them, the guest's own place left after the end, was missed at first; `both_sides.rs` now counts it before and after |
+| Every shipped world against main d8908a8f8 (`ci_parity.py`, Linux) | of 2,036 lines of the record 6 differ, all in Market Town, the one shipped world with `sleep`: the manifest, the sealed block and the snapshots, which hold `sleep`'s version and configuration. Its live tail (13,703 facts and 5,010 journal rows), every summary and every decision are the same. Bodies Yard, Lakeside and Social Café are the same throughout |
+| `fast`, `client_rules`, `client_text`, the reader's tests in Python | PASS; 34 agent tests NOT RUN (they start the `mineworld` binary, which was not built on that machine) |
+
 - 2026-12-26, after the red-team review of #977, same base, again with #974's repair applied locally:
 
 | Check | Result |
