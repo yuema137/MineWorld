@@ -197,3 +197,79 @@ pub fn next_occasion(
             .unwrap_or_else(|| WorldTime::from_seconds(after.seconds() + HORIZON_SECONDS)),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use mineworld_contracts::WorldTime;
+
+    use super::{HORIZON_SECONDS, social_change};
+    use crate::component::{FeltBands, Motivation, Rates};
+    use crate::derived::social;
+    use crate::interactions::{MotivationParameters, Thresholds};
+
+    /// AC-CW-5: over seeded balances, rates, thresholds and margins, the published instant is the first
+    /// second at which a band differs (`pr-company-word.md`).
+    #[test]
+    fn the_next_change_of_a_feeling_is_the_first_second_a_scan_finds() {
+        let mut state = 0x51_u64;
+        let mut draw = |below: u64| {
+            // splitmix64: a test's own seeded numbers.
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            (z ^ (z >> 31)) % below
+        };
+        let (mut changed, mut eased_late) = (0, 0);
+        for _ in 0..400 {
+            let first = 100 + draw(300) as u16;
+            let second = first + 100 + draw(300) as u16;
+            let marks = Thresholds(vec![first, second]);
+            let found = MotivationParameters {
+                felt_margin: draw(100) as u16,
+                company_thresholds: marks.clone(),
+                solitude_thresholds: marks.clone(),
+                ..MotivationParameters::default()
+            };
+            let level = draw(2_001) as i16 - 1_000;
+            let target = if draw(2) == 0 { 1_000 } else { -1_000 };
+            let half_life = 60 + draw(1_200) as u32;
+            let at = WorldTime::from_seconds(draw(100_000) as i64);
+            let rates = Rates {
+                alone_target: target,
+                alone_half_life: half_life,
+                contact_target: -target,
+                contact_half_life: half_life,
+            };
+            // A state a run can reach: the plain bands, or one higher where the margin still holds it.
+            let kept =
+                |side: i16| marks.eased_band(side.max(0) as u16, draw(3) as u8, found.felt_margin);
+            let [company, solitude] = [level, -level].map(kept);
+            let felt = FeltBands { company, solitude };
+            let motivation = Motivation::new(level, at, rates).folded(at, rates, felt);
+            let bands = |now: i64| {
+                social(&motivation, WorldTime::from_seconds(now), &found).map(|urge| urge.band)
+            };
+            let start = at.seconds();
+            let scanned = (start + 1..=start + 6 * 3_600).find(|now| bands(*now) != bands(start));
+            let published = social_change(&motivation, at, &found).map(WorldTime::seconds);
+            match scanned {
+                Some(now) => {
+                    changed += 1;
+                    let side = social(&motivation, WorldTime::from_seconds(now), &found);
+                    eased_late += i32::from(
+                        side.iter()
+                            .any(|urge| marks.0.iter().any(|mark| urge.intensity + 1 < *mark)),
+                    );
+                    assert_eq!(published, Some(now), "{motivation:?} {found:?}");
+                }
+                None => assert!(
+                    published.is_none_or(|now| now > start + 6 * 3_600
+                        && now <= start + HORIZON_SECONDS),
+                    "{motivation:?}"
+                ),
+            }
+        }
+        assert!(changed > 200 && eased_late > 20, "{changed} {eased_late}");
+    }
+}

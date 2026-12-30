@@ -3,13 +3,19 @@
 //!
 //! ```text
 //! Motivation { level −1 000 … 1 000, at, contact { conversations ≤ 32, activities ≤ 4, ignored },
-//!              rates { alone target and half-life, contact target and half-life } }
+//!              rates { alone target and half-life, contact target and half-life },
+//!              felt { company, solitude } }
 //! ```
 //!
 //! The rates are the catalog's after the trait binding and the provisions in force, fixed when the
 //! level was last folded: so the level at any later instant is a pure function of this component and
 //! the instant (I-MT1-3), and a trait or provision changed afterwards takes effect from the next fold,
 //! never retroactively (T-8, T-9).
+//!
+//! `felt` is the band of each owned feeling when the level was last folded: with a `felt_margin` a word lasts
+//! a little below the threshold where it began, so the level alone does not say it (`ARC-419`). Between two
+//! folds the level moves one way only, so these bands and the level are all the history needed. Absent, the
+//! bands are those of the level itself: a balance never folded, or one whose thresholds have just been set.
 
 use std::collections::BTreeSet;
 
@@ -55,6 +61,15 @@ fn is_zero(count: &u32) -> bool {
     *count == 0
 }
 
+/// The band of each owned feeling at one instant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeltBands {
+    /// Wanting company.
+    pub company: u8,
+    /// Wanting solitude.
+    pub solitude: u8,
+}
+
 impl ContactSet {
     /// Whether any episode is open.
     pub fn any(&self) -> bool {
@@ -69,6 +84,8 @@ pub struct Motivation {
     at: WorldTime,
     contact: ContactSet,
     rates: Rates,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    felt: Option<FeltBands>,
 }
 
 owned_component! {
@@ -90,6 +107,7 @@ impl Motivation {
                 ignored: 0,
             },
             rates,
+            felt: None,
         }
     }
 
@@ -106,6 +124,11 @@ impl Motivation {
     /// The rates in force since the last fold.
     pub const fn rates(&self) -> Rates {
         self.rates
+    }
+
+    /// The bands kept at the last fold; `None` where they are those of the level it holds.
+    pub const fn felt(&self) -> Option<FeltBands> {
+        self.felt
     }
 
     /// The target and half-life of the situation it is in.
@@ -131,14 +154,20 @@ impl Motivation {
         i16::try_from(level.clamp(-1_000, 1_000)).expect("clamped")
     }
 
-    /// Brought to `at` under the old situation and rates, then given `rates`.
-    pub fn folded(&self, at: WorldTime, rates: Rates) -> Self {
+    /// Brought to `at` under the old situation and rates, where its bands are `felt`, then given `rates`.
+    pub fn folded(&self, at: WorldTime, rates: Rates, felt: FeltBands) -> Self {
         Self {
             level: self.level(at),
             at,
             contact: self.contact.clone(),
             rates,
+            felt: Some(felt),
         }
+    }
+
+    /// The same balance without its kept bands: the thresholds they were read with are no longer in force.
+    pub fn unfelt(self) -> Self {
+        Self { felt: None, ..self }
     }
 
     /// The contact set, for a change already folded to its instant.

@@ -1,7 +1,7 @@
 //! The installable system: what it declares, the facts it reduces, and what it discloses.
 //!
 //! Every write of the `motives` component folds the balance to the fact's instant first, under the
-//! situation and rates in force before the fact (D-MT1-5):
+//! situation and rates in force before the fact, and keeps the bands felt at that instant (D-MT1-5, `ARC-419`):
 //!
 //! ```text
 //! arrived                       a Person without a balance gets `start` at the instant, alone
@@ -37,6 +37,7 @@ use crate::binding::Modulated;
 use crate::codec;
 use crate::component::{ACTIVITIES_LIMIT, CONVERSATIONS_LIMIT, ContactSet, Motivation, Rates};
 use crate::contact::{Change, changes};
+use crate::derived::felt_bands;
 use crate::disclose::disclosed;
 use crate::half_life::scaled;
 use crate::interactions::{base_parameters, parameters};
@@ -56,7 +57,9 @@ impl SystemPack for MotivationSystem {
 }
 
 impl System for MotivationSystem {
-    const VERSION: SystemVersion = SystemVersion::new(1);
+    // 2 since `felt_margin` (`ARC-419`): the resolved section it owns changed encoding, and a balance keeps the
+    // bands it was last folded with.
+    const VERSION: SystemVersion = SystemVersion::new(2);
 
     /// Depends on nothing in the registry: it hears presence's, attributes', governance's and the contact
     /// facts' owners' facts through their published types (`ARC-28`). Nothing is scheduled: every value
@@ -94,6 +97,7 @@ impl System for MotivationSystem {
         let configured = interactions::reduce(world, event)?;
         if configured {
             refold_all(world, at)?;
+            forget_bands(world)?;
         }
         match provisions::react(world, event, configured)? {
             Answer::Done => return Ok(Vec::new()),
@@ -188,7 +192,8 @@ fn refold(
     let Some(motivation) = read.component::<Motivation>(person) else {
         return Ok(());
     };
-    let folded = motivation.folded(at, rates_with(&read, person, overlay)?);
+    let felt = felt_bands(motivation, at, &base_parameters(&read));
+    let folded = motivation.folded(at, rates_with(&read, person, overlay)?, felt);
     world.insert(person, folded)?;
     Ok(())
 }
@@ -209,6 +214,19 @@ fn refold_all(
     Ok(())
 }
 
+/// Every balance without its kept bands: the section has just set the thresholds they are read with.
+fn forget_bands(world: &mut WorldView<'_, MotivationSystem>) -> Result<(), KernelError> {
+    let all: Vec<(EntityId, Motivation)> = world
+        .read()
+        .components::<Motivation>()
+        .map(|(person, motivation)| (person, motivation.clone()))
+        .collect();
+    for (person, motivation) in all {
+        world.insert(person, motivation.unfelt())?;
+    }
+    Ok(())
+}
+
 /// One contact change for one Person the fact names: folded under the old situation, then applied.
 fn contact(
     world: &mut WorldView<'_, MotivationSystem>,
@@ -220,7 +238,8 @@ fn contact(
     let Some(motivation) = read.component::<Motivation>(person) else {
         return Ok(());
     };
-    let mut folded = motivation.folded(at, motivation.rates());
+    let felt = felt_bands(motivation, at, &base_parameters(&read));
+    let mut folded = motivation.folded(at, motivation.rates(), felt);
     apply(folded.contact_mut(), change);
     world.insert(person, folded)?;
     Ok(())
