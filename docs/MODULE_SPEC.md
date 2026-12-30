@@ -1171,7 +1171,7 @@ whoever perceives the walker as its destination, its next four waypoints and its
 It takes calendar time (`DECISIONS.md` `ARC-391`): from the second after `walk-to`, movement's stride
 clock strides every walker once a world second — at most the walker's speed, or the crossing at a
 doorway — in `ARC-333` rank order. The speed is the person's `gait: { speed_mm_s }` section, else the
-world's `configure/movement.yaml` `walking_speed_mm_s`, else 1 340 mm/s (Weidmann 1993); both are
+world's `configure/movement.yaml` `walking_speed_mm_s` (both keys of that file are optional), else 1 340 mm/s (Weidmann 1993); both are
 integers 300 … 2 000, and a person is told their own as `gait`. There is no request for a stride. A destination no passage chain reaches, or one the route planner cannot reach, is
 refused with the code `no-route`. The route inside a place is planned by whichever pack owns the place's
 geometry, through `movement`'s `Wayfinder` catalog (`ARC-62`): with `bodies` enabled, round its solids
@@ -1194,10 +1194,19 @@ in progress ranks below every walker. The give-way above moves every person in a
 ranks lower than the walker, walkers included, and never one who ranks higher; a walker's nudge, likewise,
 moves only people who rank lower (a direct `move` still nudges anyone). A stride stopped short, or a walker
 moved aside, by a walker who ranks higher is waiting, not a stall: it counts toward neither `STALLS_MAX`
-nor `REPLANS_MAX`, and 20 consecutive waiting strides — twenty world seconds (`WAITS_MAX`) — end the
-walk `stalled`. Being moved
+nor `REPLANS_MAX`, and as many consecutive waiting strides as `waits_max` in `configure/movement.yaml` says
+(10 … 600, 20 when it says nothing), one a world second, end the walk `stalled`. Being moved
 aside by anybody never counts as one of the walk's own re-plans. A stride along a planned route is
 always clear by the resolver's own test, so it is never stopped short by a solid the planner went round.
+
+**Whoever asks for room waits for it** (`DECISIONS.md` `ARC-427`). In the second in which somebody is moved
+aside for a walker, by a nudge or by making room, the walker stands, and for as many seconds as
+`make_room_wait_s` in `configure/bodies.yaml` says (0 … 5, 1 when it says nothing); then the stride is asked
+again. A stride also keeps clear of every way already gone in the same second, whether by a walk, by a `move` or by being
+moved aside: it is turned right when the two meet head-on, shortened, or not taken. "Clear" is two radii and the gap,
+or what the two had when the second began, if that is less, with each person going straight at their own speed and then
+standing, as clients draw it. `stopped-short` states such a wait as `waits_until`, and the
+walk counts it as waiting. A `move` and a `shove` are never held.
 
 **Sections: content a System Pack owns** (`DECISIONS.md` `ARC-31`). Besides the fields above, a person,
 place, item or organization file may carry **sections** (`ARC-36` extends `ARC-31` to the last two). A section is a top-level key of a content file that a System

@@ -1,6 +1,8 @@
 //! R2's make-room step (`ARC-330` F-Ni-4 note), on hand-built scenes: a walker striding east along a
 //! room's south wall, one idle person in its corridor, and idle people filling the band beside it.
 
+use mineworld_contracts::EntityId;
+
 use super::*;
 use crate::geometry::Area;
 
@@ -14,11 +16,13 @@ fn here(width: i32, people: usize) -> Here {
             },
             solids: Vec::new(),
         },
-        standing: Vec::new(),
+        // The walker alone: the rule is handed the others.
+        standing: vec![(EntityId::from_raw(1), START)],
         objects: Vec::new(),
         walking: vec![None; people],
         doors: Vec::new(),
         anchored: vec![false; people],
+        second: None,
     }
 }
 
@@ -27,14 +31,20 @@ const TARGET: Point = Point::new(2_300, 350);
 
 /// `others[0]` is the person in the corridor; the rest are idle and yield.
 fn give(width: i32, others: &[Point]) -> Option<Vec<(usize, Point)>> {
-    give_way(
-        &here(width, others.len()),
-        others,
-        &vec![true; others.len()],
-        &[],
-        START,
-        TARGET,
-    )
+    give_among(width, others, &vec![true; others.len()], TARGET)
+}
+
+/// [`give_way`]'s steps, with those of `yields` yielding, toward `target`.
+fn give_among(
+    width: i32,
+    others: &[Point],
+    yields: &[bool],
+    target: Point,
+) -> Option<Vec<(usize, Point)>> {
+    match give_way(&here(width, others.len()), 0, others, yields, &[], target) {
+        GiveWay::Steps(steps) => Some(steps),
+        _ => None,
+    }
 }
 
 fn p(x: i32, y: i32) -> Point {
@@ -104,14 +114,7 @@ fn a_neighbour_who_does_not_yield_is_never_moved_to_make_room() {
     let mut yields = vec![true; scene.len()];
     yields[2] = false;
     assert_eq!(
-        give_way(
-            &here(width, scene.len()),
-            &scene,
-            &yields,
-            &[],
-            START,
-            TARGET
-        ),
+        give_among(width, &scene, &yields, TARGET),
         Some(vec![(0, p(1_250, 900)), (3, p(1_100, 2_150))])
     );
 }
@@ -151,17 +154,7 @@ fn a_give_way_that_would_move_more_than_eight_people_is_refused() {
         scene.extend(row(y, 3_900));
     }
     let yields = vec![true; scene.len()];
-    assert_eq!(
-        give_way(
-            &here(4_000, scene.len()),
-            &scene,
-            &yields,
-            &[],
-            START,
-            p(3_700, 350)
-        ),
-        None
-    );
+    assert_eq!(give_among(4_000, &scene, &yields, p(3_700, 350)), None);
 }
 
 fn scene(name: &str) -> (&'static str, i32, Vec<Point>) {
@@ -256,4 +249,85 @@ fn a_neighbour_walking_with_a_higher_rank_is_never_moved_to_make_room() {
         ]
     );
     assert_eq!(answer.reached, TARGET);
+}
+
+/// Where the first of `others` steps aside to for a walker at (1 000, 1 500) who wants (2 340, 1 500) and waits a second
+/// for the room. `gone` is where the last of the others came from in this second; `kept` a stride they wait to take.
+fn aside_for_a_waiting_walker(
+    others: &[Point],
+    gone: Option<Point>,
+    kept: Option<(Point, Point)>,
+) -> GiveWay {
+    use crate::pace::Kept;
+    use mineworld_contracts::WorldTime;
+
+    let (start, target) = (p(1_000, 1_500), p(2_340, 1_500));
+    let stands = |at: Point| Way {
+        from: at,
+        to: at,
+        speed: 1_340,
+    };
+    let mut ways = vec![stands(start)];
+    ways.extend(others.iter().map(|at| stands(*at)));
+    if let Some(from) = gone {
+        ways.last_mut().expect("somebody").from = from;
+    }
+    let mut here = here(6_000, others.len());
+    here.standing[0].1 = start;
+    here.second = Some(Second {
+        now: WorldTime::from_seconds(100),
+        wait: 1,
+        held: None,
+        ways,
+        kept: kept
+            .map(|(from, to)| Kept {
+                by: others.len(),
+                from,
+                to,
+            })
+            .into_iter()
+            .collect(),
+    });
+    let yields = vec![true; others.len()];
+    give_way(&here, 0, others, &yields, &[], target)
+}
+
+/// South is nearer. Somebody has just gone past there, so she goes north.
+#[test]
+fn whoever_steps_aside_keeps_off_the_ways_of_others() {
+    let people = [p(1_700, 1_490), p(2_300, 900)];
+    let aside = |gone| aside_for_a_waiting_walker(&people, gone, None);
+    assert_eq!(aside(None), GiveWay::Steps(vec![(0, p(1_700, 950))]));
+    assert_eq!(
+        aside(Some(p(1_100, 900))),
+        GiveWay::Steps(vec![(0, p(1_700, 2_050))])
+    );
+}
+
+/// The same, with somebody who waits to go through the south.
+#[test]
+fn nobody_steps_aside_into_an_awaited_stride() {
+    let people = [p(1_700, 1_490), p(3_000, 900)];
+    let kept = (people[1], p(1_660, 900));
+    assert_eq!(
+        aside_for_a_waiting_walker(&people, None, Some(kept)),
+        GiveWay::Steps(vec![(0, p(1_700, 2_050))])
+    );
+}
+
+/// Straight to the sides stand two others. The nearest point left is behind the walker, and the way there leads past
+/// them at less than two radii and a gap; she takes one she can reach clear of them.
+#[test]
+fn whoever_steps_aside_does_not_brush_past_the_waiting_walker() {
+    let people = [p(1_520, 1_500), p(1_750, 2_150), p(1_750, 850)];
+    let GiveWay::Steps(steps) = aside_for_a_waiting_walker(&people, None, None) else {
+        panic!("she can step aside");
+    };
+    let [(0, to)] = steps[..] else {
+        panic!("she alone: {steps:?}");
+    };
+    assert!(
+        segment_clear_of(people[0], to, p(1_000, 1_500), APART - 2),
+        "{to:?}"
+    );
 }

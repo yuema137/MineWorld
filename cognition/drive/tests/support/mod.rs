@@ -137,7 +137,7 @@ impl Scene {
     pub fn walking_up_to(self, person: u64) -> Self {
         self.record(
             "walking",
-            3,
+            4,
             json!({ "destination": { "person": typed(person, "person") }, "next": [] }),
         )
     }
@@ -194,7 +194,7 @@ impl Scene {
         let place = serde_json::to_value(Location::in_place(place(to))).expect("a location");
         self.record(
             "walking",
-            3,
+            4,
             json!({ "destination": { "place": place }, "next": [] }),
         )
     }
