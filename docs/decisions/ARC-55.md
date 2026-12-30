@@ -65,6 +65,10 @@ could start.
 `worlds/social-cafe` and the Entity Pack `entities/modern-goods` still said MIT. They state `LicenseRef-MITNC-1.0` now, as
 the project they are part of. No save is affected: a licence is no world state.
 
+- **Earlier ruling this changes:** step-16 FQ-3, "the presentation packs and the three worlds declare `license: MIT`", for the
+  three worlds. The presentation packs still state MIT.
+- **Copies taken earlier under MIT stay under MIT.** `modern-goods` 0.2.0 therefore exists under both licences: its content did
+  not change, so its version did not either.
 - **A world written by `mineworld create` still states MIT** (`ARC-54`), with a comment that the choice is its author's.
   Stating the project's licence there would decide for somebody else's work.
 - A world that requires `modern-goods` and states its own `allowed` list must name `LicenseRef-MITNC-1.0`, as for any
