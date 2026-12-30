@@ -217,10 +217,13 @@ pub fn section_fact(json: &str) -> Emission {
     )
 }
 
-/// The section's refusal at load, worded.
+/// The section's refusal at load, worded: while it is decoded, or when it is resolved.
 pub fn section_refusal(json: &str) -> String {
     let section: Section<MotivationSystem> =
-        Section::deserialize(&mut serde_json::Deserializer::from_str(json)).expect("decodes");
+        match Section::deserialize(&mut serde_json::Deserializer::from_str(json)) {
+            Ok(section) => section,
+            Err(refused) => return refused.to_string(),
+        };
     format!(
         "{:?}",
         interactions::resolve(&section, &serde_json::from_str("[]").expect("classes"))
@@ -262,6 +265,21 @@ impl Cafe {
 
     /// Begun at 07:00 with `setup` and whatever `extra` installs.
     pub fn begin_with(scratch: &Scratch, setup: Setup, extra: impl FnOnce(&mut World)) -> Self {
+        Self::begin_ordered(scratch, setup, extra, false)
+    }
+
+    /// Begun at 07:00 with `setup`, its section configured before anybody arrives, so that everybody's balance
+    /// begins at the section's `start` and not at the default's.
+    pub fn begin_configured(scratch: &Scratch, setup: Setup) -> Self {
+        Self::begin_ordered(scratch, setup, |_| {}, true)
+    }
+
+    fn begin_ordered(
+        scratch: &Scratch,
+        setup: Setup,
+        extra: impl FnOnce(&mut World),
+        section_first: bool,
+    ) -> Self {
         let mut world = compose(&setup);
         extra(&mut world);
         let cafe = world
@@ -270,6 +288,10 @@ impl Cafe {
         let cafe = PlaceId::new(cafe, EntityType::Place).expect("a place");
         let mut people = BTreeMap::new();
         let mut facts = Vec::new();
+        let section = setup.section.as_deref().map(section_fact);
+        if section_first {
+            facts.extend(section.clone());
+        }
         let composed = AttributesComposed {
             newcomers: None,
             schema: COMPOSED_SCHEMA,
@@ -344,8 +366,8 @@ impl Cafe {
             people.insert(key, id);
             facts.push(needs_assigned(id, &hunger, tiredness));
         }
-        if let Some(section) = &setup.section {
-            facts.push(section_fact(section));
+        if !section_first {
+            facts.extend(section);
         }
         let backend = SqliteBackend::create(&scratch.0, Durability::ProcessCrash).expect("creates");
         let (world, recorded) = PersistentWorld::create(

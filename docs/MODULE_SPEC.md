@@ -3072,10 +3072,12 @@ input; only the owned balance needs the component. Never in a record, Observatio
 food, sleep]`), `start` (0, authored), `alone_target` (1 000), `alone_half_life_minutes` (378, authored, informed by
 Tomova et al. 2020), `contact_target` (−1 000), `contact_half_life_minutes` (90, authored, informed by Leikas &
 Ilmarinen 2017), `contact_from` (below), `company_thresholds` / `solitude_thresholds` ([300, 600], authored),
+`felt_margin` (0: points `company` or `solitude` must fall below the threshold where its word began before the word
+eases; under the narrowest gap between two thresholds, or refused `motivation-felt-margin-too-wide`; `ARC-419`),
 `food_curve` and `food_thresholds` (anchored on needs' word thresholds), `sleep_curve`, `tiredness_curve`,
 `sleep_thresholds` (KSS anchors, PS-1 §2.3), `sleep_grid_seconds` (60), `traits` (the binding; none by default). Every
 parameter may be scoped by actor and written `while: <provision>` (`ARC-380`; requires `governance`); `motives`,
-`contact_from`, curves, thresholds and the grid are base only. Bounds are refused at line and column: half-lives
+`contact_from`, curves, thresholds, `felt_margin` and the grid are base only. Bounds are refused at line and column: half-lives
 1 … 10 080; targets ±1 000; curves 2 … 16 points, inputs strictly increasing, urges non-decreasing in 0 … 1 000;
 thresholds strictly increasing, one fewer than the words.
 

@@ -3,7 +3,8 @@
 //!
 //! ```text
 //! company    max(0, balance)                     owned (the social balance)
-//! solitude   max(0, −balance)                    owned
+//! solitude   max(0, −balance)                    owned; both keep the band they had until the intensity is
+//!                                                `felt_margin` below where it began (`ARC-419`)
 //! food       food_curve(felt hunger)             needs' own `felt_hunger`, never recomputed (M-C, ARC-401)
 //! sleep      sleep_curve(KSS tenths)             three-process, awake; read on the grid from the epoch,
 //!                                                at the later of the grid instant and needs' last fold
@@ -20,7 +21,7 @@ use mineworld_needs::three_process::disclosed_kss;
 use mineworld_needs::waking::awake_since;
 use mineworld_needs::{Mode, Needs, felt_hunger};
 
-use crate::component::Motivation;
+use crate::component::{FeltBands, Motivation};
 use crate::interactions::{MotivationParameters, Motive, Thresholds};
 
 /// An urge's identity: the slug the record and the felt list use.
@@ -72,15 +73,53 @@ fn urge(id: UrgeId, intensity: u16, thresholds: &Thresholds) -> Urge {
     }
 }
 
-/// The owned urges at `now` from the balance.
+/// The owned urges at `now` from the balance: a band begins at its threshold and eases `felt_margin` below
+/// it, from the bands kept at the last fold.
 pub fn social(motivation: &Motivation, now: WorldTime, found: &MotivationParameters) -> [Urge; 2] {
-    let level = motivation.level(now);
-    let company = u16::try_from(level.max(0)).expect("non-negative");
-    let solitude = u16::try_from((-level).max(0)).expect("non-negative");
+    let [company, solitude] = intensities(motivation.level(now));
+    // Never folded: the bands of the level it holds.
+    let kept = motivation.felt().unwrap_or_else(|| {
+        let [company, solitude] = intensities(motivation.level(motivation.at()));
+        FeltBands {
+            company: found.company_thresholds.band(company),
+            solitude: found.solitude_thresholds.band(solitude),
+        }
+    });
+    let margin = found.felt_margin;
     [
-        urge(UrgeId::Company, company, &found.company_thresholds),
-        urge(UrgeId::Solitude, solitude, &found.solitude_thresholds),
+        Urge {
+            id: UrgeId::Company,
+            intensity: company,
+            band: found
+                .company_thresholds
+                .eased_band(company, kept.company, margin),
+        },
+        Urge {
+            id: UrgeId::Solitude,
+            intensity: solitude,
+            band: found
+                .solitude_thresholds
+                .eased_band(solitude, kept.solitude, margin),
+        },
     ]
+}
+
+/// The two sides of a balance: how much company is wanted, and how much solitude.
+fn intensities(level: i16) -> [u16; 2] {
+    [level, -level].map(|side| u16::try_from(side.max(0)).expect("non-negative"))
+}
+
+/// The bands of the owned urges at `now`: what a fold keeps.
+pub(crate) fn felt_bands(
+    motivation: &Motivation,
+    now: WorldTime,
+    found: &MotivationParameters,
+) -> FeltBands {
+    let [company, solitude] = social(motivation, now, found);
+    FeltBands {
+        company: company.band,
+        solitude: solitude.band,
+    }
 }
 
 /// The food urge a felt hunger of `hunger` makes.
