@@ -472,6 +472,19 @@ fn a_resident_turns_as_fast_as_a_person() {
     );
 }
 
+/// #1159: two people on neighbouring seats bring their arms in, as far as they need and never in a jump
+/// (`clients/3d-spike/scripts/checks/seated_arms_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn neighbours_on_a_bench_keep_their_arms_to_themselves() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/seated_arms_check.gd",
+        "seated_arms_check: PASS",
+    );
+}
+
 /// #1149: on a slope a drawn rail falls with the ground, and so does what the camera meets of it
 /// (`clients/3d-spike/scripts/checks/rail_slope_check.gd`).
 #[test]

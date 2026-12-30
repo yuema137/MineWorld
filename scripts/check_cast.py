@@ -29,6 +29,7 @@ from typing import cast
 
 import cast_arm_check
 import cast_neck_check
+import cast_seated_arm_check
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT = (
@@ -774,6 +775,8 @@ def reference_failures() -> list[tuple[str, str]]:
                 failures.append(("CC-13", f"{INDEX_3D}: {character}: {detail}"))
             for detail in cast_arm_check.body_failures(character, str(entry.get("scene"))):
                 failures.append(("CC-15", f"{INDEX_3D}: {character}: {detail}"))
+            for detail in cast_seated_arm_check.body_failures(character, str(entry.get("scene"))):
+                failures.append(("CC-16", f"{INDEX_3D}: {character}: {detail}"))
     return failures
 
 
@@ -827,6 +830,11 @@ def character_failures(path: Path, data: dict[str, object]) -> list[tuple[str, s
                     character, str(cast(dict[str, object], parsed).get("scene"))
                 ):
                     failures.append(("CC-15", f"{manifest}: {detail}"))
+                for detail in cast_seated_arm_check.body_failures(
+                    character, str(cast(dict[str, object], parsed).get("scene"))
+                ):
+                    failures.append(("CC-16", f"{manifest}: {detail}"))
+    failures += [("CC-16", detail) for detail in cast_seated_arm_check.pairs_failures()]
     return failures + reference_failures()
 
 
@@ -1101,6 +1109,10 @@ def self_test() -> int:
     arm_problems = cast_arm_check.self_test()
     if arm_problems:
         print("self-test: CC-15: " + "; ".join(arm_problems))
+        return 1
+    seated_problems = cast_seated_arm_check.self_test()
+    if seated_problems:
+        print("self-test: CC-16: " + "; ".join(seated_problems))
         return 1
     # CC-14 (PR S34-f C3): a passing sitting block, then one miss of each kind, each named. TAKES: the two takes'
     # seat heights as measured on a body, their reaches (their midpoint 0.655 m: a 0.45 m seat takes the chair set)

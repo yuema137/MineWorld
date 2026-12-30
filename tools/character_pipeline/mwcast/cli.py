@@ -66,6 +66,7 @@ SUBCOMMANDS: dict[str, str] = {
     "contact-items": "C-3 floor rest and C-4 part overlap over every prop of a model library (S36-P1)",
     "contact-scene": "the drawn props of a props dump against their place's solids and support (S36-P5)",
     "walk-sheets": "the 2D walk atlas of every cast body, from its dumped Walk cycle (Blender)",
+    "seated-arms": "how every body holds its arms beside a taken seat (#1159; Godot 4.7, headless)",
     "arm-bake": "the standing arm-clearance table of every body the 3D client draws (Godot 4.7; §15.5)",
 }
 
@@ -192,6 +193,14 @@ def build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="with --arm-clearance on: skip the second, asset-only run (arms_asset, recorded only)",
             )
+        if name == "seated-arms":
+            subparser.add_argument("--out", type=Path, required=True)
+            subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
+            subparser.add_argument("--workers", type=int, default=4)
+            subparser.add_argument(
+                "--from-dump", type=Path, default=None, metavar="DIR", help="bake this dump again"
+            )
+            subparser.add_argument("--write", action="store_true", help="put the tables into the client")
         if name == "arm-bake":
             subparser.add_argument("--out", type=Path, required=True)
             subparser.add_argument("--only", nargs="*", default=None, metavar="ID")
@@ -638,6 +647,34 @@ def _arm_bake(args: argparse.Namespace) -> int:
     return 1 if unreached else 0
 
 
+def _seated_arms(args: argparse.Namespace) -> int:
+    from mwcast import seated_arms
+
+    chosen = [b for b in ground.bodies(REPO_ROOT) if not args.only or b.id in set(args.only)]
+    if args.write and args.only:
+        print("seated-arms: --write needs every body: the pairs are measured together", file=sys.stderr)
+        return 2
+    try:
+        met = seated_arms.run(
+            REPO_ROOT,
+            Path(args.out),
+            chosen,
+            os.environ,
+            workers=int(args.workers),
+            write=bool(args.write),
+            from_dump=args.from_dump,
+        )
+    except (seated_arms.SeatedArmsError, ground.GroundError, pose_sheet.PoseSheetError) as exc:
+        print(f"seated-arms: {exc}", file=sys.stderr)
+        return 1
+    for pair in met:
+        print(f"seated-arms: {pair['right']} and {pair['left']} still meet, {pair['depth_mm']} mm deep")
+    print(
+        f"seated-arms: {len(chosen)} bodies; {len(met)} of {len(chosen) * (len(chosen) - 1)} pairs still meet"
+    )
+    return 0
+
+
 def _depiction_depths() -> list[float]:
     """Every depicted seat's depth from its sit point, metres (`presentation/*/3D/sit_points/*.yaml`, JSON
     text): format 2's `seat_displacement_m` length, format 1's `seat_offset_m` magnitude."""
@@ -935,6 +972,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _ground(args)
     if command == "feet":
         return _feet(args)
+    if command == "seated-arms":
+        return _seated_arms(args)
     if command == "arm-bake":
         return _arm_bake(args)
     if command == "sit-gates":

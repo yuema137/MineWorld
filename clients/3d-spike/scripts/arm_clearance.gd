@@ -256,46 +256,7 @@ func _process_modification() -> void:
 			up_pose.basis = Basis(axis, deg_to_rad(v.x)) * up_pose.basis
 			sk.set_bone_global_pose(b[0], up_pose)
 		if v.y != 0.0:
-			_reach(sk, b, outward * v.y * hips_scale * unit)
-
-
-## The wrist moved by `offset` (skeleton space) by a two-bone solve with the elbow's pole held (`arm_bake._two_bone`).
-func _reach(sk: Skeleton3D, b: Array, offset: Vector3) -> void:
-	var s := sk.get_bone_global_pose(b[0]).origin
-	var e := sk.get_bone_global_pose(b[1]).origin
-	var wr := sk.get_bone_global_pose(b[2]).origin
-	var target := wr + offset
-	var a := (e - s).length()
-	var c := (wr - e).length()
-	var to := target - s
-	var d := to.length()
-	if d >= a + c or d <= absf(a - c) or d < 1e-6:
-		return
-	var u := to / d
-	var pole := e - s
-	var side_v := pole - u * pole.dot(u)
-	if side_v.length() < 1e-6:
-		return
-	side_v = side_v.normalized()
-	var along := (a * a - c * c + d * d) / (2.0 * d)
-	var new_e := s + u * along + side_v * sqrt(maxf(a * a - along * along, 0.0))
-	var r1 := _between(e - s, new_e - s)
-	var up_pose := sk.get_bone_global_pose(b[0])
-	up_pose.basis = r1 * up_pose.basis
-	sk.set_bone_global_pose(b[0], up_pose)
-	var lo_pose := sk.get_bone_global_pose(b[1])
-	var r2 := _between(r1 * (wr - e), target - new_e)
-	lo_pose.basis = r2 * lo_pose.basis
-	sk.set_bone_global_pose(b[1], lo_pose)
-
-
-static func _between(a: Vector3, b: Vector3) -> Basis:
-	var ua := a.normalized()
-	var ub := b.normalized()
-	var axis := ua.cross(ub)
-	if axis.length() < 1e-9:
-		return Basis()
-	return Basis(axis.normalized(), atan2(axis.length(), ua.dot(ub)))
+			ArmReach.place(sk, b, sk.get_bone_global_pose(b[2]).origin + outward * v.y * hips_scale * unit)
 
 
 ## The protagonist's id, the index's reference body (her table is found by it).

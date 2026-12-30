@@ -107,6 +107,8 @@ var _feet: FootGrounding
 ## The standing arms clear the body (`arm_clearance.gd`, PR S26-ac): null for a body with no baked table (the town
 ## figure), when [member ArmClearance.enabled] is off, or when its table was refused.
 var _arms: ArmClearance
+## The arms beside a taken seat (`seated_arms.gd`): null for a body with no table (the town figure).
+var seated_arms: SeatedArms
 var _speed := 0.0
 ## Where the locomotion blend stands now, between the clips' speeds ([method set_gait]).
 var _blend := 0.0
@@ -510,6 +512,7 @@ func _clear_arms(id: String) -> void:
 	var anims := {"Stand": _stand_clip(), "Walk": ap.get_animation("Walk") if ap else null,
 		"Jog_Fwd": ap.get_animation("Jog_Fwd") if ap else null}
 	_arms = ArmClearance.for_body(self, skeleton, id, anims)
+	seated_arms = SeatedArms.for_body(self, skeleton, id)
 
 
 func _stand_on_soles(inst: Node3D) -> void:
