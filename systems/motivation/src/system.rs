@@ -97,7 +97,6 @@ impl System for MotivationSystem {
         let configured = interactions::reduce(world, event)?;
         if configured {
             refold_all(world, at)?;
-            forget_bands(world)?;
         }
         match provisions::react(world, event, configured)? {
             Answer::Done => return Ok(Vec::new()),
@@ -210,19 +209,6 @@ fn refold_all(
         .collect();
     for person in people {
         refold(world, person, at, &[])?;
-    }
-    Ok(())
-}
-
-/// Every balance without its kept bands: the section has just set the thresholds they are read with.
-fn forget_bands(world: &mut WorldView<'_, MotivationSystem>) -> Result<(), KernelError> {
-    let all: Vec<(EntityId, Motivation)> = world
-        .read()
-        .components::<Motivation>()
-        .map(|(person, motivation)| (person, motivation.clone()))
-        .collect();
-    for (person, motivation) in all {
-        world.insert(person, motivation.unfelt())?;
     }
     Ok(())
 }

@@ -6,7 +6,7 @@
 //!           lasts until the first second under `threshold - margin`, and that second is the published change
 //! rising    a feeling that has eased begins again at its threshold, not at the margin below it
 //! resume    stopped between the two marks, on the way down and on the way up: the same words
-//! refold    a provision that changes the rates between the two marks changes no word
+//! refold    a provision that changes the rates between the two marks changes no word, nor does a stop there
 //! load      a margin as wide as the way down to the next mark, and a margin for one person, are refused
 //! ```
 
@@ -197,6 +197,9 @@ fn governed(name: &str, start: i64, after: &str) -> (String, String, u64, u64) {
     cafe.advance(t(enacted - 1));
     let before = cafe.word("bo", "solitude");
     cafe.advance(t(enacted));
+    // The balance was folded here, between the two marks: from now on only the kept band knows the word, and it
+    // is in the save.
+    cafe = cafe.restarted(&scratch);
     let at = cafe.word("bo", "solitude");
     let mut last = cafe.intensity("bo", "solitude");
     for now in enacted + 1..enacted + 3 * HOUR {

@@ -15,7 +15,7 @@
 //! `felt` is the band of each owned feeling when the level was last folded: with a `felt_margin` a word lasts
 //! a little below the threshold where it began, so the level alone does not say it (`ARC-419`). Between two
 //! folds the level moves one way only, so these bands and the level are all the history needed. Absent, the
-//! bands are those of the level itself: a balance never folded, or one whose thresholds have just been set.
+//! bands are those of the level itself: a balance never folded. The thresholds are set once, at genesis.
 
 use std::collections::BTreeSet;
 
@@ -163,11 +163,6 @@ impl Motivation {
             rates,
             felt: Some(felt),
         }
-    }
-
-    /// The same balance without its kept bands: the thresholds they were read with are no longer in force.
-    pub fn unfelt(self) -> Self {
-        Self { felt: None, ..self }
     }
 
     /// The contact set, for a change already folded to its instant.

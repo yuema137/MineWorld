@@ -77,7 +77,7 @@ fn urge(id: UrgeId, intensity: u16, thresholds: &Thresholds) -> Urge {
 /// it, from the bands kept at the last fold.
 pub fn social(motivation: &Motivation, now: WorldTime, found: &MotivationParameters) -> [Urge; 2] {
     let [company, solitude] = intensities(motivation.level(now));
-    // Never folded, or folded under another section: the bands of the level it holds.
+    // Never folded: the bands of the level it holds.
     let kept = motivation.felt().unwrap_or_else(|| {
         let [company, solitude] = intensities(motivation.level(motivation.at()));
         FeltBands {
