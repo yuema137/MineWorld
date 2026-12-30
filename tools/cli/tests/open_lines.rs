@@ -325,8 +325,9 @@ const BOTH_END: [(i64, Do); 2] = [
 
 /// The first case of #888, turned round. Whoever stands first in the roster, whom I spoke to and who waited for me both
 /// get what a free listener would have given them, and mine comes one second after my own line. When ivan's line ends in
-/// the very second mine does, dora still has the first turn. Mutants: today's one instant per line; the consult at the
-/// end of my own line itself; ivan taken up in that second; the instant in the draw.
+/// the very second mine does, dora has the first turn: I wait that second out, unless she was asked before me and has
+/// begun to answer. Mutants: today's one instant per line; the consult at the end of my own line itself; ivan taken up
+/// in that second; the instant in the draw.
 #[test]
 fn a_line_that_ended_while_i_spoke_is_answered_as_if_i_had_been_free() {
     for (id, model) in models() {
@@ -350,6 +351,15 @@ fn a_line_that_ended_while_i_spoke_is_answered_as_if_i_had_been_free() {
                     if !would.is_empty() {
                         assert_eq!(would, [3], "{id}: free, at the end of the line");
                     }
+                    // Asked before me, she has had her turn when she began as my line ended.
+                    let had_her_turn = busy
+                        .iter()
+                        .any(|line| line.by == "dora" && line.at == 3 && turn == 4);
+                    let turn = if roster[0] == "dora" && had_her_turn {
+                        3
+                    } else {
+                        turn
+                    };
                     assert_eq!(
                         did,
                         if would.is_empty() { vec![] } else { vec![turn] },

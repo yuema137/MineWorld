@@ -57,7 +57,10 @@ Ivan's line would be lost after all. But two lines of one pair never overlap, so
 beginning therefore counts as an end of my line to her. Only the lines of that one conversation are read so, never a third person's. If she
 answers 20 s later, Ivan's line was considered at the true end already, for until she spoke the latest line was mine; it is looked
 at once more after her beginning, with the same draw. A line is considered at its own end, and again one second after each such
-instant. At the very second in which my own line ends I take up nobody's line.
+instant. At the very second in which my own line ends I take up nobody's line, until the person I spoke to has had the
+first turn. When they are asked before me and have begun to answer in that second, they have had it, and I may turn to the other at once
+(added 2026-12-29: the first hosted run of that case showed it). To wait there as well would be wrong: their beginning looks the same when I
+had said nothing, and then nobody would ask me again a second later.
 
 *Correction of the first sentence, 2026-12-29.* It said "Ivan speaks to Wes while Wes is still talking to Alice". The world refuses that:
 a line to somebody who is speaking is `Busy` (`floor.rs`, `ARC-393`). The lost line is one that began first, while Wes was only listening.

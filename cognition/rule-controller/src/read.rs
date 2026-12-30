@@ -86,7 +86,8 @@ fn running_conversations(me: &PerceivedEntity<Value>) -> Vec<Running> {
 /// considered  at the consult in whose window `(now − elapsed, now]` lies one of its instants:
 ///             - [`answerable_from`], when it was complete
 ///             - one second after a line of my own may have ended, if that is later: I could not answer while I spoke
-/// not yet     at the very instant my own line ends: whoever I spoke to is asked then, and has the first turn
+/// not yet     at the very instant my own line ends: whoever I spoke to is asked then, and has the first turn; once they
+///             have begun to answer me they have had it
 /// ```
 ///
 /// What I said is not disclosed, so the end of my own line is derived from my running conversations. The latest line of
