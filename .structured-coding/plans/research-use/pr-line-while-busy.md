@@ -14,7 +14,7 @@
 
 ## The problem
 
-Ivan speaks to Wes while Wes is still talking to Alice. When Wes has finished, Ivan's line is lost: `rule` and `motivated` consider a line at one
+Ivan speaks to Wes, and before he has finished Wes begins a line to Alice. Ivan's line ends while Wes still speaks, and is lost: `rule` and `motivated` consider a line at one
 instant only, the end of that line, and at that instant Wes may not speak. In free runs of 30 days this happened to 24 to 127 lines, about 1 in 100 of
 all, and to more than 1 in 3 of those said while the listener was in an exchange with a third person.
 
@@ -53,9 +53,14 @@ A line said to somebody who is free is considered at the same instant as today. 
 
 *Correction, 2026-12-29, when it was built.* The third row misses the most common case. I speak to Alice, she answers at the second
 my line ends, and one second later I am asked: the latest line between us is then hers, nothing says that mine ended, and
-Ivan's line would be lost after all. But she could speak to me only once I had finished. So her line's beginning counts as an end of
-mine too. A line is considered at its own end, and again one second after each such instant, with the same draw. At the very
-second in which my own line ends I take up nobody's line.
+Ivan's line would be lost after all. But two lines of one pair never overlap, so her line began when mine had ended, or later. Its
+beginning therefore counts as an end of my line to her. Only the lines of that one conversation are read so, never a third person's. If she
+answers 20 s later, Ivan's line was considered at the true end already, for until she spoke the latest line was mine; it is looked
+at once more after her beginning, with the same draw. A line is considered at its own end, and again one second after each such
+instant. At the very second in which my own line ends I take up nobody's line.
+
+*Correction of the first sentence, 2026-12-29.* It said "Ivan speaks to Wes while Wes is still talking to Alice". The world refuses that:
+a line to somebody who is speaking is `Busy` (`floor.rs`, `ARC-393`). The lost line is one that began first, while Wes was only listening.
 
 **Why one second later.** At the second in which my line ends, the person I spoke to is asked. Were I asked in the same second and stood before them in the list of
 people, I would begin to speak to somebody else, and they would find me busy: their answer would be lost in place of the other. So they have the first turn. Listening does

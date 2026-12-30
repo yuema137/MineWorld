@@ -9,10 +9,10 @@
 //! seed: the yes or no belongs to the line, so it must be the same however long the listener was busy.
 //!
 //! ```text
-//! wes ──SEVEN──▶ dora        t 0 … 7      wes speaks
-//! ivan ──THREE──▶ wes        t 1 … 4      ivan's line ends while he does
-//!                            t 7          dora is asked, and has the first turn
-//!                            t 8          wes is asked, and may answer ivan
+//! ivan ──THREE──▶ wes        t 0 … 3      ivan speaks to wes, who only listens, and listening holds no floor
+//! wes ──SEVEN──▶ dora        t 1 … 8      so wes begins a line of his own; ivan's ends while he speaks
+//!                            t 8          dora is asked, and has the first turn
+//!                            t 9          wes is asked, and may answer ivan
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use mineworld_contracts::{
     Action, ActionId, ActionIntent, ActionRecord, ActionResult, EntityId, EntityKey, EntityType,
-    Event, EventEnvelope, Location, PersonId, PlaceId, SimDuration, Tag, Tags, Visibility,
-    WorldTime,
+    Event, EventEnvelope, Location, PersonId, PlaceId, Rejection, SimDuration, Tag, Tags,
+    Visibility, WorldTime,
 };
 use mineworld_conversation::{
     ConversationSystem, EndConversation, Spoke, Talk, Utterance, max_line_duration,
@@ -184,8 +184,10 @@ impl Play {
                     observation: &seen,
                 });
                 last[seat] = now;
-                if let Some(request) = request {
-                    let target = request.target().expect("at somebody");
+                // Nobody can walk here, so an act that is at nobody has no effect.
+                if let Some((request, target)) =
+                    request.and_then(|request| request.target().map(|target| (request, target)))
+                {
                     let (_, stated) = ask(&mut world, me, target, request.payload().clone());
                     if stated
                         .iter()
@@ -311,8 +313,8 @@ fn both_occur(verdicts: &[bool]) {
 }
 
 const WES_BUSY: [(i64, Do); 2] = [
-    (0, Do::Say("wes", "dora", SEVEN)),
-    (1, Do::Say("ivan", "wes", THREE)),
+    (0, Do::Say("ivan", "wes", THREE)),
+    (1, Do::Say("wes", "dora", SEVEN)),
 ];
 
 /// The first case of #888, turned round. Whoever stands first in the roster, whom I spoke to and who waited for me both
@@ -327,10 +329,10 @@ fn a_line_that_ended_while_i_spoke_is_answered_as_if_i_had_been_free() {
         ] {
             let both: &[&str] = &["wes", "dora"];
             let busy = Play::new(&model, &WES_BUSY).roster(roster).deciding(both);
-            let free = Play::new(&model, &WES_BUSY[1..])
+            let free = Play::new(&model, &WES_BUSY[..1])
                 .roster(roster)
                 .deciding(both);
-            let spoken_to = Play::new(&model, &WES_BUSY[..1])
+            let spoken_to = Play::new(&model, &WES_BUSY[1..])
                 .roster(roster)
                 .deciding(both);
             let mut verdicts = Vec::new();
@@ -339,11 +341,11 @@ fn a_line_that_ended_while_i_spoke_is_answered_as_if_i_had_been_free() {
                 let did = answers(&busy, "wes", "ivan", THREE);
                 verdicts.push(!would.is_empty());
                 if !would.is_empty() {
-                    assert_eq!(would, [4], "{id}: free, at the end of the line");
+                    assert_eq!(would, [3], "{id}: free, at the end of the line");
                 }
                 assert_eq!(
                     did,
-                    if would.is_empty() { vec![] } else { vec![8] },
+                    if would.is_empty() { vec![] } else { vec![9] },
                     "{id}, {roster:?}: {busy:?}"
                 );
             }
@@ -364,6 +366,67 @@ fn a_line_that_ended_while_i_spoke_is_answered_as_if_i_had_been_free() {
     }
 }
 
+/// When my own line ended is read from my conversation with the person I spoke to: its latest line is mine, or, once they
+/// have answered, theirs, which began at that end or later, for two lines of one pair never overlap. Whoever speaks to me
+/// next, and when, ivan is answered at the same instant. An answer 12 s later marks a later instant than the true end;
+/// by then he has been considered at the true end, and the same draw follows. Mutant: her answer hides the end of mine.
+#[test]
+fn whoever_speaks_to_me_next_the_end_of_my_own_line_is_seen() {
+    for (id, model) in models() {
+        let undisturbed = Play::new(&model, &WES_BUSY);
+        for (at, by, words) in [
+            (8, "dora", ONE),
+            (8, "dora", THREE),
+            (20, "dora", ONE),
+            (8, "alice", ONE),
+            (8, "alice", THREE),
+        ] {
+            let mut script = WES_BUSY.to_vec();
+            script.push((at, Do::Say(by, "wes", words)));
+            let spoken_to = Play::new(&model, &script);
+            let mut verdicts = Vec::new();
+            for (next, alone) in beside(&spoken_to, &undisturbed) {
+                let expected = answers(&alone, "wes", "ivan", THREE);
+                verdicts.push(expected == [9]);
+                assert_eq!(
+                    answers(&next, "wes", "ivan", THREE),
+                    expected,
+                    "{id}, {by} at {at}: {next:?}"
+                );
+            }
+            both_occur(&verdicts);
+        }
+    }
+}
+
+/// Nobody can begin to speak to me in the middle of my line, whoever they are: the world refuses it. So a line that waits
+/// for me began before mine, and a third person's line is never taken for the end of mine.
+#[test]
+fn nobody_begins_to_speak_to_me_while_i_speak() {
+    let (mut world, ids) = quay(&["wes", "dora", "ivan", "alice"], SECTION);
+    let mut say = |action, by: &str, to: &str, words: &str, after: i64| {
+        let at = WorldTime::from_seconds(GENESIS + after);
+        let _due = world.advance_to(at).expect("advances");
+        let intent = ActionIntent::new(ActionId::from_raw(action), ids[by], line_of(words), at)
+            .with_target(ids[to]);
+        world
+            .dispatch(&intent, at)
+            .expect("answers")
+            .result()
+            .clone()
+    };
+    let accepted = |result| matches!(result, ActionResult::Accepted { .. });
+    assert!(accepted(say(1, "wes", "dora", SEVEN, 1)));
+    for (action, by) in [(2, "ivan"), (3, "dora")] {
+        assert_eq!(
+            say(action, by, "wes", ONE, 4),
+            ActionResult::Rejected(Rejection::Busy),
+            "{by}, in the middle of wes's line"
+        );
+    }
+    assert!(accepted(say(4, "ivan", "wes", ONE, 8)), "once it is over");
+}
+
 /// What I answered, and what I let pass, does not come up again, though I speak to somebody else while ivan's line could
 /// still be answered. Mutants: an answered line taken for open; a new draw at each look.
 #[test]
@@ -373,14 +436,14 @@ fn a_line_i_answered_or_let_pass_is_not_taken_up_again() {
         script.push((25, Do::Say("wes", "alice", ONE)));
         script.push((30, Do::Say("wes", "alice", ONE)));
         let speaks_again = Play::new(&model, &script);
-        let free = Play::new(&model, &WES_BUSY[1..]);
+        let free = Play::new(&model, &WES_BUSY[..1]);
         let mut verdicts = Vec::new();
         for (again, free) in beside(&speaks_again, &free) {
             let would = answers(&free, "wes", "ivan", THREE);
             verdicts.push(!would.is_empty());
             assert_eq!(
                 answers(&again, "wes", "ivan", THREE),
-                if would.is_empty() { vec![] } else { vec![8] },
+                if would.is_empty() { vec![] } else { vec![9] },
                 "{id}: {again:?}"
             );
         }
@@ -399,9 +462,9 @@ fn those_who_wait_are_answered_in_the_order_in_which_their_lines_ended() {
     ];
     // Ivan has the lower id; alice's line ends first, though he began first.
     let three = [
-        (0, Do::Say("wes", "dora", SEVEN)),
-        (1, Do::Say("ivan", "wes", THREE)),
-        (2, Do::Say("alice", "wes", ONE)),
+        (0, Do::Say("ivan", "wes", THREE)),
+        (1, Do::Say("alice", "wes", ONE)),
+        (1, Do::Say("wes", "dora", SEVEN)),
     ];
     for (id, model) in models() {
         for (script, words, first, then) in [
@@ -465,20 +528,20 @@ fn a_line_is_open_as_long_as_the_conversation_runs_and_no_longer() {
         let n = usize::try_from(seconds * 193 / 60).expect("positive");
         Box::leak(vec!["ho"; n].join(" ").into_boxed_str())
     };
-    // Ivan's line ends at 2, so his conversation with wes ends at 2 + GAP + 1.
+    // Ivan's line ends at 1, so his conversation with wes ends at 1 + GAP + 1.
     for (id, model) in models() {
-        for (ends, open) in [(2 + GAP - 1, true), (2 + GAP + 1, false)] {
+        for (ends, open) in [(GAP, true), (GAP + 2, false)] {
             let busy = Play::new(
                 &model,
                 &[
+                    (0, Do::Say("ivan", "wes", ONE)),
                     (0, Do::Say("wes", "dora", words(ends))),
-                    (1, Do::Say("ivan", "wes", ONE)),
                 ],
             );
             let answered = (0..SEEDS)
                 .filter_map(|seed| busy.run(seed))
                 .map(|lines| {
-                    assert_eq!(lines[0].until, ends, "the line lasts as long as meant");
+                    assert_eq!(lines[1].until, ends, "the line lasts as long as meant");
                     answers(&lines, "wes", "ivan", ONE)
                 })
                 .filter(|answered| !answered.is_empty())
@@ -530,9 +593,9 @@ fn whatever_the_pace_the_line_is_answered_at_the_same_instant() {
 #[test]
 fn a_line_i_do_not_keep_costs_nobody_an_answer() {
     for (id, model) in models() {
-        let free = Play::new(&model, &WES_BUSY[1..]).section(HOARSE);
-        for (when, words) in [(2, SEVEN), (0, ONE), (3, THREE)] {
-            let mut script = vec![(when, Do::Say("dora", "wes", words)), WES_BUSY[1]];
+        let free = Play::new(&model, &WES_BUSY[..1]).section(HOARSE);
+        for (when, words) in [(1, SEVEN), (0, ONE), (2, THREE)] {
+            let mut script = vec![(when, Do::Say("dora", "wes", words)), WES_BUSY[0]];
             script.sort_by_key(|(at, _)| *at);
             let beside_her = Play::new(&model, &script).section(HOARSE);
             let mut verdicts = Vec::new();
