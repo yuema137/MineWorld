@@ -239,6 +239,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-417](ARC-417.md) | Packs say what a person can do at the places that are their own, and that person is told wherever they are |
 | [ARC-420](ARC-420.md) | An act that the world refuses because I am speaking waits for the end of my line |
 | [ARC-422](ARC-422.md) | Somebody content on `drive` takes company they are offered while they would rather have more of it |
+| [ARC-426](ARC-426.md) | A hungry person on `drive` takes the food that takes away most hunger |
 
 ## DEP — Dependencies, and building our own instead
 

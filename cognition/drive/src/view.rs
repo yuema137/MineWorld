@@ -80,8 +80,8 @@ pub struct View {
     pub sleeping: BTreeSet<EntityId>,
     /// The people here whom only the distance keeps me from inviting.
     pub out_of_reach: BTreeSet<EntityId>,
-    /// The kinds that nourish me.
-    pub nourishing: BTreeSet<ItemId>,
+    /// The kinds that nourish me, each with how much hunger one of it takes away.
+    pub nourishing: BTreeMap<ItemId, u16>,
     /// How many of each kind I hold.
     pub held: BTreeMap<ItemId, u32>,
     /// Whether something that nourishes me lies here, whether or not I have a hand free for it.
@@ -180,13 +180,13 @@ impl View {
             let entity = observation.entity(*person);
             entity.is_some_and(|entity| entity.location().map(|at| at.place()) == here)
         };
-        let nourishing: BTreeSet<ItemId> = own(observation)
+        let nourishing: BTreeMap<ItemId, u16> = own(observation)
             .map(|felt| {
                 felt.kinds
                     .iter()
                     .chain(&felt.nourishment)
                     .filter(|kind| kind.hunger > 0)
-                    .map(|kind| kind.item)
+                    .map(|kind| (kind.item, kind.hunger))
                     .collect()
             })
             .unwrap_or_default();
@@ -340,7 +340,7 @@ fn offers(observation: &Observation<Value>) -> BTreeSet<Offered> {
 }
 
 /// Whether a `pick-up` of a kind in `nourishing` is offered, or refused only because my hands are full.
-fn food_lies_here(observation: &Observation<Value>, nourishing: &BTreeSet<ItemId>) -> bool {
+fn food_lies_here(observation: &Observation<Value>, nourishing: &BTreeMap<ItemId, u16>) -> bool {
     let within_reach = |offer: &&Affordance<Value>| {
         offer.is_available()
             || matches!(offer.unavailable_reason(),
@@ -352,7 +352,7 @@ fn food_lies_here(observation: &Observation<Value>, nourishing: &BTreeSet<ItemId
         .filter(|offer| offer.action_type().as_str() == PICK_UP)
         .filter(within_reach)
         .filter_map(item_named)
-        .any(|item| nourishing.contains(&item))
+        .any(|item| nourishing.contains_key(&item))
 }
 
 /// The kind a complete offer names: `eat`, `drink`, `buy`, `pick-up` and `put-down` do.

@@ -494,6 +494,11 @@ commitment motive (G-MT2-1).
 whom nothing else has takes it while their wish for company is at least `takes_company_from`, by default just above the middle.
 "可以婉拒" (F-MT2-43) stays: whoever has had enough company, or has something else to do, declines. Design: `pr-accepts-company.md`.
 
+**Amendment, 2026-12-29 (operator, item 46; F-MT2-50, `ARC-426`).** Two foods are no longer a tie. Where `eat`, `drink`, `pick-up` or
+`buy` offers several kinds that nourish, the one that takes away most hunger is taken; the hash decides only between kinds that
+take away the same. The number is in the Person's own `needs` record. Design: `pr-filling-food.md`.
+The free runs of items 45a and 46 had one of the two rules each; no free run has had both together yet.
+
 ### D-MT2-9 · `economy`: `shop-stock` says whether each shop is open
 
 `StockedShop { place, stocked }` gains `open: bool` (`shop.open_at(now) && !kept_by(observer)` is split: `open` is
@@ -889,7 +894,7 @@ C1–C3 (without the `movement` and `conversation` providers) and C7 first; C4�
 | **F-MT2-47** | T-13: no serialised Observation holds a value equal to a channel instant | an invitation states its own end; the channel names the second after it. With refusals, a person sends two invitations a second apart, and the two coincide (115744 and 115745 in pair-town) | the test exempts an invitation's `until` for its sender and holder, as it does `speaking.until`; this loosens it. Any other field is still compared |
 | **F-MT2-48** | T-3's reference: who is asked first in one second | it asked Ivy before Ed; the roster is sorted by name (`WorldPack::seats`), and `ARC-392` asks in roster order | the generator corrected from the rule; 9 of its rows move by one second, all refusals |
 | **F-MT2-49** | the ruling on F-MT2-43: whoever does not want company says no | 84 to 86 % of `drive`'s invitations are declined, each taking 30 from the inviter's regard, and one person asks up to ten others within minutes (`evidence/mt-2/town-run.md`) | measured, no cap added (coordinator, 2026-12-24). The refusals themselves: closed by `ARC-422` (item 45a), somebody content can say yes. Still open: whether a refusal should cost that much regard; `drive` does not read regard |
-| F-MT2-50 | D-MT2-8: ties between foods are broken by a hash | one person bought almost only apples and walked to the store all day | open, a separate item: prefer the more filling food |
+| F-MT2-50 | D-MT2-8: ties between foods are broken by a hash | one person bought almost only apples and walked to the store all day | repaired: the more filling food is taken (`ARC-426`, `pr-filling-food.md`) |
 | F-MT2-51 | D-MT2-4: a host reads `occasions` and `lattice` from the seat's model | main's `LeavesOwnWill` (`ARC-407`) wraps every fallback and did not have them; both are required of a `SeatModel`, so the merge would not compile | the wrapper passes on both; a unit test, and `drive_cadence` runs `drive` as a fallback against `drive` itself |
 | D-1 | T-15: 200 seeded states | the providers' instants are few and hand-computable, so each test walks two or three days (or the whole life of the offer), asks at **every** sample, and compares with instants computed by hand (`mineworld_test_support::occasions::check`: every second first, then every minute, and the last second before) | stronger: exactness is asserted from every sampled instant. The checker has its own negative controls |
 | D-2 | needs' T-15 in `systems/needs/tests` | needs' integration tests live in consumption's (`consumption/Cargo.toml` says why) | `systems/consumption/tests/needs_occasion.rs` |

@@ -3434,7 +3434,9 @@ models:
   would look for it too. It needs `accept-invitation` in the world's `company` list. Points together with
   `unwanted_invitations: ignore` are refused at load: an invitation left open could be taken later, when nothing the Person is told of
   has changed. The view keeps a yes or no, and only for somebody awake who holds an invitation. Who asks does not change.
-- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them. Of
+  several kinds one act offers, the one that takes away most hunger is taken, by the number the Person's own `needs` record states
+  for a whole unit of it (`ARC-426`). Each act is judged on its own: an apple in the hand is eaten before a loaf is bought.
 - **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
   before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
   world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
@@ -3487,7 +3489,7 @@ models:
   (`FilterMissing`). By default company goes to an open café or a park and stays, without knowing whether anybody is
   there: that is learned by going. Somebody sleepy at home stays there, also when no sleep is offered, as just after
   waking.
-- **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
+- **Ties** between equal options (two foods are equal only when they take away the same hunger): the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
   key is a stable id (place, activity, offer) and holds no instant.
 - **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown
   motive (`UnknownMotive`); a `serves` act the build does not install (`UnknownAct`); an `invite` without its `kind`
