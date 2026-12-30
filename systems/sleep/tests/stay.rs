@@ -88,7 +88,13 @@ fn may_sleep_now(town: &mut Town, who: &str) -> bool {
     let (result, _) = town.submit_now(actor, None, record(&Sleep::new(60)));
     assert_eq!(accepted(&result), offered, "{who}: offer and dispatch");
     if !offered {
-        assert_eq!(result, ActionResult::Rejected(not_my_home()));
+        // Somebody else's home says so; the street is no home, and says only that nobody may sleep there.
+        let refused = if here == town.place("street") {
+            Rejection::PermissionDenied
+        } else {
+            not_my_home()
+        };
+        assert_eq!(result, ActionResult::Rejected(refused));
     }
     offered
 }

@@ -12,7 +12,7 @@
 mod support;
 
 use mineworld_contracts::{Action, EntityId, EventEnvelope, Rejection, WorldTime};
-use mineworld_presence::{OccasionProvider, PerceptionProvider};
+use mineworld_presence::OccasionProvider;
 use mineworld_sleep::{InviteToStay, Sleep, SleepSystem};
 use serde_json::{Value, json};
 use support::homes::{Homes, not_my_home, offer_refusal};
