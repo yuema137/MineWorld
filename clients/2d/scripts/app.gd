@@ -195,8 +195,11 @@ func _ready() -> void:
 	add_child(daylight)
 	daylight.setup(repo_path(pack, root) if pack != "none" else "")
 	_hud()
-	# Another menu choice ends a walk to a seat: the chain forgets it (S34-e §5.2).
-	menu.opened.connect(func(_id: String) -> void: chain.cancel())
+	# Another menu choice ends a walk to a seat: the chain forgets it (S34-e §5.2). A walk still to be sent is not
+	# sent any more when a menu opens.
+	menu.opened.connect(func(_id: String) -> void:
+		chain.cancel()
+		walker.forget_walk())
 	join_screen = JoinScreen.new()
 	add_child(join_screen)
 	join_screen.join_requested.connect(_on_join_requested)
@@ -368,6 +371,7 @@ func _hud() -> void:
 	panels.stop_advance_pressed.connect(advance.cancel)
 	settings_menu.add_tab("ui.settings.tab.world", MineWorldWorldTab.new(settings_menu, host_clock, advance))
 	settings_menu.quit_requested.connect(close_game)
+	settings_menu.opened.connect(walker.forget_walk)
 	settings_menu.opened.connect(func() -> void: walker.process_mode = Node.PROCESS_MODE_DISABLED)
 	settings_menu.closed.connect(func() -> void: walker.process_mode = Node.PROCESS_MODE_INHERIT)
 
@@ -514,9 +518,17 @@ func _on_walk_ended(completed: bool) -> void:
 		_carry_out(chain.walk_ended(latest, completed))
 
 
-## Carries out one chain answer: `submit` sends the offer as offered; `walk` walks to the seat's position.
+## The "walk to" button of a message: another walk than the one to a seat, whose sit is forgotten.
+func _walk_up_to(id: String) -> void:
+	chain.cancel()
+	walker.approach(id)
+
+
+## Carries out one chain answer: `submit` sends the offer as offered, and a walk still to be sent, which
+## would undo it, is forgotten; `walk` walks to the seat's position.
 func _carry_out(answer: Dictionary) -> void:
 	if answer.has("submit"):
+		walker.forget_walk()
 		intents.submit_offered(answer["submit"])
 	elif answer.has("walk"):
 		var walk: Dictionary = answer["walk"]
@@ -766,30 +778,33 @@ func _on_resolved(token: String, action_id: String, result: Dictionary) -> void:
 	board_panel.form.answered(token, result)
 	var asked: Dictionary = intents.take(token)
 	if asked.is_empty():
-		if result.has("rejected") or result.has("unavailable"):
+		if not result.has("accepted"):
 			toasts.toast({"kind": "rejected", "action_type": "", "target": null},
-				Words.text("ui.walk-rejected", {"reason": Words.reason(result.get("rejected"))}))
+				Words.text("ui.walk-rejected", {"reason": Words.reason(result.values()[0])}))
 		return
 	if result.has("accepted"):
 		toasts.toast(_record("accepted", asked), Words.text("ui.result.accepted", {"done": _what(asked, true)}))
-	elif result.has("rejected"):
+	elif result.has("unavailable"):
+		toasts.toast(_record("unavailable", asked), Words.text("ui.result.unavailable", {"action": _what(asked, false)}))
+	else:
+		# rejected, or an answer of a kind this client does not know: over as well, and worded as well as it can be
+		var reason: Variant = result.values()[0]
 		var button := ""
 		var press := Callable()
 		var target: Variant = asked.get("target")
-		if Words.code(result["rejected"]) == "too_far_away" and target != null and latest != null \
+		if Words.code(reason) == "too_far_away" and target != null and latest != null \
 				and not intents.offered_walk(latest).is_empty():
 			button = Words.text("ui.walk-to", {"target": readers.person(String(target))})
-			press = walker.approach.bind(String(target))
+			press = _walk_up_to.bind(String(target))
 		var record := _record("rejected", asked)
-		record["reason"] = result["rejected"]
+		record["reason"] = reason
 		toasts.toast(record, Words.text("ui.result.rejected", {"action": _what(asked, false),
-			"reason": Words.reason(result["rejected"])}), button, press)
-	else:
-		toasts.toast(_record("unavailable", asked), Words.text("ui.result.unavailable", {"action": _what(asked, false)}))
+			"reason": Words.reason(reason)}), button, press)
 
 
 func _on_refused(code: String, token: String, _detail: String) -> void:
-	walker.refused(token)
+	if walker.refused(token, code, link.client.retry_after_ms):
+		return   # held back by the request budget and asked again: nothing the player wanted was refused (#1158)
 	if token == "" and not link.is_seated():
 		return   # a refused join: the join screen shows its code (PR 13e)
 	var asked: Dictionary = intents.take(token)

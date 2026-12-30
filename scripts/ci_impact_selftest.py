@@ -287,6 +287,17 @@ def cases() -> list[tuple[str, list[str], list[str], dict]]:
          {"seat3d": False}),
         ("seat3d: a .uid sidecar of a listed script runs it", ["clients/3d-spike/scripts/human_seat.gd.uid"], [],
          {"seat3d": True}),
+        ("seat3d (#1196): a changed chair model runs it",
+         ["clients/3d-spike/assets/models/painted_wooden_chair_01/painted_wooden_chair_01.gltf"], [], {"seat3d": True}),
+        ("seat3d (#1196): the loading of the models runs it", ["clients/3d-spike/scripts/props.gd"], [], {"seat3d": True}),
+        ("seat3d (#1196): how a model stands on the floor runs it", ["clients/3d-spike/scripts/slice/settle.gd"], [],
+         {"seat3d": True}),
+        ("seat3d (#1196): where a model is put and how it is turned runs it",
+         ["clients/3d-spike/scripts/slice/dressing.gd"], [], {"seat3d": True}),
+        ("seat3d (#1196): the boxes of the plain tables and benches run it", ["clients/3d-spike/scripts/build.gd"], [],
+         {"seat3d": True}),
+        ("seat3d (#1196): the figures that walk up, sit and rise run it", ["clients/3d-spike/scripts/slice/figures.gd"],
+         [], {"seat3d": True}),
         ("seat3d: a script whose name only starts like a listed one does not",
          ["clients/3d-spike/scripts/human.gd.bak"], [], {"seat3d": False}),
         ("#631: a member's pyproject.toml runs its area and clients/agent's confinement test",
@@ -416,6 +427,9 @@ SEAT3D_EXPECTED = {
     "clients/3d-spike/tools/fps_invariance.gd", "clients/3d-spike/tools/feet_course.gd",
     "tools/presentation/sit_point_variant.py", "tools/presentation/sit_point_depictions.py", "mineworld-slice",
     "scripts/ci_seat3d.py",
+    "clients/3d-spike/scripts/props.gd", "clients/3d-spike/scripts/slice/settle.gd", "clients/3d-spike/assets/models/",
+    "clients/3d-spike/scripts/slice/dressing.gd", "clients/3d-spike/scripts/build.gd",
+    "clients/3d-spike/scripts/slice/figures.gd",
 }
 
 

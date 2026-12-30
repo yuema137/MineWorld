@@ -48,6 +48,7 @@ pub mod kind;
 mod pass;
 pub mod process;
 pub mod system;
+mod wording;
 
 pub use catalog::{register_generators, registered_generators};
 pub use component::{HappeningsAnnounced, HappeningsHere, ShownHappening};

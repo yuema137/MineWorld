@@ -145,9 +145,16 @@ velocity, orientation and collision state carry straight across a switch.
 
 Both third-person cameras ride a boom from a pivot at the character's
 shoulders, along the view axis, so looking up swings the camera down and
-vice versa. A single ray runs from the pivot to where the camera wants to be and
-the camera is pulled in to the first thing it hits, which keeps it out of walls,
-buildings and terrain. One ray, deliberately: predictable beats clever.
+vice versa. A small sphere is swept from the pivot to where the camera wants to
+be and the camera is pulled in to the first thing it hits, which keeps it out of
+walls, buildings and terrain. The sweep is repeated where the boom will be in the
+next half second if the player goes on moving and turning as now, so the camera
+starts to come in before it meets an edge instead of jumping. Standing still, or
+walking straight through a door, it changes nothing. The boom lengthens only to
+what this has allowed for 0.15 s, so an uneven hand or a low frame rate does not
+make the camera tremble. Beside a doorway the opening counts as closed for the
+camera, so it stays on the player's side of the wall; in front of it the camera
+looks through freely, and through a gate in a low fence it always does.
 
 **Known limitations**, stated plainly:
 
@@ -156,7 +163,7 @@ buildings and terrain. One ray, deliberately: predictable beats clever.
   and was explicitly out of scope for this spike.
 - Backed hard against a wall, the rear camera pulls in to about 0.6 m and you
   get the back of the character's head filling the frame (screenshot 15). That
-  is what one ray and no shoulder offset buys you, and it is honest.
+  is what a boom without a shoulder offset buys you, and it is honest.
 - The character is the NPC mannequin: right proportions, ordinary clothes,
   minimal face. Not a character pipeline. A consequence worth knowing before
   you judge the front view: at full-frame scale the face is too small to read,

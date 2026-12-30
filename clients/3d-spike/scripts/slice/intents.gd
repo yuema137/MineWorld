@@ -56,29 +56,46 @@ static func log_verb(action: String) -> String:
 	return LOG_VERBS.get(action, action)
 
 
+## A request that was not sent, because there is no connection. `request` is what [member _pending] would have noted.
+signal unsent(request: Dictionary)
+
 ## token -> { "action", "target", "words" } for a talk, { "action", "target", "about" } for an offer
 ## sent as offered, until its answer arrives
 var _pending := {}
+
+
+## Notes `request` under the token its sending returned; says so when there was no connection to send it on.
+func _note(client: MineWorldClient, tok: String, request: Dictionary) -> String:
+	if tok != "":
+		_pending[tok] = request
+	elif not client.is_seated():
+		unsent.emit(request)
+	return tok
 
 
 ## Ask to talk to `target`. Returns the request's token.
 func talk(client: MineWorldClient, target: String, utterance: String,
 		actor_location: Dictionary) -> String:
 	var tok := client.submit(TALK, target, { "utterance": utterance }, actor_location)
-	_pending[tok] = { "action": TALK, "target": target, "words": utterance }
-	return tok
+	return _note(client, tok, { "action": TALK, "target": target, "words": utterance })
 
 
 ## PR 16d: a complete affordance, sent exactly as the world offered it, whatever it said about it
 ## (`submit_affordance`, `ARC-34`). No action is named here: the affordance carries its own type.
 func submit_offered(client: MineWorldClient, affordance: Dictionary, actor_location: Dictionary) -> String:
 	var tok := client.submit_affordance(affordance, actor_location)
-	if tok != "":
-		var target: Variant = affordance.get("target")
-		_pending[tok] = { "action": String(affordance.get("action_type", "")),
-			"target": "" if target == null else String(target),
-			"about": SliceOfferMenu.about_of(affordance) }
-	return tok
+	return _note(client, tok, _request_of(affordance))
+
+
+## What was being filled in for `affordance` when there was nobody left to send it to.
+func given_up(affordance: Dictionary) -> void:
+	unsent.emit(_request_of(affordance))
+
+
+static func _request_of(affordance: Dictionary) -> Dictionary:
+	var target: Variant = affordance.get("target")
+	return { "action": String(affordance.get("action_type", "")), "target": "" if target == null else String(target),
+		"about": SliceOfferMenu.about_of(affordance) }
 
 
 ## Whether this file composes an incomplete affordance of `action` from words the player types (`INPUTS`): talk
@@ -153,9 +170,7 @@ func compose_board(client: MineWorldClient, affordance: Dictionary, input: Dicti
 		payload["body"] = {"text": input.get("text", "")}
 		payload["valid_for"] = MineWorldNoticeForm.seconds(String(input.get("minutes", "")))
 	var tok := client.submit(action, affordance.get("target"), payload, actor_location)
-	if tok != "":
-		_pending[tok] = {"action": action, "target": "", "about": ""}
-	return tok
+	return _note(client, tok, {"action": action, "target": "", "about": ""})
 
 
 ## Composes a seller action from the trade panel's `input` `{item, price, shop}`: the item reference exactly
@@ -180,10 +195,8 @@ func compose_trade(client: MineWorldClient, affordance: Dictionary, input: Dicti
 	# The offer's own target: the seller for a price offer to a person, the buyer for an accept (S31-h).
 	var target: Variant = affordance.get("target")
 	var tok := client.submit(action, target, payload, actor_location)
-	if tok != "":
-		_pending[tok] = {"action": action, "target": "" if target == null else String(target),
-			"about": SliceThings.ref(input.get("item"))}
-	return tok
+	return _note(client, tok, {"action": action, "target": "" if target == null else String(target),
+		"about": SliceThings.ref(input.get("item"))})
 
 
 ## The connection dropped: every unanswered request, forgotten and never resent (13b §4.6 point 5).
@@ -297,5 +310,4 @@ func _send(client: MineWorldClient, action: String, target: Variant, payload: Di
 	var record := request.duplicate()
 	record["offered"] = not offer.is_empty()
 	sent.append(record)
-	_pending[tok] = { "action": action, "target": about }
-	return tok
+	return _note(client, tok, { "action": action, "target": about })

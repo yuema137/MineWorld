@@ -130,7 +130,11 @@ observed(observation)                        a fresh view, for this observer onl
 perceived(events, through)                   with perceive_from: facts this observer learned, oldest
                                              first, never dropped or repeated; `through` is the
                                              cursor (PROTOCOL.md §5.8)
-resolved(token, action_id, result)           the world's answer to one request
+resolved(token, action_id, result)           the world's answer to one request: always a dictionary;
+                                             its key is `accepted`, `rejected` or `unavailable`.
+                                             `unavailable`, a plain word on the wire, comes as
+                                             {"unavailable": "unavailable"}. Show any key you do
+                                             not know as a refusal, `unknown` among them
 refused(code, token, detail)                 the frame was not accepted; nothing happened. A wrong
                                              invite is `unauthorized`, another revision is
                                              `protocol_mismatch` — each followed by `closing`
@@ -399,9 +403,13 @@ Everybody else's walk is drawn the same way, from their disclosed `walking`. At 
 16 m/s on screen: the honest picture of a fast-forwarded world, not a defect. The walk is over when the
 record is gone (arrived, stalled, no route, replaced or stopped). A `move` of your own — WASD — ends
 it. Keys move the body at `own speed × time_scale` and report a `move` every `max(0.5 m, an eighth of a
-second of travel)`, at most 1.9 m apart, and at least a tenth of a second while the key is held (`PROTOCOL.md` §6.2;
-this module has it as `MineWorldKeyReports`, with the fastest speed whose strides can be reported so). Draw the record if you like (a route line,
-a heading); never compute one.
+second of travel)`, at most 1.9 m apart, and at least a tenth of a second apart (`PROTOCOL.md` §6.2;
+this module has it as `MineWorldKeyReports`, with the fastest speed whose strides can be reported so).
+A stride refused `rate_limited` is no answer about the place: leave the body where you draw it, say
+nothing, and report where it is once `retry_after_ms` (`MineWorldClient.retry_after_ms`) has passed.
+Ask for a `walk-to` refused so again after the same time: only the newest one, and none once a key was
+pressed, a menu was opened or the person was asked to sit down.
+Draw the record if you like (a route line, a heading); never compute one.
 
 ## 5. The shape of a client, as this module expects it
 
