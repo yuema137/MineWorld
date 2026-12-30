@@ -279,7 +279,7 @@ fn each_misuse_of_the_composition_is_refused_by_name() {
         Misuse {
             name: "licence",
             edits: vec![(
-                "  license: MIT\n".into(),
+                "  license: LicenseRef-MITNC-1.0\n".into(),
                 "  license: GPL-3.0-only\n".into(),
             )],
             entities_root: true,

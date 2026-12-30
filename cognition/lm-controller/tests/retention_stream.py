@@ -69,6 +69,7 @@ def utterance(seed: int, index: int) -> str:
 def stream(seed: int, days: int, per_day: int = 200) -> Iterator[PerceivedEvent]:
     event = 1000
     index = 0
+    here: EntityId | None = None
     for person, name in zip(PEOPLE, NAMES, strict=True):
         event += 1
         yield named(event, person, name)
@@ -80,6 +81,10 @@ def stream(seed: int, days: int, per_day: int = 200) -> Iterator[PerceivedEvent]
             event += 1 + draw(seed, index, 2) % 7
             at = day * DAY + 7 * 3600 + slot * (14 * 3600 // per_day)
             place = PLACES[draw(seed, day * 1000 + slot // 20, 3) % len(PLACES)]
+            if place != here:  # Alice goes there (#1090)
+                yield entered(event, at, ALICE, here or PLACES[0], place)
+                here = place
+                event += 1
             yield _one(seed, index, event, at, place)
 
 
@@ -134,6 +139,9 @@ def heavy(
             event += 1 + draw(seed, index, 2) % 3
             at = day * DAY + 6 * 3600 + slot * (16 * 3600 // per_day)
             place = PLACES[(slot // 40 + day) % len(PLACES)]
+            if slot % 40 == 0:  # Alice goes there (#1090)
+                yield entered(event, at, ALICE, PLACES[0], place)
+                event += 1
             offset = draw(seed, index, 9) % len(CROWD)
             who = [ALICE, *(CROWD[(offset + n) % len(CROWD)] for n in range(gathered))]
             yield fact(

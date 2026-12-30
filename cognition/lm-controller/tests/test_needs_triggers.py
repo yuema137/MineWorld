@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -114,6 +115,36 @@ def test_the_feeling_trigger_fires_once_per_change_and_once_on_waking() -> None:
         None,
         "I notice that I am awake again.",
     ]
+
+
+def _felt(asleep: bool = False, **words: str) -> Felt:
+    return Felt(pairs=tuple(words.items()), asleep=asleep)
+
+
+def test_a_changed_feeling_is_told_with_the_word_before() -> None:
+    """D-FN-5, T-10: a rise and a fall to the same word read differently, for every felt state alike."""
+    due = partial(feeling_due, tell_before=True)
+    assert due(_felt(thirst="dry"), _felt(thirst="parched")) == (
+        "I notice how I feel: thirst: dry (before: parched)."
+    )
+    assert due(_felt(thirst="dry"), _felt(thirst="fine")) == (
+        "I notice how I feel: thirst: dry (before: fine)."
+    )
+    assert due(
+        _felt(thirst="dry", mood="low", calm="calm"), _felt(thirst="fine", mood="glad", calm="calm")
+    ) == ("I notice how I feel: thirst: dry (before: fine); mood: low (before: glad).")
+
+
+def test_a_feeling_without_a_word_before_reads_as_without_the_setting() -> None:
+    now = _felt(thirst="dry", energy="low")
+    for last in (_felt(thirst="dry"), _felt(thirst="dry", asleep=True), None, now):
+        assert feeling_due(now, last, tell_before=True) == feeling_due(now, last)
+    assert feeling_due(now, _felt(thirst="dry"), tell_before=True) == (
+        "I notice how I feel: energy: low."
+    )
+    assert (
+        feeling_due(now, _felt(thirst="fine", energy="low")) == "I notice how I feel: thirst: dry."
+    )
 
 
 def test_a_sleeping_seat_is_not_asked_about_its_needs() -> None:
