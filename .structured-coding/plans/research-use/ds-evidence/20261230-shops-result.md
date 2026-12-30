@@ -40,4 +40,14 @@ asked it of "café sold out" too, where Erin has 0 hours in three of the six run
 It now asks what the
 design asks. For G-5 it had taken "one cent" in place of "café sold out"; both hold.
 
-**Not done yet:** everybody on `drive` and everybody on `rule`, once each (§7.1).
+**Everybody on one model** (§7.1; reported, no gate). Run 52722484865, seed 7, two days, the town as authored, shelves full.
+
+| Everybody on | Switch | Walks | Purchases of food | Meals | Longest with nowhere to buy, hours a day |
+| --- | --- | --- | --- | --- | --- |
+| `drive` | off | 63 | 69 | 61 | not known |
+| `drive` | on | 63 | 69 | 61 | 2.9 (Wes, the visitor without a home) |
+| `rule` | off | 608 | 30 | 70 | not known |
+| `rule` | on | 608 | 30 | 70 | not measured: `rule` has no wish |
+
+Where the shops have food the switch changes nothing anybody does: the same walks, purchases and meals, person by person. Wes is awake at night,
+when both shops are shut; report and script agree on his hours.
