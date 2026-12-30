@@ -2668,6 +2668,28 @@ above: every instant they name that was "a line's instant" is now a line's **end
   through `is_speaking`; sleep declares no system dependency on conversation.
 - Since this change the pack is at `SystemVersion` 8; a save composed with version 7 is refused at resume as drift.
 
+**A line nobody answered, and leaving** (*added 2026-12-29*, PR MC-1,
+`.structured-coding/plans/research-use/pr-mc1-conversation-world.md` D-MC1-1 … D-MC1-4, [`decisions/ARC-390.md`](decisions/ARC-390.md)).
+
+- **`conversation-ended` is at schema 3.** It gains `unanswered: { speaker, addressee, line }`, written only when it is so, and `how` gains
+  `departed { by, walked_out }`. An older payload decodes with no `unanswered`.
+- **`unanswered`** is stated by the silence closing alone, when the last line's addressee said **no line in the whole conversation**, was awake
+  when that line was said (being woken by it is not hearing it), and is awake when the silence closes it. It says that nobody answered, never
+  why. Being asleep is read from `sleep`'s `asleep`, published in the types-only crate `mineworld-sleep-facts`; in a world without `sleep`
+  nobody is asleep. A question left open after both have spoken is not recorded.
+- **`departed`.** The pack hears presence's `person-entered-place`. Every conversation that person was talking in elsewhere ends at that
+  instant and parts the pair for its `gap`. A pending farewell of either is what ends it instead: `farewell { by }`. Talking to somebody else
+  in the same place, or falling asleep there, ends nothing.
+- **`walked_out`** is true when the one who left was awake when last spoken to and left either before that line's end or without having said a
+  word in the conversation. Leaving once both have spoken and nobody is speaking is an ordinary end.
+- **`relationships`** changes the regard of the person it was done to, for the other: `unanswered_regard` (−10), `departed_regard` (−15, only when
+  `walked_out`), `farewell_regard` (0); each −1 000 … 1 000, scoped by actor, target and place. 0 is no contact at all.
+- **`motivation`** adds to the balance of the same person: `unanswered_balance` (100) and `departed_balance` (60, only when `walked_out`), each
+  0 … 1 000, scoped by actor, after the balance has been brought to that instant and the contact closed; the scale's end holds. No fact says so.
+- **These five sizes are authored defaults**; the sources give a direction only. A study whose result may depend on them also runs an arm
+  with all five at 0.
+- Since this change `conversation` is at `SystemVersion` 9, `relationships` at 5 and `motivation` at 2; older saves are refused at resume as drift.
+
 **The `sleep` and `needs` sections** (*added 2026-10-18, step 35, DOC-S35*; [`DECISIONS.md`](DECISIONS.md)
 `ARC-283`, `ARC-284`). `sleep` is installed since PR N-a and `needs` since PR N-b (2026-10-19). Both are ordinary sections of the shape
 above. A world that does not configure them gets the defaults below, and a world that does not enable the packs
@@ -3070,7 +3092,7 @@ input; only the owned balance needs the component. Never in a record, Observatio
 **Configuration** `configure/motivation.yaml` (the pack's Interaction List section, `ARC-63`): `motives` (`[social,
 food, sleep]`), `start` (0, authored), `alone_target` (1 000), `alone_half_life_minutes` (378, authored, informed by
 Tomova et al. 2020), `contact_target` (−1 000), `contact_half_life_minutes` (90, authored, informed by Leikas &
-Ilmarinen 2017), `contact_from` (below), `company_thresholds` / `solitude_thresholds` ([300, 600], authored),
+Ilmarinen 2017), `unanswered_balance` (100) and `departed_balance` (60; both authored, §4.2 "A line nobody answered, and leaving"), `contact_from` (below), `company_thresholds` / `solitude_thresholds` ([300, 600], authored),
 `food_curve` and `food_thresholds` (anchored on needs' word thresholds), `sleep_curve`, `tiredness_curve`,
 `sleep_thresholds` (KSS anchors, PS-1 §2.3), `sleep_grid_seconds` (60), `traits` (the binding; none by default). Every
 parameter may be scoped by actor and written `while: <provision>` (`ARC-380`; requires `governance`); `motives`,

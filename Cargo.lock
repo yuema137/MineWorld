@@ -1106,6 +1106,8 @@ dependencies = [
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-sleep",
+ "mineworld-sleep-facts",
  "mineworld-test-support",
  "serde",
  "serde_json",
@@ -1704,8 +1706,11 @@ dependencies = [
  "mineworld-group-activity",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-sleep",
+ "mineworld-test-support",
  "schemars",
  "serde",
  "serde-saphyr",
@@ -1813,9 +1818,18 @@ dependencies = [
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-sleep-facts",
  "mineworld-test-support",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mineworld-sleep-facts"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]

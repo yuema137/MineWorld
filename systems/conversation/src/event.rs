@@ -6,7 +6,9 @@
 //! `started: bool` would make every reader re-derive the distinction, and a client that wanted to show
 //! "Alice has started talking to you" would have to know the rule.
 
-use mineworld_contracts::{Event, EventSchemaVersion, EventTypeId, PersonId, SystemId, WorldTime};
+use mineworld_contracts::{
+    Event, EventId, EventSchemaVersion, EventTypeId, PersonId, SystemId, WorldTime,
+};
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +57,7 @@ impl ConversationStarted {
 /// silence     the pair fell silent for longer than the gap                caused by the Process
 /// farewell    one of them took leave, `end-conversation`                   caused by the action
 /// length      it ran the `longest_minutes` a world allows, a backstop      caused by the Process
+/// departed    one of them went to another place (MC-1)                      caused by the arrival
 /// begun-anew  a line the start rule begins anew (`remember: off`)          caused by the action
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -72,8 +75,30 @@ pub enum Closing {
     /// The world closed it at its `longest_minutes`: an anti-degeneracy backstop, not a model of how
     /// long people talk.
     Length,
+    /// `by` left the place while the two were talking (`pr-mc1-conversation-world.md` D-MC1-2).
+    Departed {
+        /// Who left.
+        by: PersonId,
+        /// Whether they left while the other was speaking to them, or without having said one word to
+        /// somebody who had spoken to them, awake both times. Leaving once both have spoken and nobody is
+        /// speaking is how many conversations end, and is not a walk-out.
+        walked_out: bool,
+    },
     /// A line the start rule began anew while it ran.
     BegunAnew,
+}
+
+/// Somebody was spoken to and never said a word: the conversation fell silent, and its last line's
+/// addressee, awake when it was said and when the silence closed it, had said nothing in all of it
+/// (D-MC1-1). It says what happened, not why: nobody chose anything here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unanswered {
+    /// Who spoke.
+    pub speaker: PersonId,
+    /// Who did not answer.
+    pub addressee: PersonId,
+    /// The last line, a `spoke`.
+    pub line: EventId,
 }
 
 /// A conversation is over, and how it ended.
@@ -85,8 +110,9 @@ pub enum Closing {
 /// `speaker` and `listener` are the ones its [`ConversationStarted`] named: who spoke first, and to
 /// whom.
 ///
-/// Schema 2 added `how`. A schema-1 payload has none and decodes as [`Closing::Silence`], so a reader
-/// of an old journal never fails.
+/// Schema 2 added `how`: a schema-1 payload has none and decodes as [`Closing::Silence`]. Schema 3 added
+/// `unanswered` and [`Closing::Departed`]: an older payload has no `unanswered`, and neither has a
+/// conversation in which nobody was left without an answer. So a reader of an old journal never fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConversationEnded {
     speaker: PersonId,
@@ -96,17 +122,23 @@ pub struct ConversationEnded {
     lines: u32,
     #[serde(default)]
     how: Closing,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unanswered: Option<Unanswered>,
 }
 
 impl Event for ConversationEnded {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("conversation-ended");
     const OWNER: SystemId = ConversationSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(3);
 }
 
 impl ConversationEnded {
-    /// States that the conversation `state` describes is over, and `how`.
-    pub const fn of(state: &ConversationState, how: Closing) -> Self {
+    /// States that the conversation `state` describes is over, `how`, and who was left `unanswered`.
+    pub const fn of(
+        state: &ConversationState,
+        how: Closing,
+        unanswered: Option<Unanswered>,
+    ) -> Self {
         Self {
             speaker: state.speaker(),
             listener: state.listener(),
@@ -114,7 +146,13 @@ impl ConversationEnded {
             last_line_at: state.last_line_at(),
             lines: state.lines(),
             how,
+            unanswered,
         }
+    }
+
+    /// Who spoke and was never answered, if the silence that ended it left somebody so.
+    pub const fn unanswered(&self) -> Option<Unanswered> {
+        self.unanswered
     }
 
     /// How it ended.

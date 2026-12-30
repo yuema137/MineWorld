@@ -17,6 +17,9 @@ mineworld-sdk = { workspace = true }
 # pattern): conversation hears them and is not a dependent of governance's system — a world without
 # governance installs conversation, and a section naming `while:` requires it.
 mineworld-governance = { path = "../governance" }
+# Whether somebody spoken to was asleep: `sleep`'s published `asleep`, and no dependency on `sleep`, which
+# hears this pack (MC-1). A world without `sleep` has nobody asleep.
+mineworld-sleep-facts = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -31,4 +34,7 @@ unicode-segmentation = "=1.12.0"
 mineworld-movement = { workspace = true }
 # The conversation Process across a restart, in a real save (action-duration AC, B2).
 mineworld-persistence = { workspace = true }
+# A sleeper ignores nobody (MC-1), shown with the real owner of being asleep. `sleep` depends on this crate: a
+# dev-dependency is the one cycle Cargo permits.
+mineworld-sleep = { path = "../sleep" }
 mineworld-test-support = { workspace = true }

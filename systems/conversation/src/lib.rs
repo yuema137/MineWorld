@@ -15,8 +15,11 @@
 //! emits       conversation-started  the first exchange after a silence
 //!             spoke                 every exchange
 //!             conversation-ended    the conversation's first and last line instants, its number of
-//!                                   lines, and how it ended: silence, farewell, length, begun-anew
+//!                                   lines, how it ended (silence, farewell, departed, length,
+//!                                   begun-anew), and who was never answered (MC-1)
 //! subscribes  spoke                 which is how the history above is a projection of the log
+//!             person-entered-place  presence's: whoever leaves ends the conversations they were in
+//! reads       asleep                sleep's, through its types-only crate: a sleeper ignores nobody
 //! depends on  presence              because space is state that pack owns, not this one
 //! ```
 //!
@@ -65,13 +68,14 @@ pub mod process;
 pub mod provisions;
 pub mod system;
 pub mod utterance;
+mod wording;
 
 pub use action::{
     EndConversation, INTERACTION_RANGE, Talk, talk_requirement, talk_requirement_within,
 };
 pub use component::{ConversationHistory, Heard, REMEMBERED_AT_MOST, Speaking};
 pub use error::ConversationError;
-pub use event::{Closing, ConversationEnded, ConversationStarted, Spoke};
+pub use event::{Closing, ConversationEnded, ConversationStarted, Spoke, Unanswered};
 pub use floor::{is_speaking, speaking};
 pub use interactions::{max_line_duration, speaking_rates};
 pub use process::{Conversation, ConversationState, Leaving, Phase};

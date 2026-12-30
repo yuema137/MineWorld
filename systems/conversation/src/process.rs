@@ -10,7 +10,8 @@
 //!                                        and closes_at (a world's longest_minutes; none by default)
 //! every later line             keep      lines + 1, last line = its end, the floor, the wake moved
 //! wake at a line's end         clear     the speaker's `Speaking` is removed: the floor is free
-//! wake, silence passed         end       conversation-ended { how: silence }
+//! wake, silence passed         end       conversation-ended { how: silence }, with `unanswered` if the
+//!                                        one spoken to, awake, never said a word (MC-1)
 //! wake at closes_at            end       conversation-ended { how: length }, and the pair is parted
 //!                              or part   if the world sets part_after_length. A line of this
 //!                                        conversation still being said defers it, once, to its end
@@ -18,6 +19,8 @@
 //!                              or leave  at the end of the leaver's own line: `leaving` is pending
 //! wake at a pending leave      part      conversation-ended { farewell { by } }
 //! wake while parted            end       no fact: the end was already stated
+//! one of them in another place part      conversation-ended { departed { by, walked_out } }, or the
+//!                                        farewell that was pending (MC-1)
 //! a line the start rule says   end, then conversation-ended { how: begun-anew } at that line, then
 //!   begins anew                start     conversation-started (a listener who keeps nothing)
 //! ```
@@ -36,12 +39,12 @@
 //! A line takes speaking time (`ARC-393`, reversing `ARC-67` item 2's "lines stay instants"): the
 //! Process records the extent of the conversation from its first line's start to its last line's end.
 
-use mineworld_contracts::{EntityId, PersonId, ProcessTypeId, SimDuration, WorldTime};
+use mineworld_contracts::{EntityId, EventId, PersonId, ProcessTypeId, SimDuration, WorldTime};
 use mineworld_kernel::{Process, ProcessKind, WorldRead};
 use serde::{Deserialize, Serialize};
 
 use crate::codec;
-use crate::event::Closing;
+use crate::event::{Closing, Unanswered};
 use crate::system::ConversationSystem;
 
 /// The kind of process a conversation is, owned — as a type — by [`ConversationSystem`], so no other
@@ -107,12 +110,25 @@ pub struct ConversationState {
     floor: Option<PersonId>,
     /// A farewell pending until the leaver's own line ends.
     leaving: Option<Leaving>,
+    /// Who said the latest line.
+    last_by: PersonId,
+    /// The latest line's `spoke`; [`None`] only while the line that states it is being resolved.
+    last_line: Option<EventId>,
+    /// Whether the other was asleep when the latest line was said, before it woke them.
+    addressee_asleep: bool,
+    /// Whether each of the two has said a line in it.
+    both_spoke: bool,
 }
 
 impl ConversationState {
     /// A conversation `speaker` began with one line to `listener` from `at` until `until`, where the
     /// gap is `gap_s` seconds, the world closes it at `closes_at` if at all, and a length closing
-    /// parts the pair if `parts_after_length`. The speaker holds the floor until `until`.
+    /// parts the pair if `parts_after_length`. The speaker holds the floor until `until`, and the listener
+    /// is `addressee_asleep`.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "what a conversation begins with, each once"
+    )]
     pub const fn begun(
         speaker: PersonId,
         listener: PersonId,
@@ -121,6 +137,7 @@ impl ConversationState {
         gap_s: u32,
         closes_at: Option<WorldTime>,
         parts_after_length: bool,
+        addressee_asleep: bool,
     ) -> Self {
         Self {
             speaker,
@@ -134,20 +151,67 @@ impl ConversationState {
             phase: Phase::Talking,
             floor: Some(speaker),
             leaving: None,
+            last_by: speaker,
+            last_line: None,
+            addressee_asleep,
+            both_spoke: false,
         }
     }
 
     /// The same conversation with one more line, said by `by` (either of the two) and ending at
-    /// `until`, where the gap is `gap_s` seconds. `by` holds the floor until `until`.
+    /// `until`, where the gap is `gap_s` seconds. `by` holds the floor until `until`, and the other is
+    /// `addressee_asleep`.
     #[must_use]
-    pub const fn with_line(self, by: PersonId, until: WorldTime, gap_s: u32) -> Self {
+    pub fn with_line(
+        self,
+        by: PersonId,
+        until: WorldTime,
+        gap_s: u32,
+        addressee_asleep: bool,
+    ) -> Self {
         Self {
+            last_by: by,
+            last_line: None,
+            addressee_asleep,
+            both_spoke: self.both_spoke || by != self.last_by,
             last_line_at: until,
             lines: self.lines.saturating_add(1),
             gap_s,
             floor: Some(by),
             ..self
         }
+    }
+
+    /// The same conversation, whose latest line is the fact `line`.
+    #[must_use]
+    pub(crate) const fn stated_as(self, line: EventId) -> Self {
+        Self {
+            last_line: Some(line),
+            ..self
+        }
+    }
+
+    /// Who was spoken to last and has said nothing in all of it: spoken to by the other, and awake then.
+    fn silent(&self) -> Option<PersonId> {
+        let addressee = self.other(self.last_by);
+        (!self.both_spoke && !self.addressee_asleep).then_some(addressee)
+    }
+
+    /// Who is left without an answer if the silence ends it now, where `asleep` says who is asleep now.
+    pub(crate) fn unanswered(&self, asleep: impl Fn(PersonId) -> bool) -> Option<Unanswered> {
+        let addressee = self.silent().filter(|person| !asleep(*person))?;
+        Some(Unanswered {
+            speaker: self.last_by,
+            addressee,
+            line: self.last_line?,
+        })
+    }
+
+    /// Whether `by`, who leaves at `now`, walks out on the other: during a line said to them, which they
+    /// heard awake, or without having said a word to somebody who had spoken to them.
+    pub(crate) fn walks_out(&self, by: PersonId, now: WorldTime) -> bool {
+        let spoken_to = self.last_by != by && !self.addressee_asleep;
+        spoken_to && (now < self.last_line_at || self.silent() == Some(by))
     }
 
     /// The same conversation, closed `how` at `since` and the pair parted, for the gap `gap_s`. A

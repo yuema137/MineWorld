@@ -274,7 +274,19 @@ one run on the final head.
 
 ## 10. Ledger (live)
 
-Not started.
+Started 2026-12-29 on main `b47eb6d56`, branch `impl/mc1-conversation-world`.
+
+- **Deviation, recorded 2026-12-29: older saves are refused.** §7's failure case "a save from before MC-1 resumed mid-conversation" does not arise. A save
+  states each System's version and what it hears, and MC-1 changes both for `conversation`, `relationships` and `motivation`. So there is no
+  decoding of an older Process state, and the PR waits for the common window for such changes. The facts of an old journal still decode (T-6).
+- **Generic (2026-12-29).** All five sizes were parameters already; nothing else in the design is a number or a name. T-1 to T-6 run in a world that is not
+  shipped, with other people and other values.
+- A line nobody answered counts as a contact for the fading of a relationship, as a declined invitation does today: the fade starts again from what is left at that
+  moment, and no familiarity is added. At `unanswered_regard: 0` it is no contact at all.
+- **Deviation, recorded 2026-12-29: who is worded (C3).** The wording gate, merged since, demands a sentence for both members of a worded fact. So being ignored and being walked out on are worded for the doer too ("I did not
+  answer {0}."), who knows it. "Ann left." is not worded by the pack: the memory line says it and keeps when and how long they talked, which a wording would replace. The mechanism words in English only, so T-8's `zh_Hans` is
+  N/A. Everybody else reads the ordinary line, as designed.
+- `sleep`'s `asleep` is in `systems/sleep/facts` (crate `mineworld-sleep-facts`), beside `systems/needs/facts`.
 
 - 2026-12-22, r3 (above). **Readers of both facts, to change together:** `relationships` (−10, −15), `motivation` (+100, +60) and MC-2's `drive`
   (`pr-mc2-drive-conversation.md` §§0, 2, which reads both; its text needs no change, but its expected counts of losses do). `mt-conversation.md` §4.1's "whose last line was addressed to a member who did not answer" is read with r3.

@@ -163,7 +163,8 @@ fn a_users_curve_is_registered_named_required_and_clamped() {
 
     // 3 and 4: named, the section decodes and requires the curve's pack; a bundled curve requires
     // nothing; an unknown name is refused, listing every curve this build has.
-    let step_down = r#"{ "parameters": [ { "familiarity_decay": "step-down", "familiarity_decay_days": 1 } ] }"#;
+    // Bob never answers thirty hellos (MC-1); here that costs nothing, so that only decay moves anything.
+    let step_down = r#"{ "parameters": [ { "familiarity_decay": "step-down", "familiarity_decay_days": 1, "unanswered_regard": 0 } ] }"#;
     assert_eq!(
         requires(step_down),
         Ok(vec![SystemId::from_static("test-step-down")])
@@ -185,7 +186,6 @@ fn a_users_curve_is_registered_named_required_and_clamped() {
     assert_eq!(disclosed_after(step_down, DAY - 1), 300);
     assert_eq!(disclosed_after(step_down, DAY), 150);
     // The host clamps a curve that gives back more than it was handed: never above the stored value.
-    let greedy =
-        r#"{ "parameters": [ { "familiarity_decay": "greedy", "familiarity_decay_days": 1 } ] }"#;
+    let greedy = r#"{ "parameters": [ { "familiarity_decay": "greedy", "familiarity_decay_days": 1, "unanswered_regard": 0 } ] }"#;
     assert_eq!(disclosed_after(greedy, 3 * DAY), 300);
 }

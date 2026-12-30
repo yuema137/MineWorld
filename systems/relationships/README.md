@@ -6,7 +6,7 @@ happened between two people.
 ```text
 declares    knows                  a directed edge, Person → Person
 owns        Acquaintances          per counterpart: familiarity, regard, exchanges, activities shared
-subscribes  spoke, invitation-accepted, invitation-declined, group-activity-ended
+subscribes  spoke, conversation-ended, invitation-accepted, invitation-declined, group-activity-ended
 section     knows:                 in a person file: whom they knew before the world began (ARC-400)
 emits       acquaintance-authored (at genesis, one per `knows:` entry), became-acquainted, relationship-changed (only when a level is crossed, up or down),
             acquaintance-forgotten (when the acquaintance cap evicts somebody)
@@ -58,6 +58,7 @@ rules:
 parameters:
   - { spoke_familiarity: 10, accepted_regard: 50, declined_regard: -30,
       activity_familiarity: 50, activity_regard: 20 }
+  - { unanswered_regard: -10, departed_regard: -15 }    # ignored; walked out on
   - { actor: grump, declined_regard: -100 }
   - { place: cafe, spoke_familiarity: 20 }
 consequences:
@@ -75,6 +76,9 @@ and no fact. It cannot be put in a region.
 | `spoke_familiarity` | 10 | 0 … 1 000 |
 | `accepted_regard` | 50 | −1 000 … 1 000 |
 | `declined_regard` | −30 | −1 000 … 1 000 |
+| `unanswered_regard` | −10 | −1 000 … 1 000 |
+| `departed_regard` | −15 | −1 000 … 1 000 |
+| `farewell_regard` | 0 | −1 000 … 1 000 |
 | `activity_familiarity` | 50 | 0 … 1 000 |
 | `activity_regard` | 20 | −1 000 … 1 000 |
 

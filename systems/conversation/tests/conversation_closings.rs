@@ -668,7 +668,7 @@ fn a_schema_1_conversation_ended_decodes_as_silence() {
         ["conversation-ended"],
         "no words, no spoke"
     );
-    assert_eq!(bye.events[0].payload().schema_version().get(), 2);
+    assert_eq!(bye.events[0].payload().schema_version().get(), 3);
     let mut v1: serde_json::Map<String, Value> =
         serde_json::from_slice(bye.events[0].payload().payload()).expect("an object");
     assert_eq!(

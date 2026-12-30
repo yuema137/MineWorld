@@ -41,6 +41,7 @@ use crate::disclose::disclosed;
 use crate::half_life::scaled;
 use crate::interactions::{base_parameters, parameters};
 use crate::provisions::{self, Answer};
+use crate::snub;
 
 /// Psychological needs and urges.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -56,7 +57,8 @@ impl SystemPack for MotivationSystem {
 }
 
 impl System for MotivationSystem {
-    const VERSION: SystemVersion = SystemVersion::new(1);
+    /// 2 since PR MC-1: the section gained `unanswered_balance` and `departed_balance`.
+    const VERSION: SystemVersion = SystemVersion::new(2);
 
     /// Depends on nothing in the registry: it hears presence's, attributes', governance's and the contact
     /// facts' owners' facts through their published types (`ARC-28`). Nothing is scheduled: every value
@@ -120,6 +122,9 @@ impl System for MotivationSystem {
             let contact_from = base_parameters(&world.read()).contact_from;
             for (person, change) in changes(&contact_from, kind, event.payload().payload()) {
                 contact(world, person, &change, at)?;
+            }
+            if *kind == ConversationEnded::EVENT_TYPE {
+                snub::reduce(world, &codec::event_payload(event.payload())?, at)?;
             }
         }
         Ok(Vec::new())

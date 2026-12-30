@@ -106,7 +106,7 @@ aging out never changes who is in a conversation.
 | `conversation-ended` | participants | configurable (off) |
 
 A conversation has an end, and the pack records it as `conversation-ended { speaker, listener,
-first_line_at, last_line_at, lines, how }`, so a reader of history sees how long they talked and how it
+first_line_at, last_line_at, lines, how, unanswered? }`, so a reader of history sees how long they talked and how it
 ended without knowing the rules. It survives a save and restart mid-conversation.
 
 | `how` | When |
@@ -114,9 +114,12 @@ ended without knowing the rules. It survives a save and restart mid-conversation
 | `silence` | the two have been silent for longer than `gap` — the ordinary end |
 | `farewell { by }` | one of them took leave with `end-conversation` |
 | `length` | it ran `longest_minutes`, where a world sets that backstop (none does by default) |
+| `departed { by, walked_out }` | one of them went to another place; `walked_out` if while being spoken to, or without having said a word |
 | `begun-anew` | a line the start rule began anew (`remember: off`, below) |
 
-A farewell, and a length closing where `part_after_length` is set, **parts** the pair: a `talk`
+`unanswered { speaker, addressee, line }` is there only when a silence ended it and the one spoken to, awake, had never said a word.
+
+A farewell, a departure, and a length closing where `part_after_length` is set, **part** the pair: a `talk`
 between them is refused `conversation-closed`, and offered refused for the same reason, until `gap`
 has passed; then a line starts a new conversation. `end-conversation` is offered complete to each
 party of a running conversation and is never forbidden by the list. Real conversations end through a

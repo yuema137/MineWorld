@@ -7,6 +7,7 @@
 //! parameters:
 //!   - { spoke_familiarity: 10, accepted_regard: 50, declined_regard: -30,
 //!       activity_familiarity: 50, activity_regard: 20 }
+//!   - { unanswered_regard: -10, departed_regard: -15, farewell_regard: 0 }
 //!   - { actor: grump, declined_regard: -100 }
 //!   - { place: cafe, spoke_familiarity: 20 }
 //! consequences:
@@ -18,7 +19,7 @@
 //!                         to know) forms a relationship with `target` (the counterpart). Asked per
 //!                         directed change while this pack reduces another pack's fact, before any
 //!                         state is written. Directed like `knows`; not regional; no place role
-//! parameters   the five contact increments, looked up with actor = the person whose values change,
+//! parameters   the eight contact increments, looked up with actor = the person whose values change,
 //!              target = the counterpart, place = where the causing fact happened
 //!              decay (familiarity_decay … regard_floor): actor and target only, looked up with no
 //!              place; known_at_most: actor only (ARC-86). Refused under any other role, or in a
@@ -67,6 +68,16 @@ mineworld_sdk::parameters! {
         accepted_regard: i32 = 50, -1_000 ..= 1_000;
         /// What a declined invitation does to the inviter's regard for the person who declined.
         declined_regard: i32 = -30, -1_000 ..= 1_000;
+        /// What a line nobody answered does to the speaker's regard for the person who was awake and never said a
+        /// word (`ARC-390`, MC-1). −10, an authored default: no source measures the size. That being ignored
+        /// lowers regard is from Williams, Cheung & Choi 2000. A study that depends on it also runs it at 0.
+        unanswered_regard: i32 = -10, -1_000 ..= 1_000;
+        /// What walking out on somebody, while they speak or without having answered them, does to their regard
+        /// for the one who left (MC-1). −15, an authored default; that leaving without a closing is a breach is
+        /// from Goffman 1967 and Knapp et al. 1973. A study that depends on it also runs it at 0.
+        departed_regard: i32 = -15, -1_000 ..= 1_000;
+        /// What taking leave does to the other's regard for the one who took it (MC-1). 0, an authored default.
+        farewell_regard: i32 = 0, -1_000 ..= 1_000;
         /// What an activity done together adds to familiarity, per ordered pair of members.
         activity_familiarity: i32 = 50, 0 ..= 1_000;
         /// What an activity done together adds to regard, per ordered pair of members.
@@ -297,7 +308,7 @@ mod tests {
     /// compiled increment, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(RelationshipsSystem::VERSION.get(), 4);
+        assert_eq!(RelationshipsSystem::VERSION.get(), 5);
         let defaults = RelationshipParameters::default();
         // FG-a's decay: nothing fades unless a world says so (QS24-7).
         assert_eq!(
@@ -338,6 +349,14 @@ mod tests {
                 ACTIVITY_REGARD
             ],
             [10, 50, -30, 50, 20]
+        );
+        assert_eq!(
+            [
+                defaults.unanswered_regard,
+                defaults.departed_regard,
+                defaults.farewell_regard,
+            ],
+            [-10, -15, 0]
         );
         assert_eq!(
             <RelationshipsSystem as InteractionSection>::CONFIGURED.as_str(),

@@ -276,11 +276,14 @@ def conversation_ended(
     lines: int,
     how: str | None = None,
     farewell_by: EntityId | None = None,
+    left: tuple[EntityId, bool] | None = None,
+    unanswered: tuple[EntityId, EntityId] | None = None,
 ) -> PerceivedEvent:
     """The conversation pack's `conversation-ended` (action-duration D-AD-1), stated for the pair.
 
     `how` (schema 2, pr-conversation-closings D-CC-3) is `silence`, `length` or `begun-anew`, or a farewell
-    when `farewell_by` names who took leave; with neither it is left out, as schema 1 did."""
+    when `farewell_by` names who took leave; with neither it is left out, as schema 1 did. Schema 3: `left` is who
+    went away and whether they walked out, `unanswered` who spoke and who did not answer."""
     payload: dict[str, JsonValue] = {
         "speaker": _ref(speaker),
         "listener": _ref(listener),
@@ -290,8 +293,17 @@ def conversation_ended(
     }
     if farewell_by is not None:
         payload["how"] = {"farewell": {"by": _ref(farewell_by)}}
+    elif left is not None:
+        payload["how"] = {"departed": {"by": _ref(left[0]), "walked_out": left[1]}}
     elif how is not None:
         payload["how"] = how
+    if unanswered is not None:
+        speaker_, addressee = unanswered
+        payload["unanswered"] = {
+            "speaker": _ref(speaker_),
+            "addressee": _ref(addressee),
+            "line": "1",
+        }
     return fact(
         event,
         at,
