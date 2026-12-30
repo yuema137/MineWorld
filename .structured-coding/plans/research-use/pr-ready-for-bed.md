@@ -334,4 +334,25 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 | Cause (§2) | N/A: text | [x] 12 runs of 14 days, 2026-12-24: PASS, 0 of 33 against 33 of 33 (§2) | [x] red team, 2026-12-24: the cause holds |
 | Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 24 runs of 14 days, seeds 1 to 6, 2026-12-24: PASS for the marks of AC-RB-2 and AC-RB-3; the night worker as AC-RB-5 asks. The other criteria: NOT RUN | [x] red team, 2026-12-24: PASS with changes of the text, made here |
 | Answers and the condition "generic, not hardcoded" (r3) | [x] D2's numbers are settings; AC-RB-10 added | N/A: text | [ ] red team |
-| C1 to C3 | [ ] | [ ] | [ ] |
+| Answers, their condition: review of r3 | N/A | N/A | [x] coordinator, 2026-12-29: agreed, with the two additions below |
+| C1 to C3 | [x] `04be04d2a` (as one commit: the reader, its two users and the disclosed number only compile together), `42885b56c`, `5a0d7363b` | [x] clippy and the tests of `needs`, `rule-controller`, `motivated`, `decision`, `consumption` and seven binaries of `mineworld-cli` (hosted 52687500326), `ready_for_bed` and `reference` after their repair, and the free runs (hosted 52692821595): PASS | [ ] red team |
+
+**Criteria, on the built program.** The free runs are in `evidence/ready-for-bed/count-built.txt`.
+
+| | Result |
+| --- | --- |
+| AC-RB-1 | PASS: the goldens and decision tests of both controllers are untouched and green |
+| AC-RB-2 | PASS: 60 of 60 in the first night for `rule` and for `motivated`; 0 of 60 before |
+| AC-RB-3 | PASS: at 03:00 1,000 of 1,000 asleep, at 14:00 none; 8.1 and 7.8 hours a day; the middle one to bed at 23:15 and 23:00 |
+| AC-RB-4 | PASS: `ready_tests.rs`, `needs_tests.rs` of `motivated`, `needs_sleepiness.rs` |
+| AC-RB-5, 6, 10 | PASS: `tools/cli/tests/ready_for_bed.rs` in Lantern Quay, a world of the test's own |
+| AC-RB-7 | PASS: `needs_sleepiness.rs`; `test_felt.py` |
+| AC-RB-8 | PASS: 270 of 270 shifts, seeds 1, 7 and 42, 30 days |
+| AC-RB-9 | reported: off by 90 of 1,000 on average for `rule` (150 before), 97 for `motivated` (172 before) |
+
+**Added at the review of r3.** Every tenth under the level is under "ready", also on a gentle curve (`{tenths: 11, points: 5}`), because the share is rounded
+away from it; an empty `before` is refused; both have a test. At `from_kss_tenths` it is said that a person sent to bed far under the default lies down before
+their body would fall asleep, which a world with #937 would refuse.
+
+**Bounded deviation.** D3's line at start names a setting that "a list wrote". The reader sees values and not whether they were written, so it names a setting that
+differs from its default. Somebody who writes the default out is told nothing, and nothing else would happen to them either.
