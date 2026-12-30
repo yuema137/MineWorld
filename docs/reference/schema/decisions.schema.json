@@ -307,6 +307,10 @@
           "$ref": "#/$defs/PerMotive2",
           "description": "What serves each motive, in the order tried."
         },
+        "takes_company_from": {
+          "$ref": "#/$defs/TakesCompany",
+          "description": "From how strong a wish for company on the person takes company they are offered, while nothing else has them."
+        },
         "unwanted_invitations": {
           "$ref": "#/$defs/Unwanted",
           "description": "What becomes of an invitation the person holds and is not going to take."
@@ -1473,6 +1477,22 @@
         "base"
       ],
       "type": "object"
+    },
+    "TakesCompany": {
+      "description": "From where on a person takes company that is offered: points of the wish for company, or `as-sought`, only where they would look for it too.",
+      "oneOf": [
+        {
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "enum": [
+            "as-sought"
+          ],
+          "type": "string"
+        }
+      ]
     },
     "TopicId": {
       "description": "A topic's name: dotted lowercase segments, such as `prices.ingredients` or `news.daily`.",
