@@ -67,7 +67,7 @@ func observe(layout: SliceLayout, shells: SliceShells, root: Node3D) -> bool:
 			regions.append(room)
 		var counts := _switch_off(root, regions, float(layout.door_of(place)[1]))
 		if room.has_volume():
-			_clear_room(layout.depiction.art if layout.depiction != null else [], room)
+			_clear_room(layout.depiction.art if layout.depiction != null else [], room, not shells.has_ceiling(place))
 		var hidden := 0
 		if not opened.has(place):
 			_threshold_floor(root, layout, shells, place)
@@ -106,8 +106,8 @@ func _hide_leaf(art: Array, box: AABB) -> int:
 
 
 ## The art drawn in `room` (`cleared`) is cut out of its meshes. Only the depiction's own art is looked at, as in `_hide_leaf`;
-## undone by `forget`.
-func _clear_room(art: Array, room: AABB) -> void:
+## undone by `forget`. `open`: the room has no ceiling, so art that stands over it is closed from below.
+func _clear_room(art: Array, room: AABB, open: bool) -> void:
 	var hole := cleared(room)
 	for top in art:
 		if not is_instance_valid(top):
@@ -115,7 +115,7 @@ func _clear_room(art: Array, room: AABB) -> void:
 		for n: MeshInstance3D in ([top] if top is MeshInstance3D else []) + top.find_children("*", "MeshInstance3D", true, false):
 			if n.mesh == null or not hole.intersects(n.global_transform * n.get_aabb()):
 				continue
-			var rest := SliceCutMesh.without(n.mesh, n.global_transform, hole)
+			var rest := SliceCutMesh.without(n.mesh, n.global_transform, hole, open)
 			if rest != null:
 				if not cut_meshes.has(n):
 					cut_meshes[n] = n.mesh
@@ -242,6 +242,8 @@ func _switch_off(root: Node, regions: Array[AABB], yaw: float) -> Array:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
+		if n.name == SliceShells.NODE_NAME and n.get_parent() == root:
+			continue   # the drawn rooms' own walls and ceilings are open where their doorways are
 		stack.append_array(n.get_children())
 		if n is CollisionShape3D:
 			var cs := n as CollisionShape3D

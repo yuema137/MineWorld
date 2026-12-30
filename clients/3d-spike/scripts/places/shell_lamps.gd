@@ -23,7 +23,7 @@ var room := AABB()
 var lamps: Array[OmniLight3D] = []
 var probe: ReflectionProbe = null
 var energy := 0.0
-var reach_m := 0.0
+var lit_m := 0.0
 var fade_s := 0.0
 var linger_s := 0.0
 ## The room's doorways as rows of `SliceShells.ways`.
@@ -66,12 +66,12 @@ func _sees_way(eye: Vector3, way: Array) -> bool:
 		for y: float in UP:
 			if _free(eye, sill + along * (x * float(way[5])) + Vector3(0.0, y * float(way[6]), 0.0) + out * OFF_M):
 				return true
-	var reach := 0.0
+	var lit := 0.0
 	for lamp in lamps:
-		reach = maxf(reach, reach_m - (lamp.global_position - sill).length())
+		lit = maxf(lit, lit_m - (lamp.global_position - sill).length())
 	for x: float in OUT:
 		for y: float in ASIDE:
-			if reach > 0.0 and _free(eye, sill + (out * x + along * (x * y)) * reach + Vector3(0.0, OFF_M, 0.0)):
+			if lit > 0.0 and _free(eye, sill + (out * x + along * (x * y)) * lit + Vector3(0.0, OFF_M, 0.0)):
 				return true
 	return false
 

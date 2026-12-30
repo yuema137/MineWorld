@@ -72,6 +72,8 @@ var volumes := {}
 var _next := 0
 ## The scene root the volumes hang directly under (the depiction's world node).
 var _root: Node3D = null
+## What the depiction drew itself (`SliceDepiction.art`), for its lamps.
+var _art: Array = []
 
 
 ## Reads the pack's style file. A missing or faulty file leaves every place plain grey, named in
@@ -123,6 +125,11 @@ func interior(place: String) -> AABB:
 	var b := _at(origin, _m(floor_d.get("max", {})))
 	var box := AABB(a, Vector3.ZERO).expand(b)
 	return box.expand(box.position + Vector3(0.0, SliceShellOverhead.top(_built[place][2], _built[place][0]), 0.0))
+
+
+## Whether the drawn shell of `place` has a ceiling.
+func has_ceiling(place: String) -> bool:
+	return _built.has(place) and SliceShellOverhead.has_ceiling(_built[place][2])
 
 
 ## The floor material of a place with `tags`, by its style (`style_for`); the plain grey when its style
@@ -184,6 +191,7 @@ func forget() -> void:
 	nodes.clear()
 	_built.clear()
 	ways.clear()
+	SliceWindowLamps.limit(_art, [])
 	for place in volumes.keys():
 		_free_volume(place)
 	volumes.clear()
@@ -243,6 +251,8 @@ func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictio
 		lamps.doorways = mine
 	ways = ways.filter(func(way: Array) -> bool: return way[3] != place)
 	ways.append_array(mine.filter(func(way: Array) -> bool: return not _has_door(way)))
+	_art = layout.depiction.art if layout.depiction != null else []
+	SliceWindowLamps.limit(_art, _walled())
 	var floor_d: Dictionary = shape.get("floor", {})
 	var lo := _m(floor_d.get("min", {}))
 	var hi := _m(floor_d.get("max", {}))
@@ -251,6 +261,15 @@ func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictio
 	print("[shells] place %s drawn from its disclosure: floor %s..%s m, style %s"
 		% [place, lo, hi, JSON.stringify(style)])
 	return true
+
+
+## The boxes of the drawn rooms that have walls.
+func _walled() -> Array[AABB]:
+	var out: Array[AABB] = []
+	for place: String in _built:
+		if _built[place][2]["wall"] != null:
+			out.append(interior(place))
+	return out
 
 
 ## The doorways in the walls of `place` as rows of `ways`; none where its style draws no walls.
