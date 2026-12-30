@@ -1,0 +1,149 @@
+name: a61-win
+on:
+  push:
+    branches: ["a61-win/**"]
+permissions:
+  contents: read
+env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+jobs:
+  i31:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: ae815f9dacc3dfc559a79f09886ae78f359f5275, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - run: |
+          cargo fetch --locked
+      - if: ${{ !cancelled() }}
+        run: |
+          set +e; python3 _s/a61_run/wk_mutants.py; e=$?; git status --short | grep -v '^??'; git checkout -q -- systems; exit $e
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-sleep -p mineworld-bodies -p mineworld-bodies-facts -p mineworld-installed-systems -p mineworld-conversation
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-cli --test own_will --test inspect --test social_composition
+      - if: ${{ !cancelled() }}
+        run: |
+          set -e
+          export CARGO_PROFILE_RELEASE_DEBUG=0
+          mkdir -p rec
+          for r in c920785fd2cf48ac361004f432eb1de6c515c9c2:old ae815f9dacc3dfc559a79f09886ae78f359f5275:new; do
+            git checkout -q ${r%:*}
+            cargo build -q --locked --release -p mineworld-cli
+            python3 scripts/ci_parity.py record --binary target/release/mineworld --out rec/${r#*:}.txt > rec/${r#*:}.log 2>&1 || { tail -20 rec/${r#*:}.log; exit 1; }
+          done
+          cmp rec/old.txt rec/new.txt || true
+          python3 scripts/ci_parity.py diff rec/old.txt rec/new.txt | cut -c1-400 | tee rec/diff.txt || true
+          diff rec/old.txt rec/new.txt | cut -c1-200 | grep -vE 'table|chunk' | head -120 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with: { name: rec-i31, retention-days: 5, path: "rec/*" }
+  i11:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: 0a3c15e5a57698f548f767bf7f868e5c1f0b50fd, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - run: |
+          cargo fetch --locked
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-needs -p mineworld-sleep -p mineworld-consumption -p mineworld-installed-systems -p mineworld-conversation
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-cli --test own_will --test inspect --test social_composition
+      - if: ${{ !cancelled() }}
+        run: |
+          set +e; python3 _s/a61_run/rs_mutants.py; e=$?; git status --short | grep -v '^??'; git checkout -q -- systems; exit $e
+      - if: ${{ !cancelled() }}
+        run: |
+          set -e
+          export CARGO_PROFILE_RELEASE_DEBUG=0
+          mkdir -p rec
+          for r in ae815f9dacc3dfc559a79f09886ae78f359f5275:old 0a3c15e5a57698f548f767bf7f868e5c1f0b50fd:new; do
+            git checkout -q ${r%:*}
+            cargo build -q --locked --release -p mineworld-cli
+            python3 scripts/ci_parity.py record --binary target/release/mineworld --out rec/${r#*:}.txt > rec/${r#*:}.log 2>&1 || { tail -20 rec/${r#*:}.log; exit 1; }
+          done
+          cmp rec/old.txt rec/new.txt || true
+          python3 scripts/ci_parity.py diff rec/old.txt rec/new.txt | cut -c1-400 | tee rec/diff.txt || true
+          diff rec/old.txt rec/new.txt | cut -c1-200 | grep -vE 'table|chunk' | head -120 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with: { name: rec-i11, retention-days: 5, path: "rec/*" }
+  i36:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: b3d007c2a8a7b361c4ee32855b04c968d2c82968, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - run: |
+          cargo fetch --locked
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-motivation -p mineworld-drive -p mineworld-installed-systems -p mineworld-conversation
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-cli --test own_will --test inspect --test social_composition
+      - if: ${{ !cancelled() }}
+        run: |
+          set +e; cp -r _s/a61_run/cw_run cw_run; python3 cw_run/mutants.py; e=$?; git status --short | grep -v '^??'; git checkout -q -- systems; exit $e
+      - if: ${{ !cancelled() }}
+        run: |
+          set -e
+          export CARGO_PROFILE_RELEASE_DEBUG=0
+          mkdir -p rec
+          for r in c920785fd2cf48ac361004f432eb1de6c515c9c2:old b3d007c2a8a7b361c4ee32855b04c968d2c82968:new; do
+            git checkout -q ${r%:*}
+            cargo build -q --locked --release -p mineworld-cli
+            python3 scripts/ci_parity.py record --binary target/release/mineworld --out rec/${r#*:}.txt > rec/${r#*:}.log 2>&1 || { tail -20 rec/${r#*:}.log; exit 1; }
+          done
+          cmp rec/old.txt rec/new.txt || true
+          python3 scripts/ci_parity.py diff rec/old.txt rec/new.txt | cut -c1-400 | tee rec/diff.txt || true
+          diff rec/old.txt rec/new.txt | cut -c1-200 | grep -vE 'table|chunk' | head -120 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with: { name: rec-i36, retention-days: 5, path: "rec/*" }
+  i42:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { ref: fdf65d1d53fa84d220431a000cb940519a5bbc91, persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: _s, persist-credentials: false, sparse-checkout: a61_run }
+      - run: git rev-parse HEAD && git log -1 --format=%s
+      - run: |
+          cargo fetch --locked
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-posture -p mineworld-rule-controller -p mineworld-motivated -p mineworld-conversation
+      - if: ${{ !cancelled() }}
+        run: |
+          cargo test --locked --no-fail-fast -p mineworld-cli --test own_will --test inspect --test social_composition
+      - if: ${{ !cancelled() }}
+        run: |
+          set -e
+          export CARGO_PROFILE_RELEASE_DEBUG=0
+          mkdir -p rec
+          for r in c920785fd2cf48ac361004f432eb1de6c515c9c2:old fdf65d1d53fa84d220431a000cb940519a5bbc91:new; do
+            git checkout -q ${r%:*}
+            cargo build -q --locked --release -p mineworld-cli
+            python3 scripts/ci_parity.py record --binary target/release/mineworld --out rec/${r#*:}.txt > rec/${r#*:}.log 2>&1 || { tail -20 rec/${r#*:}.log; exit 1; }
+          done
+          cmp rec/old.txt rec/new.txt || true
+          python3 scripts/ci_parity.py diff rec/old.txt rec/new.txt | cut -c1-400 | tee rec/diff.txt || true
+          diff rec/old.txt rec/new.txt | cut -c1-200 | grep -vE 'table|chunk' | head -120 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with: { name: rec-i42, retention-days: 5, path: "rec/*" }
