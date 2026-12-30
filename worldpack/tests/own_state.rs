@@ -52,9 +52,10 @@ fn market_town() -> WorldPack {
     WorldPack::read_with(&town, &roots).expect("the world reads")
 }
 
-/// The harbour, without the systems `left_out`.
-fn harbour(left_out: &[&str]) -> WorldPack {
-    let guard = mineworld_test_support::scratch!(empty "own-state-harbour");
+/// The harbour, without the systems `left_out`, written into the scratch `name`.
+fn harbour(name: &str, left_out: &[&str]) -> WorldPack {
+    let guard = mineworld_test_support::scratch!(empty name);
+    let directory = guard.path().join("harbour");
     for (file, contents) in HARBOUR {
         let mut written = (*contents).to_owned();
         for system in left_out {
@@ -67,11 +68,11 @@ fn harbour(left_out: &[&str]) -> WorldPack {
                 .replace("configure:\n", "")
                 .replace("economy: { wallet: 70 }\n", "");
         }
-        let path = guard.path().join(file);
+        let path = directory.join(file);
         std::fs::create_dir_all(path.parent().expect("a directory")).expect("writable");
         std::fs::write(path, written).expect("a writable scratch file");
     }
-    WorldPack::read(guard.path()).expect("the harbour reads")
+    WorldPack::read(&directory).expect("the harbour reads")
 }
 
 /// A world begun at midnight.
@@ -153,7 +154,7 @@ fn alice_of_market_town_is_told_what_she_carries_and_owns_and_nobody_else_is() {
 /// `Ash oar` before `Bait`: by the name of the kind, and not by the order in which it was written or what it is for.
 #[test]
 fn a_harbour_with_other_things_and_other_money_is_told_the_same_way() {
-    let quay = Begun::new(&harbour(&[]));
+    let quay = Begun::new(&harbour("own-state-told", &[]));
     assert_eq!(
         quay.told("maren", "maren"),
         ["With me: 2 × oar, bait.", "My money: 70."]
@@ -168,9 +169,9 @@ fn a_harbour_with_other_things_and_other_money_is_told_the_same_way() {
 
 #[test]
 fn a_pack_left_out_or_disabled_takes_its_line_along() {
-    let without = Begun::new(&harbour(&["economy"]));
+    let without = Begun::new(&harbour("own-state-left-out", &["economy"]));
     assert_eq!(without.told("maren", "maren"), ["With me: 2 × oar, bait."]);
-    let mut quay = Begun::new(&harbour(&[]));
+    let mut quay = Begun::new(&harbour("own-state-disabled", &[]));
     for system in ["economy", "inventory"] {
         quay.world
             .disable(&SystemId::from_static(system))
