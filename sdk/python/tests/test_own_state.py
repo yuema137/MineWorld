@@ -1,4 +1,4 @@
-"""What I am told of my own state, read as presence discloses it (`ARC-419`). The payload literal has the shape
+"""What I am told of my own state, read as presence discloses it (`ARC-421`). The payload literal has the shape
 `systems/presence/tests/own_state.rs` pins for the Rust writer. Its sentences are of packs that exist nowhere else."""
 
 from __future__ import annotations

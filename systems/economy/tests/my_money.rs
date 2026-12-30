@@ -1,4 +1,4 @@
-//! `My money: {0}.` (`DECISIONS.md` `ARC-419`): a person's own wallet, told to them alone.
+//! `My money: {0}.` (`DECISIONS.md` `ARC-421`): a person's own wallet, told to them alone.
 
 mod support;
 

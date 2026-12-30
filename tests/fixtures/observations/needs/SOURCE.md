@@ -86,7 +86,7 @@ MINEWORLD_WRITE_FIXTURES=1 cargo test -p mineworld-consumption --test needs_felt
 Written again 2026-12-24 after main gained #871: a place in the `ways` record now carries its `tags` (previous
 `f56c9483…`). Nothing else moved.
 
-Written again 2026-12-29 for `ARC-419`: hal is told of his own state (`own-state`, one sentence of `inventory`; previous
+Written again 2026-12-29 for `ARC-421`: hal is told of his own state (`own-state`, one sentence of `inventory`; previous
 `aadf21a2…`). Nothing else moved.
 
 The rows for it in `rows.*.txt` and `rows3d.*.txt` were written by hand. **Hand edits: none.**

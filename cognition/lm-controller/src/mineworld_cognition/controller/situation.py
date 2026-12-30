@@ -202,7 +202,7 @@ class Situation(CognitionModel):
     opened: tuple[OpenedFood, ...] = Field(default=(), exclude_if=lambda value: not value)
     """Only in rows from before `own_state`, which says it now: the foods I have started eating (ARC-375)."""
     own_state: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
-    """What I know about my own state, in the packs' words (`own_state`, ARC-419); empty, and left out of the log, when
+    """What I know about my own state, in the packs' words (`own_state`, ARC-421); empty, and left out of the log, when
     no pack says anything."""
     asleep_since: int | None = None
     """When I fell asleep, in world seconds, while sleep discloses me as asleep; `None` when I am awake."""

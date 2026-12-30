@@ -1,4 +1,4 @@
-"""What the page tells a person of their own state (`ARC-419`).
+"""What the page tells a person of their own state (`ARC-421`).
 
 The sentences here are of packs that exist only in this file, about a shipyard: whatever a pack says is shown alike. The
 observations are the repository's recordings, made before any pack said anything of this kind.

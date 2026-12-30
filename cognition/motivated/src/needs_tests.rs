@@ -491,7 +491,7 @@ fn eating_is_scored_by_the_level_of_a_record_with_a_felt_hunger() {
     assert!(recorded > eat(&less_empty));
 }
 
-/// `observation`, in which its observer is also told of their own state (`own-state`, `ARC-419`).
+/// `observation`, in which its observer is also told of their own state (`own-state`, `ARC-421`).
 fn told_of_myself(observation: &Observation<Value>) -> Observation<Value> {
     let mut seen = serde_json::to_value(observation).expect("encodes");
     let me = seen["observer"].clone();

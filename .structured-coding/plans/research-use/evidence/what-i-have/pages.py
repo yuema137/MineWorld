@@ -1,5 +1,5 @@
 """The free check on stored pages (`pr-what-i-have-and-who-sleeps.md` §3): every page that a model person read in a stored
-run is written again with the sentences that the packs now say of the person's own state (`ARC-419`).
+run is written again with the sentences that the packs now say of the person's own state (`ARC-421`).
 
 ```text
 pages.py asked  RUN              prints "seat seconds", ascending by seconds: whose world to restore, and when

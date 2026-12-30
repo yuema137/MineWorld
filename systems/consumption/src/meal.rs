@@ -6,7 +6,7 @@
 //! act's effects — inventory's `items-consumed` or `portion-used`, and whatever needs folds from
 //! them — stay at that act's instant; the Process records the activity's extent only.
 //!
-//! While it lasts the eater is told `I am drinking {0}.` ([`tasting`], `ARC-419`): the last thing they took, by the
+//! While it lasts the eater is told `I am drinking {0}.` ([`tasting`], `ARC-421`): the last thing they took, by the
 //! verb of that thing, since one meal can hold bread and coffee. It is never a fact and never a memory.
 //!
 //! Nobody else is told: `meal-ended` goes to the eater alone, and nothing about a meal is disclosed
