@@ -1,7 +1,7 @@
 //! The installable system: what it declares, how it decides a sleep, the facts it reduces, and the
 //! alarm.
 
-use mineworld_bodies::PersonShoved;
+use mineworld_bodies_facts::PersonShoved;
 use mineworld_contracts::{
     Action, ActionIntent, Causation, ComponentRecord, EntityId, EntityType, Event, EventEnvelope,
     LifecycleState, PersonId, PlaceId, Rejection, RejectionCode, SystemId, Visibility, WorldTime,

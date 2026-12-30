@@ -20,7 +20,8 @@ mineworld-sdk = { workspace = true }
 # a sleeper; speaking wakes the speaker.
 mineworld-conversation = { workspace = true }
 # Types only: bodies' `person-shoved`, heard with no system dependency (ARC-28): a shove wakes a sleeper (#957).
-mineworld-bodies = { path = "../bodies" }
+# Never `mineworld-bodies` itself, which links a market pack (ARC-35 check 2): the rule controller links this crate.
+mineworld-bodies-facts = { workspace = true }
 # Types only: needs' `overcome-by-sleep`, which puts a person to sleep where they are (PS-1 D-PS1-5).
 # Never `mineworld-needs` itself, which depends on this crate (I-PS1-4).
 mineworld-needs-facts = { workspace = true }
@@ -31,6 +32,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# One test world has bodies in it, so that a sleeper can be shoved.
+mineworld-bodies = { path = "../bodies" }
 # The tests walk sleepers with movement and restart a saved world mid-sleep.
 mineworld-movement = { workspace = true }
 mineworld-persistence = { workspace = true }
