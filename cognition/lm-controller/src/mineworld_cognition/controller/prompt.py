@@ -82,6 +82,19 @@ class Trigger(CognitionModel):
     """A `spoken_to` line's end in world seconds, `spoke.until` (schema 2, CC-d §4.2, ARC-393): a reply is held
     until an observation's `at` reaches it (`hold`). `None`, and left out of the log, for every other trigger and
     for a schema-1 `spoke` (old cassettes and fixtures), whose line is read as ending where it began."""
+    name: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The name I know the speaker by, attached when the consult is prepared, so that somebody who is not here any more
+    is still who spoke to me. `None` for a stranger and for every trigger without a speaker; `logged` leaves it out."""
+
+    def gone(self, situation: Situation) -> str | None:
+        """The name of the speaker, when I know it and they are not where I am."""
+        here = any(person.entity == self.speaker for person in situation.present)
+        return None if here else self.name
+
+    def logged(self, situation: Situation) -> Trigger:
+        """This trigger as the decision log keeps it: with the name only where the page says that they are not here. The
+        name of somebody who is here stands in the situation already."""
+        return self.model_copy(update={"name": self.gone(situation)})
 
 
 class Reask(CognitionModel):
@@ -101,6 +114,19 @@ class Replan(CognitionModel):
 
 
 Feedback = tuple[Reask | Replan, ...]
+
+
+def not_here(name: str) -> str:
+    """That somebody is not where I am. Either of us may have left, so it does not say who."""
+    return f"{name} is not here"
+
+
+def unusable(what: str, reason: str, detail: str) -> str:
+    """Why an answer comes back, for the person. Words that were not said for want of a listener are told in plain words:
+    the detail is the whole sentence. Any other fault is one of the answer's form, and is named for what it is."""
+    if reason == "unknown_person":
+        return f"{detail}."
+    return f"{what} was not usable: {reason}: {detail}."
 
 
 def sampling_seed(seat: EntityKey, event: EventId) -> int:
@@ -188,7 +214,7 @@ def build_request(
                 Message(
                     role="user",
                     text=(
-                        f"That answer was not usable: {note.reason}: {note.detail}. "
+                        f"{unusable('That answer', note.reason, note.detail)} "
                         "Answer again with one JSON object."
                     ),
                 )
@@ -580,7 +606,8 @@ def _home_and_part(situation: Situation) -> list[str]:
 
 def _heard(trigger: Trigger, situation: Situation) -> str:
     """Names the speaker by the label the situation lists them under, so a model with several people in reach knows
-    whom it is answering (S10 P7 D-P7-6); a speaker not present now is "Someone". Never an entity id (I-10)."""
+    whom it is answering (S10 P7 D-P7-6). A speaker who is not here goes by the name I know, and I am told that they
+    are not; one whose name I do not know is "Someone". Never an entity id (I-10)."""
     if trigger.kind == "arrived":
         return "Someone I know came into this place."
     if trigger.kind == "upcoming":
@@ -588,8 +615,12 @@ def _heard(trigger: Trigger, situation: Situation) -> str:
     if trigger.kind in WORDED_KINDS:
         return trigger.words
     labels = {person.entity: person.label for person in situation.present}
-    speaker = labels.get(trigger.speaker, "Someone") if trigger.speaker is not None else "Someone"
+    gone = trigger.gone(situation)
+    present = None if trigger.speaker is None else labels.get(trigger.speaker)
+    speaker = present or gone or "Someone"
     heard = f"{speaker} said to me: {HEARD_OPEN}{_quoted(trigger.words)}{HEARD_CLOSE}"
+    if gone is not None:
+        heard = f"{heard}\n{not_here(gone)}."
     talking = trigger.talking
     if talking is None:
         return heard

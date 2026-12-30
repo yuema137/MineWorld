@@ -123,11 +123,13 @@ def chosen(store: SeatView, event: EventId) -> Chosen | None:
 
 
 def reasons(store: SeatView) -> dict[EventKey, Reason]:
-    """The reason of each act, under the first fact of it that is a notable record of my own: one act, one line."""
+    """The reason of each act, under one notable fact of it: the first that is a record of my own, or else the first. A
+    row is the proof that my request caused the fact; `mine` is not needed, and a gift, which is about both sides, has
+    none (#940)."""
     rows: list[tuple[str, str]] = store.connection.execute(
         "SELECT a.event_key, m.value FROM meta m JOIN access a ON a.seat = m.seat "
         "AND a.event_key = substr(m.key, ?) WHERE m.seat = ? AND m.key >= ? AND m.key < ? "
-        "AND a.mine = 1 AND a.salience = 'notable' ORDER BY a.event_key",
+        "AND a.salience = 'notable' ORDER BY a.mine DESC, a.event_key",
         (len(CHOSE_META) + 1, store.seat_id, CHOSE_META, _AFTER_CHOSE),
     ).fetchall()
     found: dict[EventKey, Reason] = {}

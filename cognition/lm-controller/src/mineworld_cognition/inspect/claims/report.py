@@ -25,8 +25,9 @@ from mineworld_cognition.inspect.claims.summaries import Unattributed, unattribu
 from mineworld_cognition.inspect.claims.values import Kind, Value, values_of
 from mineworld_cognition.inspect.report import table
 
-VERSION = 1
-"""The reading's version. Two reports are comparable only with the same one."""
+VERSION = 2
+"""The reading's version. Two reports are comparable only with the same one. 2: the counts in a day's summary that ends
+in a quote are the memory's, not spoken words."""
 FLAG_SHARE_PERCENT = 5
 FLAG_LEAST = 5
 FLAG_PEOPLE = 3

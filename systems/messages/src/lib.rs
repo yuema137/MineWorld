@@ -43,6 +43,7 @@ mod codec;
 mod delivery;
 mod judge;
 mod reduce;
+mod wording;
 
 pub mod action;
 pub mod body;
