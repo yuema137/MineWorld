@@ -21,14 +21,16 @@
 //! The world is written by the test: a street and a shop, with presence, movement and schedule —
 //! the smallest world in which a paced person walks 20 m or more toward their day (`N-D23`).
 
+mod headless;
 mod support;
 
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use mineworld_contracts::{Component, EntityId};
+use mineworld_contracts::{ActionResult, Component, EntityId, EventEnvelope};
 use mineworld_movement::Walking;
 use mineworld_server::WireObservation;
+use serde_json::json;
 use support::{Client, Server};
 
 /// How long one scale may take, in wall time: the walk is 21 strides, 21 wall seconds at 1×.
@@ -401,4 +403,86 @@ async fn a_walker_keeps_its_pace_across_live_rescales() {
             "{scale}×: the host clock ran {rate:.2} world seconds per wall second over the segment"
         );
     }
+}
+
+/// "Stay where you are" at 12×, where the walker is a stride further every 83 ms: `walk-to` the street without a point,
+/// asked once in the middle of a walk of 100 m, ends that walk. The save holds no stride after it.
+#[tokio::test]
+async fn a_walk_is_ended_by_one_request_at_twelve_times() {
+    let directory = mineworld_test_support::scratch!("walking-stay");
+    std::fs::create_dir_all(&*directory).expect("the scratch directory");
+    let pack = world(&directory, LIVE_START_X);
+    let save = support::SaveDir::new("walking-stay-save");
+    let server = Server::start(&[
+        "server",
+        pack.to_str().expect("a printable path"),
+        "--save",
+        save.path(),
+        "--time-scale",
+        "12",
+    ])
+    .await;
+    let mut client = Client::connect(server.address).await;
+    let (me, _) = client.join("walker").await;
+    let street = client
+        .observation()
+        .await
+        .entity(me)
+        .and_then(|seen| seen.location())
+        .expect("the walker is on the street")
+        .place();
+    let to = |local: serde_json::Value| {
+        json!({ "actor": me, "action_type": "walk-to", "target": null, "actor_location": null,
+            "payload": { "action_type": "walk-to", "payload": { "to": { "place": {
+                "place": { "entity": street.entity_id().to_string(), "entity_type": "place" },
+                "local": local, "facing": null } } } } })
+    };
+    let (_, set_out) = client
+        .submit(to(json!({ "x": 12_000, "y": 3_000, "z": 0 })))
+        .await;
+    assert!(
+        matches!(set_out, ActionResult::Accepted { .. }),
+        "{set_out:?}"
+    );
+    let begun = (LIVE_START_X, 3_000);
+    while walker_at(&client.observation().await, me) == Some(begun) {}
+    let (_, stay) = client.submit(to(serde_json::Value::Null)).await;
+    assert!(matches!(stay, ActionResult::Accepted { .. }), "{stay:?}");
+    let answered = client.observation().await.at().seconds();
+    while client.observation().await.at().seconds() < answered + 5 {}
+    drop(server);
+
+    let tables = headless::Tables::read(Path::new(save.path()));
+    let walk: Vec<String> = tables
+        .facts
+        .iter()
+        .filter_map(|(_, bytes)| {
+            let fact: EventEnvelope =
+                mineworld_persistence::format::decode(bytes, "fact").expect("a fact");
+            let record = fact.payload();
+            let payload: serde_json::Value =
+                serde_json::from_slice(record.payload()).expect("JSON");
+            let kind = record.event_type().as_str();
+            (payload["person"]["entity"] == json!(me)
+                && ["arrived", "walk-started", "walk-ended"].contains(&kind))
+            .then(|| match payload["outcome"].as_str() {
+                Some(outcome) => format!("{kind} {outcome}"),
+                None => kind.to_owned(),
+            })
+        })
+        .collect();
+    println!("{walk:?}");
+    let replaced = walk
+        .iter()
+        .position(|fact| fact == "walk-ended replaced")
+        .expect("the walk under way was ended");
+    assert!(
+        walk[..replaced].ends_with(&["arrived".to_owned()]),
+        "it was walking: {walk:?}"
+    );
+    assert_eq!(
+        walk[replaced + 1..],
+        ["walk-started", "walk-ended arrived"],
+        "and not a stride more"
+    );
 }

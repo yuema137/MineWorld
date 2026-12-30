@@ -7,10 +7,12 @@ the schema module): ids and keys are numbers in the dump and are compared as num
 
 The **oracle's own episode sequence** is derived from the facts by D-P4-7's three rules, transcribed from the
 text of `compress/episodes.py`'s docstring, never by calling it: a record joins the open episode when it follows
-the previous record by at most 1 800 s, falls on the episode's day (`at // 86 400`), and is at the episode's place
-— a record with no place, or an `ambient` one, does not test the place; otherwise it closes the open episode and
-opens the next, and an episode opened by a placeless record keeps the place of the episode it closes. Its
-counterparts are the union of its records', a record's being the fact's participants other than the seat. A
+the previous record by at most 1 800 s, falls on the episode's day (`at // 86 400`), and does not move the seat to
+another place. Only the seat's own `arrived` and `person-entered-place` move it (#1090); while no place is known,
+such a record or a `notable` one with a place gives it, and an open episode that holds only `ambient` records takes that
+place and begins there. Otherwise it closes the open episode and opens the next, which keeps the
+place where the seat is. Its counterparts are the union of those of its records that have no place or its own, a
+record's being the fact's participants other than the seat. A
 record is `ambient` when it is another person's coming or going (F-P4-2) or walk (QFGb-6): an `arrived`,
 `person-entered-place`, `walk-started` or `walk-ended` fact whose `person` is not the seat. So is the seat's own
 `arrived`, except where it stood when the world began. So is a fact of a kind without words, unless
@@ -24,7 +26,7 @@ Checks:
   largest of them and its first and last times theirs.
 - **(b)** every retained record lies in a surviving episode — never only in a chapter's ranges or the forgotten
   set — and in the oracle's episode that holds it.
-- **(c)** a retained record's day is its episode's; a retained `notable` record with a place has its episode's
+- **(c)** a retained record's day is its episode's; a retained record of the seat's own movement has its episode's
   place.
 """
 
@@ -117,8 +119,23 @@ class OracleEpisode:
     last: int
     day: int
     place: str | None
+    opened_at: int
     records: int = 0
+    told: bool = False
+    people: list[tuple[str | None, set[str]]] = field(
+        default_factory=list[tuple[str | None, set[str]]]
+    )
     who: set[str] = field(default_factory=set[str])
+
+
+def _moved(fact: PerceivedEvent, me: EntityId) -> bool:
+    return fact.event_type in ("arrived", "person-entered-place") and _person(fact) == me
+
+
+def _person(fact: PerceivedEvent) -> object:
+    body = fact.payload.payload
+    person = body.get("person") if isinstance(body, dict) else None
+    return person.get("entity") if isinstance(person, dict) else None
 
 
 def _ambient(fact: PerceivedEvent, me: EntityId) -> bool:
@@ -128,9 +145,7 @@ def _ambient(fact: PerceivedEvent, me: EntityId) -> bool:
         return True
     if fact.event_type not in AMBIENT_KINDS:
         return False
-    body = fact.payload.payload
-    person = body.get("person") if isinstance(body, dict) else None
-    entity = person.get("entity") if isinstance(person, dict) else None
+    entity = _person(fact)
     if entity == me:
         return fact.event_type == "arrived" and fact.caused_by != "world_genesis"
     return isinstance(entity, str)
@@ -144,21 +159,29 @@ def episodes(facts: Sequence[PerceivedEvent], me: EntityId) -> list[OracleEpisod
         number = int(fact.id)
         place = None if fact.place is None else str(fact.place.entity)
         current = out[-1] if out else None
-        fits = (
-            current is not None
-            and fact.at - last_at <= GAP
-            and fact.at // DAY == current.day
-            and (_ambient(fact, me) or place is None or place == current.place)
-        )
+        shows = place is not None and (_moved(fact, me) or not _ambient(fact, me))
+        fits = current is not None and fact.at - last_at <= GAP and fact.at // DAY == current.day
+        if current is not None and fits and shows and place != current.place:
+            if current.place is None and not current.told:
+                current.place, current.opened_at = place, fact.at
+            elif current.place is None or _moved(fact, me):
+                fits = False
         if not fits:
-            inherited = place if place is not None or current is None else current.place
-            current = OracleEpisode(number, number, fact.at // DAY, inherited)
+            here = None if current is None else current.place
+            if _moved(fact, me) or (here is None and not _ambient(fact, me)):
+                here = place or here
+            current = OracleEpisode(number, number, fact.at // DAY, here, fact.at)
             out.append(current)
         assert current is not None
         current.last = number
         current.records += 1
-        current.who |= {str(p) for p in fact.participants if p != me}
+        current.told = current.told or not _ambient(fact, me)
+        current.people.append((place, {str(p) for p in fact.participants if p != me}))
         last_at = fact.at
+    for each in out:
+        each.who = {
+            one for place, some in each.people if place in (None, each.place) for one in some
+        }
     return out
 
 
@@ -170,6 +193,7 @@ def check(dump: bytes, perceived: Sequence[PerceivedEvent], me: EntityId) -> Non
     upto = [f for f in perceived if newest is not None and int(f.id) <= _number(newest)]
     at = {int(f.id): f.at for f in upto}
     ids = sorted(at)
+    moved = {int(f.id) for f in upto if _moved(f, me)}
     sequence = {each.first: each for each in episodes(upto, me)}
     who: dict[int, set[str]] = {}
     for row in tables.get("episode_who", []):
@@ -181,10 +205,15 @@ def check(dump: bytes, perceived: Sequence[PerceivedEvent], me: EntityId) -> Non
         assert derived is not None, (
             f"(a) episode {row['episode']} at {first} is no episode of the facts"
         )
-        found = (_number(row["day"]), row["place"], last, _number(row["records"]))
-        assert found == (derived.day, derived.place, derived.last, derived.records), (
-            f"(a) episode {row['episode']}: {found} against the facts' {derived}"
-        )
+        opened = _number(row["opened_at"])
+        found = (_number(row["day"]), row["place"], last, _number(row["records"]), opened)
+        assert found == (
+            derived.day,
+            derived.place,
+            derived.last,
+            derived.records,
+            derived.opened_at,
+        ), f"(a) episode {row['episode']}: {found} against the facts' {derived}"
         assert who.get(_number(row["episode"]), set()) == derived.who, (
             f"(a) counterparts of {first}"
         )
@@ -223,6 +252,5 @@ def check(dump: bytes, perceived: Sequence[PerceivedEvent], me: EntityId) -> Non
         )
         _, _, episode = spans[index]
         assert _number(record["at"]) // DAY == _number(episode["day"]), f"(c) record {key}'s day"
-        place = record["place"]
-        if record["salience"] == "notable" and place is not None:
-            assert place == episode["place"], f"(c) record {key}'s place"
+        if key in moved:
+            assert record["place"] == episode["place"], f"(c) record {key}'s place"

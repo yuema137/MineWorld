@@ -4,9 +4,10 @@
 
 ```text
 order     words, then the act. An act does not wait for a line to end, nor for words that are asked again: it goes at once
-waits     an act of `MOVED_ON_ACTS`, whatever form it was chosen in, goes once the words are settled: said, refused for
-          the last time, dropped or not sent. It is never lost because of them, and needs no model call to go
-asleep    nobody can lie down while they speak: after words that were said, a sleep is not sent but asked again
+waits     an act of the kinds `acts_after_words`, whatever form it was chosen in, goes once the words are settled: said,
+          refused for the last time, dropped or not sent. It is never lost because of them, and needs no model call to go
+held      an act, whatever its kind, that was open when the person decided and that the world answers with `busy` while
+          the line just said goes on is not asked for again: the host sends it once the line is over (`held_act`)
 again     only a half that came back is asked for again, within the seat's retry settings, counted per half
 stale     words are dropped when the line they answer went stale or its speaker has said something newer; the act stands
 ends      an accepted half makes the consult `acted`, whatever became of the other, so nobody acts for this person
@@ -25,12 +26,17 @@ from typing import Literal
 
 from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import RefusedRequest
-from mineworld_sdk.wire.contract import Accepted, ActionRequest, Affordance
+from mineworld_sdk.wire.contract import (
+    Accepted,
+    ActionRequest,
+    Affordance,
+    Observation,
+    Rejected,
+)
 from mineworld_sdk.wire.ids import ActionTypeId, EventId
 
 from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import Completion, CompletionRequest
-from mineworld_cognition.compress.summarize import clock, day_number
 from mineworld_cognition.controller.choice import ContentFailure
 from mineworld_cognition.controller.consult import (
     LAYERS,
@@ -60,7 +66,7 @@ from mineworld_cognition.controller.failures import (
     from_refused,
     from_semantic,
 )
-from mineworld_cognition.controller.hold import MOVED_ON_ACTS
+from mineworld_cognition.controller.held_act import TOO_LATE, HeldAct, not_done, whereabouts
 from mineworld_cognition.controller.intent import SLEEP, WALK_TO, SemanticFailure, build
 from mineworld_cognition.controller.parts_choice import (
     Judged,
@@ -81,7 +87,6 @@ from mineworld_cognition.controller.validate import (
 )
 from mineworld_cognition.gateway import Failed, ModelUnavailable, Refused
 
-SLEEPS = frozenset({SLEEP, ActionTypeId("sleep-until")})
 NOUN: dict[PartName, str] = {"words": "What I said", "act": "What I chose to do"}
 REASONS: dict[Cause, str] = {
     "unknown_name": "it named nobody I know of",
@@ -90,8 +95,8 @@ REASONS: dict[Cause, str] = {
 }
 """Why a half did not come about, where the world gave no reason. It never repeats the words: a name nobody bears would be
 known from then on."""
-TOO_LATE = "the moment had passed"
-"""Why, for whatever ran out: the deadline, the calls, the budget, the line's own time."""
+BUSY = "busy"
+"""What the world answers when the person, or what they turn to, is taken up just now."""
 
 
 @dataclass
@@ -141,12 +146,10 @@ class _Half:
 
     @property
     def unmet(self) -> str | None:
-        """What the next prompt says of a half that was decided and did not come about: a past fact, no advice.
-        It carries its time, as a remembered line does, since the next prompt may be a night later."""
-        if self.wanted is None or self.end in ("accepted", "none"):
+        """What the next prompt says of a half that was decided and did not come about. A held act may still."""
+        if self.wanted is None or self.end in ("accepted", "none", "held"):
             return None
-        when = f"Day {day_number(self.decided_at)} {clock(self.decided_at)}"
-        return f"{when}: {self.wanted}: {self.reason}."
+        return not_done(self.decided_at, self.wanted, self.reason)
 
 
 async def decide(input: ConsultInput, deps: ConsultDeps) -> ConsultRecord:
@@ -185,6 +188,8 @@ class _Parts:
         self._refusals: list[str] = []
         """What the world refused a request with, in order: shown to the person, so a name in it is a known one."""
         self._shown = self._situation = input.situation
+        self._decided_on: Observation | None = None
+        """The observation of the last question: what was open as the person decided."""
         self._notes: tuple[PartsNote, ...] = ()
         self._calls = 0
         self._transport = 0
@@ -234,7 +239,8 @@ class _Parts:
             if self._input.shuffle_people
             else situation
         )
-        offers = self._deps.newest().observation.affordances
+        self._decided_on = self._deps.newest().observation
+        offers = self._decided_on.affordances
         request = self._request(self._notes)
         key = str(cassette_key(request))
         try:
@@ -296,7 +302,7 @@ class _Parts:
     async def _dispatch(self) -> None:
         """Sends what the answer decided, in the order of D-DA-1's table."""
         words, act = self._words, self._act
-        moves = act.ready and _action_type(act) in MOVED_ON_ACTS
+        moves = act.ready and _action_type(act) in self._input.acts_after_words
         if act.ready:
             self._deps.begun()
         speaks = words.proposal if words.ready else None
@@ -325,16 +331,14 @@ class _Parts:
 
     async def _send(self, half: _Half, *, late: bool = False) -> None:
         """One request, its answer, and what it makes of `half`. `late`: whatever the deadline says."""
-        if half is self._act and self._speaking() and _action_type(half) in SLEEPS:
-            refused = SemanticFailure(reason="not_offered", detail="I am speaking")
-            half.note = "I was still speaking"
-            why = "I cannot lie down to sleep while I am still speaking."
-            return self._came_back(half, "semantic", from_semantic(refused), why, "not-sent")
         # Asked before the request is built, whose failure would hide the reason, and again after each wait.
         if self._too_late(half):
             return half.close("dropped")
         built = self._built(half)
         if isinstance(built, SemanticFailure):
+            taken_up = self._taken_up(half)
+            if taken_up is not None and await self._waits(half, taken_up):
+                return
             half.note = built.detail
             why = f"{NOUN[half.part]} could not be done: {built.detail}."
             return self._came_back(half, "semantic", from_semantic(built), why, "not-sent")
@@ -371,8 +375,60 @@ class _Parts:
         note = self._deps.refusal(answer)
         self._refusals.append(note)
         half.note = note
+        busy = isinstance(answer.result, Rejected) and answer.result.rejected == BUSY
+        if busy and await self._waits(half, built):
+            return
         why = f"{NOUN[half.part]} was refused: {note}."
         self._came_back(half, "semantic", from_semantic(refused, note), why, "refused")
+
+    def _taken_up(self, half: _Half) -> ActionRequest | None:
+        """The request of an act that was open when the person decided and that the newest offers call `busy`: the answer
+        the world would give, come before the question."""
+        if half is not self._act or half.proposal is None or self._decided_on is None:
+            return None
+        request = build(half.proposal, self._decided_on)
+        if not isinstance(request, ActionRequest):
+            return None
+        same = (request.action_type, request.target)
+        now = [
+            offer
+            for offer in self._deps.newest().observation.affordances
+            if (offer.action_type, offer.target) == same
+        ]
+        busy = bool(now) and all(offer.unavailable_reason == BUSY for offer in now)
+        return request if busy else None
+
+    async def _waits(self, half: _Half, request: ActionRequest) -> bool:
+        """Whether `request`, called busy, is held until the line this decision said is over (`held_act`)."""
+        if half is not self._act or not self._speaking():
+            return False
+        until = await self._deps.line_ends(self._words.events)
+        if until is None or until <= self._deps.newest().observation.at:
+            return False
+        assert half.proposal is not None and half.wanted is not None, "only a decided half is sent"
+        assert self._decided_on is not None, "an act is decided in answer to a question"
+        reason = None
+        if self._input.reasons is not None:
+            shown = self._names_in()
+            reason = self._input.sending(request, half.proposal, half.why, shown)
+        self._deps.hold_act(
+            HeldAct(
+                request=request,
+                as_offered=isinstance(half.proposal, Attempt) and half.proposal.amount is None,
+                until=until,
+                place=whereabouts(self._decided_on),
+                decided_at=half.decided_at,
+                wanted=half.wanted,
+                why=None if reason is None else reason.why,
+                invented=reason is not None and reason.invented,
+                recalls=() if reason is None else reason.recalls,
+            )
+        )
+        half.request = request
+        if half not in self._sent:
+            self._sent.append(half)
+        half.close("held")
+        return True
 
     def _too_late(self, half: _Half) -> bool:
         """Whether these are words, and the person they answer has said something else since."""
