@@ -7,7 +7,7 @@ recommended, under one condition: no name of a person, place or world in the cod
 setting with a default, a unit and a source. Scope, invariants and acceptance are frozen; progress and evidence stay writable.
 **Earlier rulings changed:** D-PS1-5 of `pr-ps1-sleep-pressure.md` (a collapse refuses `wake` alone) now refuses every act; `ARC-396` item 2 (a refusal
 is worded by the pack that provides the act) gets the exception of §4.2.
-**r4 (2026-12-29):** the employee is also told the money they lost (D3), as the approved question says; the limits of D6's list are stated; AC-AA-18 proves
+**r4 (2026-12-29):** the employee is also told the money they lost (D3), as the approved question says; the acts that get a sleeper up are a setting (D6), which r3 had as a list in the code; AC-AA-18 proves
 the rules in a composition of its own. r3 (2026-12-24) took in the red team's six corrections and its four of the re-read.
 **New public contract:** `Restrains`, declared by `System::restraint`, and the read `World::restrained`, in the kernel
 (§4.2, Q5). It is frozen with this design or not at all.
@@ -256,12 +256,22 @@ same complaint, wherever they are. That is today's rule for every lateness and i
 | `walk-to`, `move`, `talk` | allowed, and wakes them: getting up and doing it | refused, `overcome-by-sleep` |
 | every other act, known or not | refused, `asleep`: wake first | refused, `overcome-by-sleep` |
 
-- The three acts that get a sleeper up are a documented constant in `sleep`, beside the facts from which it learns that
-  somebody got up: `walk-started`, `arrived` and `spoke`. It is not a setting. No other act could be added, because it would
-  then be done asleep. Leaving one out would let a player get up by walking and a model not, or the reverse (E-8).
-- **A pack that brings a new way of moving needs no edit here.** Its act is refused `asleep`, with the reason, and is open after `wake`. What it does not get
-  is the shortcut of getting up by the act itself. A setting for the three was considered: `sleep` learns from facts that somebody got up, the kinds of fact
-  a System hears are fixed when the program is built, and a row for an act whose fact `sleep` does not hear would let a person do it asleep.
+- **The acts that get a sleeper up are a setting of `sleep`,** in `configure/sleep.yaml`, for everybody or scoped as its other parameters are:
+
+  ```yaml
+  parameters:
+    - { gets_up_by: [walk-to, move, talk] }   # default. Kinds of act that a sleeper by choice may make, and that wake them
+  ```
+
+  A world with another way of moving adds its kind there and touches no code. An entry that is no kind of act, or that stands there twice, is refused by
+  name. A list that a world writes replaces the default. The same list holds for every controller, for a player and for an outside agent, so nobody gets up
+  by an act that another may not use (E-8).
+- **How `sleep` learns that they got up.** From facts: `walk-started`, `spoke`, and presence's `arrived`, which every pack that puts a person somewhere
+  states, also one that `sleep` has never heard of. So a new way of moving wakes its sleeper when it first puts them somewhere, without an edit.
+  **Limit, stated beside the setting:** an act that says nothing and moves nobody is done asleep if a world lists it. It belongs on no list.
+- An act that is not listed is refused `asleep`, with the reason, and is open after `wake`. So a pack nobody told `sleep` about still works.
+- *Not built:* that a pack declares by itself that its act gets a person up. It would be one more public contract; #1223 keeps that thought, for this list and
+  for the like one of #1065.
 - This also closes a gap in `end-conversation`: a farewell without words states no `spoke`, so today a sleeper can take
   leave and stay asleep.
 - `may_wake` loses its own check for a collapse. The reason a person reads is one and the same for every act.
@@ -312,7 +322,7 @@ reason and nothing moves. A player asleep by choice can walk or speak, which get
 | | #907 | #908 |
 | --- | --- | --- |
 | Contracts | presence's trait of #905 has a second answer; `shift-started` and `shift-ended` are version 2 | **`Restrains`, `System::restraint` and `World::restrained`, new and public in the kernel**; `ARC-396` item 2 amended |
-| Saves | A world with `employment` saved before is refused by name: it hears more kinds of fact, `Employment` keeps the unpaid time, and its section has a new parameter. **Its list of kinds comes from the build's catalog, so a later `health` entry breaks its saves once more** | `sleep`'s version rises, so a world with `sleep` saved before is refused by name. The packs that own acts keep their versions |
+| Saves | A world with `employment` saved before is refused by name: it hears more kinds of fact, `Employment` keeps the unpaid time, and its section has a new parameter. **Its list of kinds comes from the build's catalog, so a later `health` entry breaks its saves once more** | `sleep`'s version rises and its section gains `gets_up_by`, so a world with `sleep` saved before is refused by name. The packs that own acts keep their versions |
 | Offline readers | old facts are read as before | unchanged |
 | Goldens | those of worlds with `employment` are made again once. Shifts, wages and goods differ only where somebody slept at work, and each such line is explained in the PR | those that contain a sleeper's offers, because these are now shown as refused, and those in which somebody goes to sleep while walking |
 | Default towns | `rule` must still make 180 of 180 shifts, `motivated` at least 900 ‰ (AC-LE2-1, AC-LE2-4) | nobody collapses there. People asleep by choice may no longer buy, eat or vote before they wake |
@@ -359,7 +369,7 @@ kind. A paid comparison runs on a pinned copy of the program, so no arm of it ca
 | AC-AA-8 | `perceives_while_asleep: true`: a sleeper hears, and is still not at work | the two answers mixed up |
 | AC-AA-9 | A collapsed person is refused every act this build provides, **and an act of a pack outside this repository**, with one reason, at dispatch and in the offer alike | the method not asked in the offer; not asked at dispatch |
 | AC-AA-10 | A test System that is not `sleep` restrains one act of one person: refused, with its reason; others are not affected; a disabled System is not asked | the kernel asks only the first System; asks disabled ones |
-| AC-AA-11 | Asleep by choice: `walk-to` and `talk` are allowed and wake; `buy`, `eat`, `vote` and a farewell without words are refused `asleep`; after `wake` they are open. `move` too is tested by itself: allowed, and awake afterwards | an unknown act allowed; one of the three missing |
+| AC-AA-11 | Asleep by choice: `walk-to` and `talk` are allowed and wake; `buy`, `eat`, `vote` and a farewell without words are refused `asleep`; after `wake` they are open. `move` too is tested by itself: allowed, and awake afterwards | an unknown act allowed; one of the three missing; a double or malformed entry of `gets_up_by` accepted |
 | AC-AA-12 | The worded reason of a refused `buy`, and of a refused act of an outside pack, is the sentence of `sleep`, in the answer and in the offer | the words asked of the pack that provides the act |
 | AC-AA-13 | With every act refused, a collapse still ends at its alarm, also when the world is restarted in between. No refusal of `sleep` is a bare `Unavailable` | the alarm not set; the code left out |
 | AC-AA-14 | Collapses while walking, or chooses `sleep` while walking: stops, sleeps until the alarm. A sleeper who chooses `walk-to` wakes and arrives | the stride clock not asking; `walk-started` not heard |
@@ -367,7 +377,7 @@ kind. A paid comparison runs on a pinned copy of the program, so no arm of it ca
 | AC-AA-16 | A sleep that ends in the same second as a shift starts counts as attended, in either order of the two facts | the answer read before `woke` is reduced |
 | AC-AA-17 | Both clients, against a real server: after a collapse the button starts an advance that ends `woke`; without `--solo` it shows why not; a walking key moves nothing and shows the reason | the figure walks before the answer |
 
-| AC-AA-18 | A composition of the test's own, no bundled world, with its own people, workplace and shift hours, another wage and other values than the defaults (`grace_minutes`, `overcome_from_kss_tenths`): AC-AA-1, AC-AA-3, AC-AA-4 and AC-AA-9 hold there, and `unpaid_amount` follows that wage | a wage, an hour, a name or a level written into the code |
+| AC-AA-18 | A composition of the test's own, no bundled world, with its own people, workplace and shift hours, another wage and other values than the defaults (`grace_minutes`, `overcome_from_kss_tenths`): AC-AA-1, AC-AA-3, AC-AA-4 and AC-AA-9 hold there, and `unpaid_amount` follows that wage. A test pack brings its own way of moving, which `sleep` does not know: refused `asleep` by default; with its kind in `gets_up_by` it is allowed and the person is awake once it has moved them; with a list that leaves out `walk-to`, `walk-to` is refused | a wage, an hour, a name, a level or a kind of act written into the code |
 | AC-AA-19 | `unpaid_amount` and the amount of `wage-due` add up to the wage of the whole time, also where the wage does not divide evenly; without a wage no money is worded | the unpaid time rounded on its own |
 
 Left out: a complaint for leaving early or napping; waking harder after a long time awake; the manager learning of lateness
