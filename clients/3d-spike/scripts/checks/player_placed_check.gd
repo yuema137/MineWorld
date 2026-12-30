@@ -6,13 +6,13 @@ extends SceneTree
 ##
 ## In each world of WORLDS, begun on its street, the real link puts the real player (`SliceLink._put_body`) at every seat's
 ## sit point, at every doorway, all over the street (its carriageway lies 0.14 m below its floor) and, in Lakeside, all over
-## the shore, which falls a metre to the water, and the rooms people live in. The player's node is then at
+## the places outdoors (the shore falls a metre to the water) and the rooms people live in. The player's node is then at
 ## most LIFT_M above the ground straight below it, and never under it by more than SUNK_M.
 ##
 ## Prints `[FAIL] …` lines and `player_placed_check: PASS|FAIL`; exits non-zero on a failure.
 
 ## World -> the tags of the places whose whole floor is tried, as the street's is, besides every seat.
-const WORLDS := {"social-cafe": [], "lakeside": ["shore", "residential"]}
+const WORLDS := {"social-cafe": [], "lakeside": ["outdoor", "residential"]}
 const LIFT_M := 0.05
 const SUNK_M := 0.01
 const GRID_M := 1.0
