@@ -60,7 +60,9 @@ barred: { entries: 32, causes: 8, named_places: 3, shift_mm: 50 }
 | `named_places` | places named in the sentence, 1 to 16 | 3, authored: a sentence one can read |
 | `shift_mm` | millimetres of one's own, 1 to 2 000 | 50, the same as `STALL_PROGRESS`: less than that is "got nowhere" |
 
-A stride is no parameter here: it is the walker's own (`gait:` and `walking_speed_mm_s`). Where this text says 50 mm, it means `shift_mm`.
+A stride is no parameter here: it is the walker's own (`gait:` and `walking_speed_mm_s`). Where this text says 50 mm, it means `shift_mm`. A `shift_mm` above the person's stride has no effect of its own: the carried distance ends the entry first.
+
+`walking_speed_mm_s` is a required line of that file until #1203 makes it optional. A file with nothing but `barred:` would be refused before that, so this is built after #1203.
 
 ## 3. When it ends
 
@@ -78,6 +80,8 @@ A stride is no parameter here: it is the walker's own (`gait:` and `walking_spee
 
 **Two distances are kept from the spot where somebody stood.** The spot itself does not move along.
 
+A push or a failed walk opens nothing as long as it brings them less than a stride from the spot. From one stride on they have gone, whatever moved them.
+
 - **Own:** how far their own acts have brought them, all put together: 30 mm out and 30 mm back is nothing. 50 mm ends the entry.
 - **Carried:** how far they are now from the spot, in a straight line, whatever moved them. One stride ends the entry.
 
@@ -86,7 +90,7 @@ A stride is no parameter here: it is the walker's own (`gait:` and `walking_spee
 | a `move` of their own | counts | counts |
 | a push | does not | counts |
 | a walk that is still going on | not yet | counts |
-| a walk that arrived, was given up for another walk (`replaced`), or was ended by their own `move` (`stopped`) | counts, when it ends | counts |
+| a walk that arrived, was given up for another walk (`replaced`), or was ended by their own `move` (`stopped`) | its own strides count, when it ends; a push during it does not | counts |
 | a walk that failed: `stalled`, `no-route`, `turned-away` | does not | counts |
 
 - Pushed 200 mm and then 1 mm by a `move`: own 1 mm, carried 201 mm. The entry stays. If the push counted as an act, it would open the entry after all, one small act later.
@@ -160,7 +164,7 @@ A stride is no parameter here: it is the walker's own (`gait:` and `walking_spee
 
 ## 5. Cost
 
-- **Saves.** Every older save of a world with `movement` is refused once. A save holds the whole declaration of each system, so naming the new component is already enough. The version goes from 5 to 6 as well, so that the message names the cause. `turned-away` and walks to people are in from the start, so that this happens once.
+- **Saves.** Every older save of a world with `movement` is refused once. A save holds the whole declaration of each system, so naming the new component is already enough. The version goes to the next one as well, so that the message names the cause (#1203 and #1130 raise it too; whoever leads the window sets the order). `turned-away` and walks to people are in from the start, so that this happens once.
 - **Committed saves.** `visitor-in-flats` (both worlds) holds `movement` and is recorded again by the steps in its `SOURCE.md`. `before-own-will` holds only `presence` and `governance`: it is not touched and its test stays as it is.
 - **Together with others.** This lands in the one save window, with #1066 and the other changes that refuse older saves, so that there is one break. Never between the arms of a study.
 - **Paid runs.** The sentence changes text that a language model reads. It lands after the paid comparisons (33b). Those in progress use a pinned copy of the program.
