@@ -266,15 +266,19 @@ Planted mistakes that must fail: ease at the mark itself (1); margin on the rise
   fold (`component.rs`, `system.rs`); `MODULE_SPEC.md`, the generated reference. `motivation` version 2, section schema 2.
 - [x] **Validation:**
   - AC-CW-1, 2, 4, 5, 6 and T-GEN: PASS, `tests/eased.rs` and the test in `next_change.rs`, with every other test of the pack.
-  - AC-CW-3: PASS. The rule-driven research town, one day, seeds 1 to 20: the digest of the facts at margin 0 equals main's at every seed.
-  - AC-CW-7: PASS. The recorded day through the built balance gives §2's rows for margins 0, 25, 50 and 100: changes of word, falls within a
+  - AC-CW-3: PASS. The research town on `drive`, two days a run, seeds 1 to 20 (hosted run 52688474628; main at `a3cf69248`): the digest of the facts at margin 0 equals main's at every seed.
+  - AC-CW-7: PASS (local, 2026-12-30). The recorded day through the built balance gives §2's rows for margins 0, 25, 50 and 100: changes of word, falls within a
     minute, hours wanting company or lonely, hours lonely. "Returns within an hour" was not computed; it is from the reviewer's own replay.
-  - §4's harm bounds, margin 25 against margin 0, the same 20 seeds: all held. Invitations 146.85 against 145.85 (bound 5.1); accepted 9.0,
+  - §4's harm bounds, margin 25 against margin 0, the same 20 seeds, two days and the same run: all held. Invitations 146.85 against 145.85 (bound 5.1); accepted 9.0,
     activities 8.45, walks 47.8, hours very hungry 114.25 and hours asleep 279.9 are the same in the mean. The rows of 18 seeds are equal. **This
     shows no harm in a town driven by rules. It shows no benefit**, which needs the paid comparison.
-  - Planted mistakes: all four of §5 and seven more are caught, each after a control run without a fault.
+  - Planted mistakes: all four of §5 and seven more are caught, each after a control run without a fault: nine in hosted run 52700060769, two on
+    this machine, after the test of a restart and the code below had been changed. The town runs came before that removal; they were not repeated.
 - [x] **Review:** one finding of the planted mistakes: code that dropped the kept bands when the thresholds are set could never act, because
   the section is stated once, at genesis, when every balance is 0. It is removed.
+- [x] **Audit of §4, who compares `intensity` with a mark:** nobody. Outside the pack one line reads the number: `drive`'s `company_is_welcome`
+  (`ARC-422`). It compares it with its own setting `takes_company_from`, 1 by default, and not with the band. No client, server, tool or language-model
+  code reads it. A world that sets `takes_company_from` to the height of a mark, meaning "as long as they want company", should write `as-sought`.
 - **Departures:** §8 point 5 speaks of three marks; the pack takes exactly two for each feeling, so the made-up world has two other ones. A margin
   for one person is refused while the section is read, not when it is resolved.
 - **Open:** `felt_margin: 25` in the research town's file, after the paid comparison (Q-CW-3).
