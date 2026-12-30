@@ -9,19 +9,22 @@
 //! invited-to-stay   I invited {0} to stay the night here, until {1}.
 //!                   {0} invited me to stay the night at {1}, until {2}.
 //! invite-to-stay    invite {0} to stay the night here
+//! not-my-home       I may not sleep here: this is not my home, and nobody who lives here has asked me to stay.
+//!                   (for the refused request, and on the refused offer of `sleep`; `sleep-until` beside it is silent)
 //! ```
 //!
 //! `woke` with the reason `alarm` also ends the sleep of a person who was overcome and set none, and it does not say
 //! which it was. So no sentence says that an alarm rang.
 
 use mineworld_contracts::{
-    Action, Affordance, EntityId, EntityRole, Event, EventEnvelope, Wording, WordingRef,
+    Action, Affordance, EntityId, EntityRole, Event, EventEnvelope, Rejection, Wording, WordingRef,
 };
 use mineworld_sdk::wording::{WordingSample, words};
 
-use crate::action::InviteToStay;
+use crate::action::{InviteToStay, Sleep};
 use crate::codec;
 use crate::event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
+use crate::place::NOT_MY_HOME;
 
 const fn named(id: EntityId, role: EntityRole) -> WordingRef {
     WordingRef::Entity { id, role }
@@ -118,8 +121,22 @@ fn invited_to_stay(invited: &InvitedToStay, observer: EntityId) -> Option<Wordin
     )
 }
 
-/// The offer to ask somebody to stay.
+/// Why a bed was refused, where the reason is whose home it is.
+pub(crate) fn refusal(rejection: &Rejection) -> Option<Wording> {
+    match rejection {
+        Rejection::System { code, .. } if *code == NOT_MY_HOME => words(
+            "I may not sleep here: this is not my home, and nobody who lives here has asked me to stay.",
+            vec![],
+        ),
+        _ => None,
+    }
+}
+
+/// The offer to ask somebody to stay; and why `sleep` is refused, where [`refusal`] says it.
 pub(crate) fn offer(offer: &Affordance<serde_json::Value>) -> Option<Wording> {
+    if *offer.action_type() == Sleep::ACTION_TYPE {
+        return refusal(offer.unavailable_reason()?);
+    }
     if *offer.action_type() != InviteToStay::ACTION_TYPE {
         return None;
     }

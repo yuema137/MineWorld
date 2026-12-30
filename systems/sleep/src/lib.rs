@@ -61,6 +61,7 @@ pub use action::{InviteToStay, Sleep, SleepUntil, Wake};
 pub use component::{Asleep, SleepTerms, StayInvitation, StayInvitations};
 pub use event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 pub use interactions::{SleepParameters, SleepPartial};
+pub use place::NOT_MY_HOME;
 pub use place::SLEEPING_TAG;
 pub use process::{SleepProcess, SleepState};
 pub use system::{OUT_OF_BOUND, SleepSystem};

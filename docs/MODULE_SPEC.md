@@ -2706,7 +2706,9 @@ is byte-identical to one written before they existed.
   fallback and nothing else. Where it is in force for the sleeper at the place — it is a parameter, so a region or a
   class of persons may have it alone — a `residential` place no rule decides admits only those whose recorded home it
   is (`home`'s published `home_of`). A neighbour's home and a `residential` place nobody lives in are refused
-  `PermissionDenied`; one's own home that is not tagged `residential` is no bed either. A matching rule and
+  with the pack's own code `not-my-home`, worded for the person on the refused `sleep` and on the refusal: "I may not sleep
+  here: this is not my home, and nobody who lives here has asked me to stay." One's own home that is not tagged
+  `residential` is no bed either (`PermissionDenied`). A matching rule and
   `default: forbid` still decide first. A person with no home sleeps, in such a world, where a rule permits it or where
   they are asked to stay. Being
   overcome by sleep asks no place rule, this one included. Written `true` anywhere, regions included, it requires the

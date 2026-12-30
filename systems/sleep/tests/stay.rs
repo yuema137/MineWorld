@@ -23,7 +23,7 @@ use mineworld_sleep::{
 };
 use mineworld_test_support::occasions::check;
 use serde_json::{Value, json};
-use support::homes::{self, OWN_HOME_ONLY, offer_refusal};
+use support::homes::{self, not_my_home, OWN_HOME_ONLY, offer_refusal};
 use support::{Assembled, GENESIS, Town, accepted, facts_of, kinds, record};
 
 const ON: Option<(&str, &str)> = Some((OWN_HOME_ONLY, "[]"));
@@ -88,7 +88,7 @@ fn may_sleep_now(town: &mut Town, who: &str) -> bool {
     let (result, _) = town.submit_now(actor, None, record(&Sleep::new(60)));
     assert_eq!(accepted(&result), offered, "{who}: offer and dispatch");
     if !offered {
-        assert_eq!(result, ActionResult::Rejected(Rejection::PermissionDenied));
+        assert_eq!(result, ActionResult::Rejected(not_my_home()));
     }
     offered
 }
@@ -96,10 +96,7 @@ fn may_sleep_now(town: &mut Town, who: &str) -> bool {
 #[test]
 fn a_guest_asked_to_stay_sleeps_there_and_the_host_need_not_be_there() {
     let mut town = homes::town(ON, &[("ann", "ash-flat"), ("ben", "ash-flat")]);
-    assert_eq!(
-        offer_refusal::<Sleep>(&town, "ben"),
-        Some(Rejection::PermissionDenied)
-    );
+    assert_eq!(offer_refusal::<Sleep>(&town, "ben"), Some(not_my_home()));
     assert!(offered(&town, "ann", "ben"));
     let stay = invited(&mut town, "ann", "ben");
     assert_eq!(stay.host().entity_id(), town.person("ann"));

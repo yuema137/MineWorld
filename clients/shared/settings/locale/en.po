@@ -1074,6 +1074,9 @@ msgstr "too many requests"
 msgid "reason.sleep-for-out-of-bound"
 msgstr "that many minutes is out of bounds here"
 
+msgid "reason.not-my-home"
+msgstr "this is not your home, and nobody who lives here has asked you to stay"
+
 # The economy's refusals (S31-a §5.5) and the notices' (S31-b §5.7), by code.
 msgid "reason.not-for-sale"
 msgstr "that is not for sale"
