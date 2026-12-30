@@ -1,5 +1,0 @@
-name: Alice
-location: { place: cafe }
-attributes:
-  lstyle_sleep_schedule: early-bird
-  core.natal-sex: female

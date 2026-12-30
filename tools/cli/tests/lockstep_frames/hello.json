@@ -1,3 +1,0 @@
-{ "t": "hello", "version": 2, "world_instance": "0000000000000000000000000000002a", "step": 30,
-  "seats": [ { "seat": "alice", "entity": "101" } ],
-  "since": { "alice": "1907" } }

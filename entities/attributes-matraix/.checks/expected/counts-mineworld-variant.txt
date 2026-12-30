@@ -1,2 +1,0 @@
-alice: core 4; sampled 0
-bob: core 2; sampled 0

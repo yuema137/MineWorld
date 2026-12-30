@@ -1,3 +1,0 @@
-{ "t": "answer", "seat": "alice",
-  "result": { "t": "result", "action_id": "42", "result": { "accepted": { "events": [ "1908" ] } } },
-  "perceived": [], "through": "1908" }

@@ -1,2 +1,0 @@
-{ "t": "refused", "code": "lagged",
-  "detail": "the perceived stream fell too far behind; rejoin with resume and your cursor" }

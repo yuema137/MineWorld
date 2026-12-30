@@ -1,5 +1,0 @@
-name: Alice
-location: { place: cafe }
-attributes:
-  core.chronotype: early-bird
-  core.natal-sex: female

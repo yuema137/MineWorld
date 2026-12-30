@@ -1,7 +1,0 @@
-A normal day, bed at 23:00: wakes by themselves | the same, woken by somebody at 03:59: can sleep again from | up at 07:00 after 5 h: can sleep from | up at 07:00 after 4.5 h: a nap at 14:00 lasts
-  defaults              06:31 | 03:59 | 09:00 | 60 min
-  only wakes = 10.9     05:47 | 03:59 | 09:00 | 60 min
-  only near = 9.6       06:31 | 04:29 | 09:00 | 60 min
-  only wait = 60        06:31 | 03:59 | 08:00 | 60 min
-  only first = 30       06:31 | 03:59 | 09:00 | 36 min
-  all four              05:47 | 04:29 | 08:00 | 30 min
