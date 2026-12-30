@@ -536,19 +536,23 @@ static func _nearest(solid: Dictionary, p: Vector3) -> Dictionary:
 	var cz := floori(p.z / CELL_M)
 	var seen := {}
 	var best := {"d": INF}
-	for dx in range(-rings, rings + 1):
-		for dz in range(-rings, rings + 1):
-			var cell: Variant = grid.get(Vector2i(cx + dx, cz + dz))
-			if cell == null:
-				continue
-			for tri: int in cell:
-				if seen.has(tri):
+	# ring by ring from the point's own cell: whatever only ring `r` holds is at least r - 1 cells away
+	for r in rings + 1:
+		if float(best["d"]) <= (r - 1) * CELL_M:
+			break
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1) if absi(dx) == r else [-r, r]:
+				var cell: Variant = grid.get(Vector2i(cx + dx, cz + dz))
+				if cell == null:
 					continue
-				seen[tri] = true
-				var q := _closest_on_triangle(p, faces[tri * 3], faces[tri * 3 + 1], faces[tri * 3 + 2])
-				var d := p.distance_to(q)
-				if d < float(best["d"]):
-					best = {"d": d, "q": q, "tri": tri}
+				for tri: int in cell:
+					if seen.has(tri):
+						continue
+					seen[tri] = true
+					var q := _closest_on_triangle(p, faces[tri * 3], faces[tri * 3 + 1], faces[tri * 3 + 2])
+					var d := p.distance_to(q)
+					if d < float(best["d"]):
+						best = {"d": d, "q": q, "tri": tri}
 	return best if float(best["d"]) <= DEPTH_SEARCH_M else {"d": INF}
 
 
