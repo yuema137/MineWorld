@@ -12,7 +12,9 @@
 //!   my hands are full            a list that buys walks nowhere: no shop could sell me anything
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
-//!                                way; else decline an invitation I hold; else nothing
+//!                                way; else accept an invitation I hold, if no motive is at or past its act_from, I
+//!                                do nothing for another one, and I would rather have more company than less
+//!                                (`takes_company_from`); else decline it; else nothing
 //! ```
 
 use core::cmp::Reverse;
@@ -54,7 +56,7 @@ pub enum Act {
 }
 
 /// The act that takes an invitation up.
-const ACCEPT: &str = "accept-invitation";
+pub(crate) const ACCEPT: &str = "accept-invitation";
 
 /// This model's salt: "drive" in ASCII, so its choices are independent of every other model's draws.
 const DRIVE_SALT: u64 = 0x64_7269_7665;
@@ -69,6 +71,7 @@ pub fn choose(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<
     }
     chosen(choice, seed, me, view)
         .or_else(|| pointless_walk(choice, view).then_some(Act::Stop))
+        .or_else(|| welcome(choice, seed, me, view))
         .or_else(|| declined(choice, seed, me, view))
 }
 
@@ -87,6 +90,20 @@ fn pointless_walk(choice: &Choice, view: &View) -> bool {
                 .any(|entry| entry.act() == ACCEPT)
         });
     closed || found
+}
+
+/// An invitation I hold and take although I would not have looked for company: nothing else has me, and my wish for
+/// company is at `takes_company_from`. It says nothing about who asked, nor how often.
+fn welcome(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
+    let taken_up = choice
+        .serves
+        .company
+        .iter()
+        .any(|entry| entry.act() == ACCEPT);
+    let elsewhere = walk_serves(choice, view).is_some_and(|motive| motive != Motive::Company);
+    let free = candidates(choice, view).is_empty() && !view.taking_part && !elsewhere;
+    (taken_up && free && view.company_is_welcome)
+        .then(|| offered(ACCEPT, seed, me, view, |_| true))?
 }
 
 /// An invitation I hold and have not taken: nothing in my list took it, so I do not want company now, or
