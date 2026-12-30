@@ -6,13 +6,15 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from memory_fixtures import ALICE, BOB, CAFE, CAROL, DAY, PARK, alice_identity, arrived, spoke
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EventId
-from scale_checks import seat_losses, unjudged_rules
-from scale_harness import SeatResult
+from scale_checks import check, seat_losses, unjudged_rules, unseen
+from scale_harness import EXPLAINED_IDS, HomeResult, ScaleRun, ScaleSpec, SeatResult
 from scale_losses import Losses, Perceived, Rule
 
 from mineworld_cognition.forgetting.consolidate import ConsolidateParameters
@@ -148,3 +150,97 @@ def test_a_stream_begun_late_reads_a_sound_memory_as_broken(
 def test_a_rule_that_looked_at_nothing_never_passes() -> None:
     messages = _messages(Losses(Rule(0), Rule(0), Rule(0), Rule(0)))
     assert len(messages) == 4 and all("INCONCLUSIVE" in one for one in messages)
+
+
+# --- The gate itself: a planted loss, and an input with nothing in it ------------------------------------------------
+
+
+def _gate(losses: Losses) -> ScaleRun:
+    """A run of the followed gate with one person, whose loss rules come from a real memory and all else is sound."""
+    choice = MemoryPolicyChoice.model_validate(
+        {"policy": "consolidate", "parameters": PARAMETERS, "store_bound_mib": 20}
+    )
+    seat = SeatResult(
+        *("alice", 54, 8, 900, 900, 900, "ab"),
+        most_met_in_l3=True,
+        l2_days_asked=1,
+        losses=losses,
+        explained_as={"held": EXPLAINED_IDS},
+        shareable=500,
+        fact_days=(0, 1),
+        day_passes=(1,),
+    )
+    home = HomeResult("home", (seat,), 800, 900, 1000, 1000, 1, 256, 3, shared_physical=300)
+    spec = ScaleSpec(
+        *(Path("cafe"), 2, 7, 4096, "one", 1),
+        sample=1,
+        continuity=True,
+        steady=True,
+    )
+    bounds = resolve(choice, PolicyRegistry.installed()).bounds
+    return ScaleRun(spec, (home,), {"alice": "ab"}, bounds, 0, {}, people=1)
+
+
+def test_the_gate_fails_on_a_planted_loss_and_on_nothing_else(
+    seat: tuple[SeatView, Perceived],
+) -> None:
+    view, perceived = seat
+    assert check(_gate(perceived.losses(view))) == []
+    lost = _day(DAYS - 1)[3].id
+    _lose(view, lost)
+    assert check(_gate(perceived.losses(view))) == [f"S-9b alice: recent, 1 of 6 lost: {lost}"]
+
+
+def test_the_gate_never_passes_an_input_with_nothing_in_it(
+    seat: tuple[SeatView, Perceived],
+) -> None:
+    view, perceived = seat
+    sound = _gate(perceived.losses(view))
+    [home] = sound.homes
+    [alice] = home.seats
+
+    def with_home(**changes: object) -> ScaleRun:
+        return replace(sound, homes=(replace(home, **changes),))  # type: ignore[arg-type]
+
+    def with_seat(**changes: object) -> ScaleRun:
+        return with_home(seats=(replace(alice, **changes),))
+
+    alone = replace(sound.spec, sample=0, continuity=False)
+    empty = {
+        ("a world without people", "0 of 0 people absorbed"): replace(
+            sound, spec=alone, homes=(), rebuilt={}, people=0
+        ),
+        ("no home", "0 of 1 people absorbed"): replace(sound, spec=alone, homes=(), rebuilt={}),
+        ("a home without seats", "0 of 1 people absorbed"): with_home(seats=()),
+        ("a person missing", "1 of 2 people absorbed"): replace(sound, people=2),
+        ("nothing perceived", "S-0 alice: INCONCLUSIVE, perceived nothing"): with_seat(facts=0),
+        ("no size", "S-1 alice: INCONCLUSIVE, its view"): with_seat(largest_size=0),
+        ("no pass", "S-1 alice: INCONCLUSIVE, no pass"): with_seat(passes=0),
+        ("nobody sampled", "S-5 run: INCONCLUSIVE, 0 of 1"): with_seat(dump_sha256=None),
+        ("nobody to sample", "S-5 run: INCONCLUSIVE, 1 of 0"): replace(
+            sound, spec=replace(sound.spec, sample=0)
+        ),
+        ("nobody followed", "S-8 run: INCONCLUSIVE"): replace(
+            with_seat(dump_sha256=None), spec=replace(sound.spec, sample=0), rebuilt={}
+        ),
+        ("a followed seat without rules", "S-9b alice: INCONCLUSIVE"): with_seat(losses=None),
+        ("the probe without rules", "S-9b alice: INCONCLUSIVE"): replace(
+            with_seat(losses=None, dump_sha256=None),
+            spec=replace(alone, window_checks=True),
+        ),
+        ("nobody met", "S-8 alice: INCONCLUSIVE, the most-met"): with_seat(most_met_in_l3=None),
+        ("no day asked", "S-8 alice: INCONCLUSIVE, no day"): with_seat(l2_days_asked=0),
+        ("no id asked", "S-9 alice: INCONCLUSIVE"): with_seat(explained_as={}),
+        ("not rebuilt", "S-5 alice: INCONCLUSIVE"): replace(sound, rebuilt={}),
+        ("no bytes", "S-2 home: INCONCLUSIVE"): with_home(physical=0),
+        ("no file", "S-3 home: INCONCLUSIVE"): with_home(file_bytes=0),
+        ("no memory reading", "S-4 home: INCONCLUSIVE"): with_home(peak_rss=0),
+        ("nothing shared", "S-7a home: INCONCLUSIVE"): with_home(shared_physical=0),
+    }
+    assert unseen(sound) == []
+    passed = [
+        name
+        for (name, message), run in empty.items()
+        if not any(message in one and "INCONCLUSIVE" in one for one in check(run))
+    ]
+    assert passed == []

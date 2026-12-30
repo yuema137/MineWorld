@@ -345,6 +345,18 @@ static func grass_patch(parent: Node3D, pos: Vector3, w: float, d: float, seed_v
 ## Boulders: a sphere pushed around by noise. Cheaper than the 6 MB CC0 scan
 ## and, triplanar-textured with the same stone as the kerbs, more coherent.
 static func boulder(parent: Node3D, pos: Vector3, r: float, seed_v: int) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = boulder_mesh(seed_v)
+	mi.material_override = Mats.pbr("stone_brick_wall_001", 1.4, Color(1.05, 1.02, 0.96))
+	mi.transform = Transform3D(
+		Basis(Vector3.UP, float(seed_v)).scaled(Vector3(r, r * 0.72, r * 0.9)),
+		pos + Vector3(0, r * 0.40, 0))
+	parent.add_child(mi)
+	Build.blocker(parent, pos, r * 0.8, r * 1.4)
+
+
+## A boulder's shape about its middle, roughly a metre in radius.
+static func boulder_mesh(seed_v: int) -> ArrayMesh:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_v
 	noise.frequency = 0.55
@@ -365,14 +377,7 @@ static func boulder(parent: Node3D, pos: Vector3, r: float, seed_v: int) -> void
 	var st := SurfaceTool.new()
 	st.create_from(am, 0)
 	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = Mats.pbr("stone_brick_wall_001", 1.4, Color(1.05, 1.02, 0.96))
-	mi.transform = Transform3D(
-		Basis(Vector3.UP, float(seed_v)).scaled(Vector3(r, r * 0.72, r * 0.9)),
-		pos + Vector3(0, r * 0.40, 0))
-	parent.add_child(mi)
-	Build.blocker(parent, pos, r * 0.8, r * 1.4)
+	return st.commit()
 
 
 # --- street furniture ----------------------------------------------------------
