@@ -1,0 +1,15 @@
+name: mt2-run
+on:
+  push:
+    branches: ["mt2-run/**"]
+permissions:
+  contents: read
+jobs:
+  selftest:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: python scripts/ci_godot.py --self-test
+        env: { PYTHONUTF8: "1" }
