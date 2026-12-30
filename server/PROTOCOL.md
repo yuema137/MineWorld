@@ -824,7 +824,8 @@ server plans the route and walks it as world time passes — one stride per worl
 speed, 1 340 mm/s unless the world or the person says otherwise. There is no request for a stride
 (`walk-step` was removed by `ARC-391`; a client that sends it is answered `unavailable`). A walking
 person is disclosed to whoever perceives them as
-`walking { destination, next, speed_mm_s }`, and a person is told their own speed as
+`walking { destination, next, speed_mm_s }`, a person who could not get past is told who or what is in
+the way as `barred` (`ARC-432`), and a person is told their own speed as
 `gait { speed_mm_s, fastest_mm_s }`. A client draws a walk — anybody's, its own player's included — by interpolating
 the disclosed positions at `speed_mm_s × time_scale` millimetres per wall second (`time_scale` from the
 welcome and the `clock` frame, §5, `ARC-69`); at time scale 12 that is 16 m/s on screen, which is the

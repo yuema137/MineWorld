@@ -243,6 +243,7 @@ are [`../DECISIONS.md`](../DECISIONS.md).
 | [ARC-426](ARC-426.md) | A hungry person on `drive` takes the food that takes away most hunger |
 | [ARC-427](ARC-427.md) | Whoever asks for room waits for it, and nobody walks through a way somebody has just gone |
 | [ARC-431](ARC-431.md) | Nobody's own steps carry them faster than a person goes |
+| [ARC-432](ARC-432.md) | A walker knows who or what is in the way, for as long as it is |
 
 ## DEP — Dependencies, and building our own instead
 

@@ -108,6 +108,7 @@ Read by the `movement` system (package `mineworld-movement`), which a world enab
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
+| `barred` | [BarredSettings](#configure-movement-barredsettings) | no | `{"causes":8,"entries":32,"named_places":3,"shift_mm":50}` | — | What a walker keeps of what they came up against. |
 | `fastest_to_walking_permille` | [FastestToWalking](#configure-movement-fastesttowalking) | no | `2250` | — | The fastest pace a person's own steps (`move`) may keep, in thousandths of their walking speed, 1000 … 10000. |
 | `reach_seconds` | [ReachSeconds](#configure-movement-reachseconds) | no | `4` | — | For how many world seconds at that pace steps may arrive at once, beyond one step, 1 … 60. |
 | `waits_max` | [WaitsMax](#configure-movement-waitsmax) | no | `20` | — | How many strides in a row a walk may wait for others before it ends `stalled`, 10 … 600. |
@@ -118,6 +119,11 @@ Any other key is refused with `unknown field`, naming the key.
 Example:
 
 ```yaml
+barred:
+  causes: 8
+  entries: 32
+  named_places: 3
+  shift_mm: 50
 fastest_to_walking_permille: 2250
 reach_seconds: 4
 waits_max: 20
@@ -125,6 +131,35 @@ walking_speed_mm_s: 1340
 ```
 
 ### Types used above
+
+<a id="configure-movement-barredcauses"></a>
+
+#### `BarredCauses`
+
+In people and things.
+
+**Type:** whole number. **Bounds:** 1 to 32.
+
+<a id="configure-movement-barredentries"></a>
+
+#### `BarredEntries`
+
+In destinations.
+
+**Type:** whole number. **Bounds:** 1 to 128.
+
+<a id="configure-movement-barredsettings"></a>
+
+#### `BarredSettings`
+
+What a walker keeps of what they came up against: the part `barred` of `configure/movement.yaml`. Every key is optional.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `causes` | [BarredCauses](#configure-movement-barredcauses) | no | `8` | — | How many people and things are kept for one way, 1 … 32. |
+| `entries` | [BarredEntries](#configure-movement-barredentries) | no | `32` | — | How many ways are kept for one person, 1 … 128. |
+| `named_places` | [NamedPlaces](#configure-movement-namedplaces) | no | `3` | — | How many places a sentence about them names before it counts the rest, 1 … 16. |
+| `shift_mm` | [ShiftMm](#configure-movement-shiftmm) | no | `50` | — | How far somebody's own acts bring them before they have moved, in millimetres, 1 … 2000. |
 
 <a id="configure-movement-fastesttowalking"></a>
 
@@ -134,6 +169,14 @@ In thousandths of the walking speed.
 
 **Type:** whole number. **Bounds:** 1000 to 10000.
 
+<a id="configure-movement-namedplaces"></a>
+
+#### `NamedPlaces`
+
+In places.
+
+**Type:** whole number. **Bounds:** 1 to 16.
+
 <a id="configure-movement-reachseconds"></a>
 
 #### `ReachSeconds`
@@ -141,6 +184,14 @@ In thousandths of the walking speed.
 In world seconds.
 
 **Type:** whole number. **Bounds:** 1 to 60.
+
+<a id="configure-movement-shiftmm"></a>
+
+#### `ShiftMm`
+
+In millimetres.
+
+**Type:** whole number. **Bounds:** 1 to 2000.
 
 <a id="configure-movement-waitsmax"></a>
 

@@ -70,6 +70,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod barred;
 mod clock;
 mod codec;
 
@@ -87,6 +88,7 @@ pub use action::{
     DOORWAY_REACH, Destination, MAX_STRIDE, Move, PERSON_APPROACH, PERSON_REACH, REPLANS_MAX,
     STALL_PROGRESS, STALLS_MAX, TARGET_MOVED, WalkTo, move_offer_requirement, stride_requirement,
 };
+pub use barred::{Barred, DisclosedBarred, DisclosedWay, InTheWay, WayCleared};
 pub use clock::StrideClock;
 pub use component::{DISCLOSED_WAYS, Passage, Passages, Walking, Way, Ways};
 pub use event::{Ended, PassageOpened, WalkEnded, WalkStarted, passage};
@@ -95,8 +97,8 @@ pub use gait::{
 };
 pub use reach::{Reach, TOO_FAST, fastest_pace};
 pub use settings::{
-    FastestToWalking, MovementConfiguration, MovementConfigured, ReachSeconds, SettingsProcess,
-    WaitsMax,
+    BarredCauses, BarredEntries, FastestToWalking, MovementConfiguration, MovementConfigured,
+    NamedPlaces, ReachSeconds, SettingsProcess, ShiftMm, WaitsMax,
 };
 pub use system::{MovementSystem, NO_POINT, is_walking};
 pub use walk::NO_ROUTE;

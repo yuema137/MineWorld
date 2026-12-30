@@ -11,7 +11,8 @@ Scope, invariants and acceptance are frozen. How the condition "generic, nothing
 **Owner:** `movement`. **Closes when built:** #1043. **Not closed by it:** #943 (why people get shut in), #972 (cartons).
 **Revision:** r5, 2026-12-29: frozen; four numbers are parameters of `movement` (§2.1), §9 added.
 **Binding:** `ENGINEERING_RULES.md` §23; `ARC-75` (walks), `ARC-398` (premise P5), `ARC-396` (the owner words its facts), `ARC-405`.
-**Decision record:** one new record, numbered when it is built; `ARC-398` gets a dated note.
+**Implemented (33a):** on `feat/1043-way-barred`, stacked on #1130's build (2026-12-30); not landed. §10 lists what was found while building. 33b is not built.
+**Decision record:** `ARC-432`; `ARC-398` gets a dated note.
 
 ---
 
@@ -214,3 +215,17 @@ A push or a failed walk opens nothing as long as it brings them less than a stri
 | 5. Proof | T-GEN: a made-up world with other names, one room with two doors, a person who walks 700 mm a second and `barred: { entries: 2, causes: 1, named_places: 1, shift_mm: 120 }`. A shift of 100 mm opens nothing and one of 130 mm does; the third way drops the first; the sentence names one place and counts the rest |
 | 6. No abstraction | no general record of failed acts: only a walk has this fault today |
 | 7. Changed by the condition | 32, 8, 3 and 50 mm were fixed in the draft and are parameters now. `movement-configured` therefore carries them, in the same save break |
+
+## 10. Found while building
+
+- **A shove counts as an act of the person shoved.** `arrived` names a second participant when somebody is moved aside, not when they are shoved; adding it
+  there makes `bodies` say that they gave way, and `sleep` reads it too. A shove is deliberate and half a metre long, and no model uses it, so the way counts as open after it: one try more.
+- **An entry is for one destination as it was asked for.** Somebody may walk to a spot in a place, and that spot may be shut while the place is not. So `drive`, which walks to whole
+  places, leaves out a place only when the walk to the place as a whole failed.
+- **Two people who meet in a corridor get past each other.** T-1b's third room has a third person between them who sits.
+- **`named_places` is read by nobody yet.** It is part of the file now because the settings are part of the save, and there is to be one break. 33b reads it.
+- **Who hears `way-cleared` when the walker is moved.** Nobody: whoever is pushed a stride away hears of that themself.
+- **Own or not own** is told by `arrived`: another participant means somebody else did it, a process as its cause means a stride of their walk, and anything else is their own act.
+- **A full room can shut somebody in (#1276).** In a rule-driven town one person set out for the store 668 times in an hour from one
+  spot in a closed café; 667 walks ended `stalled`. The room is rebuilt in `systems/bodies/tests/way_barred.rs`: with this PR
+  he tries once in 600 seconds. The seven round him cannot step aside within the bounds of `ARC-330`; that stays as it is here.

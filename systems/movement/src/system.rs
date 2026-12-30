@@ -14,10 +14,12 @@ use serde::Serialize;
 use serde_json::Value;
 
 use mineworld_presence::{
-    Arrived, Offer, PerceptionProvider, PresenceSystem, StoppedShort, admission, admit, arrivals,
+    Arrived, Offer, PerceptionProvider, PersonEnteredPlace, PresenceSystem, StoppedShort,
+    admission, admit, arrivals,
 };
 
 use crate::action::{Destination, Move, WalkTo, move_offer_requirement, stride_requirement};
+use crate::barred::{self, Barred, DisclosedBarred, WayCleared};
 use crate::clock::{self, StrideClock};
 use crate::codec;
 use crate::component::{Passage, Passages, Walking, Ways};
@@ -67,7 +69,8 @@ impl System for MovementSystem {
     /// `ARC-394`; `pr-lt-a-occupancy.md` §10, DEV-a-6).
     /// Version 6: a stride that waits for somebody is neither a stall nor a re-plan, and how long a walk may
     /// wait is a setting (`ARC-427`; `walking` schema 4, `movement-configured` schema 2). And how far a person's own
-    /// steps may carry them is kept and limited (`ARC-431`; `reach`).
+    /// steps may carry them is kept and limited (`ARC-431`; `reach`). And a walker keeps what they came up
+    /// against (`ARC-432`; `barred`).
     const VERSION: SystemVersion = SystemVersion::new(6);
 
     fn declaration(&self) -> SystemDeclaration {
@@ -78,6 +81,7 @@ impl System for MovementSystem {
             .owning::<Ways>()
             .owning::<Gait>()
             .owning::<Reach>()
+            .owning::<Barred>()
             .providing::<Move>()
             .providing::<WalkTo>()
             .emitting::<Arrived>()
@@ -87,11 +91,14 @@ impl System for MovementSystem {
             .emitting_internal::<GaitDeclared>()
             .emitting::<WalkStarted>()
             .emitting::<WalkEnded>()
+            .emitting::<WayCleared>()
             .subscribing_to::<PassageOpened>()
             .subscribing_to::<MovementConfigured>()
             .subscribing_to::<GaitDeclared>()
             .subscribing_to::<Arrived>()
             .subscribing_to::<StoppedShort>()
+            .subscribing_to::<PersonEnteredPlace>()
+            .subscribing_to::<WalkEnded>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
@@ -99,6 +106,7 @@ impl System for MovementSystem {
         tables.component::<Walking>()?;
         tables.component::<Gait>()?;
         tables.component::<Reach>()?;
+        tables.component::<Barred>()?;
         // Declared only so that perception keeps the record (`owned_by_an_enabled_system`, the
         // item catalogue's precedent): no row is ever written; `ways` is computed at disclosure.
         tables.component::<Ways>()
@@ -221,7 +229,9 @@ impl System for MovementSystem {
     ///                    that is not a place of this world, is refused and nothing is written
     /// arrived          (presence's) a walker recorded where their walk ends → Walking removed,
     ///                  walk-ended { arrived }, caused by the same request
-    /// stopped-short    (presence's) a walker stopped by a person → remembered, to plan round them
+    /// stopped-short    (presence's) a walker stopped by a person → remembered, to plan round them; by
+    ///                  anybody or anything → remembered, in case the walk fails
+    /// arrived, walk-ended, person-entered-place   what bars somebody's way is followed (`barred.rs`)
     /// ```
     fn react(
         &self,
@@ -232,9 +242,10 @@ impl System for MovementSystem {
         if *kind == Arrived::EVENT_TYPE {
             let arrived: Arrived = codec::event_payload(event.payload())?;
             let person = arrived.person();
+            let mut facts = barred::follow(world, event, person, arrived.location())?;
             let read = world.read();
             let Some(mut walking) = read.component::<Walking>(person.entity_id()).cloned() else {
-                return Ok(Vec::new());
+                return Ok(facts);
             };
             if !walk::arrived(&read, person, &walking, &arrived.location()) {
                 // ARC-333: a walker moved aside by another person's arrival — presence names the mover
@@ -247,18 +258,29 @@ impl System for MovementSystem {
                     .find(|other| *other != person.entity_id());
                 if mover.is_some() {
                     walking.moved_by = mover;
-                    world.insert(person.entity_id(), walking)?;
+                } else {
+                    walking.strode_to(&arrived.location());
                 }
-                return Ok(Vec::new());
+                world.insert(person.entity_id(), walking)?;
+                return Ok(facts);
             }
             world.remove::<Walking>(person.entity_id())?;
             clock::unwind(world)?;
-            return Ok(vec![walk_ended(
+            facts.push(walk_ended(
                 person,
                 walking.destination(),
                 Ended::Arrived,
                 arrived.location().place(),
-            )]);
+            ));
+            return Ok(facts);
+        }
+        if *kind == WalkEnded::EVENT_TYPE {
+            let ended: WalkEnded = codec::event_payload(event.payload())?;
+            return barred::walk_over(world, ended.person(), ended.outcome());
+        }
+        if *kind == PersonEnteredPlace::EVENT_TYPE {
+            let entered: PersonEnteredPlace = codec::event_payload(event.payload())?;
+            return barred::came_out(world, entered.from(), entered.place());
         }
         if *kind == StoppedShort::EVENT_TYPE {
             let stopped: StoppedShort = codec::event_payload(event.payload())?;
@@ -270,6 +292,9 @@ impl System for MovementSystem {
             });
             if let Some(mut walking) = read.component::<Walking>(person).cloned() {
                 walking.stopped_by = by_person;
+                if let Some(by) = stopped.by() {
+                    walking.came_up_against(by);
+                }
                 walking.held = stopped.waits_until().is_some();
                 world.insert(person, walking)?;
             }
@@ -544,6 +569,14 @@ impl PerceptionProvider for MovementSystem {
                     records.push(ComponentRecord::new::<Gait>(
                         subject,
                         codec::to_value(&DisclosedGait::of(world, subject)),
+                    ));
+                }
+                if subject == observer
+                    && let Some(barred) = DisclosedBarred::of(world, subject)
+                {
+                    records.push(ComponentRecord::new::<Barred>(
+                        subject,
+                        codec::to_value(&barred),
                     ));
                 }
                 if subject == observer

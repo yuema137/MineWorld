@@ -32,7 +32,7 @@
 
 use std::sync::OnceLock;
 
-use mineworld_contracts::{LocalPosition, PersonId, PlaceId, SystemId};
+use mineworld_contracts::{EntityId, LocalPosition, Location, PersonId, PlaceId, SystemId};
 use mineworld_kernel::WorldRead;
 
 /// One leg of a walk as this pack plans it: who walks, in which place, from where, to where, and whom
@@ -163,6 +163,12 @@ pub trait Wayfinder: Send + Sync {
     ) -> Option<LocalPosition> {
         None
     }
+
+    /// Where `thing` lies in the open now, when this wayfinder's pack knows it and it lies anywhere (`ARC-432`):
+    /// what a walker came up against holds only while it lies there. Pure, like [`Wayfinder::route`].
+    fn lies_at(&self, _world: &WorldRead<'_>, _thing: EntityId) -> Option<Location> {
+        None
+    }
 }
 
 /// The build's wayfinders, sorted by id: written once per process, by [`register_wayfinders`].
@@ -264,4 +270,13 @@ pub(crate) fn arrival_spot(
         .map_or(&[][..], Vec::as_slice)
         .iter()
         .find_map(|wayfinder| wayfinder.arrival_spot(world, person, place, entered_at))
+}
+
+/// Where `thing` lies, by the first registered wayfinder that knows, or [`None`]: it lies nowhere.
+pub(crate) fn lies_at(world: &WorldRead<'_>, thing: EntityId) -> Option<Location> {
+    CATALOG
+        .get()
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .find_map(|wayfinder| wayfinder.lies_at(world, thing))
 }

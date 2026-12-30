@@ -1184,6 +1184,15 @@ the person's reach now. The reach grows each world second by their fastest pace,
 is never refused by it. A `move` that names no point is refused `no-point` when the person has a point in that place, or when it goes through a passage whose
 far doorway has one. Where a place models no positions neither applies.
 
+A walker who could not get past knows who or what is in the way (`DECISIONS.md` `ARC-432`). When a walk ends `stalled`, `no-route` on the way or
+`turned-away`, its walker, and nobody else, is told `barred`: a list of ways, each with its `destination`, where they `stood`, and `by`: the persons and
+things that stopped the walk since its last stride that went as asked and are still within a stride, or the place that was full; nobody and nothing
+means a wall. The entry ends when the walker leaves the place or moves, when what is named moves or leaves, or when somebody comes out of the full place to
+where they wait. Somebody has moved once their own acts brought them `shift_mm` from the spot, or once they are a stride from it, whatever carried them; a push by
+somebody who comes past and a walk that failed are no acts of one's own. An entry that ends by what somebody else does is told to its walker as `way-cleared`. It takes no option away: a
+walk along a barred way is still accepted. `barred` in `configure/movement.yaml`: `entries` (1 … 128, default 32), `causes` (1 … 32, default 8), `named_places` (1 … 16,
+default 3) and `shift_mm` (1 … 2 000, default 50). `named_places` is read by the sentence that puts a barred way into words, which no build has yet.
+
 Doorways stay passable (`DECISIONS.md` `ARC-330`). A walk to a place without a position does not end on
 the doorway point it entered by: the same catalog's `arrival_spot` names a point of that place at least
 1 200 mm (`THRESHOLD_CLEAR`) from every doorway point and clear of everyone standing there, and the walk
@@ -3433,7 +3442,7 @@ seats, and occasions counted by kind — never an instant.
 
 **The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). A pure,
 stateless, integer decision list over motive **bands**. It reads economy's `shop-stock` sign, presence's places and
-passages, movement's `ways`, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
+passages, movement's `ways` and `barred`, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
 nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its
 parameters, the run seed, the seat's Person and the decision view `V` (bands per motive; the Person's own engaged
 Processes; offers with `available` and `complete`; the Person's place; per disclosed place its tags, the own-home
@@ -3514,6 +3523,8 @@ models:
   (`invite` refused `TooFarAway`), who is not asleep, not in an activity and whom the Person holds no entry for. It is
   submitted as `walk-to` a person, under `movement`'s ordinary rules. Nothing is decided by it: once there the Person
   chooses again, and may invite them, or not.
+- **A barred way** (`ARC-432`, #1043). A `walk-to` leaves out a place, and an `approach` a person, that the Person's own `barred` lists. The next entry,
+  or the next want, has its turn. When the entry ends, the way is tried again like any other.
 - **Where a Person without a home sleeps.** `sleep` lets nobody choose to sleep outside a place the world permits, and
   `drive` adds no rule of its own. In a world with the three-process model and `overcome_from_kss_tenths` set, whoever
   can no longer keep awake falls asleep where they are, whatever drives them (operator, 2026-12-23). Without it, a Person

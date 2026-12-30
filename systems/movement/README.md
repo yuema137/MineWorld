@@ -7,10 +7,12 @@ which.
 owns        Passages          which places a place opens onto, and where the doorway is
             Walking, Gait     a walk in progress; a person's own walking speed
             Reach             how far a person's own steps may still carry them now
+            Barred            who or what a walker could not get past, until it moves
 provides    move              a stride within a place, or through a doorway into the next
             walk-to           go somewhere: the world plans the route and walks it
 emits       passage-opened    the genesis fact that gives places their passages
             arrived           presence's fact, built by presence's own constructor
+            way-cleared       to a walker: what was in their way is gone
 discloses   Passages          on the place a person stands in: each doorway, and the tags of the place it
                               leads to (`DECISIONS.md` `ARC-82`, a door sign; nothing else of that place)
             Ways              to a person about themself: the doorway count and length of the way to
@@ -37,6 +39,9 @@ while somebody makes room (`ARC-427`).
 A place may refuse an entry — a full shop, say. A `move` into it is refused with the refusing pack's own
 code (`place-full`), and a walk whose next stride enters it ends `turned-away` at the door, nobody moved;
 what to do next is the controller's decision (`DECISIONS.md` `ARC-394`).
+
+Whoever could not get past knows who or what is in the way until it moves, and nobody else is told
+(`barred`, `ARC-432`). They may still try.
 
 ```sh
 cargo test -p mineworld-movement

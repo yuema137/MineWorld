@@ -597,11 +597,12 @@ impl SystemIdentity for Bypass {
     const ID: SystemId = SystemId::from_static("test-bypass");
 }
 
-/// Put `person` at `to`, unresolved.
+/// Put `person` at `to`, unresolved; against their will when somebody else, `by`, does it.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Put {
     pub person: PersonId,
     pub to: Location,
+    pub by: Option<PersonId>,
 }
 
 impl Action for Put {
@@ -631,6 +632,12 @@ impl System for Bypass {
                 Visibility::Place(put.to.place()),
             )
             .about(vec![put.person.entity_id()])
+            .with_participants(
+                core::iter::once(put.person)
+                    .chain(put.by)
+                    .map(PersonId::entity_id)
+                    .collect(),
+            )
             .at_place(put.to.place()),
         ])
     }

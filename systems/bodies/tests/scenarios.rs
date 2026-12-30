@@ -568,6 +568,7 @@ fn an_arrival_that_bypassed_resolution_is_caught_at_the_next_arrival_into_the_pl
     let put = Put {
         person: person(&yard, "bob"),
         to: yard.at("room", (2_200, 2_000)),
+        by: None,
     };
     let bypassed = yard.submit("bob", ActionRecord::new::<Put>(encode(&put)));
     assert!(

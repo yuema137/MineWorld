@@ -234,7 +234,11 @@ fn target(
 }
 
 /// Where a living `person` stands, when it is in `place`.
-fn person_in(world: &WorldRead<'_>, person: PersonId, place: PlaceId) -> Option<Location> {
+pub(crate) fn person_in(
+    world: &WorldRead<'_>,
+    person: PersonId,
+    place: PlaceId,
+) -> Option<Location> {
     let living = world.entity(person.entity_id()).is_some_and(|entity| {
         entity.entity_type() == EntityType::Person
             && entity.lifecycle() != LifecycleState::Destroyed
@@ -412,6 +416,7 @@ pub(crate) fn begin(
         waits: 0,
         held: false,
         stopped_by: None,
+        stoppers: Vec::new(),
         moved_by: None,
         aimed_at: None,
     };
@@ -740,7 +745,7 @@ pub(crate) fn distance2(a: LocalPosition, b: LocalPosition) -> i128 {
     axis(a.x(), b.x()) + axis(a.y(), b.y()) + axis(a.z(), b.z())
 }
 
-fn square(length: Millimetres) -> i128 {
+pub(crate) fn square(length: Millimetres) -> i128 {
     let v = i128::from(length.value());
     v * v
 }

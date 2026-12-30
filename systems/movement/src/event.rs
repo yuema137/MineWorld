@@ -55,6 +55,13 @@ pub enum Ended {
     TurnedAway,
 }
 
+impl Ended {
+    /// Whether the walker did not get where they wanted, against their will.
+    pub(crate) const fn is_failure(self) -> bool {
+        matches!(self, Self::Stalled | Self::NoRoute | Self::TurnedAway)
+    }
+}
+
 /// A walk ended, and how (`DECISIONS.md` `ARC-75`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WalkEnded {
