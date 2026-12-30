@@ -3427,7 +3427,7 @@ models:
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
-- **Company that is offered** (`ARC-419`). When nothing was chosen, no motive is at or past its `act_from`, and the Person takes part
+- **Company that is offered** (`ARC-422`). When nothing was chosen, no motive is at or past its `act_from`, and the Person takes part
   in no activity and is on no walk for food, sleep or quiet, an invitation they hold is accepted if their wish for company
   (`motives`, `company`) is at least `takes_company_from`. The default of 1 is just above the middle of the social balance: they would
   rather have more company than less. `as-sought`, or a value at or above the band `act_from` names, takes company only where they
