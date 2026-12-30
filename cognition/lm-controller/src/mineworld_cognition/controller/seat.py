@@ -761,7 +761,7 @@ class SeatRunner:
             locale=self._controller.locale,
         )
         now = felt_of(situation)
-        words = feeling_due(now, self._felt)
+        words = feeling_due(now, self._felt, tell_before=self._controller.feeling_change)
         self._felt = now
         if words is None:
             return
