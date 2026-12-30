@@ -61,7 +61,7 @@
 ///     resolve, id, section, owning_section, decode_section, decode_section_in, data, owning_data,
 ///     decode_data_file, data_context, resolves, resolve_subjects, shipped, configuration,
 ///     decode_configuration, configuration_facts, context_facts, interaction_section, section_schema,
-///     configuration_schema, interaction_declarations, biographical, package, version, install,
+///     configuration_schema, interaction_declarations, biographical, also_concerns, package, version, install,
 ///     provider, type_name
 ///     register_extensions                   calls each extension line's register function once,
 ///                                           with one value of each listed type, lines and types
@@ -480,6 +480,20 @@ macro_rules! installed {
             pub fn biographical(self) -> &'static [$crate::__private::EventTypeId] {
                 match self {
                     $( Self::$Variant => <$System as $crate::SystemPack>::BIOGRAPHICAL, )+
+                }
+            }
+
+            /// Whom else `fact`, of a kind this capability's pack owns, concerns beyond its envelope
+            /// (`ARC-29`): [`SystemPack::also_concerns`]($crate::SystemPack::also_concerns). Never an audience.
+            pub fn also_concerns(
+                self,
+                fact: &$crate::__private::EventEnvelope,
+            ) -> ::core::result::Result<
+                ::std::vec::Vec<$crate::__private::EntityId>,
+                ::std::string::String,
+            > {
+                match self {
+                    $( Self::$Variant => <$System as $crate::SystemPack>::also_concerns(fact), )+
                 }
             }
 

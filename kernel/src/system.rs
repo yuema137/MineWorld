@@ -259,6 +259,15 @@ impl SystemDeclaration {
         &self.emits_owned_by_others
     }
 
+    /// The system in whose vocabulary this system states that kind of fact: the owner the declaration names for
+    /// it (`ARC-26`), else this system.
+    pub fn speaks_for(&self, event_type: &EventTypeId) -> &SystemId {
+        self.emits_owned_by_others
+            .iter()
+            .find(|(borrowed, _)| borrowed == event_type)
+            .map_or(&self.system, |(_, owner)| owner)
+    }
+
     /// The kinds of fact this system reacts to.
     pub fn subscribes(&self) -> &[EventTypeId] {
         &self.subscribes

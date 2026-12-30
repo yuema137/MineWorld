@@ -51,6 +51,21 @@ pub trait SystemPack: System + Default {
     /// (`DECISIONS.md` `ARC-29`) — the pack's own judgement over its own vocabulary.
     const BIOGRAPHICAL: &'static [EventTypeId] = &[];
 
+    /// Whom else a fact of a kind this pack owns concerns, beyond its subjects and participants, in the order a
+    /// reader should name them (`DECISIONS.md` `ARC-29`). By default nobody.
+    ///
+    /// For a pack that keeps somebody out of the envelope on purpose, because they may not perceive the fact.
+    /// Asked by readers of a whole save only. **Never an audience:** nothing a person or a client perceives may
+    /// be built from it.
+    ///
+    /// # Errors
+    ///
+    /// Why the fact's payload does not decode.
+    fn also_concerns(fact: &EventEnvelope) -> Result<Vec<EntityId>, String> {
+        let _ = fact;
+        Ok(Vec::new())
+    }
+
     /// The section of authored content this pack owns, if any (`ARC-31`).
     ///
     /// Defined only through [`owns_section!`](crate::owns_section), which defines

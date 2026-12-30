@@ -179,14 +179,9 @@ impl Wordings {
         let owner = world
             .systems()
             .declaration(emitter)
-            .and_then(|declaration| {
-                declaration
-                    .emits_owned_by_others()
-                    .iter()
-                    .find(|(event_type, _)| event_type == fact.event_type())
-                    .map(|(_, owner)| owner)
-            })
-            .unwrap_or(emitter);
+            .map_or(emitter, |declaration| {
+                declaration.speaks_for(fact.event_type())
+            });
         let words = self.pack(owner)?;
         let read = world.read();
         guarded(|| words.fact(fact, observer, &read))

@@ -9,6 +9,9 @@
 //! ```
 //!
 //! ```text
+//! a_biography_says_with_whom_an_earlier_tie_was   a world of its own: the entry names the other person, each
+//!                                           biography holds only that person's side, and a damaged payload is
+//!                                           refused by name
 //! a_tie_from_before_the_world_lives_in_it   validate → create → each sees only their own side → they talk, and
 //!                                           nobody "became acquainted" → SIGKILL → the same command: the same
 //!                                           records → replay → Alice's biography begins with the tie
@@ -208,6 +211,117 @@ async fn a_tie_from_before_the_world_lives_in_it() {
     let opening: Value =
         serde_json::from_str(life.lines().next().expect("an entry")).expect("a JSON entry");
     assert_eq!(opening["event_type"], "acquaintance-authored", "{opening}");
+    assert_eq!(opening["counterparts"], serde_json::json!(["bob"]));
+}
+
+/// A world of the test's own: a quay, two people who know each other a little, and no town.
+fn quay(name: &str) -> (Scratch, String, String) {
+    let scratch = fresh(name);
+    let world = scratch.join("two-on-the-quay");
+    for (file, text) in [
+        (
+            "world.yaml",
+            "world: { id: two-on-the-quay, name: Two on the Quay, version: 0.1.0, license: MIT }\n\
+             mineworld: \"^0.1\"\nsettlement: { kind: none }\n\
+             systems: [presence, naming, conversation, relationships]\n\
+             places: [quay]\npopulation: [ines, tomas]\nseats: [ines]\n",
+        ),
+        ("places/quay.yaml", "tags: [quay, public]\n"),
+        (
+            "people/ines.yaml",
+            "name: Ines Duarte\nlocation: { place: quay, position: { x: 2000, y: 2000 } }\n\
+             knows: [{ person: tomas, level: acquaintance }]\n",
+        ),
+        (
+            "people/tomas.yaml",
+            "name: Tomas Lind\nlocation: { place: quay, position: { x: 2600, y: 2200 } }\n\
+             knows: [{ person: ines, familiarity: 250, regard: -40 }]\n",
+        ),
+    ] {
+        let path = world.join(file);
+        std::fs::create_dir_all(path.parent().expect("a directory")).expect("writable");
+        std::fs::write(path, text).expect("writes");
+    }
+    let save = scratch.join("save");
+    let (world, save) = (
+        world.to_str().expect("a UTF-8 path").to_owned(),
+        save.to_str().expect("a UTF-8 path").to_owned(),
+    );
+    let output = mineworld(&[
+        "run",
+        &world,
+        "--headless",
+        "--seed",
+        "3",
+        "--days",
+        "1",
+        "--save",
+        &save,
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    (scratch, world, save)
+}
+
+/// Item 26 (`ARC-29`): the owner of the fact says whom it is about; selection does not ask it.
+#[test]
+fn a_biography_says_with_whom_an_earlier_tie_was() {
+    let (_scratch, world, save) = quay("knows-with-whom");
+    let of = |person: &str, form: &[&str]| {
+        let mut asked = vec!["biography", &world, "--save", &save, "--person", person];
+        asked.extend(form);
+        mineworld(&asked)
+    };
+    for (person, key, name) in [
+        ("ines", "tomas", "Tomas Lind"),
+        ("tomas", "ines", "Ines Duarte"),
+    ] {
+        let printed = stdout(&of(person, &[]));
+        assert!(
+            printed.contains(&format!("with {key} \"{name}\"")),
+            "{printed}"
+        );
+        let life: Vec<Value> = stdout(&of(person, &["--json"]))
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("a JSON entry"))
+            .collect();
+        let ties: Vec<&Value> = life
+            .iter()
+            .filter(|entry| entry["event_type"] == "acquaintance-authored")
+            .collect();
+        let [tie] = ties.as_slice() else {
+            panic!("only {person}'s own side: {ties:?}");
+        };
+        assert_eq!(tie["counterparts"], serde_json::json!([key]));
+        assert_eq!(tie["counterpart_names"], serde_json::json!([name]));
+    }
+
+    // A payload its owner cannot read is refused by name, not printed as "with nobody".
+    let connection =
+        rusqlite::Connection::open(Path::new(&save).join("world.sqlite")).expect("the save opens");
+    let (id, fact): (i64, Vec<u8>) = connection
+        .query_row(
+            "SELECT event_id, fact FROM facts WHERE CAST(fact AS TEXT) LIKE '%acquaintance-authored%' \
+             ORDER BY event_id LIMIT 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .expect("the tie");
+    let mut fact: Value = serde_json::from_slice(&fact).expect("JSON");
+    fact["payload"]["payload"] = serde_json::json!([0]);
+    connection
+        .execute(
+            "UPDATE facts SET fact = ?1 WHERE event_id = ?2",
+            rusqlite::params![serde_json::to_vec(&fact).expect("JSON"), id],
+        )
+        .expect("damaged");
+    drop(connection);
+    let refused = of("ines", &[]);
+    assert!(!refused.status.success(), "{}", stdout(&refused));
+    let said = stderr(&refused);
+    assert!(
+        said.contains(&format!("fact #{id} (acquaintance-authored)")),
+        "{said}"
+    );
 }
 
 #[test]
