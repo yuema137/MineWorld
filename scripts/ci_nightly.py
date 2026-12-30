@@ -48,9 +48,10 @@ import re
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import memory_gate
 from ci_repeat import Sample, Transcript, classify
 from ci_repeat import parse as parse_repeat
 
@@ -85,7 +86,7 @@ JOBS = (
     ("acceptance-linux", "acceptance"),
 )
 WEEKLY_WORKFLOW = "weekly.yml"
-WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac", "windows"))
+WEEKLY_JOBS = memory_gate.jobs()  # the world and the parts of each system (ARC-430)
 WEEKLY_ISSUE_TITLE = "Weekly memory scale is red on main"
 # The run-name of a weekly run dispatched with `release: true` (weekly.yml); ci_release.py's verify-tag looks
 # for a green run of this name on the tagged commit.
@@ -693,27 +694,46 @@ def skipped_night(reason: str, inherited: str) -> tuple[str, int]:
             f"readable verdict, so nothing is known about this commit.\n"), 1
 
 
-WEEKLY_STALE_DAYS = 8
+WEEKLY_STALE_DAYS = memory_gate.PLAN.overdue_after
 """A weekly that has not completed in this many days is overdue: its cron is weekly, and GitHub's scheduler drops
 runs (weekly.yml's first Sunday, 2026-12-06 03:41Z, started nothing)."""
 
 
-def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> tuple[str, str] | None:
-    """Why the weekly is overdue and a key that changes only when that fact does (the last completed run's id, or
-    `none`), or None: no scheduled or dispatched run on main completed in WEEKLY_STALE_DAYS. A push run (a scratch
-    branch), a cancelled or skipped run and one in progress do not count."""
-    done = [run for run in runs if run.get("event") in ("schedule", "workflow_dispatch")
-            and run.get("status") == "completed" and run.get("conclusion") not in ("cancelled", "skipped")]
+def weekly_overdue(runs: list[dict[str, object]], now: datetime.datetime) -> tuple[str, str, int] | None:
+    """Why the weekly is overdue, a key that changes only when that fact does, and the run to look at (0: none); or None.
+    A scheduled or dispatched run on main that finished within WEEKLY_STALE_DAYS makes it on time, and so does a newer one
+    that is still going and younger than the plan allows: a run lasts up to about 13 hours, so on the night after a
+    Sunday a sound one may not have ended. A run that was cut off or cancelled is named, because its schedule did
+    start. A push run (a scratch branch) and a skipped one do not count."""
+    counted = sorted((run for run in runs if run.get("event") in ("schedule", "workflow_dispatch")
+                      and run.get("conclusion") != "skipped"), key=_started, reverse=True)
+    done = [run for run in counted if run.get("status") == "completed" and run.get("conclusion") != "cancelled"]
+    if done and (now - _started(done[0])).days < WEEKLY_STALE_DAYS:
+        return None
+    newest = counted[0] if counted else None
+    if newest is not None and (not done or newest is not done[0]):
+        number, date = int(str(newest.get("id", 0))), str(newest.get("created_at"))[:10]
+        if newest.get("status") != "completed":
+            if (now - _started(newest)).total_seconds() < memory_gate.PLAN.running_at_most * 86_400:
+                print(f"[report] weekly check: run {number} is still running", flush=True)
+                return None
+            return f"run {number} of {date} has not ended", f"running-{number}", number
+        return f"run {number} of {date} was cut off or cancelled", f"cut-off-{number}", number
     if not done:
         return (f"no scheduled or dispatched weekly run on main has completed (in the last {len(runs)} runs read)",
-                "none")
-    last = max(done, key=lambda run: str(run.get("created_at", "")))
-    started = datetime.datetime.fromisoformat(str(last.get("created_at", "")).replace("Z", "+00:00"))
-    age = (now - started).days
-    if age >= WEEKLY_STALE_DAYS:
-        return (f"the last completed weekly run ({last.get('id')}, {str(last.get('created_at'))[:10]}) is "
-                f"{age} days old", str(last.get("id")))
-    return None
+                "none", 0)
+    age = (now - _started(done[0])).days
+    return (f"the last completed weekly run ({done[0].get('id')}, {str(done[0].get('created_at'))[:10]}) is "
+            f"{age} days old", str(done[0].get("id")), 0)
+
+
+def _started(run: dict[str, object]) -> datetime.datetime:
+    return datetime.datetime.fromisoformat(str(run.get("created_at", "")).replace("Z", "+00:00"))
+
+
+def cut_off_jobs(jobs: list[dict[str, object]]) -> str:
+    """The jobs of a run that did not end by themselves: GitHub says `cancelled` for a time-out as well."""
+    return ", ".join(str(job.get("name")) for job in jobs if job.get("conclusion") == "cancelled") or "no job is marked"
 
 
 def overdue_marker(key: str) -> str:
@@ -743,13 +763,20 @@ def check_weekly(repo: str) -> None:
     print(f"[report] weekly check: {overdue[0] if overdue else 'on time'}", flush=True)
     if overdue is None:
         return
-    why, key = overdue
+    why, key, run = overdue
     marker = overdue_marker(key)
     if already_said(repo, marker):
         print("[report] weekly check: already said on the weekly issue; no new comment", flush=True)
         return
-    body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}; the weekly gate has no recent result. Dispatch it "
-            f"(`gh workflow run {WEEKLY_WORKFLOW}`) or find why its schedule did not start.\n\n{marker}\n")
+    if run:
+        jobs = json.loads(gh("api", f"repos/{repo}/actions/runs/{run}/jobs?per_page=100"))["jobs"]
+        if key.startswith("cut-off-"):
+            why += f": {cut_off_jobs(jobs)}"
+        body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}. The schedule works; see the run: "
+                f"{os.environ.get('SERVER_URL', '')}/{repo}/actions/runs/{run}\n\n{marker}\n")
+    else:
+        body = (f"## {WEEKLY.issue_title}: overdue\n\n{why}; the weekly gate has no recent result. Dispatch it "
+                f"(`gh workflow run {WEEKLY_WORKFLOW}`) or find why its schedule did not start.\n\n{marker}\n")
     handle_issue(repo, WEEKLY.label, True, body, "", "", WEEKLY)
 
 
@@ -876,20 +903,36 @@ def weekly_label(ref: str) -> str:
     return WEEKLY.label if ref == MAIN else ""
 
 
+CHAIN = "every part together"
+
+
+def chain_row(artifacts: Path, sha: str) -> tuple[Row, str]:
+    """What the parts handed the report, judged together (memory_gate.chain_faults), and what the week covered. A
+    contradiction is a FAIL; a missing record is INCONCLUSIVE. So a wrong division or a broken chain never passes, even
+    when every job's own verdict is PASS."""
+    worlds, parts = memory_gate.read_week(artifacts, prefix=WEEKLY.prefix)
+    wrong, unknown = memory_gate.chain_faults(memory_gate.PLAN, sha, worlds, parts)
+    verdict_of = "FAIL" if wrong else "INCONCLUSIVE" if unknown else "PASS"
+    return Row(CHAIN, "memory-scale", verdict_of, wrong + unknown), memory_gate.week_line(worlds, parts)
+
+
 def weekly_report(artifacts: Path) -> int:
     """The week (weekly.yml): WEEKLY's rows through the nightly's verdict files and rules, and the same issue
-    handling under its own label. Every weekly job always runs, so there is no gate and every row is judged."""
+    handling under its own label. Every weekly job always runs, so there is no gate and every row is judged. One more
+    row judges the parts together."""
     env = dict(os.environ)
     needs = json.loads(env.get("NEEDS", "{}") or "{}")
     rows = classify_jobs(needs, ["memory-scale"], artifacts, WEEKLY)
     repo, sha, run_id, ref = env.get("REPO", ""), env.get("SHA", ""), env.get("RUN_ID", ""), env.get("REF", "")
+    chain, covered = chain_row(artifacts, sha)
+    rows.append(chain)
     measured = walls(repo, run_id)
     for row in rows:
         row.wall = measured.get(row.job, "")
     is_red = red(rows, "success")
     gate_line = ("Pre-release gate (`release: true`)." if env.get("RELEASE") == "true"
                  else "Weekly schedule or a plain dispatch.")
-    body = "\n".join([*render_rows(WEEKLY, rows, env, is_red, gate_line), ""])
+    body = "\n".join([*render_rows(WEEKLY, rows, env, is_red, gate_line), "", covered, ""])
     print(body, flush=True)
     if env.get("GITHUB_STEP_SUMMARY"):
         Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
@@ -1180,6 +1223,18 @@ def self_test() -> int:
         ("a report step with no verdict file posts the night as red (the verdict step already failed loudly)",
          no_verdict_file_report() == ([("nightly", True)], 0)),
         # The weekly alarm comments once per fact, not once a night (#721 review nit).
+        ("weekly: a run that was cut off is named, with its own marker",
+         weekly_overdue([_weekly_run("schedule", "success", 9), _weekly_run("schedule", "cancelled", 2)], NOW)
+         == ("run 102 of 2026-12-04 was cut off or cancelled", "cut-off-102", 102)),
+        ("weekly: the jobs that were cut off are named",
+         cut_off_jobs([{"name": "a", "conclusion": "cancelled"}, {"name": "b", "conclusion": "success"}]) == "a"),
+        ("weekly: a run that has not ended in two days is named",
+         weekly_overdue([{**_weekly_run("schedule", "", 2), "status": "in_progress"}], NOW)
+         == ("run 102 of 2026-12-04 has not ended", "running-102", 102)),
+        ("weekly: a later finished run answers an older one that was cut off",
+         weekly_overdue([_weekly_run("schedule", "cancelled", 5), _weekly_run("schedule", "success", 3)], NOW) is None),
+        ("weekly: a cancelled run after a recent finished one is no alarm",
+         weekly_overdue([_weekly_run("schedule", "success", 3), _weekly_run("schedule", "cancelled", 1)], NOW) is None),
         ("weekly: the same last run keeps the same marker",
          weekly_overdue([_weekly_run("schedule", "success", 9)], NOW)[1]
          == weekly_overdue([_weekly_run("schedule", "success", 9)], NOW + datetime.timedelta(days=1))[1]),
@@ -1198,7 +1253,9 @@ def self_test() -> int:
             ("the last scheduled run 9 days ago is overdue", [_weekly_run("schedule", "success", 9)], False),
             ("a scratch push does not count", [_weekly_run("push", "success", 1)], False),
             ("a cancelled run does not count", [_weekly_run("schedule", "cancelled", 1)], False),
-            ("one in progress does not count", [{**_weekly_run("schedule", "", 1), "status": "in_progress"}], False),
+            ("a run still going is no alarm", [{**_weekly_run("schedule", "", 1), "status": "in_progress"}], True),
+            ("a run still going after an old one is no alarm", [_weekly_run("schedule", "success", 9),
+             {**_weekly_run("schedule", "", 1), "status": "in_progress"}], True),
         )],
         ("this run itself is never the last night", decide("schedule", MAIN, sha, "8", "", "", runs[1:2]).run),
         ("a scratch push runs its named group",
@@ -1334,6 +1391,74 @@ def self_test_workflow() -> list[tuple[str, bool]]:
     ]
 
 
+def workflow_faults(text: str, plan: memory_gate.GatePlan = memory_gate.PLAN) -> list[tuple[str, str]]:
+    """(job, what of it differs from the plan) for every job of the plan, "" for nothing: its shard, its time limit,
+    what it waits for and takes over, what it hands on, and that its own record reaches the report. Text, not YAML."""
+    bodies = dict(zip(*[iter(re.split(r"^  ([a-z0-9-]+):\n", text[text.index("\njobs:\n") + 7:], flags=re.MULTILINE)[1:])] * 2))
+    out = []
+    for system in plan.systems:
+        chained = system.homes == memory_gate.ONE
+        for part, shard in enumerate(memory_gate.shards(system)):
+            job = memory_gate.part_job(system, part) if part else memory_gate.world_job(system)
+            save, before = f"handover-save-{system.system}", f"handover-memory-{system.system}-{part - 1}"
+            waits = [memory_gate.world_job(system)] if part else []
+            takes = [(save, "artifacts/handover/save")] if part else []
+            if chained and part > 1:
+                waits.append(memory_gate.part_job(system, part - 1))
+                takes.append((before, f"artifacts/handover/memory-{part - 1}"))
+            hands = [] if part else [(save, "artifacts/handover/save/")]
+            if chained and 0 < part < len(system.parts):
+                hands = [(f"handover-memory-{system.system}-{part}", f"artifacts/handover/memory-{part}/")]
+            body = bodies.get(job, "")
+            head, _, steps = body.partition("    steps:\n")
+            uploads = [step for step in re.split(r"^      - ", steps, flags=re.MULTILINE) if "actions/upload-artifact@" in step]
+            handed = [step for step in uploads if "name: handover-" in step]
+            keeps = "if: ${{ !cancelled() }}", "if-no-files-found: error\n", "overwrite: true\n", f"retention-days: {plan.keep_days}\n"
+            wanted = {
+                "is a job of its own": bool(body),
+                "layer and shard": re.findall(r"^          (?:layer|shard): (\S+)$", steps, re.MULTILINE) == [memory_gate.LAYER, shard],
+                "time limit": f"    timeout-minutes: {plan.limit_minutes}\n" in head,
+                "waits for": re.findall(r"^      - (\S+)$", head, re.MULTILINE) == waits,
+                "runs after a failed job, not after a cancel": ("    if: ${{ !cancelled() }}\n" in head) == bool(part),
+                "takes over": re.findall(r"download-artifact@.*\n        with:\n          name: (\S+)\n          path: (\S+)\n", steps) == takes,
+                "a hand-over that did not come does not end the job": steps.count("continue-on-error: true") == len(takes),
+                "looks at what came": (f"memory_gate.py ready --system {system.system} --shard {shard}\n" in steps) == bool(part),
+                "hands on": re.findall(r"name: (handover-\S+)\n          path: (\S+)\n", "".join(handed)) == hands
+                and all(keep in step for step in handed for keep in keeps),
+                "the report gets its record": any(f"name: {WEEKLY.prefix}{job}\n          path: artifacts/nightly/\n" in step
+                                                  for step in uploads),
+            }
+            out.append((job, ", ".join(what for what, holds in wanted.items() if not holds)))
+    return out
+
+
+def planted_workflow_faults(text: str) -> list[tuple[str, bool]]:
+    """A workflow that differs from the plan in one place is seen, and so is a plan that differs from the workflow."""
+    def found(changed: str, plan: memory_gate.GatePlan = memory_gate.PLAN) -> str:
+        return "; ".join(f"{job}: {fault}" for job, fault in workflow_faults(changed, plan) if fault)
+
+    plan = memory_gate.PLAN
+    chained = next(system for system in plan.systems if system.homes == memory_gate.ONE)
+    last, name = len(chained.parts), chained.system
+    plants = (
+        ("another shard", f"          shard: {last}/{last}\n", f"          shard: 1/{last}\n", "layer and shard"),
+        ("another time limit", f"    timeout-minutes: {plan.limit_minutes}\n", "    timeout-minutes: 1\n", "time limit"),
+        ("a part that does not wait for the one before", f"      - {memory_gate.part_job(chained, last - 1)}\n    if", "    if", "waits for"),
+        ("a part that takes over another file", f"          name: handover-memory-{name}-{last - 1}\n          path: artifacts/handover/memory-{last - 1}\n",
+         f"          name: handover-memory-{name}-1\n          path: artifacts/handover/memory-1\n", "takes over"),
+        ("a hand-over that may be empty", "          if-no-files-found: error\n", "          if-no-files-found: warn\n", "hands on"),
+        ("a hand-over that cannot be replaced", "error\n          overwrite: true\n", "error\n", "hands on"),
+        ("a hand-over kept for another time", f"          retention-days: {plan.keep_days}\n", "          retention-days: 90\n", "hands on"),
+        ("a part that runs after a cancel", "    if: ${{ !cancelled() }}\n    runs-on", "    if: always()\n    runs-on", "runs after"),
+        ("a part that does not look at what came", " ready --system ", " ready --sys ", "looks at what came"),
+        ("a record that the report does not get", f"          name: weekly-{memory_gate.part_job(chained, last)}\n", "          name: weekly-x\n",
+         "the report gets its record"),
+    )
+    cases = [(f"weekly.yml: {what} is seen", old in text and why in found(text.replace(old, new, 1))) for what, old, new, why in plants]
+    more = replace(plan, systems=tuple(replace(one, parts=(*one.parts, 1)) for one in plan.systems))
+    return [*cases, ("weekly.yml: a part of the plan without a job is seen", "is a job of its own" in found(text, more))]
+
+
 def self_test_weekly(nightly_keys: set[str], jobs: set[str]) -> list[tuple[str, bool]]:
     """The 100-person memory scale gate runs weekly and before every release, never nightly (operator ruling
     2026-11-30; ARC-83 note of that date): its jobs are in WEEKLY_WORKFLOW, whose only schedule is one day a
@@ -1344,7 +1469,6 @@ def self_test_weekly(nightly_keys: set[str], jobs: set[str]) -> list[tuple[str, 
     fields = [cron.split() for cron in crons]
     weekly = len(fields) == 1 and len(fields[0]) == 5 and fields[0][2] == "*" and fields[0][3] == "*" and \
         fields[0][4].isdigit() and fields[0][0].isdigit() and fields[0][1].isdigit()
-    layers = re.findall(r"^          layer: (\S+)$", text, re.MULTILINE)
     report = text[text.index("\n  report:\n"):] if "\n  report:\n" in text else ""
     needs = re.findall(r"^      - ([a-z0-9-]+)$", report.split("    if:", 1)[0], re.MULTILINE)
     return [
@@ -1356,8 +1480,8 @@ def self_test_weekly(nightly_keys: set[str], jobs: set[str]) -> list[tuple[str, 
         ("the weekly workflow is scheduled once a week, on one day", weekly),
         ("the weekly workflow takes a `release` dispatch input",
          re.search(r"^  workflow_dispatch:\n    inputs:\n      release:\n", text, re.MULTILINE) is not None),
-        ("every weekly job runs the memory-scale-100 layer, with 360 minutes",
-         layers == ["memory-scale-100"] * len(WEEKLY_JOBS) and text.count("    timeout-minutes: 360\n") == len(WEEKLY_JOBS)),
+        *[(f"weekly.yml: {job} is as the plan has it", fault == "") for job, fault in workflow_faults(text)],
+        *planted_workflow_faults(text),
         ("no 100-person job is nightly", not (set(WEEKLY_JOBS) & (nightly_keys | jobs))),
     ]
 
@@ -1366,7 +1490,8 @@ def self_test_weekly_report() -> list[tuple[str, bool]]:
     """The weekly report judges WEEKLY_JOBS by the nightly's own rules and raises the weekly issue on main."""
     with tempfile.TemporaryDirectory(prefix="mineworld-weekly-selftest-") as tmp:
         artifacts = Path(tmp)
-        for job, verdict_line in (("memory-scale-100-linux", "verdict PASS"), ("memory-scale-100-mac", "verdict FAIL")):
+        first, second, third = WEEKLY_JOBS[:3]
+        for job, verdict_line in ((first, "verdict PASS"), (second, "verdict FAIL")):
             (artifacts / f"weekly-{job}").mkdir()
             (artifacts / f"weekly-{job}" / f"verdict-{job}.txt").write_text(verdict_line + "\n", encoding="utf-8")
         needs = {job: {"result": "success"} for job in WEEKLY_JOBS}
@@ -1376,14 +1501,27 @@ def self_test_weekly_report() -> list[tuple[str, bool]]:
             (artifacts / f"weekly-{job}").mkdir(exist_ok=True)
             (artifacts / f"weekly-{job}" / f"verdict-{job}.txt").write_text("verdict PASS\n", encoding="utf-8")
         all_green = classify_jobs(green, ["memory-scale"], artifacts, WEEKLY)
+        (artifacts / f"weekly-{third}" / f"verdict-{third}.txt").unlink()
+        missing = classify_jobs({**green, third: {"result": "skipped"}}, ["memory-scale"], artifacts, WEEKLY)
+        cut_off = classify_jobs({**green, second: {"result": "cancelled"}}, ["memory-scale"], artifacts, WEEKLY)
+        no_records, _ = chain_row(artifacts, "a" * 40)
+        world, *_ = memory_gate.PLAN.systems
+        memory_gate.write_record(
+            memory_gate.WorldRecord("b" * 40, world.system, "w", "i", memory_gate.PLAN.seed, memory_gate.PLAN.days, "s", 1, ("ann",)),
+            artifacts / f"weekly-{memory_gate.world_job(world)}" / memory_gate.world_record_name())
+        other_commit, _ = chain_row(artifacts, "a" * 40)
     body = "\n".join(render_rows(WEEKLY, list(rows.values()), {"SHA": "a" * 40}, True, "x"))
     return [
         ("the weekly rows are exactly WEEKLY_JOBS", list(rows) == list(WEEKLY_JOBS)),
         ("a weekly verdict file is read under its weekly- artifact",
-         rows["memory-scale-100-linux"].verdict == "PASS" and rows["memory-scale-100-mac"].verdict == "FAIL"),
-        ("a weekly job without a verdict is INCONCLUSIVE", rows["memory-scale-100-windows"].verdict == "INCONCLUSIVE"),
+         rows[first].verdict == "PASS" and rows[second].verdict == "FAIL"),
+        ("a weekly job without a verdict is INCONCLUSIVE", rows[third].verdict == "INCONCLUSIVE"),
         ("a red or inconclusive week is red, and an all-green week is not",
          red(list(rows.values()), "success") and not red(all_green, "success")),
+        ("a week with a skipped, a cancelled or a missing part is red",
+         red(missing, "success") and red(cut_off, "success")),
+        ("green verdicts without the parts' records are inconclusive", no_records.verdict == "INCONCLUSIVE"),
+        ("a record of another commit is a FAIL", other_commit.verdict == "FAIL" and "commit bbbbbbbbbbbb" in other_commit.detail[0]),
         ("a red week on main opens the weekly issue under its own title",
          weekly_label(MAIN) == "weekly" and decide_issue(True, None) == "create"
          and issue_title(WEEKLY, weekly_label(MAIN)) == WEEKLY_ISSUE_TITLE),

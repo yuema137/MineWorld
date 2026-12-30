@@ -51,6 +51,13 @@ separate and is not decided here.
 - `ci_nightly.py --self-test` pins all of this: the weekly jobs exist, the schedule is one day a week, there is a
   `release` input, every job runs the layer with 360 minutes, and no 100-person job is nightly.
 
+### Amendment — 2026-12-29 (operator ruling of 2026-12-29): the 100-person gate runs in parts
+
+The gate outgrew one hosted job. It runs as [`pr-s28g-parts.md`](pr-s28g-parts.md) and `ARC-430` say: one job per system
+runs the world, the others absorb their part of the people from its save. This amends §5.5 for the 100-person gate: the
+test is now `test_the_world_of_the_hundred` and `test_a_part_of_the_hundred`, S-4 on Linux sees at most 34 people in
+one process, and S-10 is new, also for the 12-person gate. The days, the bounds and QS28g-2 are unchanged.
+
 **Effort:** `mvp0` · **Step:** [`step-28-shared-memory.md`](step-28-shared-memory.md) (STEP DESIGN FROZEN
 2026-10-14) §§3 (I-S28-2, I-S28-5, I-S28-6), 7.3 (cost formulas), 8.4 (F-S28-11), 9.2 (C-7, C-8), 11 and 11.1
 (the S28-g row), 14.1 (QS28-9), 15 (AS28-12 steady state, AS28-17, AS28-18 nightly half), 17 (the risks

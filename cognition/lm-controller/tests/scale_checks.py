@@ -79,7 +79,7 @@ def check(run: ScaleRun) -> list[str]:
                 out.extend(seat_explained(seat))
             out.extend(seat_losses(seat))
             out.extend(_seat_steady(run.spec, seat))
-        seats = len(home.seats)
+        seats = home.in_file
         # The upper half follows from S-1, which holds every seat to the bound. It stays as a check of the sum.
         if not home.physical <= home.logical <= seats * bounds.bound:
             out.append(
@@ -104,6 +104,11 @@ def check(run: ScaleRun) -> list[str]:
                 f"S-6 {home.path}: INCONCLUSIVE, nobody met more than {home.places_met_max} places, "
                 f"anchors_max {home.anchors_max}"
             )
+        if home.changed:
+            out.append(
+                f"S-10 {home.path}: changed after their own absorb by somebody absorbed later: "
+                f"{', '.join(home.changed[:5])} ({len(home.changed)} of {seats} seats)"
+            )
         shareable = sum(seat.shareable for seat in home.seats)
         if run.spec.steady and home.shared_physical > SHARED_STATE * shareable:
             out.append(
@@ -125,11 +130,14 @@ def unseen(run: ScaleRun) -> list[str]:
 
     if not run.people or len(seats) != run.people:
         nothing("S-0", "run", f"{len(seats)} of {run.people} people absorbed")
-    if len(sampled) != min(run.spec.sample, run.people):
-        nothing("S-5", "run", f"{len(sampled)} of {run.spec.sample} seats sampled")
+    wanted = min(run.spec.sample, run.people) if run.sample is None else run.sample
+    if len(sampled) != wanted:
+        nothing("S-5", "run", f"{len(sampled)} of {wanted} seats sampled")
     if run.spec.continuity and not sampled:
         nothing("S-8", "run", "nobody was followed, so S-8, S-9 and S-9b looked at nobody")
     for home in run.homes:
+        if len(home.digests) != home.in_file or home.in_file < len(home.seats):
+            nothing("S-10", home.path, f"{len(home.digests)} of {home.in_file} seats compared")
         readings = [("S-2", home.physical), ("S-3", home.file_bytes), ("S-4", home.peak_rss)]
         if run.spec.steady:
             readings.append(("S-7a", home.shared_physical))
@@ -304,6 +312,8 @@ def timings(run: ScaleRun) -> dict[str, object]:
                 "file_bytes": home.file_bytes,
                 "file_over_physical": home.file_bytes / home.physical if home.physical else None,
                 "peak_rss": home.peak_rss,
+                "peak_rss_after": dict(home.peaks),
+                "seats_in_file": home.in_file,
                 "anchor_rows_max": home.anchor_rows_max,
                 "anchors_max": home.anchors_max,
                 "places_met_max": home.places_met_max,

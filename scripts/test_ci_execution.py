@@ -310,7 +310,7 @@ class ExecutionTests(unittest.TestCase):
         fast = {"test_anchored_c3.py", "test_assignment.py", "test_home_bound.py", "test_home_gc.py",
                 "test_home_read_only.py", "test_home_transparency_large.py", "test_memory_quality.py",
                 "test_memory_render.py", "test_memory_scale.py", "test_memory_scale_probe.py", "test_recollection.py",
-                "test_scale_losses.py", "test_scope_selection.py", "test_structural_isolation.py",
+                "test_scale_losses.py", "test_scale_parts.py", "test_scope_selection.py", "test_structural_isolation.py",
                 "test_supervised_process.py"}
         tests = ci_layer.ROOT / ci_python_shard.LM / "tests"
         sources = {path.stem: path.read_text(encoding="utf-8") for path in tests.glob("*.py")}
