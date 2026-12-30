@@ -1,0 +1,96 @@
+{
+ "format": 1,
+ "body": "greta-novak",
+ "about": "Derived data, never edited by hand: how this body holds its arms beside a taken seat (#1159; tools/character_pipeline/cast.py seated-arms --write). scripts/check_cast.py fails a stale table.",
+ "seat_m": 0.45,
+ "inputs": {
+  "clients/3d-spike/assets/characters/cast/greta-novak/greta-novak.bin": "35e5b3954b79fa7d01d5f4ccf43eec759324234c30807bdb9dd4495ef03b5fa1",
+  "clients/3d-spike/assets/characters/cast/greta-novak/greta-novak.gltf": "214ac28930a82562c729c1a5af9fe46cd0f98b31d583c2aa915d48a9606e9456",
+  "clients/3d-spike/assets/characters/sit_chair_lib.glb": "270476afecb9e9e1e34499f66ba5a75eb46ecd60c58f67ab1c8339422ea411a8",
+  "clients/3d-spike/assets/characters/sit_stool_lib.glb": "d237a5d7fb81739e03f2bf41e781fd8bb84788d5dfc3805c4699db9581c7bee7",
+  "tools/character_pipeline/contact_tolerances.json": "fd271e6488faf8136f9644977cba33ca833da1f9385828ea5274a110def25785",
+  "tools/character_pipeline/mwcast/seated_arms.py": "0b88ee6e572d399178e1ab98737bf3db392f9ec9fef8b538ad20cc9c1b8bbd3b",
+  "tools/character_pipeline/mwcast/seated_dump.py": "4affe5bf983da241e6b15f77f9daa91d70dde5091a3d58fcf170791cb11a7c3a"
+ },
+ "set": "chair",
+ "cut": true,
+ "fps": 10.0,
+ "arms": {
+  "Left": {
+   "kind": "free",
+   "hand_gap_mm": 55.3,
+   "place_m": [
+    -0.02005,
+    0.13479,
+    0.20102
+   ],
+   "turn_xyzw": [
+    0.134316,
+    0.980293,
+    0.029445,
+    0.141841
+   ],
+   "elbow_deg": 4.0,
+   "correction_deg": 4.0,
+   "reach_m": [
+    0.2803,
+    0.2791,
+    0.2779,
+    0.2767,
+    0.2754,
+    0.2742,
+    0.2729,
+    0.2716,
+    0.2704,
+    0.2691,
+    0.2679
+   ],
+   "down": [
+    0.0,
+    0.0
+   ],
+   "up": [
+    0.0,
+    0.0
+   ]
+  },
+  "Right": {
+   "kind": "leg",
+   "hand_gap_mm": 10.1,
+   "place_m": [
+    0.02099,
+    0.20768,
+    0.14885
+   ],
+   "turn_xyzw": [
+    0.203796,
+    -0.963316,
+    0.100555,
+    0.142754
+   ],
+   "elbow_deg": 16.0,
+   "correction_deg": 26.9,
+   "reach_m": [
+    0.324,
+    0.32,
+    0.3158,
+    0.3114,
+    0.3067,
+    0.3018,
+    0.2966,
+    0.291,
+    0.2851,
+    0.2787,
+    0.2717
+   ],
+   "down": [
+    0.0,
+    0.0
+   ],
+   "up": [
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

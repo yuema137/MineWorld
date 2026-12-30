@@ -107,6 +107,7 @@ Any other number in a Blender script is a parameter, and a review question (B7) 
 | `contact <asset.glb> [--outfit <outfit_manifest.json>] [--tolerances <pack file>]` | C-1 on a body at rest; with `--outfit`, C-2 on an assembled outfit (§18); exit 1 on any FAIL | the root uv environment (numpy, libigl, trimesh, python-fcl) |
 | `ground --out <dir> [--only <id> …] [--write] [--keep-dumps] [--dump-pose]` | the ground and arm contact of every body the 3D client draws (§15.1, G-4w, G-9w, CC-11's readings); `--write` records the blocks CC-9, CC-10 and CC-11 re-judge; exit 1 when a body fails. Run as `uv run --locked python tools/character_pipeline/cast.py ground …` (§15.1, "The reproducing command") | Godot 4.7, headless; the root uv environment |
 | `arm-bake --out <dir> [--only <id> …] [--batch N] [--write] [--keep-dumps] [--plant-arm-adduct <deg>]` | the standing arm-clearance table of every body the 3D client draws (§15.5, CC-15); `--write` copies the tables into the client; exit 1 on any unreached frame. Run as `uv run --locked python tools/character_pipeline/cast.py arm-bake …` | Godot 4.7, headless; the root uv environment |
+| `seated-arms --out <dir> [--only <id> …] [--workers N] [--from-dump <dir>] [--write]` | how every body holds its arms beside a taken seat, and the pairs that still meet (§15.6, CC-16); `--write`, over all bodies only, copies both into the client. Run as `uv run --locked python tools/character_pipeline/cast.py seated-arms …` | Godot 4.7, headless; the root uv environment |
 | `contact-items [--root <model library>] [--tolerances <pack file>]` | C-3 and C-4 over every prop of the library (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 | `contact-scene <dump dir> [--root <model library>] [--tolerances <pack file>]` | the drawn props of a props dump (every `props-*.json` under the directory) against their places' solids and support (§18); exit 1 on a failure that is not a recorded finding | the root uv environment |
 
@@ -947,6 +948,51 @@ after one undumped cycle.
   the asset's largest + `max_arm_deg_per_s`), and `arm_drawn.transition_identity` over the cross-fade and the switch
   (AC-5(a) at weights below 1: the drawn upper arm is the asset's turned by the summed row the probe recorded, within
   0.5°; the positions and weights are the probe's record, independent of the client's own reading).
+
+### 15.6 The arms beside a taken seat (`seated-arms`, CC-16)
+
+Authority: issue #1159. The seats of every bench in the shipped worlds are 600 mm apart, and the recorded sitting people
+hold their elbows up to 400 mm to the side, so two neighbours reach into each other. The correction is baked offline per
+body and played by the client (`clients/3d-spike/scripts/seated_arms.gd`) on the side of a taken seat only. It changes
+what is drawn. Where people may sit is the world's and does not depend on it.
+
+**Command.** From the repository root, through the heavy-job slot:
+
+```sh
+uv run --locked python tools/character_pipeline/cast.py seated-arms --out <dir> [--only <id> …] [--write]
+```
+
+1. `clients/3d-spike/tools/seated_dump.gd` seats every body the client draws on a 0.45 m seat, alone, and writes ten
+   moments a second of sitting down, sitting and getting up, every modifier applied. A `cut` body takes the seat in one
+   frame and has the seated moments only.
+2. `mwcast/seated_arms.py` finds, per arm, one place for the hand on the thigh and one turn of the elbow inward (the
+   search is in the module's docstring). A hand that finds no place on the leg has the nearest free one, `kind` "free".
+   Up to `clearance_m` (5 mm) the arm may touch the person's own body, or as deep as the recording already has it.
+3. For each moment of the two movements it finds how much of the correction the person's own body allows, as one course
+   that changes at most `RATE_DEG_PER_S`.
+4. It sets every body beside every other, both arms brought in, and lists each pair deeper than 5 mm.
+
+**The table** (`assets/characters/seated_arms/<id>.json`, format 1): `body`, `seat_m`, `set` (the recorded seat set the
+body takes there; on another set the client leaves the arms as recorded), `cut`, `fps`, `inputs` (each input file's
+content SHA-256), and per side `kind`, `hand_gap_mm` (the least distance from the hand's surface to the body's, brought
+in all the way; below zero they press together), `place_m` and `turn_xyzw` (the hand's place and turn in the thigh
+bone's own frame, so that the hand follows the leg on every seat height and in every movement), `elbow_deg`,
+`correction_deg` (the most the correction turns the arm), `reach_m` (metres from the pelvis point to the side at shares
+0, 0.1 … 1), `down` and `up` (the course, `fps` values a second from the clip's start).
+
+**What the client does with it.** With a neighbour on that side, both people bring that arm in by the smallest equal share
+at which their two reaches and 10 mm of air fit between the seats. While one of them sits down or gets up, both bring it in
+all the way, as far as each one's own course allows. No arm changes faster than `TURN_DEG_PER_S`. A person who is placed on
+the seat in one frame has the arms in place in that frame.
+
+**CC-16** (`scripts/cast_seated_arm_check.py`, run by `scripts/check_cast.py`): every drawn body has today's table; a
+hand of `kind` "leg" is within 12 mm of the leg; no arm reaches further to the side brought in than recorded; no course
+is faster than the rate; the pairs were measured over exactly these bodies; and the pairs that still meet are the ones
+in `KNOWN_PAIRS`, by name and no deeper. A new or deeper pair is a fault to repair, not an entry to add.
+`scripts/checks/seated_arms_check.gd` holds the client to the table.
+
+**The solver is shared.** `clients/3d-spike/scripts/arm_reach.gd` moves a wrist to a place, turns the elbow and sets the
+hand; `arm_clearance.gd` (§15.5) and `seated_arms.gd` both call it, and both bakes solve with `arm_bake._two_bone`.
 
 ## 16. Route B and the garment pipeline (S32-p)
 

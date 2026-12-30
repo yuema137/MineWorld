@@ -39,6 +39,8 @@ COPIED = (
     "scripts/foot_grounding.gd",  # human.gd builds it (S36-P4); the sheet turns it off (F-P4-2)
     "scripts/build.gd",  # foot_grounding.gd's collision layers
     "scripts/arm_clearance.gd",  # human.gd builds it (S26-ac); `--arm-clearance off` leaves it out
+    "scripts/arm_reach.gd",  # the arm solver of both arm modifiers (class ArmReach)
+    "scripts/seated_arms.gd",  # human.gd builds it (class SeatedArms, #1159); without a table it does nothing
     "assets/characters/arm_clearance.json",  # its tunables
     "assets/characters/arm_clearance",  # the baked per-body tables (`cast.py arm-bake --write`)
     "scripts/joint_angles.gd",  # human.gd's seat cut (class JointAngles) since S34-f §5.4 (iii)

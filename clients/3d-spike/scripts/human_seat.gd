@@ -630,6 +630,26 @@ func is_settling() -> bool:
 	return measuring or _seat_phase in ["down", "up", "off", "measure", "fit"]
 
 
+## Whether the body is drawn sitting down or getting up now.
+func moving() -> bool:
+	return _seat_phase in ["down", "up"]
+
+
+## Where the seated body is in its clips: {phase: "down", "idle" or "up", at: seconds into that clip}; empty when no
+## clip of the seat is drawn. A clip asked for that the state machine has not entered yet is at its start.
+func clip_now() -> Dictionary:
+	if h._tree == null or _seat_phase not in ["down", "idle", "up"]:
+		return {}
+	var playback := h._tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	if playback == null:
+		return {}
+	var state := String(playback.get_current_node())
+	for phase: String in ["down", "idle", "up"]:
+		if state == "%s_%s" % [_seat_set, phase]:
+			return {"phase": phase, "at": playback.get_current_play_position()}
+	return {"phase": _seat_phase, "at": 0.0}
+
+
 ## The seat set whose take sits nearest a hips height `hips_y` (world metres): each take's own seated hips height,
 ## scaled from its performer to this body by the two rest hips heights, the boundary their midpoint (SD-34f-2: no
 ## world or kind name decides it).
@@ -739,6 +759,7 @@ func _reach_now() -> float:
 ## after the pelvis has been moved to the seat; a body sitting is still, so both feet count as planted.
 func _enter_seat() -> void:
 	_sitting = true
+	h.add_to_group(SeatedArms.GROUP)
 	h.set_gait(0.0)  # nothing steps a seated body: a leg speed left over would wait for it to stand up
 	if h._posture:
 		h._posture.active = false
@@ -762,6 +783,8 @@ func _ground_feet(seated: bool) -> void:
 ## Standing again: the corrections back on, the soles on the floor, the body back on its node.
 func _leave_seat() -> void:
 	_sitting = false
+	if h.is_in_group(SeatedArms.GROUP):
+		h.remove_from_group(SeatedArms.GROUP)
 	share = 0.0
 	still_to_rise = 0.0
 	_seat_phase = ""
