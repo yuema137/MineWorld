@@ -1,0 +1,78 @@
+name: train-run
+on:
+  push:
+    branches: ["train-run/**"]
+permissions:
+  contents: read
+jobs:
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: rustup component add clippy && cargo clippy -p mineworld-archive --all-targets -- -D warnings 2>&1 | tail -60
+      - run: cargo test --no-fail-fast -p mineworld-archive -p mineworld-installed-systems 2>&1 | grep -E "^test |FAILED|error"
+      - run: |
+          cat > "$RUNNER_TEMP/kbmut.py" <<'KBMUT'
+          """kbmut.py ROOT [check]: every planted mistake of the archive, one at a time; which tests catch it."""
+          import re, subprocess, sys
+          R = sys.argv[1] + "/systems/"
+          M = [
+           ("T-1 every internal fact accepted", "archive/src/hearing.rs", "filer.for_the_record().contains(fact.event_type())", "true"),
+           ("T-2 no visibility check", "archive/src/hearing.rs", "        _ => false,\n    };", "        _ => true,\n    };"),
+           ("T-3 whose fact it is unchecked", "archive/src/hearing.rs", "own && open &&", "(own || true) && open &&"),
+           ("T-4 any entity may be named", "archive/src/hearing.rs", "Some(EntityType::Place | EntityType::Organization)", "Some(EntityType::Place | EntityType::Organization | EntityType::Person)"),
+           ("T-10 entry-read to the Place", "archive/src/event.rs", "Visibility::Entities([reader].into())", "Visibility::Place(place)"),
+           ("T-10 the heading shown to others", "archive/src/disclosure.rs", "struct LookingUpRecord<'a> {\n    collection: &'a CollectionId,", None),
+           ("T-12 only the end counts: leaving does not end it", "archive/src/system.rs", "facts = lookup::broken_off(world, entered.person().entity_id(), WhyEnded::Left)?;", "let _ = entered;"),
+           ("T-14 the entry left on its old page", "archive/src/shelf.rs", "if at + 1 == shelf.pages.len() {", "if at < shelf.pages.len() {"),
+           ("T-14 equal instants: the lower number first", "archive/src/shelf.rs", "core::cmp::Reverse((entry.0, entry.1))", "(core::cmp::Reverse(entry.0), entry.1)"),
+           ("T-15 the search time alone", "archive/src/lookup.rs", "* MINUTE + reading).max(1)", "* MINUTE + 0 * reading).max(1)"),
+           ("T-15 T-27 238 written into the code", "archive/src/lookup.rs", "i64::from(collection.reading_words_per_minute)", "238_i64"),
+           ("T-27 five results written into the code", "archive/src/lookup.rs", "usize::try_from(collection.results).unwrap_or(usize::MAX)", "5_usize"),
+           ("T-27 eight versions written into the code", "archive/src/shelf.rs", ".then_some((at, collection.keep_entries, collection.keep_versions))", ".then_some((at, collection.keep_entries, 8))"),
+           ("T-27 a thousand entries written into the code", "archive/src/shelf.rs", ".then_some((at, collection.keep_entries, collection.keep_versions))", ".then_some((at, 1_000, collection.keep_versions))"),
+           ("T-27 two minutes written into the code", "archive/src/lookup.rs", "i64::from(collection.search_minutes) * MINUTE", "2 * MINUTE"),
+           ("T-16 the title is not shortened", "archive/src/wording.rs", "title::shortened(&said.title, room)", "said.title.clone()"),
+           ("T-17 the end of the title cut", "archive/src/title.rs", ".filter(|piece| piece.shortenable && !piece.text.is_empty())\n            .max_by_key(|piece| piece.text.len());", ".filter(|piece| !piece.text.is_empty())\n            .last();"),
+           ("T-18 a lesson for somebody else too", "archive/src/lesson.rs", ".filter(|read| read.reader.entity_id() == learner)", ".filter(|_| learner.raw() < u64::MAX)"),
+           ("T-26 every filing stored", "archive/src/shelf.rs", "(!same).then_some(next)", "(!same || held.is_some()).then_some(next)"),
+           ("T-26 a withdrawal loses the text", "archive/src/shelf.rs", "            withdrawn: true,\n            ..held?.current.clone()", "            withdrawn: true,\n            text: String::new(),\n            ..held?.current.clone()"),
+           ("T-23 'enacted by ballot' without one", "governance/src/filing.rs", "by_ballot(how, changed.ballot())", "by_ballot(how, changed.ballot().or(Some(BallotId::new(1))))"),
+           ("T-8 names not looked up", "archive/src/title.rs", "return name.name().as_str().to_owned();", "return format!(\"{entity:?}\").chars().take(3).chain(name.name().as_str().chars().take(0)).collect();"),
+           ("T-13 the entries fetched at the end", "archive/src/lookup.rs", "    let papers = papers(process)?;\n    world.end_process::<LookUpProcess>(process.id())?;\n", """    let mut papers = papers(process)?;
+              if let Some((_, register)) = Register::read(&world.read()) {
+                  let s = &papers.summary;
+                  let (_, now) = register.shown(&world.read(), &s.collection, &s.heading, papers.entries.len());
+                  let began = LookUpBegan { reader: s.reader, place: papers.place, collection: s.collection.clone(), heading: s.heading.clone() };
+                  papers.entries = now.into_iter().map(|e| EntryRead::of(&began, e)).collect();
+              }
+              world.end_process::<LookUpProcess>(process.id())?;
+          """),
+           ("T-11 an entry's title in collections-here", "archive/src/disclosure.rs", "title: heading.title.clone(),", "title: format!(\"{} {}\", heading.title, register.shown(world, &collection.id, &heading.id, 1).1.first().map_or(String::new(), |e| e.current().title.clone())),"),
+           ("two look-ups at once", "archive/src/lookup.rs", "if world.component::<LookingUp>(actor).is_some() {", "if world.component::<LookingUp>(actor).is_some() && false {"),
+           ("asleep reads on", "archive/src/system.rs", "facts = lookup::broken_off(world, fell.person().entity_id(), WhyEnded::FellAsleep)?;", "let _ = fell;"),
+           ("anywhere", "archive/src/lookup.rs", "if !collection.kept_at.contains(&here) {", "if !collection.kept_at.contains(&here) && false {"),
+          ]
+          SPECIAL = {"T-10 the heading shown to others": [("struct LookingUpRecord<'a> {\n    collection: &'a CollectionId,", "struct LookingUpRecord<'a> {\n    collection: &'a CollectionId,\n    heading: &'static str,"), ("            collection: &looking.collection,\n", "            collection: &looking.collection,\n            heading: \"waters\",\n")]}
+          check = len(sys.argv) > 2
+          for name, file, a, b in M:
+              path = R + file
+              text = open(path, encoding="utf-8").read()
+              new = text
+              for x, y in SPECIAL.get(name, [(a, b)]):
+                  assert new.count(x) == 1, (name, new.count(x))
+                  new = new.replace(x, y)
+              if check: continue
+              open(path, "w", encoding="utf-8").write(new)
+              run = subprocess.run(["cargo", "test", "--no-fail-fast", "-p", "mineworld-archive"], cwd=sys.argv[1], capture_output=True, text=True)
+              out = run.stdout + run.stderr
+              failed = re.findall(r"^test (\S+) \.\.\. FAILED", out, re.M)
+              broke = "could not compile" in out
+              print(("DOES NOT COMPILE" if broke else "caught" if failed else "SURVIVES"), "|", name, "|", ", ".join(failed), flush=True)
+              if broke: print("\n".join(l for l in out.splitlines() if l.startswith("error"))[:600], flush=True)
+              open(path, "w", encoding="utf-8").write(text)
+          print(len(M), "planted")
+          KBMUT
+          python3 "$RUNNER_TEMP/kbmut.py" "$PWD"
