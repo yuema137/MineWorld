@@ -213,6 +213,27 @@ func judge(probe: Node, n: NPC, at: Vector3, floor_y: float, height: float, dept
 	return out
 
 
+## The body `n` as it is drawn now, at rest, against the triangles of `drawn`: what [method judge] asks of every frame of
+## a clip, for a body that took its seat in one frame. `at`, `seat_top`, `drawn` and the answer are as there.
+func judge_at_rest(n: NPC, at: Vector3, floor_y: float, seat_top: float, drawn: Array, label: String) -> Dictionary:
+	var out := {"worst_mm": 0.0, "fails": [], "deepest": {}, "triangles": 0, "inside": 0}
+	var sk := n.body.skeleton
+	var solid := _solids(drawn, at, floor_y)
+	var skin := _skin_data(n.body)
+	out["triangles"] = (solid["faces"] as PackedVector3Array).size() / 3
+	if problem != "" or skin.has("unreadable") or out["triangles"] == 0:
+		out["fails"].append("%s: unmeasured: %s" % [label, problem if problem != "" else
+			"its skin did not read back whole" if skin.has("unreadable") else "nothing is drawn there"])
+		return out
+	solid["at"] = at
+	solid["fwd"] = n.global_transform.basis.z
+	# the bones as drawn, after every modifier: read inside the skeleton's update
+	await sk.skeleton_updated
+	_judge_pose(solid, skin, sk.global_transform, range(sk.get_bone_count()).map(sk.get_bone_global_pose), floor_y,
+		seat_top, label, out)
+	return out
+
+
 func _disconnect(sk: Skeleton3D, h: Human, settled: Callable, on_update: Callable) -> void:
 	if sk.skeleton_updated.is_connected(on_update):
 		sk.skeleton_updated.disconnect(on_update)
@@ -317,6 +338,27 @@ static func _skin_data(h: Human) -> Dictionary:
 			surfaces.append({"v": read["v"], "bi": bi, "bw": bw, "per": per, "bind_bone": bind_bone,
 				"bind_pose": bind_pose, "bone": strongest, "mi": mi, "surface": s})
 	return {"surfaces": surfaces}
+
+
+## The world positions of the skin that follows one of `of` most, as the body `h` is drawn now, after every modifier; empty
+## where the skin did not read back whole.
+static func skin_now(h: Human, of: PackedStringArray) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var sk := h.skeleton
+	await sk.skeleton_updated
+	for s: Dictionary in _skin_data(h).get("surfaces", []):
+		var mats: Array[Transform3D] = []
+		for b in (s["bind_bone"] as Array).size():
+			mats.append(sk.global_transform * sk.get_bone_global_pose(s["bind_bone"][b]) * (s["bind_pose"][b] as Transform3D))
+		var per: int = s["per"]
+		for i in (s["bone"] as PackedStringArray).size():
+			if not s["bone"][i] in of:
+				continue
+			var p := Vector3.ZERO
+			for k in per:
+				p += mats[s["bi"][i * per + k]] * (s["v"][i] as Vector3) * float(s["bw"][i * per + k])
+			out.append(p)
+	return out
 
 
 ## Where a finding's vertex `p` is from the seat's pelvis point, along the seat's facing and to its side (metres), so a
