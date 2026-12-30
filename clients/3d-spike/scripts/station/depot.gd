@@ -139,9 +139,10 @@ static func _hall(g: Node3D, kit: StationKit, main: String, o: Vector3) -> void:
 	var z0: float = o.z - r.end.y - t["north"]
 	var z1: float = o.z - r.position.y + t["south"]
 	report["footprint"].append(Rect2(x0, z0, x1 - x0, z1 - z0))
-	# the floor, quarry tile at the forecourt's level, under the walls too: a flush threshold
+	# the floor, quarry tile at the forecourt's level, under the walls too: a flush threshold;
+	# and ground, which feet stand on
 	var fl := Build.box(g, Vector3((x0 + x1) * 0.5, o.y - FOOTING * 0.5, (z0 + z1) * 0.5),
-		Vector3(x1 - x0, FOOTING, z1 - z0), StationTile.material(kit.pattern("floor")), 0.0, true)
+		Vector3(x1 - x0, FOOTING, z1 - z0), StationTile.material(kit.pattern("floor")), 0.0, true, Build.LAYER_WORLD)
 	fl.name = "floor"
 	# the ceiling is the fit-out's: boards, purlins and arches at the eaves (`depot_interior.gd`)
 	for w in StationKit.WALLS:
@@ -529,7 +530,7 @@ static func _annex(g: Node3D, kit: StationKit, place: String, o: Vector3, door_w
 	var z1 := o.z - r.position.y + t
 	report["footprint"].append(Rect2(x0, z0, x1 - x0, z1 - z0))
 	Build.box(g, Vector3((x0 + x1) * 0.5, o.y - FOOTING * 0.5, (z0 + z1) * 0.5),
-		Vector3(x1 - x0, FOOTING, z1 - z0), StationTile.material(kit.pattern("floor")), 0.0, true)
+		Vector3(x1 - x0, FOOTING, z1 - z0), StationTile.material(kit.pattern("floor")), 0.0, true, Build.LAYER_WORLD)
 	var shared := outward(door_wall) * -1.0     # the annex's side toward the hall
 	var edges := {
 		Vector3.FORWARD: [Vector3(x0, o.y, z0 + t * 0.5), Vector3(x1, o.y, z0 + t * 0.5)],

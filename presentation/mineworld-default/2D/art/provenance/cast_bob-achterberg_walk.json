@@ -62,7 +62,7 @@
     "source_file": "bob-achterberg.gltf",
     "source_sha256": "b5835e54519e7a625638377b7133e7ca6a1d7f9d416e801050e82c1f85c7d9d4",
     "source_bin_sha256": "a656ba01c32faedf964310af83d9c56dbd28f222d745078ea2fd1d757040449f",
-    "pose_sha256": "94fc98a3bd64ed8b6e3d673275666876bed6b88d6ffaa3cd8d6522c037632b41",
+    "pose_sha256": "4ddfd83e57709c05f497215055661e95b7583a62511aa904ae88235ddcd86290",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -75,7 +75,7 @@
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
     },
-    "arm_table_sha256": "252572e2526ad1ed7f72318d15b554960149ea45e869b37505745e8d330f32d9"
+    "arm_table_sha256": "5b383c3bc4a1b98518e666024a2dd6976b862fb260af8284cef2160f5ff8f416"
   },
   "license": {
     "redistribution_allowed": true,

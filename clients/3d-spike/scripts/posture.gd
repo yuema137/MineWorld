@@ -79,7 +79,7 @@ var head_steady := 0.0
 var head_tau := 0.0
 const HEAD_PITCH_DOWN := 12.0
 var _head_q := Quaternion.IDENTITY
-var _head_t := -1
+var _head_seen := false
 
 
 static func natural_stance() -> Posture:
@@ -176,7 +176,7 @@ static func _chain(sk: Skeleton3D, b: int, rest := false) -> Basis:
 	return out
 
 
-func _steady_head(sk: Skeleton3D) -> void:
+func _steady_head(sk: Skeleton3D, delta: float) -> void:
 	var h := sk.find_bone("Head")
 	var n := sk.find_bone("Neck")
 	if h < 0 or n < 0:
@@ -194,12 +194,10 @@ func _steady_head(sk: Skeleton3D) -> void:
 			).get_rotation_quaternion()
 		goal = cur.slerp(want, w)
 	if head_tau > 0.0:
-		var now := Time.get_ticks_usec()
-		if _head_t >= 0:
-			var a := 1.0 - exp(-((now - _head_t) / 1e6) / head_tau)
-			goal = _head_q.slerp(goal, a)
+		if _head_seen:
+			goal = _head_q.slerp(goal, 1.0 - exp(-delta / head_tau))
 		_head_q = goal
-		_head_t = now
+		_head_seen = true
 	# split the correction between neck and head, half each
 	var parent_n := _chain(sk, sk.get_bone_parent(n)).get_rotation_quaternion()
 	var neck_g := _chain(sk, n).get_rotation_quaternion()
@@ -209,7 +207,15 @@ func _steady_head(sk: Skeleton3D) -> void:
 	sk.set_bone_pose_rotation(h, (neck_new_g.inverse() * goal).normalized())
 
 
-func _process_modification() -> void:
+## On again after a seat had it off: the head starts from the pose it is in, not from the one before the seat.
+func resume() -> void:
+	_head_seen = false
+	active = true
+
+
+## `delta`: the animation's own time since the last pose, so the head lags the same in a run faster or slower than the
+## clock (#699).
+func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
@@ -223,7 +229,7 @@ func _process_modification() -> void:
 			sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i).slerp(
 				sk.get_bone_rest(i).basis.get_rotation_quaternion(), damp[bone] * tweak_weight))
 	if head_steady > 0.0 or head_tau > 0.0:
-		_steady_head(sk)
+		_steady_head(sk, delta)
 	for bone: String in rest_relative:
 		var i := sk.find_bone(bone)
 		if i >= 0:

@@ -21,8 +21,9 @@ func _init(pack_dir: String, world_key: String) -> void:
 	rule = MineWorldSitRule.load_for(pack_dir, world_key)
 
 
-## The decision for one observation, drawn on `figures` (null: decided, not drawn -- the checks).
-func observe(obs, figures: SliceFigures, layout: SliceLayout) -> Dictionary:
+## The decision for one observation, drawn on `figures` (null: decided, not drawn -- the checks). `ground` puts a scene
+## point on the ground drawn there (`SliceLink.on_drawn_ground`), where the seat stands and the player sits too.
+func observe(obs, figures: SliceFigures, layout: SliceLayout, ground: Callable) -> Dictionary:
 	seated = rule.decide_observed(obs)
 	if figures == null or layout == null:
 		return seated
@@ -36,8 +37,8 @@ func observe(obs, figures: SliceFigures, layout: SliceLayout) -> Dictionary:
 		if pose.is_empty():
 			figures.unseat(id)
 			continue
-		var at: Vector3 = layout.to_scene(here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y})
-		var point: Vector3 = layout.to_scene(here, {"x": pose["at"].x, "y": pose["at"].y})
+		var at: Vector3 = ground.call(layout.to_scene(here, {"x": pose["pelvis"].x, "y": pose["pelvis"].y}))
+		var point: Vector3 = ground.call(layout.to_scene(here, {"x": pose["at"].x, "y": pose["at"].y}))
 		# a facing as a figure's yaw, as `SliceLink` turns a disclosed facing
 		var yaw := MineWorldSpace.yaw_to_3d_radians({"yaw": pose["facing"]}) + PI
 		figures.seat(id, at, yaw, float(pose["seat_height_m"]), point, slide_of(pose))

@@ -840,6 +840,8 @@ Each commit tracks implementation, deterministic validation and LLM review separ
     labelled span and count stay (AP4-4 (d)): `…, Day 1, 12:00–12:05 (4 exchanges); Bob and I said goodbye`;
     between others, `; Bob and Carol said goodbye` and `; they talked until they had to stop`. `begun-anew`, like
     `silence`, adds nothing. `Ended.how` defaults to `silence`, so a schema-1 payload reads as before.
+    **Changed 2026-12-28 (#1005, `ARC-402`):** a farewell names the one who took leave, `; I took leave`, `; Bob took
+    leave`, between others too, and says nothing of words, for one may leave without any; the two wordings above held until then.
   - [x] Importance unchanged (`ENDED_WITH_ME` 300, `ENDED_WITHOUT_ME` 100).
 - **Validation.**
   - [x] `pytest cognition/lm-controller/tests/test_memory_render.py` with fixtures for each `how` and for v1 without

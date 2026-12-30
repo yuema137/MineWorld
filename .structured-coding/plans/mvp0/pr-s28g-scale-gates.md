@@ -371,6 +371,7 @@ harness, write `timings(...)`, and assert `check(...) == []`. The checks:
 
 | Id | Check (hard) | Source |
 | --- | --- | --- |
+| S-0 | A gate that had nothing to look at is INCONCLUSIVE, never a pass: every person of the world was absorbed and perceived something, had a view and at least one pass; as many seats were sampled as the gate asks, and a followed gate followed somebody; no home's bytes, file, peak memory or (café) shared part reads 0; a followed seat has its S-8 and S-9b answers. Each message carries the id of the check that would have been silent. It sets no limit | #923 (2026-12-28) |
 | S-1 | After every `absorb` call, `view.size() ≤ bounds.bound`; every pass's `bytes_after ≤ bounds.target` | AS28-17 "every seat view ≤ bound at every pass point"; §7.3 |
 | S-2 | Per home: `physical ≤ logical ≤ seats × bounds.bound`. The upper half follows from S-1 and is no evidence of its own | I-S28-6; §7.3 |
 | S-3 | Per home, after `reclaim()`: `file_bytes ≤ physical × K_FILE + 8 MiB`, `K_FILE` as ruled **[QS28g-3]** | AS28-17 |

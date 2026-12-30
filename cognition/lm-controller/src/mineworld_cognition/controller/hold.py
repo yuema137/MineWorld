@@ -11,7 +11,8 @@ enters (INV-CCd-3; mutant M-5). The request is then built against the newest obs
 
 The lockstep seat is consulted at one instant and cannot wait inside it, so it holds the *trigger* instead: a line
 spoken to it is consulted at the first step whose `at` reaches the line's `until` (`waits`), as the run's own hosts
-schedule an in-process seat's reply consult at `until` (§4.4 "In-process seats"). Either way the reply is sent at
+schedule an in-process seat's reply consult at `until` (§4.4 "In-process seats"). Nobody can answer while they are
+saying a line themselves, so it also waits for the end of my own (#1189). Either way the reply is sent at
 the first observation at or after the line's end.
 
 The stale-trigger rule (#821) drops what was held (`stale`), when, since the line it answers:
@@ -89,9 +90,18 @@ def released(until: int, observation: Observation) -> bool:
     return observation.at >= until
 
 
-def waits(trigger: Trigger, at: int) -> bool:
-    """Lockstep: whether a line spoken to me is still in flight at the step instant `at`, so its consult waits."""
-    return trigger.kind == "spoken_to" and trigger.until is not None and trigger.until > at
+def waits(trigger: Trigger, observation: Observation) -> bool:
+    """Lockstep: whether the consult about a line spoken to me waits at this step: the line is still in flight, or I am
+    saying one myself, and the world would refuse my answer until I have ended."""
+    if trigger.kind != "spoken_to":
+        return False
+    in_flight = trigger.until is not None and trigger.until > observation.at
+    return in_flight or i_am_speaking(observation)
+
+
+def i_am_speaking(observation: Observation) -> bool:
+    until = speaking_until(observation, observation.observer)
+    return until is not None and until > observation.at
 
 
 class MovedOn:
