@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: core, run: "cargo test --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-drive -p mineworld-price-reporter --no-fail-fast; R=$?; cargo test --locked -p mineworld-cli --no-fail-fast --test open_lines -- --nocapture && exit $R" }
+          - { name: core, run: "set +e; cargo test --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-drive -p mineworld-price-reporter --no-fail-fast; R=$?; cargo test --locked -p mineworld-cli --no-fail-fast --test open_lines -- --nocapture; exit $((R+$?))" }
           - { name: records, run: "cargo test --locked -p mineworld-cli -p mineworld-server -p mineworld-worldpack -p mineworld-installed-systems --no-fail-fast" }
           - { name: mutants, run: "python3 mutants_lines.py" }
           - { name: clippy, run: "cargo clippy --locked -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller -p mineworld-motivated -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check && RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-deps -p mineworld-conversation -p mineworld-decision -p mineworld-rule-controller" }
