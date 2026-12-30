@@ -10,7 +10,8 @@
 //!
 //! ```text
 //! Arriving      one arrival as this pack knows it before recording: who, from where, to where
-//! Resolution    what it achieves: where the person ends, who else is moved, what stopped them
+//! Resolution    what it achieves: where the person ends, who else is moved, what stopped them, and
+//!               until when they wait when they stopped for somebody else's sake
 //! the catalog   the build's resolvers, registered once per process, asked in SystemId order
 //! ```
 //!
@@ -39,6 +40,7 @@ use std::sync::OnceLock;
 
 use mineworld_contracts::{
     EntityId, EntityType, LifecycleState, Location, PersonId, Rejection, RejectionCode, SystemId,
+    WorldTime,
 };
 use mineworld_kernel::WorldRead;
 
@@ -87,13 +89,14 @@ impl Arriving {
 /// What an arrival achieves: where the person ends, who else is moved, and what stopped them short.
 ///
 /// The fields are private. A resolver starts from the resolution it is handed and changes it only
-/// through [`Resolution::stopped_at`] and [`Resolution::displacing`]; this pack checks every answer
+/// through [`Resolution::stopped_at`], [`Resolution::waiting`] and [`Resolution::displacing`]; this pack checks every answer
 /// before it builds a fact (`ARC-39` item 3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resolution {
     reached: Location,
     displaced: Vec<(PersonId, Location)>,
     stopped_by: Option<EntityId>,
+    waits_until: Option<WorldTime>,
 }
 
 impl Resolution {
@@ -103,6 +106,7 @@ impl Resolution {
             reached: arriving.to,
             displaced: Vec::new(),
             stopped_by: None,
+            waits_until: None,
         }
     }
 
@@ -112,6 +116,14 @@ impl Resolution {
     pub fn stopped_at(mut self, reached: Location, by: Option<EntityId>) -> Self {
         self.reached = reached;
         self.stopped_by = by;
+        self
+    }
+
+    /// The person stopped for somebody else's sake and waits until `until` (`ARC-427`): whoever moves them is to
+    /// ask again, not to look for another way.
+    #[must_use]
+    pub const fn waiting(mut self, until: WorldTime) -> Self {
+        self.waits_until = Some(until);
         self
     }
 
@@ -135,6 +147,11 @@ impl Resolution {
     /// What the person stopped at, when a resolver could name it.
     pub const fn stopped_by(&self) -> Option<EntityId> {
         self.stopped_by
+    }
+
+    /// Until when the person waits, when they stopped for somebody else's sake.
+    pub const fn waits_until(&self) -> Option<WorldTime> {
+        self.waits_until
     }
 }
 
@@ -369,6 +386,14 @@ fn check(
         return Err("ended the arrival where presence refuses it");
     }
     check_displaced(world, arriving, resolution)?;
+    if let Some(until) = resolution.waits_until() {
+        if reached == to {
+            return Err("made a person wait who was not stopped");
+        }
+        if until <= world.at() {
+            return Err("made a person wait until a time already past");
+        }
+    }
     match resolution.stopped_by() {
         Some(_) if reached == to => Err("named what stopped a person who was not stopped"),
         Some(by) if world.entity(by).is_none() => Err("named a stopper that is not in this world"),
