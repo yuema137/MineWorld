@@ -134,3 +134,9 @@ parameter, `own_home_only`, off here, so the genesis fact that states the sectio
 line moved (11 414 facts, fingerprint `7b3dd9cc37c6e04e` → `e0305cab454432a9`); every other line is unchanged, so no
 decision moved. Lakeside's and Social Café's files came out byte-identical. Written by the test's own writer
 (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld independence check was not repeated.
+
+**Re-written 2026-12-29 (Market Town only; PR #1191, `ARC-43`'s note).** Only people are participants of a fact, so the facts of a sale, a
+wage and a stocked shop no longer list the shop or the employer. Only the `history` line moved (11 414 facts, fingerprint
+`e0305cab454432a9` → `edfae27cb0a718a1`); every other line is unchanged, so no decision moved. Lakeside's and Social Café's files came out
+byte-identical. Written by the test's own writer (`MINEWORLD_WRITE_NO_POSTURE=1`). Nothing posture-related changed, so the posture-withheld
+independence check was not repeated.
