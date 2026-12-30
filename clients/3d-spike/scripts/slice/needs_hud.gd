@@ -127,12 +127,16 @@ static func rows(obs: MineWorldObservation, place_of: Callable) -> PackedStringA
 	return out
 
 
-## A place as the 2D client words it: its tags, else its id (`readers.gd` `place`, from this observation).
-static func place_tags(obs: MineWorldObservation, id: String) -> String:
-	var tags: Variant = obs.entity(id).get("tags", [])
-	if typeof(tags) == TYPE_ARRAY and not (tags as Array).is_empty():
-		return ", ".join(PackedStringArray(tags))
-	return id
+## A place as this observation alone words it: its name, else its tags, else its id.
+static func place_here(obs: MineWorldObservation, id: String) -> String:
+	var known := MineWorldPlaceNames.new().words(obs, id)
+	return known if known != "" else id
+
+
+## A place as the player reads it: with the names and tags the link remembers.
+func _place(obs: MineWorldObservation, id: String) -> String:
+	var known := _link.place_words(id) if _link != null else ""
+	return known if known != "" else place_here(obs, id)
 
 
 static func _asleep_text(asleep: Dictionary) -> String:
@@ -145,7 +149,7 @@ static func _asleep_text(asleep: Dictionary) -> String:
 func _render(obs: MineWorldObservation) -> void:
 	if _hud == null:
 		return
-	var rows := entries(obs, Callable(SliceNeedsHud, "place_tags"))
+	var rows := entries(obs, _place)
 	while _lines.size() < rows.size():
 		_lines.append(_hud.add_line(""))
 	for i in _lines.size():
@@ -187,7 +191,9 @@ func _show_bar(index: int, level: int, maximum: int, line: Label) -> void:
 		bar.step = 200
 		bar.show_percentage = false
 		bar.custom_minimum_size = BAR_SIZE
-		_hud.add_child(bar)
+		bar.add_to_group(SliceHudPanel.STATUS)
+		# The line's own, so that it goes where the line goes when one above it takes more room.
+		line.add_child(bar)
 		_bars[index] = bar
 	var shown := _bars[index] as ProgressBar
 	# Beside the row's text, never over it: a reserve row ("… 1849 / 2000 kcal …") is wider than a word row.
@@ -196,8 +202,7 @@ func _show_bar(index: int, level: int, maximum: int, line: Label) -> void:
 	var font := line.get_theme_font("font")
 	var size := line.get_theme_font_size("font_size")
 	var width := font.get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var text_end := line.position.x + width + BAR_GAP
-	shown.position = Vector2(maxf(BAR_X, text_end), line.position.y + BAR_Y_OFFSET)
+	shown.position = Vector2(maxf(BAR_X - line.position.x, width + BAR_GAP), BAR_Y_OFFSET)
 	shown.max_value = maximum
 	shown.value = level
 	shown.visible = true

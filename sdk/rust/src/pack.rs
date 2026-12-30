@@ -231,6 +231,9 @@ pub trait SystemPack: System + Default {
     /// (`ARC-396`, I-FR-1). Called on the value [`provider_in`](Self::provider_in) built, with the world
     /// read-only, so the perspective and the parameters in force for this observer are available; it may
     /// not write. Built with [`words`](crate::wording::words). By default the fact goes unworded.
+    ///
+    /// Word a fact that nobody's act stated, such as one of the world's beginning or of a process, if a person should
+    /// remember it: without words it is no line of anybody's memory.
     fn word_fact(
         &self,
         fact: &EventEnvelope,

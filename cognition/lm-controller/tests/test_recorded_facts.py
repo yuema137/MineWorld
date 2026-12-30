@@ -39,10 +39,29 @@ FACTS = {
     for name, each in RECORDED.items()
 }
 """By their names: the kind, or a name of `SECOND`."""
-NOT_A_FACT = frozenset({"day-began", "shift-started", "acquaintance-authored", "invited-to-stay"})
+NOT_A_FACT = frozenset(
+    {
+        "day-began",
+        "shift-started",
+        "acquaintance-authored",
+        "alarm-set",
+        "fell-asleep",
+        "happening-announced",
+        "happening-began",
+        "happening-ended",
+        "invited-to-stay",
+        "items-consumed",
+        "message-not-sent",
+        "message-undeliverable",
+        "portion-used",
+        "weather-changed",
+        "woke",
+    }
+)
 """Kinds the source names without reading a payload: a new day only makes a seller's notice due, `told.LEFT_OUT` names
 the start of a shift, a tie from before the world and an invitation to stay to leave them out, and the tie's kind also keeps
-it out of the recent events."""
+it out of the recent events. The other eleven have a wording (`ARC-396`), which memory shows as it is, and
+`told.LEFT_OUT` names them to leave them out."""
 
 
 def _me(name: str) -> EntityId:
@@ -107,11 +126,11 @@ def test_a_renderer_reads_the_recorded_fact(name: str) -> None:
     assert not rendered.fallback
 
 
-def test_a_conversation_that_ended_with_a_leave_is_told_with_its_goodbye() -> None:
+def test_a_conversation_that_ended_with_a_leave_is_told_with_who_took_it() -> None:
     name = "conversation-ended, farewell"
     with seat_view() as store:
         told = RENDERERS["conversation-ended"](FACTS[name], _me(name), NameBook.load(store))
-    assert told.gist.endswith(" and I said goodbye")
+    assert told.gist.endswith("; I took leave")
 
 
 def test_every_kind_the_report_takes_changes_its_world() -> None:

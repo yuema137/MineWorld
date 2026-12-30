@@ -41,7 +41,8 @@ impl SystemPack for SleepSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::interactions!();
 
-    /// An invitation to stay the night, to its host and to its guest (`ARC-396`, `src/wording.rs`).
+    /// Falling asleep, waking, and an invitation to stay the night, worded for each observer (`ARC-396`,
+    /// `src/wording.rs`).
     fn word_fact(
         &self,
         fact: &EventEnvelope,

@@ -60,6 +60,12 @@ func doors() -> Array:
 	return SliceDoors.rows
 
 
+## The height (scene y) of the terrain drawn at scene point (x, z), its decks, platforms and rooms' floors included;
+## NAN when this depiction draws no terrain, and things then stand on their place's floor.
+func terrain_under(_x: float, _z: float) -> float:
+	return NAN
+
+
 ## The offline spawn: { position: Vector3, yaw: float (degrees) }. Connected, the body is put where
 ## the world says (16c, unchanged).
 func spawn() -> Dictionary:

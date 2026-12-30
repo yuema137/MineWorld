@@ -62,6 +62,7 @@ pub mod process;
 pub mod record;
 pub mod rules;
 pub mod system;
+mod wording;
 
 pub use component::{WeatherNow, WeatherToday};
 pub use configuration::{RecordConfiguration, WeatherConfiguration};
