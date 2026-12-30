@@ -1,0 +1,25 @@
+name: door-run
+on:
+  push:
+    branches: [door-run/48]
+permissions:
+  contents: read
+jobs:
+  tables:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: 210000, seats: "6" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/cast-lfs
+        with: { role: source }
+      - uses: ./.github/actions/godot
+      - run: bash .t/run48.sh ${{ matrix.what }} "${{ matrix.seats }}"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "move-${{ matrix.what }}", path: /tmp/pics }
