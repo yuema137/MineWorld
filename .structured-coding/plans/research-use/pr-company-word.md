@@ -1,14 +1,19 @@
 # PR: the word for wanting company does not turn on one point (#1051)
 
-## DRAFT. Not frozen; nothing here is implemented.
+## DESIGN FROZEN (operator approved 2026-12-29, item 36)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: a feeling eases only after some company and not after one second (36a, saves are refused once); about 2.5 minutes, as a parameter (36b); off by default, and on in the research town after the paid comparison (36c).
+**Earlier rulings this changes:** D-MT1-5 and D-MT1-6 (a feeling's word is read from its level with one mark in both directions), for the two feelings that `motivation` owns, in [`pr-mt1-traits-social.md`](pr-mt1-traits-social.md). `ARC-398` stays: a change of band is still an occasion to think.
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
 
 **Issue:** #1051. **Owner:** `motivation`. **Audit base:** `origin/main` at `2e4d29800` or later.
-**Revision:** r5, 2026-12-29, after the fourth review.
+**Revision:** r6, 2026-12-29: frozen; §8 added.
 **Evidence date:** 2026-12-29, one recorded smoke session (`da-arm2-s900`: 11 model people, one day). EXPLORATORY: one
 session, no comparison between arms.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-4); `ARC-398` (when a band changes, its person thinks); `ARC-401`;
 [`pr-mt1-traits-social.md`](pr-mt1-traits-social.md) D-MT1-3, D-MT1-5, D-MT1-6.
-**Lands:** after the last paid run of the current experiment. It changes what a model reads and when it is asked.
+**Lands:** in the one save window (§4.1). Off by default, so no page changes until a world sets it.
 **Decision record:** the next free `ARC` number when it is implemented.
 
 ---
@@ -229,16 +234,28 @@ it had to land alone, the exception would be worth its price.
 
 Planted mistakes that must fail: ease at the mark itself (1); margin on the rise too (1, 3); kept band not saved (4); kept band not written when a Provision changes the rates between 275 and 300 (4).
 
-## 6. Questions
+## 6. The operator's answers, 2026-12-29 (item 36)
 
-| Id | Question | Recommended | Cost of the recommendation |
-| --- | --- | --- | --- |
-| Q-CW-1 | Somebody wants company and starts to talk. Today they feel content after one second. Should the feeling ease only after a few minutes of company? | Yes (A) | people say a little longer that they want company |
-| Q-CW-2 | How much company until it eases: about 2.5, 5 or 10 minutes of talk? | about 2.5 (margin 25). That is for somebody who starts to talk as soon as they want company; on the recorded day this was enough in about half of such talks. Whoever has waited longer needs longer: of all 72 talks begun while wanting company, 18 ended with the feeling eased | our own number; no study gives one. The feeling still comes back within an hour 24 times on that day (49 today); with 5 minutes it would be 7 times, but only 9 of 75 talks would be enough |
-| Q-CW-3 | On in every world, or only where a world asks for it? | off by default, on in the research town after the last paid run | two behaviours to keep in mind; earlier runs stay comparable. Older saves with `motivation` are refused once either way |
+| Id | Answer | What it means in the build |
+| --- | --- | --- |
+| Q-CW-1 | the feeling eases only after some company | candidate A |
+| Q-CW-2 | about 2.5 minutes of talk, for somebody who starts to talk as soon as they want company | the research town sets `felt_margin: 25`. Our own number; no study gives one |
+| Q-CW-3 | off by default, on in the research town after the paid comparison | the parameter's default is 0, today's rule. Saves with `motivation` are refused once either way |
 
 ## 7. Not in this design
 
 - Company counts only talk and shared activities, not sitting in the same café. That was examined in
   [`pr-fn2-company.md`](pr-fn2-company.md) and is left as it is.
 - Whether a person should think at all when a feeling eases. Every crossing prompts a thought (E-4), and this keeps it.
+
+## 8. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | none. The rule speaks of a feeling, its marks and its level |
+| 2. Numbers | one, `felt_margin`, in points of the balance, default 0, set in the configuration of `motivation` beside the marks. The source stands beside it: authored; 25 is about 2.5 minutes of talk at the pack's own rates. The marks and half-lives are parameters already |
+| 3. Kinds | it holds for every mark of both feelings of the pack, also for marks a world adds |
+| 4. Data | the 25 stands in the research town's file, not in code |
+| 5. Proof | T-GEN: a made-up world with other names, three marks at other heights, other half-lives and `felt_margin: 40`. Each word ends 40 below where it began. It fails if 25, 300 or 600 is written into the code |
+| 6. No abstraction | hunger and sleepiness are not given the same setting: they have no such fault (§1.1) |
+| 7. Changed by the condition | nothing |
