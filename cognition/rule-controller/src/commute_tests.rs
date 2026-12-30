@@ -6,7 +6,7 @@ use mineworld_contracts::{
     Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, ProcessId, SimDuration,
     WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_conversation::{Heard, Talk, Utterance, talk_requirement};
 use mineworld_movement::{
     Destination, WALKING_SPEED, WalkTo, Walking, WalkingSpeed, Way, Ways, move_offer_requirement,
 };
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::PacedRuleController;
 use crate::commute::{Commute, Mode, Precedence, estimate, holds, strides};
+use crate::told::waiting;
 
 #[test]
 fn arrived_early_i_wait_but_hours_before_the_part_in_force_has_its_day() {
@@ -162,15 +163,8 @@ impl View {
                 punctual: self.punctual,
             }),
         };
-        let mut history = ConversationHistory::default();
-        for entry in &self.heard {
-            history.remember(entry.clone());
-        }
         let mut mine = vec![
-            ComponentRecord::new::<ConversationHistory>(
-                id(ME),
-                serde_json::to_value(&history).expect("serializes"),
-            ),
+            waiting(id(ME), &self.heard),
             ComponentRecord::new::<Agenda>(
                 id(ME),
                 serde_json::to_value(&disclosed).expect("serializes"),

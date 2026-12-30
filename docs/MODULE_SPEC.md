@@ -2659,6 +2659,11 @@ above: every instant they name that was "a line's instant" is now a line's **end
   still being said (a line to a third party never defers it). A parted Process ends only once its floor has cleared.
 - **Disclosure.** `speaking { until }` is disclosed about any perceived speaker exactly while the component exists
   (never the listener). Readers use `until` for wording only.
+- **My running conversations** (*added 2026-12-29*, [`decisions/ARC-429.md`](decisions/ARC-429.md)). The `conversation-history`
+  record as its holder is told it (`DisclosedHistory`) also has `conversations: [{ with, until }]`: the holder's own
+  conversations that still run, ascending by `with`, and when the latest line of each ends, whoever says it. The field exists only
+  in the disclosure: it is read from the Processes, never stored and never declared, and it is absent when there is none. A parted
+  pair is not listed, and nobody is told of a conversation of others.
 - **The pack's `OccasionProvider`** (`ARC-398`, §3.1) is the earliest of: the end of every line being said in the
   Person's place, by anybody (an onlooker's Observation changes too); the instant the Person and a parted partner in
   the same place may talk again (`since + gap + 1 s`, or the end of a line still being said, if later), which states no
@@ -3377,7 +3382,7 @@ trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasion
 
 `occasion_instant(model, observer, fact)` (crate `mineworld-decision`) is the one place an occasion-(b) instant is
 decided: `fact.at + 1` for a `Perceived` seat; for an `Addressed` one the later of that and the end of the line
-(`ARC-393`). A line's end reaches a `Perceived` seat as occasion (c). `occasion_lookback` is the window a resumed host
+(`ARC-393`), and one second after it for whoever said the line (`ARC-429`). A line's end reaches a `Perceived` seat as occasion (c). `occasion_lookback` is the window a resumed host
 re-reads facts over. **Perception latency:** a fact recorded at `t` owes a `Perceived` seat a consult at `t + 1`, so a
 consult at `t` that only the lattice or the channel called for is not made once its Person has perceived a fact at
 `t`; a consult an earlier fact owes at `t` is made. When a seat sees a fact therefore never depends on the cadence. A

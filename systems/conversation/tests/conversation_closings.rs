@@ -19,8 +19,8 @@ use mineworld_contracts::{
     PlaceId, Rejection, Tag, Tags, Visibility, WorldTime,
 };
 use mineworld_conversation::{
-    CONVERSATION_GAP, Closing, ConversationEnded, ConversationSystem, EndConversation, Talk,
-    Utterance,
+    CONVERSATION_GAP, Closing, ConversationEnded, ConversationHistory, ConversationSystem,
+    DisclosedHistory, EndConversation, Talk, Utterance,
 };
 use mineworld_kernel::{Emission, World};
 use mineworld_persistence::{
@@ -207,6 +207,26 @@ impl Cafe {
             .iter()
             .find(|offer| offer.action_type() == action && offer.target() == Some(target))
             .cloned()
+    }
+
+    /// The running conversations `observer`'s own observation tells them about `subject`: with whom, until when.
+    fn told_running(&self, observer: EntityId, subject: EntityId) -> Vec<(EntityId, i64)> {
+        let providers: [&dyn PerceptionProvider; 2] = [&PresenceSystem, &ConversationSystem];
+        let at = self.world.world().read().at();
+        let seen = mineworld_presence::observe(self.world.world(), observer, at, &providers);
+        seen.entity(subject)
+            .into_iter()
+            .flat_map(|entity| entity.components())
+            .filter_map(|record| record.payload_for::<ConversationHistory>().ok())
+            .map(|told| serde_json::from_value::<DisclosedHistory>(told.clone()).expect("decodes"))
+            .flat_map(|told| told.conversations)
+            .map(|each| {
+                (
+                    each.with.entity_id(),
+                    each.until.seconds() - GENESIS.seconds(),
+                )
+            })
+            .collect()
     }
 
     /// Drops the save and resumes it into a freshly composed world.
@@ -678,4 +698,59 @@ fn a_schema_1_conversation_ended_decodes_as_silence() {
     let end: ConversationEnded = serde_json::from_value(Value::Object(v1)).expect("decodes");
     assert_eq!(end.how(), Closing::Silence);
     assert_eq!(end.lines(), 1);
+}
+
+/// ARC-429: each of two people is told of their own conversations that run, with whom, and when the latest line of each
+/// ends, whoever says it. Nobody is told of another's. A parted pair, or one whose silence has passed the gap, is not
+/// told. Nothing of it is stored, so a save is what it was and opens again. Mutants: the record told of others; a
+/// parted pair listed; the beginning of the line, or the last line I heard, in place of the end of the latest.
+#[test]
+fn each_is_told_of_their_own_running_conversations_and_nothing_is_stored() {
+    let scratch = Scratch(mineworld_test_support::scratch!(empty "conversation-running"));
+    let mut cafe = Cafe::configured(&scratch, None);
+    let (alice, bob, carol) = (cafe.alice, cafe.bob, cafe.carol);
+    let long = "we hauled the nets in before dawn and there was not one herring in them";
+    let say = |cafe: &mut Cafe, from, to, said: &str, at| {
+        assert!(accepted(&cafe.request(
+            from,
+            to,
+            &Talk::new(words(said)),
+            t(at)
+        )));
+    };
+
+    say(&mut cafe, alice, bob, "thanks", 10);
+    assert_eq!(cafe.told_running(bob, bob), [(alice, 11)]);
+    assert_eq!(
+        cafe.told_running(alice, alice),
+        [],
+        "nobody has said anything to her yet: she has no such record"
+    );
+    say(&mut cafe, bob, alice, long, 20);
+    // 15 words at 193 a minute, 4.7 s: until 25. The latest line, for the one who says it and the one who hears it.
+    assert_eq!(cafe.told_running(alice, alice), [(bob, 25)]);
+    assert_eq!(cafe.told_running(bob, bob), [(alice, 25)]);
+    say(&mut cafe, carol, alice, "thanks", 22);
+    assert_eq!(cafe.told_running(alice, alice), [(bob, 25), (carol, 23)]);
+    for (observer, subject) in [(carol, alice), (bob, alice), (alice, bob)] {
+        assert_eq!(cafe.told_running(observer, subject), [], "not their own");
+    }
+
+    let stored = serde_json::to_string(&cafe.world.world().snapshot().expect("a snapshot"))
+        .expect("encodes");
+    assert!(stored.contains("heard"), "the history is: {stored}");
+    assert!(!stored.contains("conversations"), "{stored}");
+    let mut cafe = cafe.restarted(&scratch);
+    assert_eq!(cafe.told_running(alice, alice), [(bob, 25), (carol, 23)]);
+
+    assert!(accepted(&cafe.farewell(carol, alice, None, t(30))));
+    assert_eq!(cafe.told_running(alice, alice), [(bob, 25)], "parted");
+    let _ = cafe.advance(t(25 + GAP));
+    assert_eq!(cafe.told_running(alice, alice), [(bob, 25)], "still runs");
+    let _ = cafe.advance(t(25 + GAP + 1));
+    assert_eq!(
+        cafe.told_running(alice, alice),
+        [],
+        "the silence has passed"
+    );
 }

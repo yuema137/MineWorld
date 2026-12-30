@@ -9,13 +9,14 @@ use mineworld_contracts::{
     Location, Millimetres, Observation, PerceivedEntity, PersonId, PlaceId, Rejection, SimDuration,
     WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Talk, Utterance, talk_requirement};
+use mineworld_conversation::{Heard, Talk, Utterance, talk_requirement};
 use mineworld_movement::{
     Destination, Move, Passage, Passages, WalkTo, Walking, move_offer_requirement,
 };
 use serde_json::{Value, json};
 
 use crate::PacedRuleController;
+use crate::told::waiting;
 
 const CAFE: u64 = 1;
 const STREET: u64 = 2;
@@ -96,10 +97,6 @@ impl View {
     }
 
     fn build(&self) -> Observation<Value> {
-        let mut history = ConversationHistory::default();
-        for entry in &self.heard {
-            history.remember(entry.clone());
-        }
         let here = self.me.place().entity_id();
         let mut cafe = PerceivedEntity::new(here, EntityType::Place);
         if !self.doors.is_empty() {
@@ -113,10 +110,7 @@ impl View {
                 json!({ "leads_to": leads_to }),
             )]);
         }
-        let mut mine = vec![ComponentRecord::new::<ConversationHistory>(
-            id(ME),
-            serde_json::to_value(&history).expect("serializes"),
-        )];
+        let mut mine = vec![waiting(id(ME), &self.heard)];
         if let Some(destination) = self.my_walk {
             mine.push(walk_record(ME, destination));
         }

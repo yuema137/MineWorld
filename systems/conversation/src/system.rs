@@ -18,7 +18,9 @@ use serde_json::Value;
 use crate::action::{EndConversation, Talk, range, talk_requirement, talk_requirement_within};
 use crate::closing;
 use crate::codec;
-use crate::component::{ConversationHistory, Heard, REMEMBERED_AT_MOST, Speaking};
+use crate::component::{
+    ConversationHistory, DisclosedHistory, Heard, REMEMBERED_AT_MOST, Speaking,
+};
 use crate::event::{ConversationEnded, ConversationStarted, Spoke};
 use crate::floor;
 use crate::interactions::{kept_for, owner_default};
@@ -417,6 +419,10 @@ impl PerceptionProvider for ConversationSystem {
     /// otherwise              nothing: what somebody else was told is not mine to read
     /// ```
     ///
+    /// The record also says which of the observer's own conversations still run, with whom, and when the latest
+    /// line of each ends (`ARC-429`): with it a person can tell a line that still waits for an answer from one they
+    /// have answered. It names nobody else's conversation.
+    ///
     /// And one more, about speaking rather than memory (CC-d, C1): `speaking { until }` about any
     /// subject the observer perceives, exactly while that subject's line is being said — you can see
     /// somebody is still talking. It names no listener.
@@ -462,22 +468,28 @@ pub(crate) const fn forgotten_at(heard: WorldTime, kept: SimDuration) -> WorldTi
     WorldTime::from_seconds(heard.seconds() + kept.seconds() + 1)
 }
 
-/// `observer`'s own history as their observation shows it: every line the world lets them keep.
+/// `observer`'s own history as their observation shows it: every line the world lets them keep, and their own
+/// conversations that still run ([`DisclosedHistory`]).
 fn history_of(world: &WorldRead<'_>, observer: EntityId) -> Option<ComponentRecord<Value>> {
     let history = world.component::<ConversationHistory>(observer)?;
     // A line older than the world lets this listener keep is never shown, even before the next
     // line heard drops it from the state (`forget_after_days`, `ARC-86`).
     // A perception cannot fail: an unreadable in-force record keeps every line in view.
-    let Some(kept) = kept_for(world, observer).ok().flatten() else {
-        return Some(ComponentRecord::new::<ConversationHistory>(
-            observer,
-            codec::to_value(history),
-        ));
+    let mut history = history.clone();
+    if let Some(kept) = kept_for(world, observer).ok().flatten() {
+        history.forget_older_than(before(world.at(), kept));
+        if history.is_empty() {
+            return None;
+        }
+    }
+    let told = DisclosedHistory {
+        history,
+        conversations: closing::running(world, observer),
     };
-    let mut now = history.clone();
-    now.forget_older_than(before(world.at(), kept));
-    (!now.is_empty())
-        .then(|| ComponentRecord::new::<ConversationHistory>(observer, codec::to_value(&now)))
+    Some(ComponentRecord::new::<ConversationHistory>(
+        observer,
+        codec::to_value(&told),
+    ))
 }
 
 /// The instant `span` before `at`.

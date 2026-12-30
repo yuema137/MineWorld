@@ -12,7 +12,7 @@ use mineworld_contracts::{
     Action, Component, EntityId, EntityType, EventEnvelope, LocalPosition, Location, Observation,
     PerceivedEntity, PlaceId, SimDuration, Tag, WorldTime,
 };
-use mineworld_conversation::{ConversationHistory, Heard, Spoke, Talk};
+use mineworld_conversation::{ConversationHistory, DisclosedHistory, Heard, Running, Spoke, Talk};
 use mineworld_decision::answerable_from;
 use mineworld_group_activity::{Invited, Participation};
 use mineworld_movement::{Destination, Passages, Walking};
@@ -66,16 +66,81 @@ pub fn newest_per_speaker(
     newest
 }
 
-/// Whether `heard` became answerable in this consult's window: `(now − elapsed, now]`, by
-/// [`answerable_from`], the instant its reply consult is held for. Consecutive consults' windows tile time, so each
-/// line is considered at exactly one consult, the first at which it can be answered: a consult that comes while the
-/// line is still being said leaves it to a later one (issue #873). For a line of one second this is `[now − elapsed,
-/// now)` by the line's beginning, the window `ARC-27`'s note of 2026-11-27 fixed.
-pub fn answerable_now(heard: &Heard, now: WorldTime, elapsed: SimDuration) -> bool {
-    let from = answerable_from(heard.at(), heard.until()).seconds();
-    now.seconds()
-        .checked_sub(elapsed.seconds())
-        .is_some_and(|last| last < from && from <= now.seconds())
+/// My conversations that still run, as the observation disclosed them with my history (`ARC-429`).
+fn running_conversations(me: &PerceivedEntity<Value>) -> Vec<Running> {
+    me.components()
+        .iter()
+        .find(|record| *record.component_type() == ConversationHistory::COMPONENT_TYPE)
+        .and_then(|record| record.payload_for::<ConversationHistory>().ok())
+        .and_then(|told| serde_json::from_value::<DisclosedHistory>(told.clone()).ok())
+        .map(|told| told.conversations)
+        .unwrap_or_default()
+}
+
+/// The lines to consider at this consult, `elapsed` after my last one: open, answerable now, and from somebody the
+/// server says I may speak to. The one whose line ended first comes first, then the lower id (`ARC-429`).
+///
+/// ```text
+/// open        the newest line I heard from somebody, when our conversation still runs and that line is its latest:
+///             nobody has said anything after it. The world ends a conversation after its own gap of silence
+/// considered  at the consult in whose window `(now − elapsed, now]` lies one of its instants:
+///             - [`answerable_from`], when it was complete
+///             - one second after a line of my own may have ended, if that is later: I could not answer while I spoke
+/// not yet     at the very instant my own line ends: whoever I spoke to is asked then, and has the first turn
+/// ```
+///
+/// What I said is not disclosed, so the end of my own line is derived from my running conversations. The latest line of
+/// one is mine when it is not the newest I heard from the other. When it is theirs, mine had ended when theirs
+/// began, for nobody can speak to me while I speak. A line I heard and do not keep (`remember: off`) is taken for
+/// mine.
+///
+/// So a line can come up at more than one consult. A model therefore draws by the line
+/// ([`mineworld_decision::Draw::of_stimulus`]), and not by the instant.
+pub fn lines_to_consider<'a>(
+    observation: &Observation<Value>,
+    newest: &BTreeMap<EntityId, &'a Heard>,
+    elapsed: SimDuration,
+) -> Vec<&'a Heard> {
+    let now = observation.at();
+    let Some(last) = now.seconds().checked_sub(elapsed.seconds()) else {
+        return Vec::new();
+    };
+    let in_window = |at: WorldTime| last < at.seconds() && at <= now;
+    let mut open = Vec::new();
+    let mut my_turns = Vec::new();
+    for conversation in observation
+        .entity(observation.observer())
+        .map(running_conversations)
+        .unwrap_or_default()
+    {
+        let theirs = newest
+            .get(&conversation.with.entity_id())
+            .copied()
+            .filter(|heard| heard.until() == conversation.until);
+        let mine_over = match theirs {
+            Some(heard) => {
+                open.push(heard);
+                heard.at()
+            }
+            None if conversation.until == now => return Vec::new(),
+            None => conversation.until,
+        };
+        my_turns.push(one_second_after(mine_over));
+    }
+    open.retain(|heard| {
+        let complete = answerable_from(heard.at(), heard.until());
+        (in_window(complete)
+            || my_turns
+                .iter()
+                .any(|turn| *turn > complete && in_window(*turn)))
+            && may_talk_to(observation, heard.speaker().entity_id())
+    });
+    open.sort_by_key(|heard| (heard.until(), heard.speaker().entity_id()));
+    open
+}
+
+const fn one_second_after(at: WorldTime) -> WorldTime {
+    WorldTime::from_seconds(at.seconds().saturating_add(1))
 }
 
 /// Whether the **server** says this observer may speak to that person right now.
@@ -253,13 +318,23 @@ pub fn walks(observation: &Observation<Value>) -> bool {
 ///
 /// When it does, the instant the stimulus is complete: a line's end, `spoke.until` (CC-d, `ARC-393`: a line
 /// takes speaking time, and its speaker holds the floor until then); an invitation's own instant.
+///
+/// A line also concerns whoever said it: when it is over they may speak again (`ENGINEERING_RULES.md` §23, E-4), and
+/// somebody may be waiting. They are asked one second after its end, so that the person they spoke to is asked first
+/// ([`lines_to_consider`], `ARC-429`).
 pub fn addresses(observer: EntityId, fact: &EventEnvelope) -> Option<WorldTime> {
     let record = fact.payload();
     if let Ok(bytes) = record.payload_for::<Spoke>() {
         return serde_json::from_slice::<Spoke>(bytes)
             .ok()
-            .filter(|spoke| spoke.listener().entity_id() == observer)
-            .map(|spoke| spoke.until());
+            .and_then(|spoke| {
+                if spoke.listener().entity_id() == observer {
+                    Some(spoke.until())
+                } else {
+                    (spoke.speaker().entity_id() == observer)
+                        .then(|| one_second_after(spoke.until()))
+                }
+            });
     }
     if let Ok(bytes) = record.payload_for::<Invited>() {
         return serde_json::from_slice::<Invited>(bytes)

@@ -3,7 +3,7 @@
 //! ```text
 //! 0  asleep: `wake` when a punctual part's commute is due, else nothing (ARC-286; no draw)
 //! 1  invitation: an open one I may accept  → accept or decline, by a scored yes/no (draw 2)
-//! 2  reply: an in-window line I may answer → reply or not, by a scored yes/no with the floor (draw 1)
+//! 2  reply: each open line I may answer now → reply or not, by a scored yes/no with the floor (draw 1, the line's own)
 //!
 //! Classes of chance (`ARC-392`): the hard rungs and `score::select`'s choice of *which* are conditions; the
 //! invitation and reply yes/no are reactive, per stimulus; the gate is the one initiative, a rate.
@@ -52,6 +52,9 @@ const DOOR_TAG: u64 = 0x646f_6f72;
 /// The draw index of the reply yes/no (SD-DLb-5).
 const REPLY_DRAW: u64 = 1;
 
+/// The salt of the reply's draw, which belongs to the line and not to the instant (`ARC-429`): "motreply" in ASCII.
+const REPLY_SALT: u64 = 0x6d6f_7472_6570_6c79;
+
 /// The draw index of the invitation yes/no (SD-DLb-5).
 const ACCEPT_DRAW: u64 = 2;
 
@@ -98,7 +101,7 @@ pub fn decide(
     if let Some(answer) = invitation(&context, settings, &draw) {
         return answer;
     }
-    if let Some(answer) = reply(&context, settings, &draw, elapsed) {
+    if let Some(answer) = reply(&context, settings, seed, elapsed) {
         return answer;
     }
     // A seller prices one ask per slot of its pricing period, with no draw (`ARC-117`). The default block
@@ -185,35 +188,37 @@ fn invitation(
     Some(None)
 }
 
-/// The reply to a line that became answerable in this consult's window, from a person I may answer, by the scored yes/no.
-/// `None` when there is no such line or the yes/no says no, so the consult goes on to the choice.
+/// The reply to the first line to consider now ([`read::lines_to_consider`]) that the scored yes/no answers. The draw is
+/// the line's own and the score is taken anew, so a line I let pass is answered later only if I have come to want it more.
+/// `None` when there is no such line or every yes/no says no, so the consult goes on to the choice.
 fn reply(
     context: &Context<'_>,
     settings: &Settings,
-    draw: &Draw,
+    seed: u64,
     elapsed: SimDuration,
 ) -> Option<Option<ActionRequest>> {
     let observation = context.observation;
     let history = read::disclosed_history(observation.entity(context.me)?)?;
     let newest = read::newest_per_speaker(&history, context.me);
-    let (speaker, heard) = newest.iter().find(|(speaker, heard)| {
-        // `rule`'s window: the lines that became answerable since my previous consult.
-        read::answerable_now(heard, observation.at(), elapsed)
-            && read::may_talk_to(observation, **speaker)
-    })?;
-    let person = heard.speaker();
-    let threshold = unhurried(
-        context,
-        settings,
-        u64::from(yes_weight(context, settings, person).max(settings.reply_floor)),
-    );
-    if draw.below(1_000, REPLY_DRAW) >= threshold {
-        return None;
-    }
-    let said = act::reply_to(heard, &newest, *speaker, observation)?;
-    Some(Some(
-        ActionRequest::new(context.me, act::record(&Talk::new(said))).with_target(*speaker),
-    ))
+    read::lines_to_consider(observation, &newest, elapsed)
+        .into_iter()
+        .find_map(|heard| {
+            let person = heard.speaker();
+            let speaker = person.entity_id();
+            let threshold = unhurried(
+                context,
+                settings,
+                u64::from(yes_weight(context, settings, person).max(settings.reply_floor)),
+            );
+            let draw = Draw::of_stimulus(REPLY_SALT, seed, context.me, speaker, heard.at());
+            if draw.below(1_000, REPLY_DRAW) >= threshold {
+                return None;
+            }
+            let said = act::reply_to(heard, &newest, speaker, observation)?;
+            Some(Some(
+                ActionRequest::new(context.me, act::record(&Talk::new(said))).with_target(speaker),
+            ))
+        })
 }
 
 /// The `motivated` decision model: `motivated` in `decisions.yaml`, the no-LLM utility controller of this crate.
