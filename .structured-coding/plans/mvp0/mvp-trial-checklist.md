@@ -79,6 +79,12 @@ recorded `NOT RUN — waits for <mark>`, never as passed or failed.
 Each check is "do this → you should see this". Record PASS, FAIL (with what was seen instead and a screenshot), or
 NOT RUN with the reason.
 
+**Use the fast-forward for anything that waits on the world's clock.** Since RP-a (`ARC-391`, Q-RP-1 B) Market Town
+runs in real time by default: one world day takes 24 wall hours. A check that needs a meal time, a shift, the evening or
+the night (7 and 12, and any wait for residents to change place) is run with the fastest day length in the settings
+menu (one world day per real hour, 24×), or by starting the server with `--time-scale 24`. Everyone, residents and
+you alike, then walks 24 times faster on screen; that is the fast-forward, not a fault.
+
 | # | Do this | You should see | Needs |
 | --- | --- | --- | --- |
 | 1 | Run the `2D` line of `START-HERE.txt`. | A loading screen within seconds, then Market Town from above, with the clock at 07:00 on day 0. | main |
@@ -87,14 +93,14 @@ NOT RUN with the reason.
 | 4 | Look at your own panel. | Money USD 10,000 and a kcal bar with today's target. | FE-b |
 | 5 | Walk into the café or the corner store, select the shopkeeper and choose `Buy <item>` for one food and one drink. | Money drops by exactly the shown price, each item once in what you carry; the shop's stock drops by one. | main (buying); FE-b (USD 10,000 start) |
 | 6 | Select yourself and choose `Eat <item>`, then `Drink <item>`. | The item leaves what you carry; the kcal bar rises by the item's kcal once. A zero-calorie drink adds no kcal. | FE-b |
-| 7 | Let the clock pass 22:00 (the fastest day length in the settings menu, one world day per real hour, takes about 38 minutes from 07:00; or #12 once N2 lands), then try `Buy` at the café. | The purchase is refused with a "closed" reason; money and carried items do not change. The corner store still sells until 23:00. | main (N1 shop hours) |
+| 7 | Use the fast-forward: let the clock pass 22:00 (the fastest day length in the settings menu, one world day per real hour, takes about 38 minutes from 07:00; at the default real time it would take 15 hours; or #12 once N2 lands), then try `Buy` at the café. | The purchase is refused with a "closed" reason; money and carried items do not change. The corner store still sells until 23:00. | main (N1 shop hours) |
 | 8 | Select Alice (café, from 05:30) and choose `Talk to Alice`; tell her your name and one fact about you. | She answers about what you said, not a fixed line. | #565 |
 | 9 | Close every window. Start again with the same line. Talk to Alice. | She remembers your name or your fact without being told again, and claims nothing you never told her. | #565 |
 | 10 | Mid-session, note money, carried items, kcal and the clock. Quit from the Esc menu. Start the same mode again. | All four are exactly as noted; no second USD 10,000, no food eaten twice. | main (save); FE-b (kcal) |
 | 11 | Close every window. Start the other client (2D after 3D, or 3D after 2D) straight away. | The same town, the same time, the same money and items; you stand where you left. | main |
 | 12 | At home at night, choose `Sleep until 07:00`. | The night runs faster than real time: residents go home and sleep, and the shops close and open; you wake at 07:00 the next day. Quit during the night and restart: the world keeps the time it reached, and the rest of the night is ordinary time; an interrupted advance never resumes by itself. | N2 |
 | 13 | Run the `2D + 3D` line. | Both windows open on the same world; a move in one shows in the other. Closing both saves and stops the server. | main |
-| 14 | In the settings menu, change the day length and the language, then press Apply. | The clock speed changes; walking speed does not. Menus switch language. | main |
+| 14 | In the settings menu, change the day length and the language, then press Apply. | The clock speed changes, and everyone's walking on screen changes with it: walking is the world's 1.34 m per world second (`ARC-391`), so at 24× people cross a street in seconds. Menus switch language. | main |
 
 ## 3. What to send back
 

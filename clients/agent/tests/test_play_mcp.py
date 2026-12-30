@@ -12,7 +12,6 @@ fails the test, it never skips."""
 from __future__ import annotations
 
 import asyncio
-import itertools
 import json
 import os
 import sys
@@ -775,16 +774,12 @@ def _check_secrets(transcript: Transcript, relay: Relay, town: Server, logs: Pat
 
 
 def _check_pacing(relay: Relay) -> None:
-    """AC-d-5: the walk's steps reached the server no faster than 1.2 a wall second."""
-    steps = sorted(
+    """AC-d-5 as `ARC-391` leaves it: the world walks a walk, so the agent sent no `walk-step` at all."""
+    steps = [
         when
         for when, frame in relay.timed_sent
         if frame.get("t") == "submit"
         and isinstance(frame.get("request"), dict)
         and cast(dict[str, Any], frame["request"]).get("action_type") == "walk-step"
-    )
-    assert len(steps) >= 2, (
-        f"the walks sent {len(steps)} walk steps; the pacing check needs several"
-    )
-    for earlier, later in itertools.pairwise(steps):
-        assert later - earlier >= 1 / 1.2 - 0.05, (earlier, later)
+    ]
+    assert steps == [], f"the walks sent {len(steps)} walk steps; the world walks a walk"

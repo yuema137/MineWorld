@@ -284,6 +284,22 @@ def test_hosted_abandons_a_consult_on_older_words_but_serves_whoever_waited_firs
     assert _unasked(tmp_path) == [("2", "preempted")]
 
 
+def test_an_abandoned_consult_on_an_arrival_is_counted_but_is_no_line_to_account_for() -> None:
+    told: list[tuple[Trigger, str]] = []
+    arrived = Trigger(event=EventId("2"), kind="arrived", speaker=EntityId("6"), words="")
+
+    async def scenario() -> Pending:
+        pending = Pending(unanswered=lambda line, reason: told.append((line, reason)))
+        consult = asyncio.ensure_future(pending.unless_preempted(asyncio.sleep(5), arrived))
+        await _settle()
+        pending.offer(_line("3", "6"), 3, 0.0)
+        assert await consult is None
+        return pending
+
+    assert run(scenario()).preempted == 1
+    assert told == []
+
+
 def test_hosted_makes_no_call_for_a_line_heard_before_i_set_out(tmp_path: Path) -> None:
     lines = [spoke("3", speaker=BOB), spoke("4", speaker="8")]
     backend = _hosted(tmp_path, *lines, sets_out_at="3")

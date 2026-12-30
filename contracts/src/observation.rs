@@ -42,6 +42,7 @@ use crate::ids::{EntityId, EntityType};
 use crate::relation::Relation;
 use crate::spatial::{Location, SpatialRequirement};
 use crate::time::WorldTime;
+use crate::wording::Wording;
 
 /// One entity as an observer perceives it — and only as far as a perception system chose to expose
 /// it.
@@ -135,20 +136,47 @@ impl<P> PerceivedEntity<P> {
 /// decides, from the event's declared [`Visibility`](crate::event::Visibility), which envelopes
 /// become perceived events for which observer, and this type is the result of that decision. Code
 /// that receives one knows the filtering already happened.
+///
+/// # Its wording (`ARC-396`)
+///
+/// A perceived event may carry the owning pack's [`Wording`] of the fact for *this* observer. It is
+/// presentation, not the fact: serialized beside the envelope's fields only when present, so an
+/// unworded event has exactly the bytes it had before the field existed, and it is never part of a
+/// payload, a digest or a save.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct PerceivedEvent<P = Vec<u8>>(EventEnvelope<P>);
+#[serde(bound(serialize = "P: Serialize", deserialize = "P: Deserialize<'de>"))]
+pub struct PerceivedEvent<P = Vec<u8>> {
+    #[serde(flatten)]
+    envelope: EventEnvelope<P>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wording: Option<Wording>,
+}
 
 impl<P> PerceivedEvent<P> {
     /// Marks an envelope as one this observer is entitled to. Called by whatever made that
     /// judgement — a perception system — and by nothing else.
     pub const fn new(envelope: EventEnvelope<P>) -> Self {
-        Self(envelope)
+        Self {
+            envelope,
+            wording: None,
+        }
+    }
+
+    /// Attaches the owning pack's wording of this fact for this observer (`ARC-396`).
+    #[must_use]
+    pub fn worded(mut self, wording: Option<Wording>) -> Self {
+        self.wording = wording;
+        self
     }
 
     /// The fact, as the log recorded it.
     pub const fn envelope(&self) -> &EventEnvelope<P> {
-        &self.0
+        &self.envelope
+    }
+
+    /// The owning pack's wording of the fact for this observer, when it gave one.
+    pub const fn wording(&self) -> Option<&Wording> {
+        self.wording.as_ref()
     }
 }
 
@@ -191,6 +219,9 @@ pub struct Affordance<P = Vec<u8>> {
     requirement: SpatialRequirement,
     #[serde(skip_serializing_if = "Option::is_none")]
     payload: Option<P>,
+    /// The providing pack's wording of the offer for this observer (`ARC-396`); presentation only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wording: Option<Wording>,
 }
 
 impl<P> Affordance<P> {
@@ -207,6 +238,7 @@ impl<P> Affordance<P> {
             unavailable_reason: None,
             requirement,
             payload: None,
+            wording: None,
         }
     }
 
@@ -225,6 +257,7 @@ impl<P> Affordance<P> {
             unavailable_reason: Some(reason),
             requirement,
             payload: None,
+            wording: None,
         }
     }
 
@@ -241,6 +274,18 @@ impl<P> Affordance<P> {
     /// The complete request payload, when the offering system stated one.
     pub const fn payload(&self) -> Option<&P> {
         self.payload.as_ref()
+    }
+
+    /// Attaches the providing pack's wording of this offer for this observer (`ARC-396`).
+    #[must_use]
+    pub fn worded(mut self, wording: Option<Wording>) -> Self {
+        self.wording = wording;
+        self
+    }
+
+    /// The providing pack's wording of this offer for this observer, when it gave one.
+    pub const fn wording(&self) -> Option<&Wording> {
+        self.wording.as_ref()
     }
 
     /// The request this complete affordance names, made by `actor`: labelled with the affordance's
@@ -309,6 +354,9 @@ struct AffordanceFields<P> {
     /// field existed.
     #[serde(default = "Option::default")]
     payload: Option<P>,
+    /// Absent on every unworded affordance (`ARC-396`).
+    #[serde(default)]
+    wording: Option<Wording>,
 }
 
 impl<P> TryFrom<AffordanceFields<P>> for Affordance<P> {
@@ -328,6 +376,7 @@ impl<P> TryFrom<AffordanceFields<P>> for Affordance<P> {
             unavailable_reason: value.unavailable_reason,
             requirement: value.requirement,
             payload: value.payload,
+            wording: value.wording,
         })
     }
 }

@@ -48,10 +48,12 @@ NOTHING = json.dumps({"act": "nothing", "to": None, "words": "", "offer": None, 
 class FakeRun:
     """`mineworld run`'s side of the pipe: frames to send, frames received, and a reply to each `submit`."""
 
-    def __init__(self, frames: list[dict[str, Any]], *, accept: bool = False) -> None:
+    def __init__(
+        self, frames: list[dict[str, Any]], *, accept: bool = False, leads_to: tuple[str, ...] = ()
+    ) -> None:
         self._to_send: deque[str] = deque(json.dumps(frame) for frame in frames)
         self.received: list[dict[str, Any]] = []
-        self._result: object = {"accepted": {"events": []}} if accept else "unavailable"
+        self._result: object = {"accepted": {"events": list(leads_to)}} if accept else "unavailable"
 
     async def read(self) -> str | None:
         await asyncio.sleep(0)
@@ -82,7 +84,7 @@ def hello(version: int = 2, seat: str = "alice") -> dict[str, Any]:
         "t": "hello",
         "version": version,
         "world_instance": INSTANCE,
-        "stride": 30,
+        "step": 30,
         "seats": [{"seat": seat, "entity": OBSERVER}],
         "since": {seat: None},
     }
@@ -121,7 +123,13 @@ def lines_to_alice(*at_ids: tuple[int, str]) -> list[dict[str, Any]]:
     return [step(at, spoke(event, speaker="5", at=at)) for at, event in at_ids]
 
 
-def config(tmp_path: Path, *, budgets: dict[str, int] | None = None) -> CognitionConfig:
+def config(
+    tmp_path: Path,
+    *,
+    budgets: dict[str, int] | None = None,
+    controller: dict[str, object] | None = None,
+    retry: dict[str, object] | None = None,
+) -> CognitionConfig:
     decisions = tmp_path / "seats.json"
     decisions.write_text(
         json.dumps(
@@ -154,7 +162,8 @@ def config(tmp_path: Path, *, budgets: dict[str, int] | None = None) -> Cognitio
                 }
             },
             "budgets": budgets or {},
-            "controller": {"consult_deadline_s": 1},
+            "controller": {"consult_deadline_s": 1, **(controller or {})},
+            "retry": retry or {},
             "store": str(tmp_path / "store"),
             "decisions_json": str(decisions),
             "lockstep_attempts": 2,
@@ -169,10 +178,13 @@ def serve(
     *,
     budgets: dict[str, int] | None = None,
     accept: bool = False,
+    leads_to: tuple[str, ...] = (),
+    controller: dict[str, object] | None = None,
+    retry: dict[str, object] | None = None,
 ) -> tuple[int, FakeRun]:
-    chosen = config(tmp_path, budgets=budgets)
+    chosen = config(tmp_path, budgets=budgets, controller=controller, retry=retry)
     router = build_router(chosen, scripted=backend, lockstep=Lockstep(attempts=2, sleep=_no_wait))
-    fake = FakeRun(frames, accept=accept)
+    fake = FakeRun(frames, accept=accept, leads_to=leads_to)
 
     async def serving() -> int:
         try:
@@ -494,16 +506,14 @@ def walking_step(at: int, *facts: dict[str, Any]) -> dict[str, Any]:
     return frame
 
 
-def test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once(tmp_path: Path) -> None:
-    """Red team 751 Q1: the checkpoint is written after the instant's stride, whose `walk-step` is journaled. Stepping
-    that instant again after the stop consults the waiting trigger and does not stride a second time."""
+def test_a_walking_instant_asks_no_stride_and_a_stop_before_its_consult_resumes_it(
+    tmp_path: Path,
+) -> None:
+    """Red team 751 Q1, as `ARC-391` leaves it: the world walks a walk, so a step whose observation discloses my own
+    walk submits no `walk-step`. A model that fails at that instant stops the run before anything is submitted, and
+    stepping the instant again after the stop consults the waiting trigger once."""
     working = ScriptedBackend(answering(NOTHING))
     serve(tmp_path, [hello(), step(70, spoke("1", speaker="5", at=70)), {"t": "bye"}], working)
-    state = _state_file(tmp_path)
-    state.write_text(
-        json.dumps({**json.loads(state.read_text(encoding="utf-8")), "walking": True}),
-        encoding="utf-8",
-    )
     failing = ScriptedBackend(lambda _: BackendFailure(reason="timeout"))
     status, fake = serve(
         tmp_path,
@@ -511,10 +521,9 @@ def test_a_stop_before_a_consult_on_a_walking_instant_takes_the_stride_once(tmp_
         failing,
         accept=True,
     )
-    assert (status, fake.kinds()) == (1, ["ready", "submit", "fatal"])
-    assert fake.received[1]["request"]["action_type"] == "walk-step"
+    assert (status, fake.kinds()) == (1, ["ready", "fatal"]), "no stride submitted"
     status, fake = serve(tmp_path, [hello(), walking_step(100), {"t": "bye"}], working, accept=True)
     assert status == 0, fake.received
-    assert fake.kinds() == ["ready", "done"], "no second walk-step at the same instant"
+    assert fake.kinds() == ["ready", "done"], "and none at the same instant again"
     decisions = read_decisions(tmp_path / "store" / "alice.decisions.jsonl")
     assert [d.input.trigger.event for d in decisions] == ["1", "3"]

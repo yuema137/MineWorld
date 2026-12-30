@@ -315,6 +315,8 @@ gettext `.po`, one file per language per layer, loaded at runtime by Godot's `Tr
 
 ```text
 action.<type>, action.<type>.done   an action, built from data (13b)
+action.<type>.unnamed               the same action offered before its thing or person is chosen, for a
+                                    wording that names one (`MineWorldText.act_code`, #1082)
 reason.<code>                       a rejection reason or refusal code, built from data (13b)
 state.<state>                       a connection state, built from data
 word.<word>                         a word a System Pack discloses for a need or a lateness level, built

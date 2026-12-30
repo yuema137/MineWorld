@@ -5,7 +5,7 @@
 //! ```text
 //! record    MINEWORLD_WRITE_FIXTURES=1: for every world of worlds/ and the CLI's commute-town, the real
 //!           `mineworld server` is hosted, its first seat joins, and it walks into every place by the
-//!           world's own route (`walk-to`, `walk-step`); the observation in which it arrives is kept,
+//!           world's own route (`walk-to`, which the world walks, `ARC-391`); the observation in which it arrives is kept,
 //!           exactly as the server sent it, in tests/fixtures/observations/layout/<world>.json
 //! complete  without the variable: every place of every such world has a recorded observation (the
 //!           fixtures are read; no server starts)
@@ -29,14 +29,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use mineworld_contracts::{ActionResult, EntityId, EntityType, Rejection, WorldTime};
+use mineworld_contracts::{ActionResult, EntityId, EntityType, WorldTime};
 use mineworld_worldpack::{PackRoots, WorldPack};
 use serde_json::Value;
-use support::{Client, STEP_PACE, Server, walk_step, walk_to};
+use support::{Client, Server, walk_to};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const ARRIVAL: Duration = Duration::from_secs(5);
-const STRIDES: usize = 400;
 
 /// Every world the 3D client can open by key: each directory of worlds/ with a world.yaml, and the CLI's
 /// commute-town (`tools/cli/tests/worlds/`).
@@ -104,14 +103,8 @@ async fn walk_into(client: &mut Client, actor: EntityId, place: EntityId) -> Opt
         (_, ActionResult::Accepted { .. }) => {}
         _ => return None,
     }
-    for _ in 0..STRIDES {
-        tokio::time::sleep(STEP_PACE).await;
-        match client.submit(walk_step(actor)).await {
-            (_, ActionResult::Accepted { .. }) => {}
-            (_, ActionResult::Rejected(Rejection::PreconditionFailed)) => break,
-            _ => return None,
-        }
-    }
+    // The world strides the walk, one a world second (`ARC-391`); the seat waits for it to end.
+    client.walk_ended(actor).await;
     let deadline = Instant::now() + ARRIVAL;
     let wanted = place.to_string();
     while Instant::now() < deadline {
@@ -137,6 +130,10 @@ async fn record(world: &Path) -> Vec<Value> {
         &entities,
         "--packs",
         &presentation,
+        // Real time is every world's default (`ARC-391`, Q-RP-1 B); the recorder fast-forwards, which changes
+        // only how long the walks take on the wall clock, never where they arrive.
+        "--time-scale",
+        "24",
     ])
     .await;
     let mut client = Client::connect(server.address).await;

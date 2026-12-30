@@ -3,15 +3,17 @@
 
 use mineworld_contracts::{
     ActionIntent, ComponentRecord, EntityId, EntityType, EntityTypeSet, Event, EventEnvelope,
-    EventTypeId, PersonId, Rejection, RejectionCode, RelationTypeDeclaration, RelationTypeId,
-    SystemId, Visibility, WorldTime,
+    EventTypeId, PersonId, PlaceId, Rejection, RejectionCode, RelationTypeDeclaration,
+    RelationTypeId, SystemId, Visibility, WorldTime,
 };
 use mineworld_inventory::{InventorySystem, ItemsProduced};
 use mineworld_kernel::{
-    Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
-    SystemIdentity, SystemVersion, WorldRead, WorldView,
+    Declarations, Emission, KernelError, OwnWillActs, Process, ProcessStart, System,
+    SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem};
+use mineworld_presence::{
+    Offer, OwnPlace, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem, Use,
+};
 use mineworld_schedule::{DAY, TimeOfDay};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
@@ -70,6 +72,41 @@ impl SystemPack for EmploymentSystem {
         Self {
             labels: Labels::from_contexts(contexts),
         }
+    }
+
+    /// Jobs, shifts, wages, lateness and deductions, worded for each observer (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    /// `penalize`: whom, for which shift.
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<Value>,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::offer(offer, observer, world)
+    }
+
+    /// A refused `penalize`, by why.
+    fn word_refusal(
+        &self,
+        rejection: &Rejection,
+        request: mineworld_sdk::wording::RefusedRequest<'_>,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::refusal(rejection, request, observer, world)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
     }
 }
 
@@ -140,8 +177,9 @@ impl System for EmploymentSystem {
     /// 2 since PR LE-b (`ARC-287`): the Interaction List section, `late-for-shift`,
     /// `wage-deduction-due`, `penalize`, and the lateness `Employment` keeps. 3 since PR GOV-a
     /// (`ARC-380`): `while:` entries, governance's facts heard, `provision-applied` and
-    /// `provision-lifted`, and the `employment-provisions` Process.
-    const VERSION: SystemVersion = SystemVersion::new(3);
+    /// `provision-lifted`, and the `employment-provisions` Process. 4 since PR FR-1 (`ARC-396`): `wage-deduction-due`
+    /// schema 2 (`rule`, `late_by`), internal provision facts, and the posted terms.
+    const VERSION: SystemVersion = SystemVersion::new(4);
 
     /// Depends on inventory, whose `items-produced` it states (`ARC-26`), and on presence, whose
     /// positions it reads and whose `person-entered-place` it hears. Provides `penalize`, a manager's
@@ -159,8 +197,10 @@ impl System for EmploymentSystem {
                 .emitting::<LateForShift>()
                 .emitting::<WageDeductionDue>()
                 .emitting::<ItemsProduced>()
-                .emitting::<ProvisionApplied>()
-                .emitting::<ProvisionLifted>()
+                .emitting_internal::<ProvisionApplied>()
+                .emitting_internal::<ProvisionLifted>()
+                .emitting_internal::<crate::NoticeRequested>()
+                .emitting_internal::<crate::NoticeWithdrawalRequested>()
                 .subscribing_to::<Hired>()
                 .subscribing_to::<ShiftStarted>()
                 .subscribing_to::<ShiftEnded>()
@@ -173,6 +213,11 @@ impl System for EmploymentSystem {
                 .subscribing_to::<ProvisionApplied>()
                 .subscribing_to::<ProvisionLifted>(),
         )
+    }
+
+    /// A fine is the manager's own decision: nobody makes it in their name (`ARC-407`).
+    fn own_will(&self) -> OwnWillActs {
+        OwnWillActs::none().with::<Penalize>()
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
@@ -202,11 +247,18 @@ impl System for EmploymentSystem {
         let read = world.read();
         let (employment, open) =
             lateness::admit(&read, intent.actor(), &penalize).map_err(deduction)?;
+        let rule = lateness::rule_for(
+            &read,
+            penalize.employee().entity_id(),
+            employment.job(),
+            open.late_by(),
+        )?;
         Ok(vec![lateness::deduction(
             penalize.employee(),
             &employment,
             penalize.amount(),
-            open.shift(),
+            (open.shift(), open.late_by()),
+            rule,
         )])
     }
 
@@ -300,7 +352,7 @@ impl System for EmploymentSystem {
             }
             Some(shift) => {
                 let worked = shift.worked_until(now);
-                let mut ended = ended(&world.read(), employee, &employment, worked);
+                let mut ended = ended(&world.read(), employee, &employment, worked)?;
                 if worked == 0 && shift.present_since().is_none() {
                     ended.push(lateness::complaint(
                         &world.read(),
@@ -411,7 +463,8 @@ fn started(employee: PersonId, present: bool) -> Emission {
 }
 
 /// What the end of a shift states, in order: `shift-ended`; then, if anything was worked, `wage-due`
-/// and one `items-produced` per kind whose prorated share is at least one.
+/// and one `items-produced` per kind whose prorated share, scaled by `produce_permille` (`ARC-386`;
+/// looked up with the employee and the workplace at this instant, `while:` included), is at least one.
 ///
 /// Production goes through inventory's checked constructor. An organization can always take more,
 /// so a refusal here means a kind that is no longer declared; that line is skipped rather than
@@ -421,10 +474,11 @@ fn ended(
     employee: PersonId,
     employment: &Employment,
     worked: u64,
-) -> Vec<Emission> {
+) -> Result<Vec<Emission>, KernelError> {
     let job = employment.job();
     let who = employee.entity_id();
     let employer = job.employer();
+    let permille = u64::from(parameters(world, who, job)?.produce_permille);
     let mut out = vec![
         Emission::new::<ShiftEnded>(
             codec::encode(&ShiftEnded::new(employee, worked)),
@@ -448,10 +502,15 @@ fn ended(
         job.produced_for(worked)
             .into_iter()
             .filter_map(|(item, count)| {
+                // Integer arithmetic, rounded down; a kind scaled to nothing states nothing.
+                let scaled = u32::try_from(u64::from(count) * permille / 1_000).ok()?;
+                (scaled > 0).then_some((item, scaled))
+            })
+            .filter_map(|(item, count)| {
                 mineworld_inventory::produce(world, employer.entity_id(), item, count).ok()
             }),
     );
-    out
+    Ok(out)
 }
 
 impl PerceptionProvider for EmploymentSystem {
@@ -493,4 +552,27 @@ impl PerceptionProvider for EmploymentSystem {
             })
             .unwrap_or_default()
     }
+
+    /// The workplace.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        workplace(world, person)
+            .map(OwnPlace::by::<Employment>)
+            .into_iter()
+            .collect()
+    }
+
+    /// At the workplace: one works by being there, so it is no act.
+    fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
+        (workplace(world, person) == Some(place))
+            .then(|| Use::state::<Employment>("I work there"))
+            .into_iter()
+            .collect()
+    }
+}
+
+/// Where `person` is employed to work, if anywhere.
+fn workplace(world: &WorldRead<'_>, person: EntityId) -> Option<PlaceId> {
+    world
+        .component::<Employment>(person)
+        .map(|employment| employment.job().workplace())
 }

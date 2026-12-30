@@ -547,7 +547,7 @@ fn label_in(lines: &[String], person: &str) -> String {
         .unwrap_or_else(|| panic!("{person} was never shown"))
 }
 
-/// AC-13e-8 — a living town: hosted with `--town` at the world's own time scale, at least one person
+/// AC-13e-8 — a living town: hosted with `--town` at 12 times real time, at least one person
 /// this player does not drive is drawn at least 1 m from where it was first drawn within 120 s, and
 /// at the end every person is drawn where the server says (AC-W2, the drive's own check).
 #[tokio::test]
@@ -555,7 +555,10 @@ fn label_in(lines: &[String], person: &str) -> String {
 async fn the_town_lives_without_us() {
     for world in [MARKET_TOWN, SOCIAL_CAFE] {
         let save = SaveDir::new("2d-many-town");
-        let mut server = World::start(&args(&hosted(world, &save, &["--town"])), None).await;
+        // Pinned: 120 wall seconds are 24 world minutes at 12x, and only two at the packs' real time
+        // (`ARC-391`), in which nobody may set out.
+        let town = hosted(world, &save, &["--town", "--time-scale", "12"]);
+        let mut server = World::start(&args(&town), None).await;
         let key = world_key(world);
         let (status, lines) = Drive::start(
             server.address,

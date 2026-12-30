@@ -5,7 +5,9 @@ which.
 
 ```text
 owns        Passages          which places a place opens onto, and where the doorway is
+            Walking, Gait     a walk in progress; a person's own walking speed
 provides    move              a stride within a place, or through a doorway into the next
+            walk-to           go somewhere: the world plans the route and walks it
 emits       passage-opened    the genesis fact that gives places their passages
             arrived           presence's fact, built by presence's own constructor
 discloses   Passages          on the place a person stands in: each doorway, and the tags of the place it
@@ -22,8 +24,11 @@ reports `move` before it has gone 2 m since its last accepted position.
 
 This pack decides; presence records. Disabling it removes `move` and changes nothing else.
 
-A walk (`walk-to`, then `walk-step`) that is stopped short by a walker whose walk started earlier waits
-rather than stalls, for up to 20 steps (`WAITS_MAX`; `DECISIONS.md` `ARC-333`).
+A walk (`walk-to`) takes world time: from the next second the world strides every walker once a
+second at their walking speed — **1.34 m/s** unless `configure/movement.yaml` or a person's `gait:`
+says otherwise — in the order their walks started (`DECISIONS.md` `ARC-391`, `ARC-333`). Nobody asks
+for a stride. A stride stopped short by a walker whose walk started earlier waits rather than stalls,
+for up to 20 seconds (`WAITS_MAX`).
 
 A place may refuse an entry — a full shop, say. A `move` into it is refused with the refusing pack's own
 code (`place-full`), and a walk whose next stride enters it ends `turned-away` at the door, nobody moved;

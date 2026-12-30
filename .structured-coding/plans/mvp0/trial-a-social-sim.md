@@ -266,8 +266,9 @@ grep -E '^\[mineworld\]|faults' $T/alice-lm-run.txt
 
 You should see: `alice lm → rule (run hosts no out-of-process model unless run --cognition hosts it in lockstep)`
 in the listing (the listing names `run --cognition`, ARC-383), a run header ending
-`(11 rule); alice: lm → rule (run hosts no out-of-process model)`, and the run completes with Alice driven
-by her fallback, `rule`. The world never needs a model. (This example list replaces Market Town's
+`(11 rule); alice: lm → rule (run hosts no out-of-process model; its fallback leaves own-will acts alone)`,
+and the run completes with Alice driven by her fallback, `rule`, which casts no vote in her name (ARC-407). The world
+never needs a model. (This example list replaces Market Town's
 own `decisions.yaml`, so its runs have no wake spread; that is the list's choice, not a fault.)
 
 ### Check 10 — an LM seat that remembers (A-5, A-6) · main; qwen; luna
@@ -353,8 +354,9 @@ $MW decisions worlds/market-town --decisions cognition/lm-controller/examples/al
 MINEWORLD_INVITE=trial-a-invite uv run python -m mineworld_cognition --config $X/local.toml
 ```
 
-Let it run for ten minutes: about two simulated hours at Market Town's time scale 12, enough for residents to speak to
-Alice at the café. Stop terminal 2 with Ctrl-C, then terminal 1 with Ctrl-C. **Write down terminal 2's last line**
+Let it run for ten minutes: ten simulated minutes at Market Town's default time scale 1 (real time since RP-a, `ARC-391`,
+Q-RP-1 B), or pass `--time-scale 12` to terminal 1's `server` to fast-forward (about two simulated hours), enough for
+residents to speak to Alice at the café. Stop terminal 2 with Ctrl-C, then terminal 1 with Ctrl-C. **Write down terminal 2's last line**
 (`alice: consults N, acted M, invalid_answers …, fallbacks …, budget_refusals …`). If a `[budgets]` ceiling
 stops the seat, terminal 2 prints, once per ceiling and window: `[cognition] alice: budget reached:
 tokens_per_wall_day <spent> of <ceiling> tokens used in the rolling 24 h (this call asked <n> more); no model call

@@ -8,7 +8,7 @@ the pack, the seed and this script, whatever the wall time:
     --mode talk         every --every-th step, `talk` to the first person the observation offers it to (if any)
     --mode twice        as talk, then an `invite` to coffee to the same person in the same step (two submits at one
                         instant; a second `talk` would be refused, since her line holds the floor, ARC-393)
-    --mode five         five submits in the first step that offers `talk` (the run refuses the fifth); --every is
+    --mode six          six submits in the first step that offers `talk` (the run refuses the sixth); --every is
                         not read: a fixed step would hit an offer only while the residents' behaviour happens to
                         bring someone into reach then (RP-b1 moved it, ARC-392)
     --mode impostor     as talk, but the request names the other person as its actor
@@ -19,6 +19,8 @@ the pack, the seed and this script, whatever the wall time:
     --mode fatal-at N   reports `fatal` on the N-th step and exits 1
     --mode handback     every --every-th step is handed back, its cause cycling budget, content, disconnected,
                         stale and its consult number the step's ordinal (the host journals both)
+    --mode vote-late    every step is handed back until a `vote` has been offered in three of them; in the next one that
+                        offers it, the yes vote is submitted, and nothing is handed back from then on (ARC-407)
     --latency S         wall seconds slept before each step that submits is done (a model's latency)
     --stall S           wall seconds slept before reading every --stall-every-th step (a slow child)
     --cursor ID         the cursor `ready` reports for every seat (default: none)
@@ -92,6 +94,7 @@ def main() -> int:
         }
     )
     steps = 0
+    ballots = 0
     while True:
         if arguments.stall and steps % arguments.stall_every == 1:
             time.sleep(arguments.stall)
@@ -114,12 +117,42 @@ def main() -> int:
             )
             return 1
         submits = 0
-        # `five` looks at every step: the run stops at its first submitting step, so any step that offers `talk`
+        if mode == "vote-late":
+            observation = frame["observation"]
+            offered = [
+                offer
+                for offer in observation["affordances"]  # type: ignore[index]
+                if offer["action_type"] == "vote"
+                and offer["available"]
+                and offer["payload"]["choice"] == "yes"
+            ]
+            ballots += 1 if offered else 0
+            if offered and ballots == 4:
+                send(
+                    {
+                        "t": "submit",
+                        "seat": seat,
+                        "request": {
+                            "actor": observation["observer"],  # type: ignore[index]
+                            "action_type": "vote",
+                            "target": None,
+                            "payload": {
+                                "action_type": "vote",
+                                "payload": offered[0]["payload"],
+                            },
+                            "actor_location": None,
+                        },
+                    }
+                )
+                answer = read()
+                if answer is None or answer.get("t") != "answer":
+                    return 7
+        # `six` looks at every step: the run stops at its first submitting step, so any step that offers `talk`
         # serves, and which steps do is the world's (residents' initiatives), not a property of this script.
-        if (mode == "five" or steps % arguments.every == 0) and mode in (
+        if (mode == "six" or steps % arguments.every == 0) and mode in (
             "talk",
             "twice",
-            "five",
+            "six",
             "impostor",
             "talk-then-fatal",
         ):
@@ -134,7 +167,7 @@ def main() -> int:
             times = {
                 "talk": 1,
                 "twice": 2,
-                "five": 5,
+                "six": 6,
                 "impostor": 1,
                 "talk-then-fatal": 1,
             }[mode]
@@ -180,6 +213,8 @@ def main() -> int:
         if mode == "handback" and (steps - 1) % arguments.every == 0:
             handed = (steps - 1) // arguments.every
             handback = {"cause": CAUSES[handed % len(CAUSES)], "consult": steps}
+        if mode == "vote-late" and ballots < 4:
+            handback = {"cause": "budget", "consult": steps}
         send({"t": "done", "seat": seat, "handback": handback})
 
 

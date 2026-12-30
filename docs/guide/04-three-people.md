@@ -208,7 +208,7 @@ biography  ana "Ana Lee" (entity 3) in corner-shop: [..] entries from [..] facts
 ...
 [..]day 1    00:45:00  #[..]became-acquainted        at home       with cai "Cai Wen"
 ...
-[..]day 1    03:45:00  #[..]became-acquainted        at home       with ben "Ben Okafor"
+[..]day 1    06:00:01  #[..]became-acquainted        at home       with ben "Ben Okafor"
 ...
 [..]day 1    07:30:00  #[..]agenda-changed           at -          with -
 [..]day 1    18:30:00  #[..]agenda-changed           at -          with -
@@ -216,7 +216,7 @@ biography  ana "Ana Lee" (entity 3) in corner-shop: [..] entries from [..] facts
 
 **You should see** a list of times and events. Each line is one thing that happened to Ana:
 
-- At 00:45 she got to know Cai, at home, and at 03:45 Ben. Each meeting is listed twice: once for
+- At 00:45 she got to know Cai, at home, and at 06:00 Ben. Each meeting is listed twice: once for
   Ana coming to know the other person, and once for the other person coming to know her.
 - At 07:30 and 18:30, `agenda-changed`: a new part of her routine began.
 

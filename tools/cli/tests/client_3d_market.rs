@@ -291,9 +291,9 @@ fn transcript(lines: &[String]) -> Vec<(Value, ActionRequest<WirePayload>)> {
 }
 
 /// The requests that walk: the 3D client walks with `move` (its own embodied stride), the 2D client asks
-/// movement's `walk-to` and then its `walk-step`s (the server plans the route). The two clients walk to Bob
-/// differently by design; P-1 compares what they do once there.
-const WALKING: [&str; 3] = ["move", "walk-to", "walk-step"];
+/// movement's `walk-to`, which the world then walks (the server plans the route; `ARC-391`). The two clients
+/// walk to Bob differently by design; P-1 compares what they do once there.
+const WALKING: [&str; 2] = ["move", "walk-to"];
 
 /// The requests of a run that are not walking, by the server's own reading.
 fn interactions(lines: &[String]) -> Vec<(Value, ActionRequest<WirePayload>)> {
@@ -425,7 +425,7 @@ async fn the_menus_are_the_offers_from_the_door() {
         { "open": "self" }, { "gate": true },
         { "open": bob }, { "choose": { "action_type": "give" } },
         { "open": bob }, { "choose": { "walk": true } },
-        { "open": bob }, { "press_disabled": true }
+        { "open": "self" }, { "press_disabled": true }
     ]);
     let (status, lines) = play(
         world.address,
@@ -565,16 +565,23 @@ async fn the_menus_are_the_offers_from_the_door() {
         offered_items,
         "O-2: in the frame's order"
     );
-    let talk = far["entries"]
-        .as_array()
-        .expect("entries")
-        .iter()
-        .find(|e| e["action_type"] == "talk")
-        .expect("O-2: talk is listed");
-    assert_eq!(talk["kind"], "composed");
+    // Talk (Q-16d-7) and an invitation (#1082) ask for words: the player types them.
+    let typed = ["talk", "invite"];
+    for action in typed {
+        let entry = far["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .find(|e| e["action_type"] == action)
+            .unwrap_or_else(|| panic!("O-2: {action} is listed"));
+        assert_eq!(
+            (&entry["kind"], &entry["enabled"]),
+            (&json!("composed"), &json!(true))
+        );
+    }
     for entry in far["entries"].as_array().expect("entries") {
         if entry["complete"] == false
-            && entry["action_type"] != "talk"
+            && !typed.iter().any(|action| entry["action_type"] == *action)
             && entry["action_type"] != "move"
         {
             assert_eq!(
@@ -875,7 +882,17 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
         "P-1: the same answers and the same facts, request by request"
     );
 
-    // P-2: the same menus, field for field, apart from 2D's walk entry and both clients' move.
+    // P-2: the same menus, field for field, apart from 2D's walk entry and both clients' move. A system
+    // refusal's `detail` is the server's prose and may name the instant it was offered at (`sleep-until`:
+    // "… after now (25202) …"); the two runs reach a step at different world seconds, so the refusal is
+    // compared by its code.
+    let reason = |reason: &Value| -> Value {
+        let mut reason = reason.clone();
+        if let Some(system) = reason.get_mut("system").and_then(Value::as_object_mut) {
+            system.remove("detail");
+        }
+        reason
+    };
     let core = |menu: &Value| -> Vec<Value> {
         menu["entries"]
             .as_array()
@@ -889,7 +906,7 @@ async fn the_3d_market_asks_what_the_2d_market_asks() {
                     e["about"],
                     e["complete"],
                     e["available"],
-                    e["reason"]
+                    reason(&e["reason"])
                 ])
             })
             .collect()
@@ -1063,4 +1080,136 @@ async fn the_slice_labels_places_by_the_authors_names() {
             );
         }
     }
+}
+
+/// #1082: how long to sleep and what to invite somebody to are typed in the shared line, in 3D as in 2D, and ask the
+/// world the same. In 3D on real keys: the `d` of the invitation is a walk key, held for a second. While the
+/// world refuses `sleep-until`, both menus give its reason and never say that the client cannot do it.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_market -- --ignored"]
+async fn sleep_and_an_invitation_are_typed_in_3d_as_in_2d() {
+    let town = ids(MARKET_TOWN);
+    let sleep = json!([
+        { "open": "self" },
+        { "choose": { "action_type": "sleep" }, "input": "30", "keys": true },
+        { "sleep": 1 }
+    ]);
+    let invite = json!([
+        { "open": town["bob"] }, { "choose": { "walk": true } },
+        { "open": town["bob"] },
+        { "choose": { "action_type": "invite" }, "input": "darts", "keys": true }
+    ]);
+    let runs = [
+        ("carol", &sleep, "sleep", json!({ "for": 30 }), "30"),
+        (
+            "visitor",
+            &invite,
+            "invite",
+            json!({ "kind": "darts" }),
+            "darts",
+        ),
+    ];
+    for (seat, steps, action, payload, typed) in runs {
+        let save = SaveDir::new(&format!("3d-typed-2d-{seat}"));
+        let mut world = World::start(&owned(&hosted(MARKET_TOWN, &save)), None).await;
+        let name = format!("3d-typed-2d-{seat}-steps");
+        let (status, two) = godot2d::worlds::play(world.address, seat, &name, steps, &[]).await;
+        world.kill();
+        assert!(
+            status.success() && godot2d::passed(&two),
+            "{action}: the 2D drive passes"
+        );
+        let save = SaveDir::new(&format!("3d-typed-3d-{seat}"));
+        let mut world = World::start(&owned(&hosted(MARKET_TOWN, &save)), None).await;
+        let name = format!("3d-typed-3d-{seat}-steps");
+        let (status, three) = play(world.address, seat, &name, steps, &[]);
+        world.kill();
+        assert!(
+            status.success() && passed(&three),
+            "{action}: the 3D probe passes"
+        );
+
+        let asked = |lines: &[String]| {
+            let mut sent = interactions(lines);
+            assert_eq!(sent.len(), 1, "{action}: one request");
+            let (line, request) = sent.remove(0);
+            assert_eq!(line["request"]["action_type"], action);
+            assert_eq!(
+                line["request"]["payload"]["payload"], payload,
+                "{action}: as typed"
+            );
+            let answer = result_of(lines, &line["token"]);
+            assert!(
+                answer["result"].get("accepted").is_some(),
+                "{action}: the world accepts it: {answer}"
+            );
+            request
+        };
+        let differing = differing_fields(&asked(&two), &asked(&three));
+        assert!(
+            differing.iter().all(|f| *f == RequestField::ActorLocation),
+            "{action}: 3D differs from 2D in {differing:?}"
+        );
+        assert_eq!(
+            tagged(&three, "TYPED "),
+            [json!({ "text": typed, "open": false, "moved_mm": 0 })],
+            "{action}: the line takes the keyboard, and typing walks nobody"
+        );
+        if action != "sleep" {
+            continue;
+        }
+        for (client, lines) in [("2D", &two), ("3D", &three)] {
+            let menu = tagged(lines, "MENU ").remove(0);
+            let until = menu["entries"]
+                .as_array()
+                .expect("entries")
+                .iter()
+                .find(|e| e["action_type"] == "sleep-until")
+                .unwrap_or_else(|| panic!("{client}: no sleep-until: {menu}"))
+                .clone();
+            assert_eq!(
+                (&until["kind"], &until["enabled"], &until["available"]),
+                (&json!("refused"), &json!(false), &json!(false)),
+                "{client}: the world refuses it at seven in the morning: {until}"
+            );
+            let label = until["label"].as_str().expect("a label");
+            assert!(
+                !label.contains("not supported"),
+                "{client}: the reason is the world's: {label:?}"
+            );
+        }
+    }
+}
+
+// ── #1074: the slice arranges its panels ─────────────────────────────────────────────────────────────
+
+/// Alice opens the notice board and holds the inspect key: both panels want the same corner of the view, and
+/// neither covers the other. The panels' own check arranges them itself; this is the slice's own wiring, in a
+/// world that discloses something to inspect.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_3d_market -- --ignored"]
+async fn the_board_and_the_inspect_panel_stand_apart() {
+    let world = World::start(
+        &[
+            "server",
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/attributes-consumers"
+            ),
+            "--packs",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../entities"),
+        ],
+        None,
+    )
+    .await;
+    let steps = json!([
+        { "sleep": 1 }, { "board": "open" }, { "inspect": "self" }, { "apart": true }, { "inspect": "" }
+    ]);
+    let (status, lines) = play(world.address, "alice", "3d-panels-apart", &steps, &[]);
+    assert!(status.success() && passed(&lines), "the probe passes");
+    assert_eq!(
+        tagged(&lines, "APART "),
+        [json!({ "open": 2 })],
+        "the board and the inspect panel are both open"
+    );
 }

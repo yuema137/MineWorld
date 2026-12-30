@@ -34,7 +34,7 @@ import pytest
 from garbage import Drawn, draw_attempt
 from mineworld_sdk import offers
 from mineworld_sdk.session import Answered, SeatSession, open_socket
-from mineworld_sdk.wire.contract import Accepted, ActionRecord, ActionRequest, Observation
+from mineworld_sdk.wire.contract import Accepted, ActionRequest, Observation
 from mineworld_sdk.wire.frames import Invite
 from mineworld_sdk.wire.ids import ActionTypeId, EntityId, EntityKey
 from pydantic import JsonValue
@@ -43,6 +43,7 @@ from support import completion, run
 from test_controller_server import (
     _count,  # pyright: ignore[reportPrivateUsage]
     _last_counters,  # pyright: ignore[reportPrivateUsage]
+    _say,  # pyright: ignore[reportPrivateUsage]
 )
 from test_provider_scan import PATTERN
 
@@ -68,7 +69,6 @@ NOTHING = json.dumps({"act": "nothing", "to": None, "words": "", "offer": None, 
 TALK = ActionTypeId("talk")
 MOVE = ActionTypeId("move")
 WALK_TO = ActionTypeId("walk-to")
-WALK_STEP = ActionTypeId("walk-step")
 STRIDE_MM = 2_000
 IN_REACH_MM = 1_800
 """Inside the three-metre talk range the cafe offers (`people/visitor.yaml`)."""
@@ -308,10 +308,10 @@ def _talk_in(observation: Observation, alice: EntityId) -> bool:
 
 async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) -> None:
     """Follows Alice until talk to her is offered (D-P6b-43). A fallback hands her to her own rule, which may walk
-    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by strides
+    her, even out of the cafe: her yaml start is not where she is. In the visitor's place she is followed by
     movement's `walk-to` her (a walk to a person, which follows her); in another place (read from the save) the
-    visitor walks there through movement's `walk-to`; one `walk-step` a frame either way. A refused request is planned again
-    from the next observation."""
+    visitor walks there through movement's `walk-to`. The world walks both (`ARC-391`). A refused request is planned
+    again from the next observation."""
     deadline = time.monotonic() + PATIENCE_S
     last = "no request was refused"
     walking_to: str | None = None
@@ -332,8 +332,8 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
         requests: list[ActionRequest] = []
         if there is not None:
             # In her place she is followed by movement's own walk to a person (`walk-to` with `person`, ARC-75),
-            # which routes round the furniture and follows her, one `walk-step` a frame: straight strides drawn here
-            # crossed solids and outran the host's request budget (`rate_limited`).
+            # which routes round the furniture and follows her, and which the world walks (ARC-391): straight
+            # strides drawn here crossed solids and outran the host's request budget (`rate_limited`).
             if _toward(here, there) is not None:
                 if walking_to != alice:
                     follow: JsonValue = {"person": {"entity": alice, "entity_type": "person"}}
@@ -341,14 +341,6 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
                         offers.request(observation, WALK_TO, target=None, payload={"to": follow})
                     )
                     walking_to = alice
-                requests.append(
-                    ActionRequest(
-                        actor=observation.observer,
-                        action_type=WALK_STEP,
-                        target=None,
-                        payload=ActionRecord(action_type=WALK_STEP, payload={}),
-                    )
-                )
         else:
             place = _place_of(save, alice)
             if place is not None and place != where.place.entity:
@@ -364,15 +356,6 @@ async def _follow_into_reach(visitor: SeatSession, alice: EntityId, save: Path) 
                         offers.request(observation, WALK_TO, target=None, payload={"to": enter})
                     )
                     walking_to = place
-                # `walk-step` has no payload: the walk is the world's (movement, ARC-75).
-                requests.append(
-                    ActionRequest(
-                        actor=observation.observer,
-                        action_type=WALK_STEP,
-                        target=None,
-                        payload=ActionRecord(action_type=WALK_STEP, payload={}),
-                    )
-                )
         if not requests:
             # In reach, or Alice's move not yet in the save: wait for the next frame, then look again.
             await asyncio.wait_for(visitor.changed(frame.seq), 30)
@@ -413,15 +396,6 @@ async def _talk_available(visitor: SeatSession, alice: EntityId) -> None:
         await asyncio.sleep(0.2)
 
 
-async def _say(visitor: SeatSession, alice: EntityId, text: str) -> None:
-    observation = (await visitor.changed()).observation
-    request = offers.request(observation, TALK, target=alice, payload={"utterance": text})
-    outcome = await visitor.submit(request)
-    assert isinstance(outcome, Answered) and isinstance(outcome.result, Accepted), (
-        f"the visitor's line was not accepted: {outcome}"
-    )
-
-
 async def _await_record(store: Path, before: int, what: str) -> None:
     """Waits until the decision log holds more than `before` records."""
     await _wait_for(lambda: len(_decisions(store)) > before, what)
@@ -430,6 +404,34 @@ async def _await_record(store: Path, before: int, what: str) -> None:
 def _decisions(store: Path) -> list[DecisionRecord]:
     path = store / "alice.decisions.jsonl"
     return read_decisions(path) if path.exists() else []
+
+
+def _log_end(store: Path, rows: int = 8) -> str:
+    """The last `rows` rows of Alice's decision log for a failure's output, without the prompts (some 25 KB each)."""
+    path = store / "alice.decisions.jsonl"
+    if not path.exists():
+        return "(no decision log)"
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return "\n".join(
+        [f"({len(lines)} rows in all)", *(_without_prompt(line)[:2000] for line in lines[-rows:])]
+    )
+
+
+def _without_prompt(line: str) -> str:
+    """One row of the log: a decision without its page and its request, anything else as it stands."""
+    try:
+        row = json.loads(line)
+        if row["kind"] != "decision":
+            return line
+        shown = {key: value for key, value in row.items() if key not in ("input", "record")}
+        shown["at"] = row["input"]["situation"]["at"]
+        shown["trigger"] = row["input"]["trigger"]
+        shown["record"] = {key: value for key, value in row["record"].items() if key != "request"}
+        return json.dumps(shown, ensure_ascii=False)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return (
+            line  # a row cut short or of another shape must not hide the failure that is being told
+        )
 
 
 def _latest(save: Path) -> int:
@@ -740,11 +742,13 @@ def test_a_the_world_stays_valid_under_thirty_percent_garbage_and_five_percent_f
             alice, said = run(scenario(), timeout_s=300)
         except BaseException:
             # #813: a failure says whether the server was still running and what it wrote, so a dropped session or a
-            # missing consult can be told apart from a server that stopped.
+            # missing consult can be told apart from a server that stopped. The decision log says what the seat did
+            # meanwhile; pytest deletes the file itself after a few runs.
             code = server.exit_code()
             print(
                 f"scenario A failed; the server is {'running' if code is None else f'gone (exit {code})'}; "
-                f"its stderr ends:\n{server.stderr()[-8000:]}",
+                f"its stderr ends:\n{server.stderr()[-8000:]}\n"
+                f"Alice's decision log ends:\n{_log_end(store)}",
                 flush=True,
             )
             raise

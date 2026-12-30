@@ -511,9 +511,10 @@ impl Town {
         self.submit(self.id(who), record(&Wake {})).0
     }
 
-    /// `who` walks into `place` now, stepping until the walk ends; every fact on the way.
+    /// `who` walks into `place` now, the stride clock striding it a world second at a time (`ARC-391`) until the walk
+    /// ends; every fact on the way.
     pub fn walk(&mut self, who: &str, place: &str) -> (ActionResult, Vec<EventEnvelope>) {
-        use mineworld_movement::{Destination, WalkEnded, WalkStep, WalkTo};
+        use mineworld_movement::{Destination, WalkEnded, WalkTo};
         let actor = self.id(who);
         let place = PlaceId::new(self.id(place), EntityType::Place).expect("a place");
         let to = Destination::Place(Location::in_place(place));
@@ -521,8 +522,9 @@ impl Town {
         if !accepted(&result) {
             return (result, facts);
         }
-        for _ in 0..40 {
-            let (_, events) = self.submit(actor, record(&WalkStep::default()));
+        for _ in 0..120 {
+            let next = WorldTime::from_seconds(self.now().seconds() + 1);
+            let events = self.pass_to(next);
             let ended = events
                 .iter()
                 .any(|fact| *fact.event_type() == WalkEnded::EVENT_TYPE);
@@ -531,7 +533,7 @@ impl Town {
                 return (result, facts);
             }
         }
-        panic!("the walk did not end in 40 steps");
+        panic!("the walk did not end in 120 world seconds");
     }
 
     /// `who`'s stored needs.

@@ -7,7 +7,7 @@ extends Node
 ## Output, one line each, for a person and for the Rust tests that read it:
 ## ```text
 ## REQUEST {token, request}      every request the client sent, as sent (the AC-W10 transcript)
-## RESULT {token, result}        every answer
+## RESULT {token, result}        every answer; {token, refused} for a request the server refused before the world saw it
 ## PLACE <id> <tags>             the observer's place changed
 ## EVIDENCE {…}                  a measured fact a test compares against its own oracle
 ## SHOWN {…}                     what the client draws, as data (places, doorways as drawn, people,
@@ -17,7 +17,7 @@ extends Node
 ## drive complete: PASS|FAIL
 ## ```
 ##
-## Scenarios: `seated` (default), `walk`, `street`, `strides`, `idle`, `click`, `home`, and 13b's
+## Scenarios: `seated` (default), `walk`, `street`, `keys`, `clip` (with `--capture`), `strides`, `idle`, `click`, `home`, and 13b's
 ## `steps` and `panels` (`harness/interact.gd`, which adds `MENU`, `PANELS`, `TOAST`, `STEP` lines), and
 ## S20's `settings` and `display` (`harness/settings.gd`; `--marker` adds the marker-catalog walk,
 ## `--apply=<language>,<clock>,<W>x<H>` applies through the menu), and RL-e0's `farfield`
@@ -25,7 +25,8 @@ extends Node
 ## `join`, `blink`, `listen` and `town` (`harness/many.gd`, which adds `JOIN`, `JOIN_SCREEN`,
 ## `REFUSED`, `ENDED`, `SEAT`, `BUBBLE`, `NOTICE`, `SKIPPED`, `EVENTS` lines; started without `--seat`,
 ## any scenario first chooses through the join screen), and S29-f's `station`
-## (`harness/station.gd`: into the station, its ticket office and its platform, by tag).
+## (`harness/station.gd`: into the station, its ticket office and its platform, by tag), and `plain-answers`,
+## `held-walks` and `other-walk` (`harness/answers.gd`: answers a server seldom gives).
 ## Arguments: `--strides=n`, `--hold=seconds`, `--frame` (print the first observation as a `FRAME`
 ## line), `--steps=<file>`, `--requests=<file>`, `--sync=<dir>`, `--drop-doorway=<from>,<to>` (leave
 ## that doorway out of the drawn scene: the parity test's negative case). No scenario names a world's
@@ -37,6 +38,7 @@ const SettingsScenario := preload("res://scripts/harness/settings.gd")
 const FarField2DCheck := preload("res://scripts/harness/far_field_2d_check.gd")
 const StationScenario := preload("res://scripts/harness/station.gd")
 const Many := preload("res://scripts/harness/many.gd")
+const Answers := preload("res://scripts/harness/answers.gd")
 
 ## Fixed bounds, from the requirements, never from the quantity under test (ARC-23).
 const POSITION_BOUND_M := 0.001
@@ -75,7 +77,12 @@ func _on_reconciled(place: String, plan: Vector2) -> void:
 	_reconcile = {"place": place, "plan": plan, "frames": 0}
 
 
+## The walker's last accepted position, as of the frame before.
+var _accepted := Vector2.INF
+
+
 func _process(_delta: float) -> void:
+	_accepted = app.walker.accepted_plan
 	if not _reconcile.is_empty():
 		var drawn: Variant = app.people.drawn_plan(app.people.observer)
 		if drawn != null and (drawn as Vector2).distance_to(_reconcile["plan"]) <= POSITION_BOUND_M:
@@ -96,6 +103,12 @@ func _ready() -> void:
 	app.link.resolved.connect(func(token: String, _a: String, result: Dictionary) -> void:
 		_results.append(result)
 		print("RESULT ", JSON.stringify({"token": token, "result": result, "t_ms": Time.get_ticks_msec(),
+			"unix_ms": Many.unix_ms()})))
+	app.link.refused.connect(func(code: String, token: String, _detail: String) -> void:
+		if token == "" and app.link.state != "seated":
+			return  # a refused join; once seated, a frame whose token the server could not read
+		_results.append({"refused": code})
+		print("RESULT ", JSON.stringify({"token": token, "refused": code, "t_ms": Time.get_ticks_msec(),
 			"unix_ms": Many.unix_ms()})))
 	app.link.observed.connect(_on_observed)
 	app.walker.reconciled.connect(_on_reconciled)
@@ -167,6 +180,10 @@ func _run() -> void:
 			await _strides(int(app.options.get("strides", "5")))
 		"street":
 			await _street(int(app.options.get("strides", "12")))
+		"keys":
+			await _key_walk(float(app.options.get("hold", "3")))
+		"clip":
+			await _clip(float(app.options.get("hold", "12")))
 		"idle":
 			await _seconds(float(app.options.get("hold", "6")))
 			_report_self()
@@ -208,6 +225,17 @@ func _run() -> void:
 			station.app = app
 			add_child(station)
 			await station.run()
+		"plain-answers", "held-walks", "other-walk":
+			var answers: Node = Answers.new()
+			answers.drive = self
+			answers.app = app
+			add_child(answers)
+			if scenario == "plain-answers":
+				await answers.plain()
+			elif scenario == "other-walk":
+				await answers.other_walk()
+			else:
+				await answers.held()
 		"settings", "display", "controls":
 			var settings: Node = SettingsScenario.new()
 			settings.drive = self
@@ -333,13 +361,88 @@ func _walk() -> void:
 		await _capture.shoot("02_cafe_door", 1.9, door_plan - outward * 1.5)
 
 
-## `n` strides east in the current place, one after another (the stub scenarios, AC-W5 … AC-W7).
+## A walk `1.9 × n` m east in the current place (the stub scenarios, AC-W5 … AC-W7), with how fast the
+## body was drawn walking it.
 func _strides(n: int) -> void:
 	var from: Vector2 = app.walker.body_plan
 	app.walker.walk_to(app.walker.body_place, from + Vector2(1.9 * n, 0.0))
-	await _until(func() -> bool: return not app.walker.is_walking(), TIMEOUT_S)
+	await _drawn_walk()
 	await _seconds(SETTLE_S)
 	_report_self()
+
+
+## The longest frame, in seconds, that the client may draw short of its speed. It is written here and not read from
+## `walker.gd`: a client with a wrong limit would otherwise choose which of its own frames are judged.
+const LONGEST_FRAME_S := 1.0 / 30.0
+## A frame longer than this, in seconds, is not compared with the engine's own time, nor is the one after it ([method _drawn_walk]).
+const GAP_S := 0.1
+
+
+## Follows the walk under way to its end, sampling the drawn body every frame, and prints `EVIDENCE {"drawn_walk": …}`:
+## the drawn speed in metres per second of the wall clock, beside the speed the world disclosed and the time scale
+## (`pr-research-parity.md` §4.6: drawn speed = disclosed speed × time scale; `client_2d.rs` holds it to ±5 %).
+##
+## The speed is a product of two parts, because the engine's time for one frame is not the wall time between two reads of
+## a clock here: the engine evens its frame times out and catches up later, so on an uneven machine a long step can meet a
+## short reading. Over the whole walk the two agree.
+## - The metres of the frames drawn whole, over the engine's time for just those frames. `process_frame` comes before the
+##   nodes' `_process`, so the step seen here was drawn in the frame before, with that frame's time.
+## - The engine's time over the wall clock's, for the whole walk: an engine that runs fast or slow is seen here. The engine
+##   drops time in a frame over 0.13 s, and gives the rest of a long frame to the next one, so a frame over `GAP_S` and
+##   the one after it are left out of this part; `client_2d.rs` fails when what is left is the smaller part of the walk.
+## A frame longer than `LONGEST_FRAME_S` is drawn slower on purpose: those are left out of the first part and counted
+## (`stalls`), and `client_2d.rs` fails when they are the larger part.
+## What a long frame draws is judged by its step alone: no step, however long its frame, is longer than the speed allows in
+## `LONGEST_FRAME_S` (`longest_m`). A client too fast in long frames only, or without that limit, is seen there.
+func _drawn_walk() -> void:
+	var metres := 0.0
+	var drawn_s := 0.0
+	var frames := 0
+	var stalls := 0
+	var longest := 0.0
+	var engine_s := 0.0
+	var wall_s := 0.0
+	var gap_s := 0.0
+	var after_gap := false
+	var before := 0.0
+	var world_speed := 0.0
+	var last: Vector2 = app.walker.body_plan
+	var last_us := Time.get_ticks_usec()
+	var deadline := _now() + TIMEOUT_S
+	while app.walker.is_walking() and _now() <= deadline:
+		await get_tree().process_frame
+		var here: Vector2 = app.walker.body_plan
+		var now_us := Time.get_ticks_usec()
+		var wall := float(now_us - last_us) / 1e6
+		var step := get_process_delta_time()
+		if wall > GAP_S or after_gap:
+			gap_s += wall
+		else:
+			engine_s += step
+			wall_s += wall
+		after_gap = wall > GAP_S
+		var moved := here.distance_to(last)
+		# Shorter than the walker's own jump to a world far ahead (`Walker.JUMP_M`, or half a second of walking).
+		if before > 0.0 and moved < maxf(3.0, app.walker.world_speed() * float(app.walker.time_scale) * 0.5):
+			longest = maxf(longest, moved)
+		# A frame whose step ended on the position the world gave (`move_toward` arrived) is short of a
+		# whole frame of walking, and a jump is no walk: neither is a sample.
+		if moved > 1e-6 and moved < 1.0 and before > 0.0 and here.distance_to(app.walker._goal) > 1e-4:
+			if before <= LONGEST_FRAME_S:
+				frames += 1
+				metres += moved
+				drawn_s += before
+			else:
+				stalls += 1
+		if app.walker._pacing:
+			world_speed = app.walker.world_speed()
+		last = here
+		before = step
+		last_us = now_us
+	var rate := engine_s / maxf(wall_s, 1e-6)
+	print("EVIDENCE ", JSON.stringify({"drawn_walk": {"speed_m_s": metres / maxf(drawn_s, 1e-6) * rate,
+		"seconds": drawn_s, "engine_per_wall": rate, "wall_s": wall_s, "gap_s": gap_s, "frames": frames, "stalls": stalls, "longest_m": longest,
+		"world_speed_m_s": world_speed, "time_scale": app.walker.time_scale}}))
 
 
 ## Out onto the street and along it (AC-W4: a test restarts the server under this walk). If the
@@ -367,6 +470,65 @@ func _street(n: int) -> void:
 		_check(back, "reconnected", "%d disconnect(s), state %s" % [_disconnects, app.link.state])
 	await _seconds(SETTLE_S)
 	_report_self()
+
+
+## The key path along the street (`pr-research-parity.md` §4.6 N2): out onto the street by the world's
+## walk, then the arrow keys held for `hold` wall seconds along the street's longer side, toward its far
+## end. The keys walk at the player's speed × the time scale and report a `move` every report distance
+## (`MineWorldKeyReports`); `request_rate_2d.rs` reads the requests at scales 1 and 12.
+func _key_walk(hold: float) -> void:
+	var start: String = app.walker.body_place
+	var exits: Array = app.town.passages.get(start, [])
+	if exits.is_empty():
+		_check(false, "keys", "the starting place discloses no doorway")
+		return
+	var street: String = exits[0]["to"]
+	var exit_there: Vector2 = app.town.to_plan(street, {"x": exits[0]["there"].x, "y": exits[0]["there"].y})
+	app.walker.walk_to(street, exit_there)
+	await _until(func() -> bool: return not app.walker.is_walking(), TIMEOUT_S)
+	var extent: Rect2 = app.town.hub_extent()
+	var along := Vector2(1, 0) if extent.size.x >= extent.size.y else Vector2(0, 1)
+	if (extent.get_center() - app.walker.body_plan).dot(along) < 0.0:
+		along = -along
+	var best: Array = []
+	var best_dot := -2.0
+	for combo in [["move_up"], ["move_down"], ["move_left"], ["move_right"]]:
+		var screen: Vector2 = {"move_up": Vector2(0, -1), "move_down": Vector2(0, 1), "move_left": Vector2(-1, 0), "move_right": Vector2(1, 0)}[combo[0]]
+		var d: float = app.projection.screen_dir_to_plan(screen).dot(along)
+		if d > best_dot:
+			best_dot = d
+			best = combo
+	print("EVIDENCE ", JSON.stringify({"keys": {"time_scale": app.walker.time_scale,
+		"drawn_speed": app.walker.drawn_speed()}}))
+	var seen := {"put_back": 0, "messages": 0}
+	# a wall the body slides along also moves it, to somewhere new; a refused stride puts it back where it already was
+	app.walker.reconciled.connect(func(_place: String, plan: Vector2) -> void:
+		seen["put_back"] += int(plan.distance_to(_accepted) < 0.002))
+	app.toasts.toasted.connect(func(_record: Dictionary) -> void: seen["messages"] += 1)
+	var from: Vector2 = app.walker.body_plan
+	var pressed := _now()
+	for action in best:
+		Input.action_press(action)
+	await _seconds(hold)
+	print("EVIDENCE ", JSON.stringify({"keys_walked": {"m": from.distance_to(app.walker.body_plan), "s": _now() - pressed}}))
+	for action in best:
+		Input.action_release(action)
+	await _seconds(SETTLE_S)
+	print("EVIDENCE ", JSON.stringify({"keys_seen": seen}))
+	_report_self()
+
+
+## A clip of the player's walk out onto the street and along it, with whoever else walks there (`--capture`, windowed;
+## `pr-research-parity.md` §4.6): `hold` wall seconds recorded from the first `walk-to`, at the host's time scale.
+func _clip(hold: float) -> void:
+	await _seconds(SETTLE_S)
+	if _capture == null:
+		_check(false, "clip", "needs --capture")
+		return
+	var name := "walk_%dx" % app.walker.time_scale
+	_capture.record(name, hold)
+	await _street(int(app.options.get("strides", "20")))
+	await _seconds(hold)
 
 
 ## The click path (AC-W10): clicking where a point is drawn asks to walk to that point.

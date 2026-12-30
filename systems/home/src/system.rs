@@ -9,7 +9,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
     WorldRead, WorldView,
 };
-use mineworld_presence::PerceptionProvider;
+use mineworld_presence::{OwnPlace, PerceptionProvider};
 use mineworld_sdk::SystemPack;
 use serde_json::Value;
 
@@ -61,7 +61,7 @@ impl System for HomeSystem {
     fn declaration(&self) -> SystemDeclaration {
         SystemDeclaration::of::<Self>()
             .owning::<Home>()
-            .emitting::<Housed>()
+            .emitting_internal::<Housed>()
             .subscribing_to::<Housed>()
     }
 
@@ -151,6 +151,15 @@ impl PerceptionProvider for HomeSystem {
         world
             .component::<Home>(subject)
             .map(|home| ComponentRecord::new::<Home>(subject, codec::to_value(home)))
+            .into_iter()
+            .collect()
+    }
+
+    /// The person's home.
+    fn own_places(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnPlace> {
+        world
+            .component::<Home>(person)
+            .map(|home| OwnPlace::by::<Home>(home.place()))
             .into_iter()
             .collect()
     }

@@ -18,7 +18,7 @@ mod support;
 
 use mineworld_bodies::PlaceShape;
 use mineworld_contracts::{ActionRecord, ActionResult, Location, Rejection};
-use mineworld_movement::{Destination, Ended, WalkEnded, WalkStep, WalkTo};
+use mineworld_movement::{Destination, Ended, WalkEnded, WalkTo};
 use support::{Moved, Plan, Yard, encode};
 
 fn room(x: i32, y: i32, limit: u32) -> PlaceShape {
@@ -94,17 +94,14 @@ fn walk(yard: &mut Yard, person: &str, to: Location) -> Ended {
         "{person} sets out: {:?}",
         set_out.result
     );
+    // The stride clock strides the walk, one a world second (`ARC-391`); only this person walks here.
     for _ in 0..80 {
-        let moved = yard.submit(
-            person,
-            ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-        );
-        assert!(moved.accepted(), "{person}'s stride: {:?}", moved.result);
+        let moved = yard.tick();
         if let Some(ended) = outcome(&moved) {
             return ended;
         }
     }
-    panic!("{person}'s walk did not end in 80 strides");
+    panic!("{person}'s walk did not end in 80 world seconds");
 }
 
 fn place_of(yard: &Yard, person: &str) -> mineworld_contracts::PlaceId {

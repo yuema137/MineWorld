@@ -74,7 +74,7 @@ The licences the packs this world uses may carry. A pack whose licence expressio
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `allowed` | list of [Identifier](#configure-packages-identifier) | yes | — | — | The SPDX licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0 and Unlicense. |
+| `allowed` | list of [Identifier](#configure-packages-identifier) | yes | — | — | The licence identifiers a pack may carry, replacing the default set: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0, Unlicense and LicenseRef-MITNC-1.0. The packs that come with MineWorld carry the last one, so a world that uses them names it. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -82,8 +82,8 @@ Example:
 
 ```yaml
 allowed:
+  - LicenseRef-MITNC-1.0
   - MIT
-  - Apache-2.0
   - CC-BY-4.0
 ```
 
@@ -93,9 +93,40 @@ allowed:
 
 #### `Identifier`
 
-One SPDX licence identifier, such as MIT, checked against the SPDX licence list.
+One licence identifier: one of the SPDX licence list, such as MIT, or LicenseRef-MITNC-1.0, MineWorld's own licence.
 
 **Type:** text.
+
+<a id="configure-movement"></a>
+
+## `configure/movement.yaml`
+
+Read when `world.yaml` lists `movement` under `configure:`.
+Read by the `movement` system (package `mineworld-movement`), which a world enables in `systems:`.
+
+`configure/movement.yaml` (`ARC-61`): the world's default walking speed.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `walking_speed_mm_s` | [WalkingSpeed](#configure-movement-walkingspeed) | yes | — | — | How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+walking_speed_mm_s: 1340
+```
+
+### Types used above
+
+<a id="configure-movement-walkingspeed"></a>
+
+#### `WalkingSpeed`
+
+Millimetres per world second.
+
+**Type:** whole number. **Bounds:** 300 to 2000.
 
 <a id="configure-economy"></a>
 
@@ -778,6 +809,7 @@ The file as written.
 | --- | --- | --- | --- | --- | --- |
 | `ballots` | list of [RawBallot](#configure-governance-rawballot) | no | — | — | Ballots the author schedules, at most 64. Two on one provision may not overlap in time. |
 | `provisions` | mapping: each key matches `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`, each value is [RawProvision](#configure-governance-rawprovision) | yes | — | — | The world's provisions, by id: 1 to 64. |
+| `scheduled` | list of [RawChange](#configure-governance-rawchange) | no | — | — | Ballot-free changes the author schedules, at most 64 (`ARC-385`): each enacts or repeals a provision at its instant, with no vote. Never within a scheduled ballot's window on the same provision, and never two for one provision at one instant; at one instant, applied in list order. |
 
 Any other key is refused with `unknown field`, naming the key.
 
@@ -834,6 +866,19 @@ One scheduled ballot as written.
 | `day` | whole number | yes | — | at least 0 | The world day it opens on, 0 … 36 500; day 0 is the day the world begins. |
 | `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it is on: one `provisions` declares. |
 
+<a id="configure-governance-rawchange"></a>
+
+#### `RawChange`
+
+One scheduled ballot-free change as written.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `at` | [TimeOfDay](#configure-governance-timeofday) | yes | — | — | The local time it applies at, HH:MM; it must lie after the world's beginning. |
+| `change` | [Change](#configure-governance-change) | yes | — | — | enact or repeal. A change that makes no difference when it comes due is stated as passed over. |
+| `day` | whole number | yes | — | at least 0 | The world day it applies on, 0 … 36 500; day 0 is the day the world begins. |
+| `provision` | [ProvisionId](#configure-governance-provisionid) | yes | — | — | The provision it changes: one `provisions` declares. |
+
 <a id="configure-governance-rawprovision"></a>
 
 #### `RawProvision`
@@ -847,6 +892,7 @@ One provision as written.
 | `pass_permille` | whole number | yes | — | at least 0 | Yes votes needed, per mille of votes cast, 1 … 1 000: passed when yes × 1 000 ≥ this × cast. |
 | `proposers` | [RawSelection](#configure-governance-rawselection) | no | — | — | Who may propose a ballot on it: the Persons carrying this tag; the electorate when unsaid. |
 | `quorum` | whole number | yes | — | at least 0 | Votes cast a ballot needs to count, 1 … 10 000; abstentions do not count. |
+| `show_effects` | true or false | no | `false` | — | Whether every eligible voter reads, while a ballot on it is open, what it would change, in the words of the packs whose rules change; false when unsaid. Where a rule applies to a single employee, voters may recognise that person. |
 | `title` | text | no | `null` | — | A title for display, at most 80 bytes; no System reads it. |
 | `voting_minutes` | whole number | yes | — | at least 0 | How long a ballot is open, in minutes, 15 … 43 200. |
 
@@ -997,7 +1043,7 @@ The most notices one publisher may post on a topic in any 24 hours of world time
 
 #### `Publishers`
 
-The people who may post on a topic: 1 to 16 person keys, none twice.
+The people who may post on a topic: 0 to 16 person keys, none twice; none for a topic only requested notices are posted on (FR-1).
 
 **Type:** list of [EntityKey](#configure-notices-entitykey). **Bounds:** 1 to 16 entries; no entry twice.
 
@@ -1021,7 +1067,7 @@ One topic, as `configure/notices.yaml` declares it.
 | --- | --- | --- | --- | --- | --- |
 | `body` | [BodyKind](#configure-notices-bodykind) | yes | — | — | What its notices carry: `prices` (item and amount lines) or `text` (one line). |
 | `per_day` | [PerDay](#configure-notices-perday) | yes | — | — | The most notices one publisher may post on it in any 24 hours of world time, 1 to 96. |
-| `publishers` | [Publishers](#configure-notices-publishers) | yes | — | — | Who may post on it: 1 to 16 person keys. |
+| `publishers` | [Publishers](#configure-notices-publishers) | yes | — | — | Who may post on it: 0 to 16 person keys. |
 | `valid_for` | [ValidFor](#configure-notices-validfor) | yes | — | — | How long a notice on it may stay valid: `{ min, max }`, each "<n>m", "<n>h" or "<n>d". |
 
 <a id="configure-notices-topicid"></a>

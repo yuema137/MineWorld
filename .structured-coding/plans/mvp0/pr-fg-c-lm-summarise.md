@@ -191,6 +191,10 @@ class AssistedForgettingPolicy[P: CognitionModel](Protocol):
 
 ### 5.2 The host's assisted branch (`host.py`)
 
+> **Note, 2026-12-24 (#966).** The pass now opens its transaction after its last await, so nothing is open to roll back
+> when step 4 stops. The promise of FGc-6 and of this section stands: a miss leaves the store as it was, and all
+> writes are one transaction. See the note of the same date in [`ARC-98`](../../../docs/decisions/ARC-98.md).
+
 ```text
 assisted pass (inside FG-b's one transaction; awaits happen before any write)
   1 items, budget(calls_left = min(policy.calls_per_pass(params), 24))

@@ -215,7 +215,10 @@ Sitting down, the seated loop and standing up are recorded motion capture (CMU s
 converted by `clients/3d-spike/tools/blender/clip_from_bvh.py` into `sit_chair_lib.glb` and `sit_stool_lib.glb`
 (sidecars `*.json`: the take's seat height, rest hips height and hips path), and retargeted through the same
 `BoneMap` as every clip. `Human` plays them in an `AnimationNodeStateMachine` (`move`, `<set>_down`, `<set>_idle`,
-`<set>_up`). Code fits a clip to a seat and never authors motion (I-34f-7): (a) the pelvis is moved vertically so the
+`<set>_up`). A seated loop must end in the pose it starts in, or the head jumps at each round (#1058): a clip spec's
+`there_and_back` plays a still stretch forward and then backward inside the GLB, which edits no recorded pose, and
+`clients/3d-spike/scripts/checks/head_lag_check.gd` watches a seated body for longer than its loop. Code fits a clip to a
+seat and never authors motion (I-34f-7): (a) the pelvis is moved vertically so the
 body's own lowest seat vertex (`SeatContact`) lands on the depiction's `seat_height_m`; (b) the take's horizontal
 hips path is scaled to the seat's depth; (c) `DEP-144`'s foot IK keeps the planted feet on the floor; (d) a raised
 planted foot steps forward along the floor by the distance that keeps the shin's posed tilt
@@ -233,7 +236,9 @@ that body:
 drawn seated in one frame, no clip played through it. **The measurement is taken on the body's own level floor at
 any camera distance** (`FootGrounding.reference_floor`), the surroundings the seat gate (`tools/sit_gates.gd`)
 measures in, so the client and the gate cannot disagree about a seat (a look once measured on a 0.14 m pavement read
-138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). The joint-limit, ground and
+138.7° where the gate reads 116.5°; `scripts/checks/seat_measure_check.gd` pins it). A set's reach and
+hips-over-seat are read at the first instant of its seated loop, so they do not depend on the frame rate (#830; same check).
+The joint-limit, ground and
 contact gates over every frame of the three clips on every cast body are `cast.py sit-gates`, re-checked in CI by
 `check_cast.py` CC-14 (`tools/character_pipeline/PIPELINE.md` §15.4).
 

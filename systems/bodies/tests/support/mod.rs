@@ -332,10 +332,10 @@ impl Yard {
     /// Submits a request built elsewhere — from a complete affordance (`ARC-34`).
     pub fn submit_request(&mut self, request: ActionRequest<Vec<u8>>) -> Moved {
         let id = self.next_id();
-        let intent = ActionIntent::allocate(request, id, NOW);
+        let intent = ActionIntent::allocate(request, id, self.world.now());
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, self.world.now())
             .expect("dispatch answers rather than failing");
         Moved {
             id,
@@ -348,10 +348,10 @@ impl Yard {
     pub fn submit_at(&mut self, person: &str, record: ActionRecord, target: EntityId) -> Moved {
         let id = self.next_id();
         let actor = self.people[person];
-        let intent = ActionIntent::new(id, actor, record, NOW).with_target(target);
+        let intent = ActionIntent::new(id, actor, record, self.world.now()).with_target(target);
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, self.world.now())
             .expect("dispatch answers rather than failing");
         Moved {
             id,
@@ -360,14 +360,40 @@ impl Yard {
         }
     }
 
+    /// One world second: the stride clock strides every walker once, in `ARC-333` rank order
+    /// (`ARC-391`). Its facts, as a [`Moved`] whose `id` is no request's.
+    pub fn tick(&mut self) -> Moved {
+        let next = WorldTime::from_seconds(self.world.now().seconds() + 1);
+        let events = self
+            .world
+            .advance_to(next)
+            .expect("the clock advances")
+            .into_events();
+        Moved {
+            id: ActionId::from_raw(u64::MAX),
+            result: ActionResult::Accepted {
+                events: events.iter().map(EventEnvelope::id).collect(),
+            },
+            events,
+        }
+    }
+
+    /// Whether `person` is on a walk.
+    pub fn walking(&self, person: &str) -> bool {
+        self.world
+            .components()
+            .get::<mineworld_movement::Walking>(self.people[person])
+            .is_some()
+    }
+
     /// Submits `record` as `person`'s request.
     pub fn submit(&mut self, person: &str, record: ActionRecord) -> Moved {
         let id = self.next_id();
         let actor = self.people[person];
-        let intent = ActionIntent::new(id, actor, record, NOW);
+        let intent = ActionIntent::new(id, actor, record, self.world.now());
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, self.world.now())
             .expect("dispatch answers rather than failing");
         Moved {
             id,
@@ -436,7 +462,12 @@ impl Yard {
     pub fn observation(&self, observer: &str) -> Observation<serde_json::Value> {
         let providers: Vec<&dyn PerceptionProvider> =
             self.providers.iter().map(AsRef::as_ref).collect();
-        mineworld_presence::observe(&self.world, self.people[observer], NOW, &providers)
+        mineworld_presence::observe(
+            &self.world,
+            self.people[observer],
+            self.world.now(),
+            &providers,
+        )
     }
 }
 

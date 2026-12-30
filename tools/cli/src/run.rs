@@ -2,15 +2,16 @@
 //! default the seeded paced rule (`ARC-27`, `ARC-84`).
 //!
 //! ```text
-//! for each consult (t, k), in time order          seat k at genesis + k + m·PACE, at
-//!   then roster order                              genesis + k + n·RUN_STEP while its person walks, and
-//!                                                  one world second after a fact addressed its Person
-//!                                                  (a reply consult, ARC-392)
-//!     advance the world to t                       whatever was due fires first
+//! for each consult (t, k), in time order          seat k at genesis + k + m·PACE, and one world second
+//!   then roster order                              after a fact addressed its Person (a reply consult,
+//!                                                  ARC-392); a lockstep external seat also at
+//!                                                  genesis + k + n·LOCKSTEP_STEP
+//!     advance the world to t                       whatever was due fires first — walks among it:
+//!                                                  movement strides every walker once a world second
+//!                                                  (ARC-391), so no seat is asked for a stride
 //!     observe(world, seat, t)                      the pack's own perception
 //!     SeatModel::decide(Consult { seed, elapsed,   a pure function of its parameters, the seed, the time
-//!       period: PACE, observation })               since its last deciding consult and the observation;
-//!       or ::step(…)                               between them only the walk's next stride
+//!       period: PACE, observation })               since its last deciding consult and the observation
 //!     ActionIntent::allocate(request, id, t)       the server's step, with this run's allocator
 //!     dispatch(intent, t)                          journaled first when the world is saved
 //! ```
@@ -21,7 +22,7 @@
 //! calls — so everything it prints before the `wall` line, and everything it saves, is a function of
 //! the pack, the seed, the age and the code (step-08 I-2).
 //!
-//! With `--cognition -- CMD` (`ARC-383`), each seat assigned an out-of-process model is stepped at every stride
+//! With `--cognition -- CMD` (`ARC-383`), each seat assigned an out-of-process model is stepped at every step
 //! instant through the cognition process instead (`crate::lockstep`, the host side in `run/host.rs`): the loop
 //! waits for its `done`, so the history is also a function of the model's answers, never of their latency. A
 //! handed-back instant runs the seat's fallback model here, at the same instant.
@@ -32,47 +33,47 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use mineworld_contracts::{
-    ActionIntent, ActionResult, EntityId, EntityKey, EventEnvelope, PersonId, SimDuration,
-    WorldTime,
+    ActionIntent, ActionResult, EntityId, EntityKey, EventEnvelope, SimDuration, WorldTime,
 };
-use mineworld_decision::{SeatModel, Seed};
+use mineworld_decision::{Lattice, SeatModel, Seed};
 use mineworld_kernel::{Dispatched, KernelError, World};
-use mineworld_movement::is_walking;
 use mineworld_persistence::{
     Creation, Durability, JournalEntry, PersistError, PersistenceBackend, PersistentWorld,
     SqliteBackend, WorldInput, WorldRevision, format,
 };
-use mineworld_presence::PerceptionProvider;
 use mineworld_server::WorldInstanceId;
 use mineworld_worldpack::{PackRoots, WorldPack};
 
+use crate::attributes_sources;
 use crate::decisions::{self, DecisionArgs};
 use crate::lockstep::{self, hearing::Hearing};
+use crate::perceive::PackPerception;
 use crate::scheduled::{self, SeatSchedule};
 use crate::{described, saved_genesis};
 
 mod consult;
+#[cfg(test)]
+mod drive_tests;
 mod host;
-mod replies;
+#[cfg(test)]
+mod occasion_tests;
+mod occasions;
 mod schedule;
-use replies::Replies;
-use schedule::ConsultSchedule;
+use occasions::Occasions;
+use schedule::{Beginning, ConsultSchedule, Going};
 
 /// How often each seat is consulted: every fifteen simulated minutes. Ten in S7 (step-08 HD-2); raised
 /// when the twelve-person town made one 300-day debug run take 77 s, under the rule that the pace
 /// rises before the days fall (step-08 Q10, step-09 Q4; `DECISIONS.md` `ARC-27` note).
 pub const PACE: SimDuration = SimDuration::from_seconds(900);
 
-/// How often a walking seat is asked for the next stride of its walk: every thirty simulated seconds.
+/// How often a lockstep **external** seat is stepped: every thirty simulated seconds, so that its cognition
+/// process can answer a line within that (Q-MA3b-1). The default of `--step` (`ARC-341` note of 2026-12-13).
 ///
-/// Notional: `run` has no time scale and no wall clock, so its stride cadence is a choice, not a speed
-/// (`step-19-time-weather.md` §4.6; `step-11-bodies.md` SD-N15). A divisor of [`PACE`], so seat `k`'s
-/// step instants `genesis + k + n·RUN_STEP` include its lattice instants and, while there are fewer
-/// than `RUN_STEP` seats, never meet another seat's (`DECISIONS.md` `ARC-27` note, 2026-10-09).
-///
-/// The default of `--stride` (`ARC-341`): a larger world passes a larger divisor of its pace, which
-/// raises the seat cap to one less than that stride.
-pub const RUN_STEP: SimDuration = SimDuration::from_seconds(30);
+/// Not a walking cadence: walks take world time and are strided by movement (`ARC-391`). A divisor of
+/// [`PACE`], so an external seat's step instants `genesis + k + n·LOCKSTEP_STEP` include its lattice
+/// instants and, while there are fewer than `LOCKSTEP_STEP` seats, never meet another seat's.
+pub const LOCKSTEP_STEP: SimDuration = SimDuration::from_seconds(30);
 
 /// A simulated day, in seconds: the command's unit, never the kernel's (`INV-12`).
 const DAY: i64 = 86_400;
@@ -89,12 +90,15 @@ pub struct RunRequest {
     /// Where the world's requirements are resolved (`ARC-54`). Never saved: a resume resolves again.
     pub roots: PackRoots,
     /// World seconds between a paced seat's consults (`--pace`, default [`PACE`]). A measurement knob for the
-    /// FX-24 feasibility test (`ARC-69` item 11); a multiple of `stride`.
+    /// FX-24 feasibility test (`ARC-69` item 11); a multiple of `step`. A run takes at most `pace − 1` seats.
     pub pace: SimDuration,
-    /// World seconds between a walking seat's stride consults (`--stride`, default [`RUN_STEP`];
-    /// `ARC-341`). A divisor of `pace`; a run takes at most `stride − 1` seats, so seat instants never
-    /// meet. Never saved, like `pace`: a resume is given the same value.
-    pub stride: SimDuration,
+    /// World seconds between a lockstep external seat's steps (`--step`, default [`LOCKSTEP_STEP`]; `ARC-341`
+    /// note of 2026-12-13). A divisor of `pace`; with an external seat a run takes at most `step − 1` seats, so
+    /// seat instants never meet. Never saved, like `pace`: a resume is given the same value.
+    pub step: SimDuration,
+    /// `--lattice`: whether the seats consulted on what they perceive are also consulted every `pace`
+    /// (`ARC-398`), instead of what their model says. Never saved, like `pace`.
+    pub lattice: Option<Lattice>,
     /// `--decisions` and `--seat-model` (`ARC-84`). Never saved: a resume reads the list it is given.
     pub decisions: DecisionArgs,
     /// `--cognition -- CMD ARGS…`: the process that drives the external seats in lockstep (`ARC-383`). `None`:
@@ -105,33 +109,35 @@ pub struct RunRequest {
 /// Runs the world and prints what happened.
 pub fn run(request: &RunRequest) -> Result<(), String> {
     let started = Instant::now();
-    let (pace, stride) = (request.pace, request.stride);
+    let (pace, step) = (request.pace, request.step);
     let pack = WorldPack::read_with(&request.world, &request.roots).map_err(described)?;
-    let seats = roster(&pack, pace, stride)?;
+    let seats = roster(&pack, pace, step)?;
     let days = i64::try_from(request.days)
         .ok()
         .filter(|days| *days >= 1 && days.checked_mul(DAY).is_some())
         .ok_or_else(|| format!("[mineworld] --days {} is out of range", request.days))?;
-    // Each seat's model, in roster order — the order `seats` is in. `None`: a chain ending at `none`.
     let resolved = decisions::resolve(&pack, &request.decisions)?;
-    let models: Vec<Option<Arc<dyn SeatModel>>> = (0..seats.len())
-        .map(|k| resolved.drives(k).map(|drives| Arc::clone(drives.model())))
-        .collect();
     // Each seat's scheduled acts, run before its model at lattice consults (`pr-scheduled-acts.md` §4.2).
     let mut schedules = scheduled::bands(&resolved);
     scheduled::check_pace(&resolved, &schedules, pace)?;
     // A pace longer than a seat's model allows would saturate its initiative chances (ARC-392, INV-RP-6).
-    mineworld_decision::check_period(models.iter().flatten().map(|model| &**model), pace)
-        .map_err(|refused| format!("[mineworld] --pace {}: {refused}", pace.seconds()))?;
+    mineworld_decision::check_period(
+        (0..seats.len()).filter_map(|k| Some(&**resolved.drives(k)?.model())),
+        pace,
+    )
+    .map_err(|refused| format!("[mineworld] --pace {}: {refused}", pace.seconds()))?;
     let external = lockstep::externals(
         &pack,
         &resolved,
         request.cognition.is_some(),
         request.save.is_some(),
     )?;
+    let round = rounds(&pack, seats.len(), &external, pace, step)?;
 
     let mut begun = Begun::new(&pack, request.save.as_deref())?;
     let genesis = begun.genesis;
+    // Each seat's model, in roster order — the order `seats` is in.
+    let models = decisions::seat_models(&resolved, begun.driven.world());
     // The decisions clause only when a list is in effect: with none, the header is what it always was
     // (`MODULE_SPEC.md` §4.1 rule 7).
     let clause = if external.is_empty() {
@@ -150,7 +156,7 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         begun.how,
         clause.unwrap_or_default(),
     );
-    let (observers, persons) = resolve_seats(&begun, &seats)?;
+    let observers = resolve_seats(&begun, &seats)?;
     rebuild_schedules(request.save.as_deref(), &begun, &observers, &mut schedules)?;
     let mut tally = Tally::new(&begun.began);
     // The host journal of fallback acts agrees with the save before anything is appended (MC-0, red team C1).
@@ -162,7 +168,6 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let mut schedule = ConsultSchedule {
         seats: &seats,
         observers: &observers,
-        persons: &persons,
         models: &models,
         external: &external,
         genesis,
@@ -170,19 +175,27 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
         days,
         seed: Seed::new(request.seed),
         pace,
-        stride,
+        round,
         start: (genesis, 0),
     };
     let save = request.save.as_deref();
-    schedule.begin(&mut begun, save, hosting.is_some(), restep_head)?;
-    let mut next_day = schedule.first_day();
-    schedule.run(
-        &mut begun,
-        &mut tally,
-        &mut schedules,
-        &mut hosting,
-        &mut next_day,
-    )?;
+    let beginning = Beginning {
+        save,
+        lockstep: hosting.is_some(),
+        restep_head,
+        lattice: request.lattice,
+        pack: &pack,
+        providers: pack.occasion_providers(),
+    };
+    schedule.begin(&mut begun, &schedules, beginning)?;
+    let mut going = Going {
+        begun: &mut begun,
+        tally: &mut tally,
+        schedules: &mut schedules,
+        next_day: schedule.first_day(),
+    };
+    schedule.run(&mut going, &mut hosting)?;
+    let mut next_day = going.next_day;
     let fired = begun.advance_to(WorldTime::from_seconds(schedule.end))?;
     tally.facts(&fired);
     while next_day <= days {
@@ -196,26 +209,39 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let saved = save.map(Fingerprint::of_save).transpose()?;
     let history = saved.as_ref().unwrap_or(&tally.history);
     tally.report(&seats, days, history, begun.how.starts_with("resumed"));
+    // Whoever is asked at every change can walk without end between two places that do not serve them (#962). Seats
+    // asked only on their lattice and when addressed, as `rule` is, are asked too seldom for that: no line for them.
+    if begun.occasions.watching() {
+        println!(
+            "walks      {}",
+            tally.walks(&seats, schedule.end - schedule.start.0)
+        );
+    }
+    for (k, line) in begun.occasions.lines(pace) {
+        println!("occasions  {}: {line}", seats[k]);
+    }
+    for line in attributes_sources::report_lines(&attributes_sources::sampled(&pack)?) {
+        println!("sources    {line}");
+    }
     println!("wall       {:.1} s", started.elapsed().as_secs_f64());
     Ok(())
 }
 
-/// The pack's seats, refused when the cadence cannot place them: the pace must be whole stride rounds, and a run
-/// takes at most `stride − 1` seats so that seats' round instants never meet (`ARC-341`).
+/// The pack's seats, refused when the cadence cannot place them: the pace must be whole lockstep steps, and a run
+/// takes at most `pace − 1` seats so that in-process seats' lattice instants never meet (`ARC-341` note of
+/// 2026-12-13).
 fn roster(
     pack: &WorldPack,
     pace: SimDuration,
-    stride: SimDuration,
+    step: SimDuration,
 ) -> Result<Vec<EntityKey>, String> {
-    if stride.seconds() < 1
-        || pace.seconds() < stride.seconds()
-        || pace.seconds() % stride.seconds() != 0
+    if step.seconds() < 1 || pace.seconds() < step.seconds() || pace.seconds() % step.seconds() != 0
     {
         return Err(format!(
-            "[mineworld] --pace {} is not a multiple of RUN_STEP {}: a run's stride rounds fall on the pace's \
-             lattice only in whole rounds",
+            "[mineworld] --pace {} is not a multiple of --step {}: an external seat's steps fall on the pace's \
+             lattice only in whole steps",
             pace.seconds(),
-            stride.seconds(),
+            step.seconds(),
         ));
     }
     let seats: Vec<EntityKey> = pack.seats().iter().cloned().collect();
@@ -225,25 +251,48 @@ fn roster(
             pack.id()
         ));
     }
-    if i64::try_from(seats.len()).unwrap_or(i64::MAX) >= stride.seconds() {
+    if i64::try_from(seats.len()).unwrap_or(i64::MAX) >= pace.seconds() {
         return Err(format!(
             "[mineworld] {} offers {} seats; a headless run consults at most {} (one per second of \
-             its stride cadence, RUN_STEP {}); pass --stride with a larger divisor of the pace",
+             its pace {}); pass a larger --pace",
             pack.id(),
             seats.len(),
-            stride.seconds() - 1,
-            stride,
+            pace.seconds() - 1,
+            pace,
         ));
     }
     Ok(seats)
 }
 
-/// Each seat's entity, and its person when it is one, in roster order.
-fn resolve_seats(
-    begun: &Begun,
-    seats: &[EntityKey],
-) -> Result<(Vec<EntityId>, Vec<Option<PersonId>>), String> {
-    let observers: Vec<EntityId> = seats
+/// The period of the consult rounds: the pace when every seat is in-process, which is consulted on its lattice
+/// only (movement walks its walks, `ARC-391`); the lockstep step when the cognition process hosts a seat, which is
+/// stepped at every step instant (Q-MA3b-1), the lattice being every `pace / step`-th round. With such seats a run
+/// takes at most `step − 1` seats, so that their step instants never meet (`ARC-341`).
+fn rounds(
+    pack: &WorldPack,
+    seats: usize,
+    external: &[usize],
+    pace: SimDuration,
+    step: SimDuration,
+) -> Result<SimDuration, String> {
+    if external.is_empty() {
+        return Ok(pace);
+    }
+    if i64::try_from(seats).unwrap_or(i64::MAX) >= step.seconds() {
+        return Err(format!(
+            "[mineworld] {} offers {seats} seats; with seats in lockstep a headless run consults at most {} (one \
+             per second of the lockstep step, LOCKSTEP_STEP {}); pass --step with a larger divisor of the pace",
+            pack.id(),
+            step.seconds() - 1,
+            step,
+        ));
+    }
+    Ok(step)
+}
+
+/// Each seat's entity, in roster order.
+fn resolve_seats(begun: &Begun, seats: &[EntityKey]) -> Result<Vec<EntityId>, String> {
+    seats
         .iter()
         .map(|seat| {
             begun
@@ -253,12 +302,7 @@ fn resolve_seats(
                 .resolve_key(seat)
                 .map_err(|error| format!("[mineworld] seat {seat}: {error}"))
         })
-        .collect::<Result<_, _>>()?;
-    let persons = observers
-        .iter()
-        .map(|observer| person_of(begun.driven.world(), *observer))
-        .collect();
-    Ok((observers, persons))
+        .collect()
 }
 
 /// A resumed save's acts already submitted, from its journal, so a resumed run equals an uninterrupted one
@@ -323,7 +367,16 @@ fn open_hosting(
             })
             .collect(),
         begun.next_action,
-        request.stride,
+        request.step,
+        // ARC-396's history rule: a fact is worded only when its reader learns it with the world as it was at the
+        // fact. A run that just began the world hands the cognition process the genesis it recorded, with the world
+        // right after it; a resumed run's catch-up is history, unworded, as the server's backfill and `perceived` are.
+        (!begun.began.is_empty()).then(|| {
+            (
+                begun.driven.world(),
+                &begun.perception as &dyn mineworld_server::Perception,
+            )
+        }),
     )?;
     begun.hearing = Some(hearing);
     let restep_head = begun
@@ -332,27 +385,16 @@ fn open_hosting(
     Ok((Some(hosting), restep_head))
 }
 
-/// Seat `k`'s instant in round `round`: `genesis + k + round·stride`.
-const fn instant(genesis: i64, k: i64, round: i64, stride: i64) -> i64 {
-    genesis + k + round * stride
-}
-
-/// The seat's entity as a person, if it is one: only a person can walk.
-fn person_of(world: &World, observer: EntityId) -> Option<PersonId> {
-    let entity = world.read().entity(observer)?;
-    PersonId::new(observer, entity.entity_type()).ok()
-}
-
-/// Whether the seat's person is on a walk, by movement's own answer (`is_walking`); never, in a world
-/// without movement, whose `Walking` table does not exist.
-fn walking(driven: &Driven, person: Option<PersonId>) -> bool {
-    person.is_some_and(|person| is_walking(&driven.world().read(), person))
+/// Seat `k`'s instant in round `round`: `genesis + k + round·period`.
+const fn instant(genesis: i64, k: i64, round: i64, period: i64) -> i64 {
+    genesis + k + round * period
 }
 
 /// The world as it stands before the first consult of this invocation, and where to begin.
 struct Begun {
     driven: Driven,
-    providers: Vec<Box<dyn PerceptionProvider>>,
+    /// What its observers perceive and how its packs word it (`ARC-396`): one value for every consult path.
+    perception: PackPerception,
     /// The world's genesis instant, in seconds: the origin of the pace schedule and of days.
     genesis: i64,
     /// The first instant this invocation may consult at (step-08 HD-7).
@@ -366,8 +408,9 @@ struct Begun {
     head_actor: Option<EntityId>,
     /// What each external seat perceived, when the cognition process hosts them (`run --cognition`).
     pub(crate) hearing: Option<Hearing>,
-    /// The reply consults the recorded facts owe (`ARC-392`): told every fact as it is recorded.
-    replies: Replies,
+    /// The consults the recorded facts and passing time owe (`ARC-392`, `ARC-398`): told every fact as it is
+    /// recorded.
+    occasions: Occasions,
 }
 
 impl Begun {
@@ -375,10 +418,16 @@ impl Begun {
     fn advance_to(&mut self, at: WorldTime) -> Result<Vec<EventEnvelope>, String> {
         let fired = self.driven.advance_to(at)?;
         if let Some(hearing) = &mut self.hearing {
-            hearing.record(&fired);
+            hearing.record(&fired, self.driven.world(), &self.perception)?;
         }
-        self.replies.hear(&fired);
+        self.occasions.hear(&fired);
         Ok(fired)
+    }
+
+    /// Asks the host-only channel again where its answers may no longer stand.
+    fn refresh_occasions(&mut self) -> Result<(), String> {
+        let world = self.driven.world();
+        self.occasions.refresh(&world.read(), world.now().seconds())
     }
 
     /// Dispatches, and lets the external seats hear what the request caused.
@@ -389,10 +438,10 @@ impl Begun {
     ) -> Result<Option<Dispatched>, String> {
         let dispatched = self.driven.dispatch(intent, at)?;
         if let (Some(hearing), Some(dispatched)) = (&mut self.hearing, &dispatched) {
-            hearing.record(dispatched.events());
+            hearing.record(dispatched.events(), self.driven.world(), &self.perception)?;
         }
         if let Some(dispatched) = &dispatched {
-            self.replies.hear(dispatched.events());
+            self.occasions.hear(dispatched.events());
         }
         Ok(dispatched)
     }
@@ -420,7 +469,7 @@ impl Begun {
             let running = loaded.into_running();
             return Ok(Self {
                 driven: Driven::Memory(running.world),
-                providers: running.providers,
+                perception: PackPerception::new(running.providers, running.wordings),
                 genesis: at.seconds(),
                 start: at.seconds(),
                 next_action: 1,
@@ -428,7 +477,7 @@ impl Begun {
                 how: "in memory".to_owned(),
                 head_actor: None,
                 hearing: None,
-                replies: Replies::new(Vec::new()),
+                occasions: Occasions::default(),
             });
         };
         let file = SqliteBackend::file(save).display().to_string();
@@ -451,7 +500,7 @@ impl Begun {
             .map_err(stopped)?;
             return Ok(Self {
                 driven: Driven::Saved(world),
-                providers: assembled.providers,
+                perception: PackPerception::new(assembled.providers, assembled.wordings),
                 genesis: at.seconds(),
                 start: at.seconds(),
                 next_action: 1,
@@ -459,7 +508,7 @@ impl Begun {
                 how: format!("created {file}"),
                 head_actor: None,
                 hearing: None,
-                replies: Replies::new(Vec::new()),
+                occasions: Occasions::default(),
             });
         }
 
@@ -479,7 +528,7 @@ impl Begun {
             .map_or(1, |highest| highest + 1);
         Ok(Self {
             driven: Driven::Saved(world),
-            providers: composed.providers,
+            perception: PackPerception::new(composed.providers, composed.wordings),
             genesis,
             // A request at the head was that consult's; anything else leaves the head's instant to
             // be consulted (step-08 HD-7).
@@ -494,7 +543,7 @@ impl Begun {
                 resumed.replayed,
             ),
             hearing: None,
-            replies: Replies::new(Vec::new()),
+            occasions: Occasions::default(),
         })
     }
 }
@@ -703,6 +752,27 @@ impl Tally {
         self.facts(dispatched.events());
     }
 
+    /// The walks each person set out on in a day of the `seconds` this invocation ran, the most first.
+    fn walks(&self, seats: &[EntityKey], seconds: i64) -> String {
+        let of = |seat: &EntityKey| -> u64 {
+            let mine = |key: &(i64, EntityKey, String)| key.1 == *seat && key.2 == "walk-to";
+            let counts = self.activity.iter().filter(|(key, _)| mine(key));
+            counts.map(|(_, count)| count).sum()
+        };
+        let mut walks: Vec<(u64, &EntityKey)> = seats.iter().map(|seat| (of(seat), seat)).collect();
+        walks.sort_by_key(|(count, seat)| (std::cmp::Reverse(*count), *seat));
+        let day = u64::try_from(DAY).expect("a day is positive");
+        let ran = u64::try_from(seconds).unwrap_or(0).max(1);
+        let each = walks.iter().map(|(count, seat)| {
+            let tenths = count * day * 10 / ran;
+            format!("{seat} {}.{}", tenths / 10, tenths % 10)
+        });
+        format!(
+            "a day, the most first: {}",
+            each.collect::<Vec<_>>().join(", ")
+        )
+    }
+
     fn day(&self, day: i64, revision: Option<u64>) {
         let revision = revision.map_or_else(|| "-".to_owned(), |revision| revision.to_string());
         println!("day {day}  revision {revision}  facts {}", self.recorded);
@@ -729,11 +799,11 @@ impl Tally {
                         .copied()
                         .unwrap_or(0)
                 };
-                // `move` counts strides of either kind: a `move`, or the next stride of a walk
-                // (step-11 N-D18), so "every seat moves" reads the same before and after walks.
+                // `move` counts the requests that move a person: a `move`, or a `walk-to` (`ARC-391`: a walk's
+                // strides are the world's, not requests), so "every seat moves" reads the same as before.
                 line.push_str(&format!(
                     "  {seat} move {} talk {}",
-                    count("move") + count("walk-step"),
+                    count("move") + count("walk-to"),
                     count("talk")
                 ));
             }
@@ -759,41 +829,43 @@ fn listed(seats: &[EntityKey]) -> String {
 mod tests {
     use super::*;
 
-    /// NW-10: with the most seats `run` accepts (29), a year of instants taken in the loop's order —
-    /// rounds, then seats — rises strictly, so no two consults ever share an instant and the loop's
-    /// order is time order; and every round that is the lattice puts seat `k` exactly at ARC-27's
-    /// `genesis + k + m·PACE`.
+    /// NW-10 at `ARC-391`'s caps: with the most seats `run` accepts — `pace − 1` when every seat is in-process
+    /// (rounds of the pace), `step − 1` with a lockstep seat (rounds of the step) — a year of instants taken in
+    /// the loop's order, rounds then seats, rises strictly, so the loop's order is time order; and every round
+    /// that is the lattice puts seat `k` exactly at ARC-27's `genesis + k + m·PACE`.
     #[test]
-    fn step_instants_never_coincide_and_contain_the_lattice() {
+    fn round_instants_never_coincide_and_contain_the_lattice() {
         let genesis = 1_000;
-        let seats = RUN_STEP.seconds() - 1;
-        let per_pace = PACE.seconds() / RUN_STEP.seconds();
         assert_eq!(
-            PACE.seconds() % RUN_STEP.seconds(),
+            PACE.seconds() % LOCKSTEP_STEP.seconds(),
             0,
-            "RUN_STEP divides PACE"
+            "LOCKSTEP_STEP divides PACE"
         );
-        let rounds = 365 * DAY / RUN_STEP.seconds();
-        let mut previous = i64::MIN;
-        let mut lattice = 0;
-        for round in 0..rounds {
-            for k in 0..seats {
-                let at = instant(genesis, k, round, RUN_STEP.seconds());
-                assert!(
-                    at > previous,
-                    "round {round}, seat {k}: {at} after {previous}"
-                );
-                previous = at;
-                if round % per_pace == 0 {
-                    assert_eq!(at, genesis + k + (round / per_pace) * PACE.seconds());
-                    lattice += 1;
+        for period in [PACE.seconds(), LOCKSTEP_STEP.seconds()] {
+            let seats = period - 1;
+            let per_pace = PACE.seconds() / period;
+            let rounds = 365 * DAY / period;
+            let mut previous = i64::MIN;
+            let mut lattice = 0;
+            for round in 0..rounds {
+                for k in 0..seats {
+                    let at = instant(genesis, k, round, period);
+                    assert!(
+                        at > previous,
+                        "period {period}, round {round}, seat {k}: {at} after {previous}"
+                    );
+                    previous = at;
+                    if round % per_pace == 0 {
+                        assert_eq!(at, genesis + k + (round / per_pace) * PACE.seconds());
+                        lattice += 1;
+                    }
                 }
             }
+            assert_eq!(
+                lattice,
+                seats * 365 * DAY / PACE.seconds(),
+                "period {period}: every lattice instant was met"
+            );
         }
-        assert_eq!(
-            lattice,
-            seats * 365 * DAY / PACE.seconds(),
-            "every lattice instant was met"
-        );
     }
 }

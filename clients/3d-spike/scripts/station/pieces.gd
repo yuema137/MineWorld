@@ -452,19 +452,23 @@ static func window_bay(parent: Node3D, width: float, counter_h: float, counter_d
 # --- departures board --------------------------------------------------------------------------------
 
 ## A framed board `width` x `height`, its centre at the origin, its face toward -Z: the heading
-## `sign.departures` and a body that reads `sign.no_service`, or one row per disclosed line.
+## `sign.departures` and, below a rule, a body that reads `sign.no_service`, or one row per disclosed line.
+## A text too large for its part of the board is written smaller (`_fit`), never over the other.
 static func board(parent: Node3D, width: float, height: float, style: Dictionary) -> Node3D:
 	var n := _root(parent, "departures_board", "board")
+	n.set_meta("mw_face_m", Vector2(width, height))
+	var rule := height * 0.5 - HEAD_M * 1.6
 	Build.box(n, Vector3(0, 0, 0.04), Vector3(width + 0.16, height + 0.16, 0.06), style["wood"])
 	Build.box(n, Vector3(0, 0, 0.0), Vector3(width, height, 0.03), style["dark"])
-	Build.box(n, Vector3(0, height * 0.5 - HEAD_M * 1.6, -0.018), Vector3(width * 0.9, 0.012, 0.004), style["metal"])
+	Build.box(n, Vector3(0, rule, -0.018), Vector3(width * 0.9, 0.012, 0.004), style["metal"])
 	var head := Build.label(n, Vector3(0, height * 0.5 - HEAD_M * 0.9, -0.02), "", HEAD_M, Color(0.96, 0.86, 0.56), PI, 64)
 	head.name = "Heading"
 	head.set_meta("text_key", "sign.departures")
-	var body := Build.label(n, Vector3(0, -HEAD_M * 0.6, -0.02), "", BODY_M, Color(0.92, 0.92, 0.88), PI, 64)
+	head.set_meta("mw_room", [Vector2(width * 0.9, height * 0.5 - rule), HEAD_M])
+	# the body has the board below the rule to itself
+	var body := Build.label(n, Vector3(0, (rule - height * 0.5) * 0.5, -0.02), "", BODY_M, Color(0.92, 0.92, 0.88), PI, 64)
 	body.name = "Body"
-	body.width = (width * 0.9) / body.pixel_size
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.set_meta("mw_room", [Vector2(width * 0.9, rule + height * 0.5), BODY_M])
 	return n
 
 
@@ -520,6 +524,15 @@ static func show(n: Node3D, state: Dictionary) -> void:
 	for label in n.find_children("*", "Label3D", true, false):
 		if label.has_meta("text_key"):
 			(label as Label3D).text = MineWorldText.text(String(label.get_meta("text_key")))
+		if label.has_meta("mw_room"):
+			_fit(label as Label3D, label.get_meta("mw_room")[0], label.get_meta("mw_room")[1])
+
+
+## Sets `label`'s letters `size_m` high, or as much smaller as its text needs to fit in `room` (metres).
+static func _fit(label: Label3D, room: Vector2, size_m: float) -> void:
+	var font := label.font if label.font != null else ThemeDB.fallback_font
+	var px := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size)
+	label.pixel_size = minf(size_m / label.font_size, minf(room.x / maxf(px.x, 1.0), room.y / maxf(px.y, 1.0)))
 
 
 ## The board's body: the catalog's `sign.no_service`, or one row per disclosed line with its next

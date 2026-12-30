@@ -21,7 +21,7 @@ use mineworld_contracts::{
 };
 use mineworld_server::protocol::delta::{EntityChanges, ObservationDelta};
 use mineworld_server::{
-    ClientFrame, ClosingReason, CorrelationToken, Nickname, OfferedInvite, PayloadForm,
+    ClientFrame, ClosingReason, CorrelationToken, FactReader, Nickname, OfferedInvite, PayloadForm,
     PerceivedJoin, RefusalCode, ResumeSecret, ServerFrame, SessionId, SystemSummary, TookOver,
     WorldInstanceId, WorldRevision, WorldSummary, wire_fact,
 };
@@ -147,7 +147,7 @@ fn spoke() -> PerceivedEvent<Value> {
     .about(vec![EntityId::from_raw(5)])
     .with_participants(vec![EntityId::from_raw(5), EntityId::from_raw(7)])
     .at_place(cafe);
-    let (event, form) = wire_fact(&fact).expect("renders");
+    let (event, form) = wire_fact(&fact, FactReader::History).expect("renders");
     assert_eq!(form, PayloadForm::Json);
     event
 }
@@ -331,6 +331,7 @@ fn result() {
             result: ActionResult::Accepted {
                 events: vec![EventId::from_raw(1)],
             },
+            wording: None,
         },
     );
 }

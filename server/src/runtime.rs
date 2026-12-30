@@ -50,7 +50,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use mineworld_contracts::{
-    ActionIntent, ActionRequest, EntityId, EntityKey, EventEnvelope, EventId, WorldTime,
+    ActionIntent, ActionRequest, ActionResult, EntityId, EntityKey, EventEnvelope, EventId,
+    WorldTime,
 };
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -59,8 +60,10 @@ use crate::host::{
     Binding, Command, HostConfig, HostError, Hosted, HostedWorld, SeatRoster, Seated, Submitted,
     SubscriptionId, SubscriptionIdSource,
 };
-use crate::hosted::HostedAnswer;
-use crate::perception::{EventPerception, PerceivedHistory, Perception, PerceptionContext};
+use crate::hosted::{HostedAnswer, NextChange};
+use crate::perception::{
+    EventPerception, PerceivedHistory, Perception, PerceptionContext, RefusedRequest,
+};
 use crate::protocol::{ClockState, PerceivedJoin, Refusal, RefusalCode, WorldInstanceId};
 use crate::seats::{JoinRequest, SeatTable};
 use delivery::Subscriber;
@@ -72,6 +75,8 @@ use world::{ActionIds, Failure, HostClock, TickStart, TickTimes};
 pub(crate) struct WorldRuntime {
     world: Hosted,
     perception: Box<dyn Perception>,
+    /// The packs' host-only scheduling channel, when the composition root supplies one (`ARC-398`).
+    changes: Option<NextChange>,
     /// Who learns of each recorded fact (`ARC-43`), asked at record time.
     audience: Box<dyn EventPerception>,
     /// Where a `perceived` backfill is read, off this thread; `None` keeps no history.
@@ -170,6 +175,7 @@ impl WorldRuntime {
         let mut runtime = Self {
             world: hosted.world,
             perception: hosted.perception,
+            changes: hosted.changes,
             audience: hosted.events,
             history: hosted.history,
             head,
@@ -422,6 +428,12 @@ impl WorldRuntime {
             return Err(Refusal::new(RefusalCode::DispatchFailed)
                 .detail("this world has exhausted its request identities"));
         };
+        // What a refusal's wording needs of the request, kept before the intent takes it (`ARC-396`).
+        let refused = (
+            request.action_type().clone(),
+            request.target(),
+            serde_json::from_slice::<serde_json::Value>(request.payload().payload()).ok(),
+        );
         let intent = ActionIntent::allocate(request, action_id, at);
 
         // Whatever was due by now happens first: it was scheduled before this request arrived, and
@@ -437,7 +449,20 @@ impl WorldRuntime {
                 let (result, events, _deferred) = dispatched.into_parts();
                 let recorded = !events.is_empty();
                 self.remember(events);
-                Ok((Submitted::new(action_id, result), recorded))
+                let wording = match &result {
+                    ActionResult::Rejected(rejection) => {
+                        let context =
+                            PerceptionContext::new(self.world.world(), observer, at, &self.recent);
+                        let request = RefusedRequest {
+                            action_type: &refused.0,
+                            target: refused.1,
+                            payload: refused.2.as_ref(),
+                        };
+                        self.perception.word_refusal(&context, rejection, request)
+                    }
+                    ActionResult::Accepted { .. } | ActionResult::Unavailable => None,
+                };
+                Ok((Submitted::new(action_id, result).worded(wording), recorded))
             }
             Err(failure) => Err(self.refusal(failure)),
         }
@@ -513,6 +538,20 @@ impl WorldRuntime {
             // Counted and reported, or the world stopped; nobody is waiting for an answer.
             let _ = self.refusal(failure);
         }
+        self.refresh_changes();
+    }
+
+    /// Asks the scheduling channel again for the hosted seats whose last answer may no longer stand.
+    fn refresh_changes(&mut self) {
+        let Some(changes) = &self.changes else {
+            return;
+        };
+        let world = self.world.world();
+        let now = world.now();
+        self.table.refresh(now, |seat| {
+            let person = world.read().resolve_key(seat).ok()?;
+            changes(world, person, now)
+        });
     }
 
     /// Consults every in-server controller due by `now`, in instant order then seat order, each at
@@ -521,7 +560,11 @@ impl WorldRuntime {
     /// consult is read again after each one, so a reply consult a fact asked for during this tick
     /// (`HostedController::heard`, `ARC-392`) runs at its own instant, in time order with the rest.
     fn consult(&mut self, now: WorldTime) {
-        while let Some((due, seat)) = self.table.first_due(now) {
+        loop {
+            self.refresh_changes();
+            let Some((due, seat)) = self.table.first_due(now) else {
+                return;
+            };
             if self.stopped.is_some() {
                 return;
             }

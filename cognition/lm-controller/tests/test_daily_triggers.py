@@ -28,7 +28,8 @@ PARK = EntityId("5000000002")
 FLATS = EntityId("5000000009")
 H = 3600
 M = 60
-CONFIG = ControllerConfig()
+CONFIG = ControllerConfig(think_every_minutes=60)
+"""With the interim rhythm on, as r4 had it by default; off by default since MT-2 (ARC-398)."""
 WALK = CurrentPart(label="walk", place=PARK, since=14 * H, until=18 * H, here=True)
 PLACES = (
     Place(label="The Daily Bean", entity=CAFE),
@@ -342,8 +343,9 @@ def test_reached_outranks_agenda_and_agenda_outranks_the_rhythm() -> None:
 # ── the rhythm is interim and can be off (r5) ─────────────────────────────────────────────────────
 
 
-def test_a_rhythm_of_zero_is_off_and_the_other_consults_stay() -> None:
-    off = ControllerConfig(think_every_minutes=0)
+def test_a_rhythm_of_zero_is_the_default_and_the_other_consults_stay() -> None:
+    off = ControllerConfig()
+    assert off.think_every_minutes == 0
     quiet = DailyState(last_consult_at=0, part_since=WALK.since)
     assert _kind(quiet, _situation(20 * H), config=off) is None
     assert _kind(quiet, _situation(20 * H, part=HOME_PART), config=off) == "agenda"

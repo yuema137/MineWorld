@@ -23,7 +23,8 @@ use mineworld_movement::{Move, MovementSystem, passage};
 use mineworld_presence::{PerceptionProvider, PresenceSystem, arrival, present_in};
 use serde::Serialize;
 
-/// The instant every request in these tests is made at (`AC-12`: supplied, never read from a clock).
+/// The instant the town begins at, and every request is made at until a test advances the world
+/// (`AC-12`: supplied, never read from a clock).
 pub const NOW: WorldTime = WorldTime::from_seconds(3_600);
 
 /// The café side of the doorway.
@@ -205,12 +206,23 @@ impl Town {
         record: ActionRecord,
     ) -> (ActionResult, Vec<EventEnvelope>) {
         let id = self.next_id();
-        let intent = ActionIntent::new(id, actor, record, NOW);
+        let now = self.world.now();
+        let intent = ActionIntent::new(id, actor, record, now);
         let dispatched = self
             .world
-            .dispatch(&intent, NOW)
+            .dispatch(&intent, now)
             .expect("dispatch answers rather than failing");
         (dispatched.result().clone(), dispatched.events().to_vec())
+    }
+
+    /// One world second passes: the stride clock strides every walker once (`ARC-391`). Returns what
+    /// was recorded.
+    pub fn tick(&mut self) -> Vec<EventEnvelope> {
+        let next = WorldTime::from_seconds(self.world.now().seconds() + 1);
+        self.world
+            .advance_to(next)
+            .expect("the clock advances")
+            .into_events()
     }
 
     /// Asks for `person` to move to `to`.
@@ -240,7 +252,7 @@ impl Town {
     pub fn observation(&self, observer: EntityId) -> Observation<serde_json::Value> {
         let providers: Vec<&dyn PerceptionProvider> =
             self.providers.iter().map(AsRef::as_ref).collect();
-        mineworld_presence::observe(&self.world, observer, NOW, &providers)
+        mineworld_presence::observe(&self.world, observer, self.world.now(), &providers)
     }
 
     /// The whole world's state, as bytes — every field of the snapshot except `ran`.

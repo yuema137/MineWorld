@@ -25,10 +25,6 @@ impl DecisionModel for RuleLike {
         None
     }
 
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
     fn busiest_draw(&self, (): &()) -> mineworld_decision::PerHour {
         mineworld_decision::PerHour::ZERO
     }

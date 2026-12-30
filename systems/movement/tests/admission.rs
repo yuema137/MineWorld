@@ -1,6 +1,7 @@
 //! A place that refuses an entry, routed by movement (`DECISIONS.md` `ARC-394`): `move` is refused
 //! with the refusing pack's own code, and a walk whose next stride enters the place ends
-//! `walk-ended { turned-away }` at the door, nobody moved and the walk removed.
+//! `walk-ended { turned-away }` at the door, nobody moved and the walk removed. Since `ARC-391` the strides are
+//! the stride clock's, one a world second, in `ARC-333` rank order at a shared instant (`Town::tick`).
 //!
 //! This process registers one synthetic resolver, `test-door`: a place tagged `cafe` admits nobody
 //! from outside once [`LIMIT`] people are in it (`test-full`). No wayfinder is registered, so every leg
@@ -18,7 +19,7 @@ use mineworld_contracts::{
     RejectionCode, SystemId,
 };
 use mineworld_kernel::WorldRead;
-use mineworld_movement::{Destination, Ended, WalkEnded, WalkStep, WalkTo, is_walking};
+use mineworld_movement::{Destination, Ended, WalkEnded, WalkTo, is_walking};
 use mineworld_presence::{
     ArrivalResolver, Arrived, Arriving, Presence, Resolution, arrival, register_resolvers,
 };
@@ -84,11 +85,12 @@ fn walk_to_cafe(town: &mut Town, who: EntityId) -> ActionResult {
         .0
 }
 
-fn step(town: &mut Town, who: EntityId) -> (ActionResult, Vec<EventEnvelope>) {
-    town.submit(
-        who,
-        ActionRecord::new::<WalkStep>(encode(&WalkStep::default())),
-    )
+/// The facts of one world second that name `who`.
+fn second_of(town: &mut Town, who: EntityId) -> Vec<EventEnvelope> {
+    town.tick()
+        .into_iter()
+        .filter(|fact| fact.subjects().contains(&who))
+        .collect()
 }
 
 fn ended(events: &[EventEnvelope]) -> Option<Ended> {
@@ -117,11 +119,7 @@ fn arrived_count(events: &[EventEnvelope]) -> usize {
 fn walk_out(town: &mut Town, who: EntityId, limit: usize) -> Vec<Vec<EventEnvelope>> {
     let mut strides = Vec::new();
     for _ in 0..limit {
-        let (result, events) = step(town, who);
-        assert!(
-            matches!(result, ActionResult::Accepted { .. }),
-            "a stride of a recorded walk is accepted: {result:?}"
-        );
+        let events = second_of(town, who);
         let done = ended(&events).is_some();
         strides.push(events);
         if done {
@@ -194,19 +192,21 @@ fn a_walk_into_a_full_place_ends_turned_away_at_the_door() {
         !is_walking(&town.world.read(), person(stranger)),
         "the walk is removed, so no host steps it again"
     );
-    let (again, _) = step(&mut town, stranger);
-    assert_eq!(
-        again,
-        ActionResult::Rejected(Rejection::PreconditionFailed),
-        "with no walk recorded, a stride is refused"
+    assert!(
+        second_of(&mut town, stranger).is_empty(),
+        "with no walk recorded, the stride clock strides the stranger no more"
     );
 }
 
+/// M-a6 on the stride clock (`pr-lt-a-occupancy.md` §10): two walkers reach the café's door in the same world second
+/// while it holds `LIMIT − 1`; exactly one is admitted, and it is the higher-ranked by `ARC-333` (both walks started at
+/// one instant, so the lower entity id), because the clock strides walkers one wake each in rank order.
 #[test]
-fn of_two_entrants_at_one_instant_only_the_first_takes_the_last_place() {
+fn of_two_entrants_at_one_instant_the_higher_ranked_takes_the_last_place() {
     let mut town = town();
     let (visitor, stranger) = (town.visitor, town.stranger);
-    // Both walk to the café; the café holds one of two. Strides alternate, every one at NOW.
+    // Both walk to the café; the café holds one of two. Both are within a stride of the street door, so both cross
+    // at the first world second.
     assert!(matches!(
         walk_to_cafe(&mut town, visitor),
         ActionResult::Accepted { .. }
@@ -216,13 +216,24 @@ fn of_two_entrants_at_one_instant_only_the_first_takes_the_last_place() {
         ActionResult::Accepted { .. }
     ));
     let mut endings = Vec::new();
-    for _ in 0..20 {
-        for who in [visitor, stranger] {
-            if !is_walking(&town.world.read(), person(who)) {
-                continue;
+    // The world second at which each met the café's door: entered, or turned away there.
+    let mut at_door = [None, None];
+    for second in 1..=20 {
+        let events = town.tick();
+        for (i, who) in [visitor, stranger].into_iter().enumerate() {
+            let mine: Vec<EventEnvelope> = events
+                .iter()
+                .filter(|fact| fact.subjects().contains(&who))
+                .cloned()
+                .collect();
+            let entered = mine
+                .iter()
+                .any(|fact| fact.event_type().as_str() == "person-entered-place");
+            let outcome = ended(&mine);
+            if at_door[i].is_none() && (entered || outcome == Some(Ended::TurnedAway)) {
+                at_door[i] = Some(second);
             }
-            let (_, events) = step(&mut town, who);
-            if let Some(outcome) = ended(&events) {
+            if let Some(outcome) = outcome {
                 endings.push((who, outcome));
             }
         }
@@ -230,6 +241,10 @@ fn of_two_entrants_at_one_instant_only_the_first_takes_the_last_place() {
             break;
         }
     }
+    assert!(
+        at_door[0].is_some() && at_door[0] == at_door[1],
+        "both meet the door in one world second: {at_door:?}, {endings:?}"
+    );
     let in_cafe: Vec<EntityId> = [visitor, stranger]
         .into_iter()
         .filter(|who| town.presence(*who).map(|at| at.place()) == Some(town.cafe))
@@ -242,6 +257,11 @@ fn of_two_entrants_at_one_instant_only_the_first_takes_the_last_place() {
     assert!(
         endings.contains(&(in_cafe[0], Ended::Arrived)),
         "{endings:?}"
+    );
+    assert_eq!(
+        in_cafe[0],
+        visitor.min(stranger),
+        "the higher-ranked walker (same start, lower id, ARC-333) takes it: {endings:?}"
     );
     assert!(
         endings

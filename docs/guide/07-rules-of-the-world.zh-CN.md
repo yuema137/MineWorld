@@ -19,13 +19,13 @@
 ```console
 $ mineworld run corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 325
+requests   talk accepted 360
 ...
-activity   days 1-3  ana move 205 talk 102  ben move 248 talk 103  cai move 203 talk 120
+activity   days 1-3  ana move 155 talk 99  ben move 165 talk 129  cai move 143 talk 132
 ...
 ```
 
-**你应该看到**这几个数字。三天里 Ana 说了 102 次话。seed 一样，每次跑的结果都一样，所以下一次可以拿来跟这次比。
+**你应该看到**这几个数字。三天里 Ana 说了 99 次话。seed 一样，每次跑的结果都一样，所以下一次可以拿来跟这次比。
 
 ### Step 7.2 — 告诉世界它有配置文件
 
@@ -214,9 +214,9 @@ class    tea              item
 ```console
 $ mineworld run corner-shop --headless --seed 1 --days 3
 ...
-requests   talk accepted 317
+requests   talk accepted 322
 ...
-activity   days 1-3  ana move 200 talk 89  ben move 248 talk 111  cai move 213 talk 117
+activity   days 1-3  ana move 151 talk 78  ben move 165 talk 119  cai move 146 talk 125
 ...
 ```
 
@@ -224,8 +224,8 @@ activity   days 1-3  ana move 200 talk 89  ben move 248 talk 111  cai move 213 t
 
 | | 第 7.1 步 | 第 7.6 步 |
 | --- | --- | --- |
-| 所有人的 `talk accepted` | 325 | 317 |
-| Ana 的 `talk` | 102 | 89 |
+| 所有人的 `talk accepted` | 360 | 322 |
+| Ana 的 `talk` | 99 | 78 |
 
 Ana 说话少了：在店里她一句也不说，只在家里说。Ben 和 Cai 在店里还是可以跟她说话。
 另外两个人的数字也变了一点，因为大家的一天都跟着有点不一样了。变的是世界，System Pack 一点没改。

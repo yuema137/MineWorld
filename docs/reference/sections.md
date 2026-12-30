@@ -6,6 +6,96 @@ This reference describes the packs installed in this build of mineworld; a build
 
 Each section a System Pack of this build owns: the key it is written under in a content file, which files may carry it, and every field it may set.
 
+<a id="section-gait"></a>
+
+## `gait`
+
+Written under the key `gait` in `people/<key>.yaml`.
+Read by the `movement` system (package `mineworld-movement`), which a world enables in `systems:`. A file whose world does not enable it is refused.
+
+The `gait:` section of a person file: how fast this person walks.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `speed_mm_s` | [WalkingSpeed](#section-gait-walkingspeed) | yes | — | — | Millimetres per world second, 300 … 2000. |
+
+Any other key is refused with `unknown field`, naming the key.
+
+Example:
+
+```yaml
+gait:
+  speed_mm_s: 1100
+```
+
+### Types used above
+
+<a id="section-gait-walkingspeed"></a>
+
+#### `WalkingSpeed`
+
+Millimetres per world second.
+
+**Type:** whole number. **Bounds:** 300 to 2000.
+
+<a id="section-knows"></a>
+
+## `knows`
+
+Written under the key `knows` in `people/<key>.yaml`.
+Read by the `relationships` system (package `mineworld-relationships`), which a world enables in `systems:`. A file whose world does not enable it is refused.
+
+Whom this person already knows when the world begins, and how well: this person's side only.
+
+**Type:** list of [AuthoredTie](#section-knows-authoredtie).
+
+Example:
+
+```yaml
+knows:
+  - level: close
+    person: daniel-lopez
+  - familiarity: 700
+    person: old-rival
+    regard: -200
+```
+
+### Types used above
+
+<a id="section-knows-authoredtie"></a>
+
+#### `AuthoredTie`
+
+One person the file's person already knows, as decoded: whom, and the values the tie starts at.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `familiarity` | whole number | no | `null` | 0 to 1000 | How well this person knows the other, 0 to 1000. Given together with `regard`, instead of `level`. |
+| `level` | [Level](#section-knows-level) | no | `null` | — | How the tie reads: `close`, `friend`, `friendly` or `acquaintance`. It starts at the lowest values that read as that level: familiarity / regard 900/600, 600/300, 300/100 and 0/0. These are this pack's own scale, not measured quantities. Give either this or both numbers. |
+| `person` | [EntityKey](#section-knows-entitykey) | yes | — | — | Whom this person already knows: a person key, never their own. The other person's file states the other direction, if there is one. |
+| `regard` | whole number | no | `null` | -1000 to 1000 | What this person thinks of the other, -1000 to 1000. Given together with `familiarity`. |
+
+<a id="section-knows-entitykey"></a>
+
+#### `EntityKey`
+
+An authoring key: the name of a file in people/, places/, items/ or organizations/ without .yaml. 1 to 64 lowercase letters, digits, - and _, not starting or ending with - or _.
+
+**Type:** text. **Bounds:** 1 to 64 characters; matches `^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$`.
+
+<a id="section-knows-level"></a>
+
+#### `Level`
+
+How well one person knows and regards another, as a name (`step-09-social.md` SD-7).
+
+**Type:** `acquaintance` or `friendly` or `friend` or `close`.
+
+- `acquaintance`: Known, and no more.
+- `friendly`: Familiarity at least 300 and regard at least 100.
+- `friend`: Familiarity at least 600 and regard at least 300.
+- `close`: Familiarity at least 900 and regard at least 600.
+
 <a id="section-name"></a>
 
 ## `name`

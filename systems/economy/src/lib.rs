@@ -51,6 +51,8 @@
 //!             currency             to every living Person, about itself (ARC-111)
 //!             asks                 a person seller's asks, available or not, to whoever perceives it
 //!             the shop's listing   to whoever perceives its place: operator, prices, stock
+//! teaches     price-at, i-bought, i-was-paid   what a person learns from perceiving a sale, a new price,
+//!                                  a payment to them (ARC-405, `src/lesson.rs`)
 //! depends on  inventory, presence
 //! ```
 //!
@@ -71,6 +73,7 @@ mod listing;
 mod offer;
 mod sale;
 mod section;
+mod wording;
 
 pub mod action;
 pub mod book;
@@ -81,7 +84,9 @@ pub mod currency;
 pub mod event;
 pub mod haggle;
 pub mod hours;
+pub mod lesson;
 pub mod money;
+pub mod occasion;
 pub mod postage;
 pub mod proposal;
 pub mod system;
@@ -98,7 +103,7 @@ pub use component::{
 pub use configuration::{
     Currency, EconomyConfiguration, Permille, PriceModifier, ResolvedModifier, SymbolAt,
 };
-pub use currency::{CurrencyProcess, CurrencyRecord, ReferenceLine};
+pub use currency::{CurrencyProcess, CurrencyRecord, MONEY, ReferenceLine, Unit, Units};
 // `event::Listed` (the fact `listed`) is reached through its module: the crate root's `Listed` is the
 // shop listing's line, which other packs already read (S31-c §5.9).
 pub use event::{

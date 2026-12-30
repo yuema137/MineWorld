@@ -17,6 +17,7 @@ from typing import Any
 from mineworld_sdk.wire.ids import EntityId
 from recorded import Raw, component, crowd, decoded, entity, raw
 
+from mineworld_agent.lexicon import Lexicon
 from mineworld_agent.models import DoingLine, InboxCounts, View, WorldText, json_bytes, render_text
 from mineworld_agent.refs import RefTable
 from mineworld_agent.view import Caps, Moment, Rendered, delta_of, page_of, render, view_of
@@ -120,10 +121,11 @@ def test_my_agenda_is_the_schedule_packs() -> None:
     assert (shown.me.agenda.since, shown.me.agenda.until) == (agenda["since"], agenda["until"])
 
 
-def test_my_plans_are_the_next_part_and_the_minutes_of_the_way_at_the_time_scale() -> None:
+def test_my_plans_are_the_next_part_and_the_minutes_of_the_way_at_my_speed() -> None:
     """AC-LE2-6, the agent half: `MeLine.plans` from schedule's `agenda.next` and movement's `ways`, the minutes
-    worked by hand from the shared formula (52 000 mm, 3 doorways: 39 + 3 + 1 = 43 strides; at 12x, 516 s,
-    about 9 minutes). A place with no disclosed way has no minutes."""
+    worked by hand from the shared formula (52 000 mm, 3 doorways: 39 + 3 + 1 = 43 strides, a world second each at
+    the default 1 340 mm/s, `ARC-391`: 43 s, about 1 minute, whatever the time scale). A place with no disclosed
+    way has no minutes."""
     value = raw("market-town-start")
     agenda = component(entity(value, ME), "agenda")
     agenda["next"] = {
@@ -134,17 +136,17 @@ def test_my_plans_are_the_next_part_and_the_minutes_of_the_way_at_the_time_scale
     }
     plant(value, ME, "ways", [{"place": typed("2", "place"), "doors": 3, "length": 52_000}])
     refs = RefTable()
-    plans = render(decoded(value), refs, 1, True, 12).me.plans
+    plans = render(decoded(value), refs, 1, True).me.plans
     assert plans is not None
     assert (plans.label.text, plans.place, plans.from_at, plans.punctual, plans.walk_minutes) == (
         "work",
         refs.ref(EntityId("2")),
         19_800,
         True,
-        9,
+        1,
     )
     component(entity(value, ME), "ways").clear()
-    unknown = render(decoded(value), RefTable(), 1, True, 12).me.plans
+    unknown = render(decoded(value), RefTable(), 1, True).me.plans
     assert unknown is not None and unknown.walk_minutes is None
 
 
@@ -233,6 +235,102 @@ def test_invitations_to_me_name_the_inviter_and_the_activity() -> None:
     assert invitation.kind.by == invitation.by and (invitation.at, invitation.until) == (3, 900)
 
 
+def sent(entries: int) -> Raw:
+    value = rich()
+    made = [
+        {
+            "to": ref(str(50_000 + n)),
+            "kind": f"tea-{n}",
+            "at": 5,
+            "until": 1_805,
+            "declined": n == 1,
+        }
+        for n in range(entries)
+    ]
+    plant(value, ME, "sent-invitations", {"sent": made})
+    return value
+
+
+def test_invitations_i_made_name_the_invitee_and_whether_they_declined() -> None:
+    shown, _, refs = view(sent(2))
+    asked, refused = shown.me.sent_invitations
+    assert asked.to == of(refs, "50000") and asked.kind.text == "tea-0"
+    assert (asked.at, asked.until, asked.declined) == (5, 1_805, False)
+    assert refused.to == of(refs, "50001") and refused.declined
+    # Without the record a view says nothing of it: views of worlds that never invite are unchanged.
+    assert "sent_invitations" not in view(rich())[0].model_dump(mode="json")["me"]
+
+
+def test_places_beyond_my_exits_say_what_kind_they_are_and_can_be_walked_to() -> None:
+    """The operator's ruling of 2026-12-22 (F-MT2-36, `ARC-281`): every Controller knows what kind of place each
+    place it can walk to is. A place behind an exit is named there, and not twice."""
+    value = rich()
+    here, _, _ = view(value)
+    next_door = here.here.exits[0].leads_to
+    raw_next_door = next(
+        door["to"]["entity"]
+        for door in component(entity(value, value["self_location"]["place"]["entity"]), "passages")[
+            "leads_to"
+        ]
+    )
+    far = [
+        {"place": typed(raw_next_door, "place"), "doors": 1, "length": 10, "tags": ["street"]},
+        {"place": typed("70001", "place"), "doors": 2, "length": 20, "tags": ["cafe", "public"]},
+        {"place": typed("70002", "place"), "doors": 2, "length": 30},
+    ]
+    plant(value, ME, "ways", far)
+    _, rendered, refs = view(value)
+    assert next_door.ref == of(refs, raw_next_door)
+    cafe, plain = (
+        rendered.places
+    )  # this view is full, so they stand on a page of their own (the next test)
+    assert cafe.ref == of(refs, "70001") and [tag.text for tag in cafe.labels] == ["cafe", "public"]
+    assert plain.ref == of(refs, "70002") and plain.labels == []
+
+
+def test_the_places_give_way_to_everything_else_in_a_full_view_and_none_is_lost() -> None:
+    """A live world lost its `walk-to` offer from the first page when the places took its room."""
+
+    def town(places: int) -> dict[str, Any]:
+        value = sent(60)
+        far = [
+            {"place": typed(str(70000 + n), "place"), "doors": 2, "length": n, "tags": ["cafe"]}
+            for n in range(places)
+        ]
+        plant(value, ME, "ways", far)
+        return value
+
+    without, _, _ = view(town(0))
+    shown, rendered, refs = view(town(32))
+    assert shown.offers == without.offers and shown.here.people == without.here.people
+    seen = [place.ref for place in shown.me.places]
+    assert len(seen) < 32, "the view was not full"
+    pending = [page for page in shown.more if page.list == "places"]
+    while pending:
+        page = page_of(rendered, pending.pop(), MOMENT, INBOX, Caps())
+        seen += [place.ref for place in page.me.places]
+        pending += [more for more in page.more if more.list == "places"]
+    assert seen == [of(refs, str(70000 + n)) for n in range(32)], "every place exactly once"
+
+
+def test_a_change_to_the_invitations_i_made_answers_a_whole_view() -> None:
+    refs = RefTable()
+    before = render(decoded(sent(1)), refs, 1, True)
+    after = render(decoded(sent(2)), refs, 2, True)
+    assert delta_of(before, after, MOMENT, INBOX, Caps()) is None
+
+
+def test_many_invitations_i_made_page_and_none_is_lost() -> None:
+    shown, rendered, _ = view(sent(60))
+    seen = [i.to for i in shown.me.sent_invitations]
+    pending = [p for p in shown.more if p.list == "sent_invitations"]
+    while pending:
+        page = page_of(rendered, pending.pop(), MOMENT, INBOX, Caps())
+        seen += [i.to for i in page.me.sent_invitations]
+        pending += [p for p in page.more if p.list == "sent_invitations"]
+    assert len(seen) == len(set(seen)) == 60, "every invitation exactly once"
+
+
 def test_what_people_and_i_are_doing() -> None:
     shown, _, refs = view(rich())
     alice = next(p for p in shown.here.people if p.ref == of(refs, ALICE))
@@ -263,6 +361,57 @@ def test_acquaintances_are_read_as_the_pack_wrote_them() -> None:
 
 def fits(shown: View) -> None:
     assert json_bytes(shown) <= 8192 and len(render_text(shown).encode("utf-8")) <= 8192
+
+
+CLOSE: Raw = {
+    "text": "I already knew {0} when day 1 began. I feel close to {0}.",
+    "refs": [{"entity": {"id": ALICE, "as": "person"}}],
+}
+
+
+def test_somebody_i_knew_before_the_world_is_kept_with_the_owners_words() -> None:
+    """RI-a T-10 (M-14): `first_met: null` means before the world, and the entry is not dropped for it."""
+    value = rich(acquaintances=1)
+    known = component(entity(value, ME), "acquaintances")["known"]
+    known.append(
+        {
+            "counterpart": ref(ALICE),
+            "values": {**known[0]["values"], "familiarity": 900, "regard": 600, "first_met": None},
+            "words": CLOSE,
+        }
+    )
+    shown, _, refs = view(value)
+    met, before = shown.me.acquaintances
+    assert (met.first_met, met.words) == (5, None)
+    assert "words" not in met.model_dump()
+    assert (before.person, before.first_met) == (refs.ref(EntityId(ALICE)), None)
+    alice = component(entity(value, ALICE), "display-name")["name"]
+    assert before.words is not None
+    assert before.words.text == f"I already knew {alice} when day 1 began. I feel close to {alice}."
+
+
+def test_a_tie_with_somebody_i_never_saw_named_reads_someone_and_never_an_id() -> None:
+    value = rich(acquaintances=1)
+    known = component(entity(value, ME), "acquaintances")["known"]
+    known[0]["values"]["first_met"] = None
+    known[0]["words"] = {**CLOSE, "refs": [{"entity": {"id": "30000", "as": "person"}}]}
+    shown, _, _ = view(value)
+    (tie,) = shown.me.acquaintances
+    assert tie.words is not None
+    assert tie.words.text == "I already knew someone when day 1 began. I feel close to someone."
+
+
+def test_a_tie_with_an_absent_person_keeps_the_name_i_saw() -> None:
+    value = rich(acquaintances=1)
+    known = component(entity(value, ME), "acquaintances")["known"]
+    known[0]["values"]["first_met"] = None
+    known[0]["words"] = CLOSE
+    refs, lexicon = RefTable(), Lexicon()
+    alice = component(entity(value, ALICE), "display-name")["name"]
+    render(decoded(value), refs, 1, True, lexicon=lexicon)
+    value["entities"] = [e for e in value["entities"] if e["id"] != ALICE]
+    (tie,) = render(decoded(value), refs, 2, True, lexicon=lexicon).acquaintances
+    assert tie.words is not None and alice in tie.words.text
 
 
 def test_a_self_with_the_most_acquaintances_fits_by_paging_and_page_two_is_reachable() -> None:

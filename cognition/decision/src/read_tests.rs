@@ -41,10 +41,6 @@ impl DecisionModel for Steady {
         None
     }
 
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
     fn busiest_draw(&self, (): &()) -> crate::PerHour {
         crate::PerHour::ZERO
     }
@@ -72,10 +68,6 @@ impl DecisionModel for Probe {
         None
     }
 
-    fn step(&self, _: &Patience, _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
     fn busiest_draw(&self, _: &Patience) -> crate::PerHour {
         crate::PerHour::ZERO
     }
@@ -100,10 +92,6 @@ impl DecisionModel for RuleLike {
     type Parameters = ();
 
     fn decide(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
         None
     }
 

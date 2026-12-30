@@ -39,7 +39,7 @@ pub use decl::{ActionDecl, Audience, Effect, FactDecl, Position, Role, SectionDe
 pub use lookup::{
     Consequence, Interactions, Ruling, SectionConfigured, conditions, consequence, declare,
     install, parameters, parameters_unplaced, parameters_unplaced_while, parameters_while, permits,
-    permits_while, reduce, ruling, ruling_while,
+    permits_unplaced, permits_while, reduce, ruling, ruling_while,
 };
 pub use resolve::{Chosen, Resolution, Resolved, resolve};
 pub use schema::Declarations;

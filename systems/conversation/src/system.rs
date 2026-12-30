@@ -95,8 +95,8 @@ impl System for ConversationSystem {
                 .emitting::<ConversationStarted>()
                 .emitting::<Spoke>()
                 .emitting::<ConversationEnded>()
-                .emitting::<ProvisionApplied>()
-                .emitting::<ProvisionLifted>()
+                .emitting_internal::<ProvisionApplied>()
+                .emitting_internal::<ProvisionLifted>()
                 .subscribing_to::<Spoke>()
                 .subscribing_to::<GovernanceConfigured>()
                 .subscribing_to::<ProvisionEnacted>()
@@ -454,6 +454,12 @@ impl PerceptionProvider for ConversationSystem {
         }
         records
     }
+}
+
+/// The first instant a line heard at `heard` is no longer shown to a listener who keeps lines for `kept`
+/// ([`history_of`]): a line exactly `kept` old still is.
+pub(crate) const fn forgotten_at(heard: WorldTime, kept: SimDuration) -> WorldTime {
+    WorldTime::from_seconds(heard.seconds() + kept.seconds() + 1)
 }
 
 /// `observer`'s own history as their observation shows it: every line the world lets them keep.

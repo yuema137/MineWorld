@@ -8,8 +8,8 @@
 //!
 //! What is asserted is what an operator reads: most seats the town drives (since ARC-392 initiative is a rate
 //! per world hour, so one seat may by chance start nothing in 48 world minutes) made at least three
-//! accepted strides (since step-11 12n-2 a walk's strides are `walk-step`s: the paced controller
-//! asks `walk-to` and then steps once a wall second), the world reported no fault, and the tick —
+//! accepted requests (since `ARC-391` a walk is one `walk-to` that the world strides itself, so a
+//! seat's requests are its walks and its other acts), the world reported no fault, and the tick —
 //! consults, the journal's fsync per request, and the sweep — fits half the 100 ms cadence (`ARC-42`,
 //! I-11): its CPU p99 and its wall p50 at most 50 ms each. The wall p99 and maximum are printed beside
 //! them and do not gate: a stall off-CPU the server cannot control must not decide the bound (operator
@@ -99,7 +99,7 @@ async fn the_hosted_town_lives_within_its_tick_budget() {
             .await;
         println!("{line}");
         // Driven means the host's controller acted for the seat and the world accepted it: strides by
-        // day, or `sleep` at night since S35 N-a, so the count is every accepted request, not walk-steps.
+        // day, or `sleep` at night since S35 N-a, so the count is every accepted request.
         // The town is hosted from genesis (00:00) for 24 world minutes, so a seat that starts at home
         // goes to sleep at once and, rightly, asks nothing more until its alarm: since `ARC-330` R4 a
         // passer-by's push no longer wakes it. One accepted `sleep` is therefore driven too.

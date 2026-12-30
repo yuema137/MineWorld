@@ -162,7 +162,7 @@ def test_an_optional_scope_reads_a_guarded_view_with_no_connection(home: MemoryH
 @pytest.mark.parametrize(
     ("lines", "what"),
     [
-        ([_line("10", text="y" * 160)], "line"),
+        ([_line("10", text="y" * 320)], "line"),
         ([_line("10")] * 5, "lines"),  # its default is 4 lines
         ([_line("10", key="L1")], "section"),  # a key it did not declare
         (

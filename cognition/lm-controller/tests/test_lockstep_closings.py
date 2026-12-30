@@ -22,7 +22,7 @@ import json
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +35,7 @@ MARKET = "worlds/market-town"
 GAP_S = 300
 """conversation's `gap` in Market Town (the pack's default; the world sets none)."""
 STRIDE_S = 30
-"""`run`'s stride (`RUN_STEP`): a seat is stepped every 30 world seconds."""
+"""`run`'s lockstep step (`--step`, `LOCKSTEP_STEP`): an external seat is stepped every 30 world seconds."""
 DECISIONS = """\
 models:
   lm: { fallback: rule }
@@ -51,6 +51,13 @@ PARTNERS = "Alice Moreau,Bob Achterberg"
 @dataclass
 class Lane:
     root: Path
+    script: str = "lockstep_polite.py"
+    """The scripted model's cognition process."""
+    world: str | Path = MARKET
+    _logs: dict[str, list[dict[str, Any]]] = field(
+        default_factory=dict[str, list[dict[str, Any]]], repr=False
+    )
+    """Each seat's decision log since the last `run`: megabytes of JSON the checks read once per encounter."""
 
     @property
     def save(self) -> Path:
@@ -65,7 +72,7 @@ class Lane:
         decisions_yaml.write_text(DECISIONS, encoding="utf-8")
         seats = self.root / "seats.json"
         seats.write_text(
-            mineworld("decisions", MARKET, "--decisions", decisions_yaml, "--json"),
+            mineworld("decisions", self.world, "--decisions", decisions_yaml, "--json"),
             encoding="utf-8",
         )
         lines = [
@@ -95,7 +102,7 @@ class Lane:
         command = [
             str(binary()),
             "run",
-            MARKET,
+            str(self.world),
             "--headless",
             "--seed",
             "7",
@@ -108,14 +115,14 @@ class Lane:
             "--cognition",
             "--",
             sys.executable,
-            str(TESTS / "lockstep_polite.py"),
-            "--partners",
-            PARTNERS,
+            str(TESTS / self.script),
+            *(["--partners", PARTNERS] if self.script == "lockstep_polite.py" else []),
             *entry,
             "--lockstep",
             "--config",
             str(config),
         ]
+        self._logs.clear()
         started = time.monotonic()
         result = subprocess.run(
             command,
@@ -137,6 +144,11 @@ class Lane:
 
     def log(self, seat: str) -> list[dict[str, Any]]:
         """The seat's decision log, its rotated parts (`.1`, `.2`, ..., oldest highest) first."""
+        if seat not in self._logs:
+            self._logs[seat] = self._read_log(seat)
+        return self._logs[seat]
+
+    def _read_log(self, seat: str) -> list[dict[str, Any]]:
         path = self.store / f"{seat}.decisions.jsonl"
         rotated = sorted(path.parent.glob(f"{path.name}.*"), key=lambda p: -int(p.suffix[1:]))
         return [
@@ -155,7 +167,9 @@ class Lane:
     def facts(self) -> list[dict[str, Any]]:
         """Every fact Alice perceived (`mineworld perceived`), which holds every fact between the two seats; the
         save's `facts` table alone holds only the history after its last sealed block."""
-        printed = mineworld("perceived", MARKET, "--save", self.save, "--person", "alice", "--json")
+        printed = mineworld(
+            "perceived", self.world, "--save", self.save, "--person", "alice", "--json"
+        )
         return [json.loads(line) for line in printed.splitlines() if line]
 
 
@@ -234,18 +248,59 @@ def longest_talk(lane: Lane) -> int:
     return longest
 
 
+UNANSWERED_AT_MOST = 1
+"""One-line encounters of the fixed-seed day (seed 7): measured one on the RP-a head (10:00:30, person 16 at 10:00:06);
+a bound, so a change that leaves more opening lines unanswered fails here."""
+
+
+def opening_line(lane: Lane, encounter: Encounter) -> tuple[str, str, dict[str, Any]]:
+    """The encounter's first `spoke` between the pair: its speaker (the opener), its listener, and the fact."""
+    pair = {entity_of(lane, seat) for seat in SEATS}
+    for fact in lane.facts():
+        body = fact["payload"]["payload"]
+        if (
+            fact["event_type"] == "spoke"
+            and fact["at"] == encounter.first
+            and {body["speaker"]["entity"], body["listener"]["entity"]} == pair
+        ):
+            return body["speaker"]["entity"], body["listener"]["entity"], fact
+    raise AssertionError(f"no opening line at {encounter.first}")
+
+
+def superseded_at_its_step(lane: Lane, listener: str, opener: str, line: dict[str, Any]) -> bool:
+    """Whether the listener's seat superseded this very opening line: it was never consulted on it, and at its first step
+    after the line (within one `--step`) it was consulted on another speaker's line instead (one trigger per step)."""
+    seat = next(seat for seat in SEATS if entity_of(lane, seat) == listener)
+    decisions = lane.decisions(seat)
+    if any(d["input"]["trigger"].get("event") == line["id"] for d in decisions):
+        return False
+    return any(
+        d["input"]["trigger"]["kind"] == "spoken_to"
+        and d["input"]["trigger"]["speaker"] != opener
+        and line["at"] <= d["input"]["observation"]["at"] <= line["at"] + STRIDE_S
+        for d in decisions
+    )
+
+
 BASELINE = 5580
 """The two seats' consults in the fixed-loop day at CC-a's head `60542ebe5`, without CC-b (2 790 each; measured once,
 2026-12-11, ledger §14.4): one conversation of 723 lines, 07:00 to 10:00, then the loop again until the day ended."""
 
 
-@pytest.mark.real_binary
-def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it_by_silence(
-    tmp_path: Path,
-) -> None:
-    lane = Lane(tmp_path / "fixed")
+@pytest.fixture(scope="module")
+def fixed(tmp_path_factory: pytest.TempPathFactory) -> Lane:
+    """The fixed-loop day, run once and only read: (i) checks it, and (ii) compares a stopped and resumed run with it."""
+    lane = Lane(tmp_path_factory.mktemp("closings") / "fixed")
     lane.root.mkdir()
     lane.run(1, lane.config())
+    return lane
+
+
+@pytest.mark.real_binary
+def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it_by_silence(
+    fixed: Lane,
+) -> None:
+    lane = fixed
     met = encounters(lane)
     assert met, "Alice and Bob talked at least once"
     for encounter in met:
@@ -253,8 +308,20 @@ def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it
         assert len(consults) <= 5, (encounter, consults)
         assert encounter.how == "silence", encounter
         assert encounter.ended_at <= encounter.last + GAP_S + 1 + STRIDE_S, encounter
+    # A loop needs both seats to speak. Since RP-a (world-time walking, ARC-391) a third person can reach Bob first:
+    # Alice's greeting then shares Bob's step with that person's line, Bob answers the other (one trigger per step),
+    # Alice's line is superseded, and the encounter is a single unanswered line that silence closes with no repeat
+    # to suppress (seed 7: 10:00:30, person 16 at 10:00:06). Each such encounter is attributed to the superseded
+    # trigger of its own opening line, and their number is bounded for the fixed seed.
+    loops = [encounter for encounter in met if encounter.lines >= 2]
+    single = [encounter for encounter in met if encounter.lines < 2]
+    assert loops, "Alice and Bob looped at least once"
+    assert len(single) <= UNANSWERED_AT_MOST, (single, "seed 7 measured one")
     repeats = sum(lane.counters(seat)["suppressed_repeat"] for seat in SEATS)
-    assert repeats >= len(met), "each encounter ended because a repeated line was not consulted"
+    assert repeats >= len(loops), "each loop ended because a repeated line was not consulted"
+    for encounter in single:
+        opener, listener, line = opening_line(lane, encounter)
+        assert superseded_at_its_step(lane, listener, opener, line), (encounter, opener, line)
     spent = sum(lane.counters(seat)["consults"] for seat in SEATS)
     assert spent < BASELINE // 10, (spent, BASELINE)
     total = sum(len(heard_consults(lane, e)) for e in met)
@@ -264,11 +331,11 @@ def test_a_fixed_polite_loop_costs_at_most_five_consults_and_the_world_closes_it
 
 
 @pytest.mark.real_binary
-def test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history(tmp_path: Path) -> None:
-    whole, stopped = Lane(tmp_path / "whole"), Lane(tmp_path / "stopped")
-    for lane in (whole, stopped):
-        lane.root.mkdir()
-    whole.run(1, whole.config())
+def test_a_run_stopped_inside_an_encounter_resumes_into_the_same_history(
+    tmp_path: Path, fixed: Lane
+) -> None:
+    whole, stopped = fixed, Lane(tmp_path / "stopped")
+    stopped.root.mkdir()
     # Bob is asked about Alice's first thank-you (the encounter's third line); the stop falls before he hears her
     # second, the fifth line, which the guard suppresses as a repeat: the resumed seat must find her first in its
     # memory store, never in process memory (M7).
@@ -296,10 +363,16 @@ def test_a_wording_varied_loop_escapes_the_repeat_guard_and_the_budget_bounds_it
     free, budgeted = Lane(tmp_path / "free"), Lane(tmp_path / "budgeted")
     for lane in (free, budgeted):
         lane.root.mkdir()
-    free.run(1, free.config(), "--varied")
+    # The talk must pass 660 s. Two seats answer at each line's end (ARC-398), about 2 s a line (300 lines took 599 s), so
+    # 400 lines take about 800 s. Without `--hush-at` the loop fills the day and shows no more. No budget here: only the
+    # loop decides whether the talk gets there.
+    free.run(1, free.config(), "--varied", "--hush-at", "400")
     budgeted.run(1, budgeted.config(consult_minutes=11), "--varied")
     assert longest_talk(free) > 11 * 60, (
         "the known limit: without the budget the varied loop runs past 11 minutes"
+    )
+    assert sum(free.counters(seat)["suppressed_repeat"] for seat in SEATS) == 0, (
+        "the repeat guard saw none of it"
     )
     # The varied phrasing follows the line count G3 shows; after the day's retention pass memory no longer holds the
     # conversation's start (D-b7), G3 is gone, the phrasing repeats, and the repeat guard ends the loop then.
@@ -332,4 +405,8 @@ def test_an_end_answer_is_a_farewell_the_world_accepts_and_the_parted_partner_is
         if decision["input"]["trigger"]["words"].startswith("Goodbye")
     ]
     assert not on_goodbye, "no consult was spent on a line from a partner who had taken leave"
-    assert sum(lane.counters(seat)["suppressed_closed"] for seat in SEATS) >= len(farewells)
+    # A seat stepped at a line's end (ARC-398) can be holding the goodbye when the world parts the pair: it is then
+    # dropped from the hold instead of suppressed on arrival. Either way it is counted, and cost nothing (above).
+    unconsulted = ("suppressed_closed", "dropped_held")
+    counted = sum(lane.counters(seat).get(name, 0) for seat in SEATS for name in unconsulted)
+    assert counted >= len(farewells)

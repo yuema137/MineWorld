@@ -56,6 +56,31 @@ from the code before that change, and records the commit here.
   merged code's) on scratch CI run 39186636448, ubuntu-24.04, CPython 3.12. sha256:
   `ebc96872efa01da81c560233117e5ab6eebf4d96fe4f3fcc49db74b489443a27`. Seven `fgc` points' `sections` moved;
   `ingest`, `absorb` (plain `consolidate`), the samples and `cafe12_schema3` did not.
+- **FR-1 N2: the memory line budget 160 → 320 bytes (`pr-fr-worded-facts.md` §15.11; red-team N2 of
+  `_reviews/861-20261214.md`; the coordinator's ruling of 2026-12-22), 2026-12-22.** An owner's wording may be 280
+  bytes, and at 160 the memory section cut every longer remembered line — FR-1's staff notice lost its cap. The
+  ruling keeps the wordings as gated and removes only the truncation, which changes what memory renders: a
+  deliberate design change. The schema-3 code this oracle first came from no longer exists, so, as for QS28e-5's
+  `s28b_parity.json` re-capture, the arms were computed by this change's own code (branch
+  `impl/fr1-worded-facts`, `retrieve.LINE_BYTES = 320`), by a scratch writer that loads this file, replaces
+  `ingest`, `absorb`, `fgc` and `samples` with `capture_golden_renders.compute()` and keeps `seed`, `days`,
+  `people` and `cafe12_schema3`; macOS, CPython 3.14 through `uv`. sha256:
+  `567c9780031fec56c3fb5ac59dd2d7131d13b25f86b24d44f0294a4930955279`. Only the 227 `sections` digests and the
+  three samples' texts moved (longer lines are no longer cut); every point, `through`, trigger, pass and forced
+  removal is unchanged.
+- **`arrived` is a position and not a coming, 2026-12-29.** My own `arrived` reads "I was at X", no longer "I arrived
+  at X", and only the one from the world's beginning is notable. Every `arrived` of these streams is caused by the
+  beginning, so here only the sentence moves. Computed by this change's own code with the scratch writer described
+  above; macOS, CPython 3.14 through `uv`. sha256:
+  `448eec5a941bba83439cf6130310d281c2d257a0edf252210e0cc5840772a223`. Only `sections` digests and the three samples'
+  texts moved; every point, trigger, pass and forced removal is unchanged.
+- **Whoever I know no name of has no line, 2026-12-29 (#995).** `People I know` leaves out a counterpart without a known
+  name; these streams have some on purpose (`STRANGERS`). Computed by this change's own code with the scratch writer
+  described above; macOS, CPython 3.14 through `uv`. sha256:
+  `193287cc8a3e7613dff29d206da7fdf4ddb9c47b52310f2d2e68481e07b6f07d`. Of the 227 `sections` digests 212 moved, and the
+  three samples' texts; every point, trigger, pass and forced removal is unchanged. All 45 600 sections behind the
+  digests were compared with those of the code before: 3 000 are the same, 19 000 lose their nameless lines and nothing
+  else, and 26 600 also gain lines of named people, who take the free places. No other line differs.
 
 # Parity evidence of PR S28-b: where `s28b_parity.json` comes from
 
@@ -111,3 +136,18 @@ keeps is a design change; it re-captures from the code before that change and re
   CPython 3.14. `decay` and `importance-recency-cap` came out unchanged. `dumps` (C0's schema-4 capture, not
   compared by any test) was left as it was. `s28a_renders.json` did not move: `test_home_golden.py` passes
   unchanged, as do `test_lm_summarise_replay.py` (its `DIGEST`, cassette replayed with no `CassetteMiss`).
+- **`arrived` is a position and not a coming, 2026-12-29.** The same change of sentence as in `s28a_renders.json` above;
+  17 `views` moved, by `--write` on this change's own code. With only the old sentence put back, that code gives the
+  file from before it, byte for byte, and the old `DIGEST` of `test_lm_summarise_replay.py`.
+- **The summary cassette was recorded again, 2026-12-29** (`LMS_RECORD=1`, a scripted answerer, no model). The older
+  code already missed 4 of the 10 passes' recordings, and the change of sentence above missed all 10: each fell back to
+  `consolidate`, quietly. The `fgc` arm of `s28a_renders.json` and `DIGEST` are captured from the new recording.
+- **How the world stood when it began is no moment, 2026-12-29.** Names stated at genesis are `ambient`, so the
+  `sections` of `s28a_renders.json`, all 36 `views` and `DIGEST` moved, and the summary cassette was recorded again, each
+  from this change's own code. With names left out of the rule, that code gave the `s28a_renders.json` from before.
+  The test facts of play also stopped claiming genesis as their cause, and a held record carries its fact's
+  fingerprint, so `views` and `DIGEST` move for that alone: with the fingerprints aside, the older code gives the same
+  summary dump for the old and the new facts.
+- **Only an act is a moment without words, 2026-12-29.** The test facts of play now state an action as their cause, so
+  the 36 `views` and `DIGEST` moved by the facts' fingerprints alone: the code from before this change gives the same
+  new values from the new facts. `s28a_renders.json` and the summary cassette did not move.

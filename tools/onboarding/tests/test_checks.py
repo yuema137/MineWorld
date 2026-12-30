@@ -59,7 +59,8 @@ def test_the_br1_fixture_passes_the_hosted_checks_and_fails_the_rubric_naming_th
     )
     verdicts = {name: row.verdict for name, row in rows.items()}
     for name in ("A1", "A2", "A3", "A5a", "A6", "A7", "A9"):
-        assert verdicts[name] == checks.PASS, (name, rows[name].evidence)
+        # One string, line by line: pytest cuts a list, and then the line that says why is missing (#954).
+        assert verdicts[name] == checks.PASS, "\n".join([name, *rows[name].evidence])
     assert any("R3 every place entered (3)" in line for line in rows["A3"].evidence)
     assert any(": accepted" in line for line in rows["A5a"].evidence), rows["A5a"].evidence
     assert sum("resumed where they were" in line for line in rows["A6"].evidence) == 2
@@ -239,16 +240,36 @@ def test_a_person_moved_by_the_restart_is_caught_and_a_walk_through_a_door_is_no
     assert hosted.resumed_elsewhere("lobby", walked, names) is not None
 
 
-def test_a_world_at_the_brief_cap_runs_with_a_stride_that_fits_its_seats() -> None:
-    """BRIEF.md §4 allows 40 people; `mineworld run --headless` consults at most 29 seats at its default stride and
-    refuses more (ARC-341), so the checks pass the smallest divisor of the 900 s pace above the seat count."""
+def test_the_end_of_a_conversation_says_nothing_about_where_a_person_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#954: Luca walks from the lobby to the beach while his conversation in the lobby is still open; it ends there
+    after he has left (the BR-1 fixture's one-day run at seed 1, facts 250 to 263)."""
+    seen = [
+        fact(250, hosted.ENTERED, "beach", came_from=1),
+        fact(251, "walk-ended", "beach"),
+        fact(255, "conversation-ended", "lobby"),
+        fact(263, "walk-started", "beach"),
+    ]
 
-    def validated(seats: int) -> str:
-        return "  seats      " + ", ".join(f"p{n}" for n in range(seats)) + "\n"
+    def luca(_ctx: hosted.Context, _save: Path, _person: str) -> int:
+        return 5
 
-    assert score.stride(validated(3)) == [] and score.stride(validated(29)) == []
-    assert score.stride(validated(30)) == ["--stride", "36"]
-    assert score.stride(validated(40)) == ["--stride", "45"]
+    def his(_ctx: hosted.Context, _save: Path, _person: str) -> list[hosted.Fact]:
+        return seen
+
+    monkeypatch.setattr(hosted, "entity_of", luca)
+    monkeypatch.setattr(hosted, "facts_of", his)
+    ctx = context(tmp_path, tmp_path / "no-binary", work_with(tmp_path))
+    for boundary in (251, 254, 255, 262):
+        ok, lines = hosted.compare_positions(ctx, tmp_path, ["luca"], boundary)
+        assert ok, (boundary, lines)
+    # He is verified by where he walks only, and a restart that moves him is still caught.
+    seen[-1] = fact(263, "walk-started", "lobby")
+    ok, lines = hosted.compare_positions(ctx, tmp_path, ["luca"], 251)
+    assert not ok and "luca: at beach when stopped" in lines[-1], lines
+    seen[-1:] = []
+    assert hosted.compare_positions(ctx, tmp_path, ["luca"], 251)[0] is False
 
 
 def test_two_worlds_fail_a1(tmp_path: Path) -> None:
@@ -257,6 +278,29 @@ def test_two_worlds_fail_a1(tmp_path: Path) -> None:
     world, _, _, found = checks.copy_world(work, tmp_path / "checked")
     row = checks.a1(work, world, found)
     assert row.verdict == checks.FAIL and "found 2" in row.evidence[0], row.evidence
+
+
+def test_one_person_moved_by_the_restart_fails_although_another_is_where_she_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    luca = [fact(20, "walk-ended", "beach"), fact(31, "walk-started", "lobby")]
+    anna = [fact(21, "walk-ended", "bar"), fact(32, "walk-started", "bar")]
+
+    def entity(_ctx: hosted.Context, _save: Path, _person: str) -> int:
+        return 5
+
+    def facts(_ctx: hosted.Context, _save: Path, person: str) -> list[hosted.Fact]:
+        return {"luca": luca, "anna": anna}[person]
+
+    monkeypatch.setattr(hosted, "entity_of", entity)
+    monkeypatch.setattr(hosted, "facts_of", facts)
+    ctx = context(tmp_path, tmp_path / "no-binary", work_with(tmp_path))
+    for people in (["luca", "anna"], ["anna", "luca"]):
+        ok, lines = hosted.compare_positions(ctx, tmp_path, people, 30)
+        assert not ok, lines
+        assert lines[0].startswith("1 person(s) resumed where they were"), lines
+        assert [line.split(":")[0] for line in lines[1:]] == ["luca"], lines
+    assert hosted.compare_positions(ctx, tmp_path, ["anna"], 30)[0]
 
 
 def test_a1_needs_brief_md_s_four_sections(tmp_path: Path) -> None:

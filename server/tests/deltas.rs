@@ -15,7 +15,7 @@ use mineworld_contracts::{
 };
 use mineworld_server::WireObservation;
 use mineworld_server::protocol::delta::{ObservationDelta, apply, canonical, diff};
-use mineworld_server::wire_fact;
+use mineworld_server::{FactReader, wire_fact};
 use serde_json::Value;
 
 const OBSERVER: u64 = 101;
@@ -58,7 +58,7 @@ fn rang() -> mineworld_contracts::PerceivedEvent<Value> {
         Visibility::Public,
         Provenance::new(SystemId::from_static("bells")),
     );
-    wire_fact(&fact).expect("renders").0
+    wire_fact(&fact, FactReader::History).expect("renders").0
 }
 
 /// The six reviewed cases, as built here.

@@ -27,6 +27,7 @@ from mineworld_cognition.compress.chapters import close_weeks
 from mineworld_cognition.compress.episodes import Episodes
 from mineworld_cognition.compress.stable import Stable
 from mineworld_cognition.compress.summarize import StructuralSummarizer
+from mineworld_cognition.memory.acts import Acts
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import event_key, event_of
@@ -57,9 +58,16 @@ class IngestReport:
 
 
 def digest(fact: PerceivedEvent) -> str:
-    """sha256 of the fact's canonical JSON: what a re-delivery must match."""
+    """sha256 of the fact's canonical JSON: what a re-delivery must match.
+
+    The owner's wording is left out (`ARC-396`, I-FR-2): it is each observer's presentation of the fact, not the
+    fact, so seats of one home that perceived one fact in different words hold one fact (FR-1 Gate discovery D-12),
+    and an unworded fact digests exactly as before."""
     canonical = json.dumps(
-        fact.model_dump(mode="json"), sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        fact.model_dump(mode="json", exclude={"wording"}),
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -81,6 +89,7 @@ def ingest(
     with store.transaction():
         names = NameBook.load(store)
         stable = Stable(store)
+        acts = Acts(store)
         summarizer = StructuralSummarizer()
         episodes = Episodes(store, names, summarizer, stable)
         cursor = store.cursor()
@@ -105,7 +114,7 @@ def ingest(
                 continue
             if key <= bound:
                 raise OutOfOrder(fact.id, event_of(bound))
-            rendered = render(fact, me, names)
+            rendered = acts.told(fact, render(fact, me, names))
             for entity, name in rendered.names:
                 names.learn(entity, name, fact.id)
             involved = me in fact.participants  # derived, never stored (F-S28a-7)

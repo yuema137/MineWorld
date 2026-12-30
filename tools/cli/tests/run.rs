@@ -210,17 +210,19 @@ fn run_refuses_what_it_cannot_run_by_name_and_never_panics() {
     }
 }
 
-/// NW-10 (step-11 SD-N15, QN-13): a pack with 30 seats is refused naming `RUN_STEP`, because seat
-/// `k`'s step instants are `genesis + k + n·30` and a thirtieth seat would share an instant with the
-/// first. 29 seats run. With `--stride 36` (a divisor of the 900 s pace; `ARC-341`) the 30 seats run.
-/// The pack is `mineworld create`'s, with its population and seats widened.
+/// NW-10 at `ARC-391`'s caps (`ARC-341` note of 2026-12-13): an in-process seat is consulted on its lattice
+/// only, `genesis + k + m·pace`, so a run takes `pace − 1` seats. At `--pace 30` (with `--step 30`) a pack with 30
+/// seats is refused naming the pace, and 29 run; at the default pace of 900 the 30 seats run — the old
+/// stride cap of 29 is gone. `--stride` no longer exists. The pack is `mineworld create`'s, with its
+/// population and seats widened.
 #[test]
-fn a_pack_with_thirty_seats_is_refused_naming_run_step_and_twenty_nine_run() {
-    for (count, stride, refused) in [(30, None, true), (29, None, false), (30, Some("36"), false)] {
-        let root = fresh(&format!(
-            "run-crowd-{count}-{}",
-            stride.unwrap_or("default")
-        ));
+fn a_pack_with_pace_seats_is_refused_naming_the_pace_and_one_fewer_run() {
+    for (count, pace, refused) in [
+        (30, Some("30"), true),
+        (29, Some("30"), false),
+        (30, None, false),
+    ] {
+        let root = fresh(&format!("run-crowd-{count}-{}", pace.unwrap_or("default")));
         std::fs::create_dir_all(&*root).expect("the scratch directory");
         let pack = root.join("crowd");
         let pack_text = pack.to_str().expect("a printable path").to_owned();
@@ -261,24 +263,30 @@ fn a_pack_with_thirty_seats_is_refused_naming_run_step_and_twenty_nine_run() {
             "--days",
             "1",
         ];
-        if let Some(stride) = stride {
-            arguments.extend(["--stride", stride]);
+        if let Some(pace) = pace {
+            arguments.extend(["--pace", pace, "--step", pace]);
         }
         let output = mineworld(&arguments);
         let complaint = stderr(&output);
         if refused {
             assert!(!output.status.success(), "30 seats must be refused");
             assert!(
-                complaint.contains("RUN_STEP")
-                    && complaint.contains("offers 30 seats")
-                    && complaint.contains("--stride"),
-                "the refusal names RUN_STEP, the count and the flag: {complaint}"
+                complaint.contains("offers 30 seats") && complaint.contains("--pace"),
+                "the refusal names the count and the flag: {complaint}"
             );
         } else {
             assert!(
                 output.status.success(),
-                "{count} seats run (stride {stride:?}): {complaint}"
+                "{count} seats run (pace {pace:?}): {complaint}"
             );
         }
     }
+    // The flag that set the walking cadence is gone (`ARC-391`): clap refuses it by name.
+    let gone = mineworld(&["run", PACK, "--headless", "--stride", "30"]);
+    assert!(!gone.status.success(), "--stride is refused");
+    let complaint = stderr(&gone);
+    assert!(
+        complaint.contains("--stride") && complaint.contains("unexpected argument"),
+        "clap names the unknown flag: {complaint}"
+    );
 }

@@ -8,7 +8,10 @@
 ##   --slice-street   S-1 people walk; S-2 no jumps; S-3 into doors, not walls;
 ##                    S-4 nobody in a wall; S-5 SHOWN (§20.4), against a server
 ##                    hosting the town's paced controllers (`--town`).
-##                    `--watch=<s>` (default 60); `--frames` saves three frames
+##                    `--watch=<s>` (default 60). S-1 needs three people out: at the
+##                    packs' real time (`ARC-391`) watch longer, and do not speed the
+##                    world up, for S-2's bound is a jog's drawn speed at scale 1.
+##                    `--frames` saves three frames
 ##                    of people walking and one of a person going into a door
 ##
 ## A sibling of `slice_probe_world.gd`, as 16a split the connected modes off
@@ -607,7 +610,9 @@ func _street_check() -> void:
 func _nearest_point(link: SliceLink, at: Vector3) -> Array:
 	var best := ["none", INF]
 	for place in link.layout.doors:
-		var d: Array = SliceDoors.rows[link.layout.doors[place]]
+		var d := link.layout.door_of(place)
+		if d.is_empty():
+			continue
 		var yaw: float = d[1]
 		var n := Vector3(sin(yaw), 0.0, cos(yaw))
 		var points := [(d[0] as Vector3) + n * PLAN_INSET]
@@ -625,7 +630,9 @@ func _nearest_point(link: SliceLink, at: Vector3) -> Array:
 func _nearest_door_point(link: SliceLink, at: Vector3) -> Array:
 	var best := [Vector3.INF, Vector3.ZERO]
 	for place in link.layout.doors:
-		var d: Array = SliceDoors.rows[link.layout.doors[place]]
+		var d := link.layout.door_of(place)
+		if d.is_empty():
+			continue
 		var yaw: float = d[1]
 		var n := Vector3(sin(yaw), 0.0, cos(yaw))
 		var points := [[(d[0] as Vector3) + n * PLAN_INSET, n]]

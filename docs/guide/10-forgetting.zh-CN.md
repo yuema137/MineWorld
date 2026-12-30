@@ -112,17 +112,17 @@ settlement:
 ```console
 $ mineworld run forgetting/corner-shop --headless --seed 1 --days 30 --save forgetting/saves/before
 ...
-requests   accept-invitation accepted 297
+requests   accept-invitation accepted 292
 ...
-requests   invite accepted 440
+requests   invite accepted 425
 ...
-facts      relationship-changed 22
+facts      relationship-changed 24
 ...
 faults     0
 ...
 ```
 
-**你应该看到**有人发出邀请，有人答应，关系一共跨级 22 次。不会变淡的时候，关系只升不降，三个人很快就一直是 `close`。
+**你应该看到**有人发出邀请，有人答应，关系一共跨级 24 次。不会变淡的时候，关系只升不降，三个人很快就一直是 `close`。
 
 ### Step 10.3 — 告诉世界要配置 relationships
 
@@ -251,13 +251,13 @@ section  relationships:
 ```console
 $ mineworld run forgetting/corner-shop --headless --seed 1 --days 30 --save forgetting/saves/after
 ...
-facts      relationship-changed 34
+facts      relationship-changed 44
 ...
-activity   days 1-30  ana move 1831 talk 830  ben move 2037 talk 1018  cai move 1774 talk 1052
+activity   days 1-30  ana move 1271 talk 938  ben move 1401 talk 1288  cai move 1228 talk 1313
 ...
 ```
 
-**你应该看到**关系跨级 34 次，不是 22 次。`activity` 的数字和 Step 10.2 一样：大家做的事一模一样，
+**你应该看到**关系跨级 44 次，不是 24 次。`activity` 的数字和 Step 10.2 一样：大家做的事一模一样，
 变的只是他们对彼此的感觉。
 
 ### Step 10.6 — 看一段友情冷下来

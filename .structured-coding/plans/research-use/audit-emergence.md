@@ -4,6 +4,8 @@
 final once reviewed"). Docs only; authorizes no code. Each replacement below still needs its own PR design and
 `DESIGN FROZEN` approval. The rules this audit applies are
 [`docs/ENGINEERING_RULES.md`](../../../docs/ENGINEERING_RULES.md) §23 (added in the same PR).
+**Dated note, 2026-12-24** ([`pr-spoken-claims.md`](pr-spoken-claims.md), `ARC-404`): the L-22 guard is removed for words, so Q-EM-12 no longer asks anything about it; it remains for a `fill`. One content guard replaces it, the invented-name check
+(`[controller] name_check`): declared, switched, and counted per seat and world day. The rows below are kept as audited.
 **Rulings on #840 (2026-12-13, relayed by the coordinator):** Q-EM-1 … Q-EM-8, Q-EM-10, Q-EM-11 and Q-EM-14
 approved as recommended; Q-EM-9 approved with the addition that calibration and evaluation targets are disjoint and
 pre-registered; Q-EM-10 ruled more specifically: both controller kinds know only stock they have seen or heard

@@ -246,10 +246,11 @@ mod tests {
     use super::*;
     use crate::{ACTIVITY_LENGTH, INVITATION_LIFETIME, INVITE_RANGE};
 
-    /// The section's `default` is pinned to the pack's version (step-18 §4.10 item 3).
+    /// The section's `default` is pinned to the pack's version (step-18 §4.10 item 3). Version 4 (MT-2,
+    /// `ARC-398`) added the inviter's record and changed no parameter, so the values below are version 3's.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(GroupActivitySystem::VERSION.get(), 3);
+        assert_eq!(GroupActivitySystem::VERSION.get(), 4);
         let defaults = GroupActivityParameters::default();
         assert_eq!(
             i64::from(defaults.invitation_lifetime),

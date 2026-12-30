@@ -16,6 +16,8 @@
 
 #![allow(dead_code)]
 
+pub mod homes;
+
 use std::collections::BTreeMap;
 
 use mineworld_contracts::{
@@ -25,7 +27,7 @@ use mineworld_contracts::{
 };
 use mineworld_conversation::{ConversationSystem, Talk, Utterance};
 use mineworld_kernel::{Emission, World};
-use mineworld_movement::{Destination, MovementSystem, WalkEnded, WalkStep, WalkTo, passage};
+use mineworld_movement::{Destination, MovementSystem, WalkEnded, WalkTo, passage};
 use mineworld_presence::{PerceptionProvider, Presence, PresenceSystem, arrival};
 use mineworld_sdk::interactions::{self, InteractionSection, Section, SectionConfigured};
 use mineworld_sleep::{Asleep, Sleep, SleepProcess, SleepSystem, Wake};
@@ -80,7 +82,6 @@ pub fn configured(section: &str, classes: &str) -> Emission {
 
 /// One test world.
 pub struct Town {
-    pub kind: Kind,
     pub world: World,
     pub providers: Vec<Box<dyn PerceptionProvider>>,
     pub places: BTreeMap<&'static str, PlaceId>,
@@ -166,14 +167,14 @@ impl Town {
     /// `is_speaking` through its published function only, with no system dependency).
     pub fn without_conversation(kind: Kind) -> Self {
         let assembled = assemble_with(kind, true, false, None);
-        Self::begin(kind, assembled)
+        Self::begin(assembled)
     }
 
     fn build(kind: Kind, sleep: bool, section: Option<Emission>) -> Self {
-        Self::begin(kind, assemble(kind, sleep, section))
+        Self::begin(assemble(kind, sleep, section))
     }
 
-    fn begin(kind: Kind, assembled: Assembled) -> Self {
+    fn begin(assembled: Assembled) -> Self {
         let Assembled {
             mut world,
             providers,
@@ -183,7 +184,6 @@ impl Town {
         } = assembled;
         let log = world.genesis(GENESIS, facts).expect("begins");
         Self {
-            kind,
             world,
             providers,
             places,
@@ -380,7 +380,8 @@ impl Town {
         self.submit(from, Some(to), record(&Talk::new(said)))
     }
 
-    /// Asks `who` to walk into `place` and steps until the walk ends; every fact on the way.
+    /// Asks `who` to walk into `place` and lets world seconds pass until the walk ends; every fact on
+    /// the way.
     pub fn walk(&mut self, who: &str, place: &str) -> (ActionResult, Vec<EventEnvelope>) {
         let actor = self.person(who);
         let to = Destination::Place(Location::in_place(self.place(place)));
@@ -389,7 +390,8 @@ impl Town {
             return (result, facts);
         }
         for _ in 0..40 {
-            let (_, events) = self.submit(actor, None, record(&WalkStep::default()));
+            // One world second: the stride clock's stride (`ARC-391`).
+            let events = self.pass(1);
             let ended = events
                 .iter()
                 .any(|fact| *fact.event_type() == WalkEnded::EVENT_TYPE);
@@ -398,7 +400,7 @@ impl Town {
                 return (result, facts);
             }
         }
-        panic!("the walk did not end in 40 steps");
+        panic!("the walk did not end in 40 seconds");
     }
 
     pub fn asleep(&self, who: &str) -> Option<Asleep> {

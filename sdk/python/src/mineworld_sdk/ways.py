@@ -1,13 +1,14 @@
-"""How long a disclosed way probably takes, at the caller's own stride cadence (`ARC-281`, `ARC-282`).
+"""How long a disclosed way probably takes, at the walker's own speed (`ARC-281`, `ARC-282`, `ARC-391`).
 
 The movement pack discloses to a person, about themself, a `ways` record: for each place they can reach,
-the doorways the way crosses and its length in millimetres — a lower bound, never a duration
-(`pr-le-leave-early.md` §0.3). A duration is the length divided by how often the walker strides, and that
-cadence belongs to whoever drives the walk. A client that paces its walk at one `walk-step` per wall
-second strides once per `time_scale` world seconds, so it converts with that:
+the doorways the way crosses, its length in millimetres — a lower bound (`pr-le-leave-early.md` §0.3) — and
+the place's tags, what kind of place it is (never who is there or what it has in stock; `ARC-281`),
+and a `gait` record, how fast they walk. A walk takes world time: the world strides it once a world second,
+at most the walker's speed (`ARC-391`), the same in every host and at every time scale:
 
-    strides(way)  = ceil(length / WALK_STRIDE_MM) + doors + 1     one per doorway, one for the first step
-    estimate(way) = strides(way) * stride_s                       stride_s = the driver's cadence, world s
+    strides(way)  = ceil(length / speed_mm_s) + doors + 1          one per doorway, one for the second
+                                                                   between walk-to and the first stride
+    estimate(way) = strides(way) * 1 s                             a stride is one world second
 
 The same arithmetic exists in Rust (`mineworld_rule_controller::commute::estimate`); both are checked
 against one literal table (`cognition/rule-controller/tests/estimate-table.json`). This module only
@@ -21,13 +22,28 @@ from dataclasses import dataclass
 from mineworld_sdk.wire.contract import Observation, PerceivedEntity
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 
-__all__ = ["WALK_STRIDE_MM", "WAYS", "Way", "estimate", "minutes", "of", "read", "strides"]
+__all__ = [
+    "GAIT",
+    "WALKING_SPEED_MM_S",
+    "WAYS",
+    "Way",
+    "estimate",
+    "minutes",
+    "of",
+    "read",
+    "speed",
+    "strides",
+]
 
 WAYS = "ways"
 """The component type movement discloses the ways under."""
 
-WALK_STRIDE_MM = 1_340
-"""movement's `WALK_STRIDE`: the most one `walk-step` moves inside a place, in millimetres."""
+GAIT = "gait"
+"""The component type movement discloses a person's own walking speed under (`ARC-391`)."""
+
+WALKING_SPEED_MM_S = 1_340
+"""movement's default walking speed, millimetres per world second (Weidmann 1993): a world that configures
+none, and a person without a `gait`, walk at it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,18 +53,34 @@ class Way:
     place: EntityId
     doors: int
     length_mm: int
+    tags: tuple[str, ...] = ()
+    """The place's tags, as the world says them; empty when it has none or the record says none."""
 
 
-def strides(way: Way) -> int:
-    """The strides a way takes: one per `WALK_STRIDE_MM` of its length, rounded up, one per doorway, and
-    one for the first step after `walk-to` is resolved."""
+def strides(way: Way, speed_mm_s: int = WALKING_SPEED_MM_S) -> int:
+    """The strides a way takes at `speed_mm_s`: one per `speed_mm_s` millimetres of its length, rounded up,
+    one per doorway, and one for the second between `walk-to` and the first stride."""
     length = max(way.length_mm, 0)
-    return -(-length // WALK_STRIDE_MM) + way.doors + 1
+    stride = max(speed_mm_s, 1)
+    return -(-length // stride) + way.doors + 1
 
 
-def estimate(way: Way, stride_s: int) -> int:
-    """How long a way probably takes, in world seconds, when the walker strides every `stride_s`."""
-    return strides(way) * stride_s
+def estimate(way: Way, speed_mm_s: int = WALKING_SPEED_MM_S) -> int:
+    """How long a way probably takes, in world seconds: a stride is one world second (`ARC-391`)."""
+    return strides(way, speed_mm_s)
+
+
+def speed(observation: Observation) -> int:
+    """How fast the observer walks, as movement tells them (`gait`); the default when it does not."""
+    me: PerceivedEntity | None = next(
+        (entity for entity in observation.entities if entity.id == observation.observer), None
+    )
+    for record in [] if me is None else me.components:
+        if record.component_type == GAIT and isinstance(record.payload, dict):
+            value = _int(record.payload.get("speed_mm_s"))
+            if value is not None and value > 0:
+                return value
+    return WALKING_SPEED_MM_S
 
 
 def minutes(seconds: int) -> int:
@@ -71,7 +103,17 @@ def read(payload: JsonValue) -> tuple[Way, ...]:
         entity = place.get("entity") if isinstance(place, dict) else None
         if not isinstance(entity, str) or doors is None or length is None:
             continue
-        found.append(Way(place=EntityId(entity), doors=doors, length_mm=length))
+        tags = entry.get("tags")
+        found.append(
+            Way(
+                place=EntityId(entity),
+                doors=doors,
+                length_mm=length,
+                tags=tuple(tag for tag in tags if isinstance(tag, str))
+                if isinstance(tags, list)
+                else (),
+            )
+        )
     return tuple(found)
 
 

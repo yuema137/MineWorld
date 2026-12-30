@@ -95,8 +95,8 @@ func _on_clock(_at: int, time_scale: int, paused: bool) -> void:
 	match _step:
 		Step.FIRST_CLOCK:
 			_expect("a clock frame follows the welcome, running", paused, false)
-			# social-cafe's world.yaml states hosting time_scale 12 (TW-c, ARC-69 item 9).
-			_expect("the time scale the world states", time_scale, 12)
+			# social-cafe's world.yaml states hosting time_scale 1, real time (ARC-391, Q-RP-1).
+			_expect("the time scale the world states", time_scale, 1)
 			_step = Step.SCALING
 			_post("/admin/clock", {"time_scale": 6})
 		Step.SCALING:

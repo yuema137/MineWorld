@@ -8,7 +8,11 @@ reached; a line that does not fit is not emitted, even in part:
   them, other than the line just heard: the first `WITH_FIRST` (the first words, which `consolidate` keeps)
   and then the newest, shown oldest first;
 - **L3** stable facts: the counterparts met most often (ties: the earliest first meeting, then the
-  entity id string);
+  entity id string). When the world discloses standing ties in words (`RecallQuery.ties`, `ARC-400`), the
+  people the query names come first, then the other ties in their record's order, then the rest as above;
+  a tie's line holds the owner's words, and is shown before any fact involves the person. Whoever I know no name
+  of has no line, a tie included, until I learn one: a stranger's would tell nobody apart, and a shop that sells
+  to me is a counterpart too and nobody I know (#995);
 - **L2** chapters, newest first;
 - **L1** episodes: first those with a counterpart the query names, newest first; then, for the trigger's
   words, those holding a notable record FTS5 (or `LIKE`) matches, ranked by the number of distinct terms
@@ -27,18 +31,25 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
 from mineworld_sdk.wire.ids import EventId
+from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel
 from mineworld_cognition.compress.chapters import chapters
 from mineworld_cognition.compress.episodes import load_episodes
-from mineworld_cognition.compress.stable import stable_facts, stable_text
+from mineworld_cognition.compress.stable import (
+    stable_facts,
+    stable_facts_about,
+    stable_text,
+    tie_text,
+)
 from mineworld_cognition.compress.summarize import DAY_S, clock, day_number
-from mineworld_cognition.memory import fts
+from mineworld_cognition.memory import fts, provenance
 from mineworld_cognition.memory.home import SeatView
 from mineworld_cognition.memory.names import NameBook
+from mineworld_cognition.memory.provenance import Reason
 from mineworld_cognition.memory.records import (
     Citation,
     Episode,
@@ -48,11 +59,16 @@ from mineworld_cognition.memory.records import (
     event_of,
 )
 from mineworld_cognition.memory.render.conversation import EXCHANGE_KINDS
+from mineworld_cognition.memory.render.worded import read
 from mineworld_cognition.memory.scopes.interface import RecallQuery as RecallQuery
 from mineworld_cognition.memory.scopes.interface import SectionKey
 from mineworld_cognition.memory.scopes.interface import SectionLine as SectionLine
 
-LINE_BYTES = 160
+LINE_BYTES = 320
+"""One memory line, its citation token included. 160 until FR-1 (N2 of `_reviews/861-20261214.md`, the
+coordinator's ruling of 2026-12-22): an owner's wording may be 280 bytes (`MAX_WORDING_BYTES`,
+`contracts/src/wording.rs`), and its line adds the `Day n HH:MM: ` prefix, a rule title and the citation, so a
+160-byte cut ended a staff notice before its cap. Section budgets are unchanged."""
 SECTION_BYTES = 6000
 ELLIPSIS = "…"
 
@@ -81,6 +97,8 @@ LEVELS: tuple[SectionLevel, ...] = tuple(BUDGETS)
 """The person scope's sections in render order; equal to `memory.scopes.interface.PERSON_SECTIONS`."""
 UNCITED: frozenset[str] = frozenset({"L3"})
 """Sections rendered without citation tokens (DM-20261128-4 A5): "People I know"."""
+ONE_FACT: frozenset[str] = frozenset({"with", "L0"})
+"""Sections of which every line is one fact; a line of the others may stand for more than one, or for a person."""
 WITH_FIRST = 2
 """How many of the first exchanges with the speaker the `with` section shows before the newest."""
 
@@ -99,6 +117,23 @@ class SectionHeading(CognitionModel):
     header: str
 
 
+REASONS_BYTES = 640
+"""All reasons beside memories together (`with_reasons`), in UTF-8 bytes with their brackets: over and above the section's
+budgets, so that a reason never costs a memory. An exception to ARC-59's bound (`ARC-402`, item 9)."""
+
+
+class GaveWay(CognitionModel):
+    """A line left off the page for a section that stated it better or needed its room."""
+
+    at: Annotated[int, Field(ge=0)]
+    """Its place among the lines of the page it was left off."""
+    line: SectionLine
+
+
+def _not_recorded(value: tuple[GaveWay, ...] | None) -> bool:
+    return value is None
+
+
 class MemorySection(CognitionModel):
     lines: tuple[SectionLine, ...]
     speaker: str | None = None
@@ -106,10 +141,15 @@ class MemorySection(CognitionModel):
     sections: tuple[SectionHeading, ...] = ()
     """The stack's other sections, in render order, after the person scope's five (F-S28c-2). Empty under the
     default stack, so a logged section parses and renders as before."""
+    gave_way: tuple[GaveWay, ...] | None = Field(default=None, exclude_if=_not_recorded)
+    """What `controller.recollection` left off, in order: never rendered, never citable. It is here for the decision log,
+    so that the page can be put back as it was without the section (`without_recollection`). Empty when the section took
+    nothing away. `None`, and left out of the log, when the page has no such section, or was logged before this record
+    existed and cannot say."""
 
     def render(self, *, for_model: bool = False) -> str:
         """One header per non-empty section, one line per entry: the person scope's five in `BUDGETS`'
-        order, then each of `sections`; at most 6 000 bytes. `for_model` (the consult prompt) shows every line
+        order, then each of `sections`; at most 6 000 bytes, and `REASONS_BYTES` more with reasons. `for_model` (the consult prompt) shows every line
         without its token: the model cites by quoting a line's words, and the controller resolves the quote to
         the line (`quoted`; DM-20261128-4 A2', operator 2026-11-29). Every other reader sees every token."""
         out: list[str] = []
@@ -121,7 +161,7 @@ class MemorySection(CognitionModel):
 
     def _render(self, out: list[str], key: str, heading: str, for_model: bool) -> None:
         mine = [
-            line.text if for_model else line.render() for line in self.lines if line.level == key
+            line.shown if for_model else line.render() for line in self.lines if line.level == key
         ]
         if mine:
             out.append(heading + "\n" + "".join(t + "\n" for t in mine))
@@ -130,33 +170,36 @@ class MemorySection(CognitionModel):
         """The distinct tokens of the citable lines (`citable`) that `holds` the quote (DM-20261128-4 A2', §11.12
         to §11.14, §11.17). Empty when none does, and for a quote of fewer than `QUOTE_MIN_WORDS` words; more than
         one when the quote does not tell lines apart."""
+        return tuple(dict.fromkeys(line.citation.token() for line in self.holding(quote)))
+
+    def holding(self, quote: str) -> tuple[SectionLine, ...]:
+        """The citable lines that `holds` the quote, in render order: another line of the same fact is not one."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
-        tokens: dict[str, None] = {}
-        for line in self.lines:
-            if citable(line) and holds(line.text, wanted):
-                tokens.setdefault(line.citation.token(), None)
-        return tuple(tokens)
+        return tuple(line for line in self.lines if citable(line) and holds(line.text, wanted))
 
     def quotes_my_own(self, quote: str) -> bool:
         """Whether the quote is held only by lines of my own acts or words (`SectionLine.mine`), which are never
         evidence of what someone told me (§11.17): the audit's reason for refusing it."""
-        wanted = normal_words(quote).split()
-        return len(wanted) >= QUOTE_MIN_WORDS and any(
-            line.mine and line.level not in UNCITED and holds(line.text, wanted)
-            for line in self.lines
-        )
+        return bool(self.own_lines_holding(quote))
 
     def own_lines_holding(self, quote: str) -> tuple[SectionLine, ...]:
-        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token."""
+        """The lines of mine (`SectionLine.mine`, not `UNCITED`) that `holds` the quote, one per token. A quote that needs
+        the line's reason is my own whatever the line is, and comes back without citations: what I cited then supports
+        what I said, never why I did it."""
         wanted = normal_words(quote).split()
         if len(wanted) < QUOTE_MIN_WORDS:
             return ()
         found: dict[str, SectionLine] = {}
         for line in self.lines:
-            if line.mine and line.level not in UNCITED and holds(line.text, wanted):
-                found.setdefault(line.citation.token(), line)
+            if line.level in UNCITED:
+                continue
+            if holds(line.text, wanted):
+                if line.mine:
+                    found.setdefault(line.citation.token(), line)
+            elif line.reason is not None and _within(line.shown, wanted):
+                found.setdefault(line.citation.token(), line.model_copy(update={"cites": ()}))
         return tuple(found.values())
 
     def trace(self, line: SectionLine) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -254,6 +297,12 @@ def holds(text: str, wanted: list[str]) -> bool:
     return False
 
 
+def _within(text: str, wanted: list[str]) -> bool:
+    """Whether `wanted` is a whole run of the text's words."""
+    words, size = normal_words(text).split(), len(wanted)
+    return any(words[at : at + size] == wanted for at in range(len(words) - size + 1))
+
+
 def said_span(text: str) -> tuple[int, int]:
     """The word positions `[first, end)` of the words said in a line, in `normal_words(text)`: those inside `«…»` (to
     the end of the line when it was cut before `»`); a line that reports no speech (an episode, a fact) is all
@@ -309,13 +358,47 @@ def retrieve(
     names = NameBook.load(store)
     speaker = None if query.speaker is None else names.person(query.speaker)
     lines: list[SectionLine] = _with(store, query, speaker, budgets)
-    lines += _stable(store, names, budgets)
+    lines += _stable(store, query, names, budgets)
     lines += _chapters(store, budgets)
     shown = _episodes(store, query, budgets)
     lines += shown.lines
     said = [event_key(line.citation.ranges[0].first) for line in lines if line.level == "with"]
-    lines += _recent(store, query, shown.covered + [(key, key) for key in said], budgets, window_s)
+    covered = shown.covered + [(key, key) for key in said]
+    lines += _recent(store, query, covered, budgets, window_s)
     return MemorySection(lines=tuple(lines), speaker=speaker if said else None)
+
+
+def with_reasons(section: MemorySection, store: SeatView) -> MemorySection:
+    """`section` with my own reasons beside the acts it already remembers, the newest first, while they fit
+    `REASONS_BYTES`. Called after the memories are chosen, which are then the same with a reason or without. Which facts
+    are of my acts is what `provenance.reasons` knows; a line can carry one where it is a record of my own or tells one
+    fact. A summary that begins with my act, or a row about somebody else's doing that rests on it, never does."""
+    why, left = provenance.reasons(store), REASONS_BYTES
+    beside: dict[str, Reason] = {}
+    can = [line for line in section.lines if _can_carry_a_reason(line)]
+    for line in sorted(can, key=_first_key, reverse=True):
+        reason = why.get(_first_key(line))
+        if reason is None:
+            continue
+        left -= len(f" ({reason.beside()})".encode())
+        if left < 0:
+            break
+        beside[line.citation.token()] = reason
+    lines = tuple(
+        line.model_copy(update={"reason": beside.get(line.citation.token())})
+        if _can_carry_a_reason(line)
+        else line
+        for line in section.lines
+    )
+    return section.model_copy(update={"lines": lines})
+
+
+def _can_carry_a_reason(line: SectionLine) -> bool:
+    return line.level in ONE_FACT or (line.mine and line.level not in UNCITED)
+
+
+def _first_key(line: SectionLine) -> EventKey:
+    return event_key(line.citation.ranges[0].first)
 
 
 def _with(
@@ -358,16 +441,36 @@ def _with(
     ).fetchall()
     for key, at, gist, mine in sorted(set(rows)):
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event_of(key)), mine=bool(mine)
+            f"Day {day_number(at)} {clock(at)}: {gist}",
+            Citation.of(event_of(key)),
+            mine=bool(mine),
         ):
             break
     return section.lines
 
 
-def _stable(store: SeatView, names: NameBook, budgets: Budgets) -> list[SectionLine]:
+def _stable(
+    store: SeatView, query: RecallQuery, names: NameBook, budgets: Budgets
+) -> list[SectionLine]:
     section = _Section("L3", budgets)
-    for fact in stable_facts(store, section.budget.lines):
-        if not section.offer(stable_text(fact, names), fact.citation()):
+    met = {fact.entity: fact for fact in stable_facts(store, section.budget.lines)}
+    words = {tie.entity: read(tie.words, names).text for tie in query.ties}
+    order = list(met)
+    if words:
+        met |= stable_facts_about(store, {*query.counterparts, *words})
+        present = [person for person in query.counterparts if person in words or person in met]
+        order = list(dict.fromkeys([*present, *words, *order]))
+    for person in order:
+        fact = met.get(person)
+        if names.name(person) is None:
+            continue
+        if person in words:
+            text = tie_text(person, words[person], fact, names)
+        elif fact is not None:
+            text = stable_text(fact, names)
+        else:
+            continue
+        if not section.offer(text, Citation.of() if fact is None else fact.citation()):
             break
     return section.lines
 
@@ -485,7 +588,9 @@ def _recent(
             continue
         event = event_of(key)
         if not section.offer(
-            f"Day {day_number(at)} {clock(at)}: {gist}", Citation.of(event), mine=bool(mine)
+            f"Day {day_number(at)} {clock(at)}: {gist}",
+            Citation.of(event),
+            mine=bool(mine),
         ):
             break
     return section.lines

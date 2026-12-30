@@ -133,5 +133,6 @@ stimulus, and conditions take no draw. At the 900 s pace every band decides draw
 window is `Consult::elapsed`, not the pace.** `Consult::pace` is removed; `elapsed` is the window `[t − elapsed, t)` and
 `period` (the host's lattice period) is the look-ahead of condition rungs. A seat addressed by a line is consulted one
 world second after it (a *reply consult*), so "answer each line once" now holds because consecutive consults' windows
-tile time, not because consults are one pace apart. The model stays stateless and seeded: what it attempts is a
+tile time, not because consults are one pace apart. (Amended: a line lies in the window it became answerable in,
+`(t − elapsed, t]`; `ARC-393` note 2026-12-22.) The model stays stateless and seeded: what it attempts is a
 function of `(parameters, seed, elapsed, period, observation)`.

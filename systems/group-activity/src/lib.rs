@@ -6,6 +6,7 @@
 //!
 //! ```text
 //! owns        Invitations           the invitations a person has been given and not yet answered
+//!             SentInvitations       the invitations a person has made: to whom, what, until when, declined or not
 //!             Participation         which activity a person is part of right now
 //!             group-activity        the activity itself: a Process at a place, ended by this pack
 //! provides    invite                ask somebody within reach to do something with you
@@ -15,7 +16,7 @@
 //!             leave-group-activity  stop
 //! emits       invited, invitation-accepted, invitation-declined, group-activity-started,
 //!             joined-group-activity, left-group-activity, group-activity-ended
-//! subscribes  its own facts         Invitations and Participation are reductions of them
+//! subscribes  its own facts         all three are reductions of them
 //!             person-entered-place  presence's: a member who walks into another place leaves
 //! depends on  presence              where people are is presence's state, never this pack's
 //! ```
@@ -50,6 +51,7 @@ pub mod error;
 pub mod event;
 pub mod interactions;
 pub mod kind;
+pub mod occasion;
 pub mod perception;
 pub mod process;
 pub mod system;
@@ -59,7 +61,9 @@ pub use action::{
     LeaveGroupActivity, accept_requirement, decline_requirement, invite_requirement,
     invite_requirement_within, join_requirement, leave_requirement,
 };
-pub use component::{INVITATION_LIFETIME, Invitation, Invitations, Participation};
+pub use component::{
+    INVITATION_LIFETIME, Invitation, Invitations, Participation, SentInvitation, SentInvitations,
+};
 pub use error::GroupActivityError;
 pub use event::{
     GroupActivityEnded, GroupActivityStarted, InvitationAccepted, InvitationDeclined, Invited,

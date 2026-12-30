@@ -221,14 +221,11 @@ fn a_hemmed_in_person_gives_way_and_the_world_survives_a_crash_mid_walk() {
         .count();
     assert_eq!(stopped, 0, "no stride of the walk was stopped short");
 
-    // The crash: the committed prefix up to the walker's last stride before the chained give-way.
-    let last_stride = facts
-        .iter()
-        .take_while(|(_, fact)| fact.at().seconds() < scene.at)
-        .filter(|(_, fact)| is_walker(fact) && payload::<Arrived>(fact).is_some())
-        .map(|(id, _)| *id)
-        .last()
-        .expect("a stride before the chained give-way");
+    // The crash: the committed prefix up to the revision of the walk's own `walk-started` (its `walk-to`). Since
+    // `ARC-391` the strides are the stride clock's wakes, which a host's next advance records in one revision with
+    // whatever else fell due — the give-way among them — so the last revision before it at which the walker is
+    // mid-walk is the request's: the resumed world must stride the saved walk from its persisted clock.
+    let cut_fact = facts[started].0;
     let k = fresh("give-way-apartments-crashed");
     std::fs::create_dir_all(&*k).expect("the copy's directory");
     for entry in std::fs::read_dir(&*a).expect("the control's save") {
@@ -240,10 +237,10 @@ fn a_hemmed_in_person_gives_way_and_the_world_survives_a_crash_mid_walk() {
     let revision: i64 = connection
         .query_row(
             "SELECT revision FROM facts WHERE event_id = ?1",
-            [i64::try_from(last_stride).expect("fits")],
+            [i64::try_from(cut_fact).expect("fits")],
             |row| row.get(0),
         )
-        .expect("the stride's revision");
+        .expect("the walk-to's revision");
     let sealed_after: i64 = connection
         .query_row(
             "SELECT COUNT(*) FROM sealed WHERE last_revision > ?1",

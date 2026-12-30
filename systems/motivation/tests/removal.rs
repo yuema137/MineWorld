@@ -9,7 +9,8 @@ use support::{Cafe, HOUR, Scratch, Setup, t};
 /// The script: alone, then a conversation 13:00 … 13:40, then silence; the log as (instant, type, bytes).
 type Log = Vec<(i64, String, Vec<u8>)>;
 
-fn run(setup: Setup, name: &str) -> (Cafe, Log, Scratch) {
+/// The scratch comes first, so that a caller's `let` drops it last: Windows cannot remove a save still open.
+fn run(setup: Setup, name: &str) -> (Scratch, Cafe, Log) {
     let scratch = Scratch::new(format!("motivation-t10-{name}"));
     let mut cafe = Cafe::begin(&scratch, setup);
     let mut at = 6 * HOUR;
@@ -30,13 +31,13 @@ fn run(setup: Setup, name: &str) -> (Cafe, Log, Scratch) {
             )
         })
         .collect();
-    (cafe, log, scratch)
+    (scratch, cafe, log)
 }
 
 #[test]
 fn without_motivation_the_world_is_what_it_was() {
-    let (with, with_log, _a) = run(Setup::pair(), "with");
-    let (without, without_log, _b) = run(
+    let (_a, with, with_log) = run(Setup::pair(), "with");
+    let (_b, without, without_log) = run(
         Setup {
             section: None,
             ..Setup::pair()

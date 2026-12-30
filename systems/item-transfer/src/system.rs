@@ -27,6 +27,50 @@ impl SystemIdentity for ItemTransferSystem {
 /// [`System`] is nothing (`DECISIONS.md` `ARC-33`).
 impl SystemPack for ItemTransferSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
+
+    /// `give`, `put-down` and `pick-up`, worded by the item kind they move (FR-1 C6, G-28, `ARC-396`): `give one {0}
+    /// to {1}`, `put down one {0}`, `pick up one {0}`. The kind is a reference the reader names from the catalogue.
+    fn word_offer(
+        &self,
+        offer: &mineworld_contracts::Affordance<serde_json::Value>,
+        _observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        use mineworld_contracts::{EntityRole, WordingRef};
+        use mineworld_sdk::wording::words;
+
+        let payload = offer.payload()?.clone();
+        let kind = |item: mineworld_contracts::ItemId| {
+            WordingRef::Kind(item.entity_id().raw().to_string())
+        };
+        match offer.action_type().as_str() {
+            "give" => {
+                let give: crate::action::Give = serde_json::from_value(payload).ok()?;
+                let to = offer.target()?;
+                let refs = vec![
+                    kind(give.item()),
+                    WordingRef::Entity {
+                        id: to,
+                        role: EntityRole::Person,
+                    },
+                ];
+                let how_many = match give.count() {
+                    1 => "one".to_owned(),
+                    count => count.to_string(),
+                };
+                words(format!("give {how_many} {{0}} to {{1}}"), refs)
+            }
+            "put-down" => {
+                let put: crate::hands::PutDown = serde_json::from_value(payload).ok()?;
+                words("put down one {0}", vec![kind(put.item())])
+            }
+            "pick-up" => {
+                let pick: crate::hands::PickUp = serde_json::from_value(payload).ok()?;
+                words("pick up one {0}", vec![kind(pick.item())])
+            }
+            _ => None,
+        }
+    }
 }
 
 fn located(world: &WorldRead<'_>, entity: EntityId) -> Option<Location> {

@@ -11,6 +11,7 @@ from typing import Literal
 
 from mineworld_sdk.errors import MineWorldError
 from mineworld_sdk.session import RefusedRequest
+from pydantic import Field
 
 from mineworld_cognition.backend.model import BackendFailure, CognitionModel
 from mineworld_cognition.budget import BudgetRefusal
@@ -38,6 +39,9 @@ class FailureRecord(CognitionModel):
     retry_after_s: float | None = None
     """The least wait the other side asked for: an HTTP `Retry-After` (whole seconds), or a `rate_limited`
     refusal's `retry_after_ms` (D-P6b-35)."""
+    note: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """For a semantic refusal: what the re-ask told the model the world refused with — the refusal code or the
+    pack's wording, read (FR-1 §4.6). Logged so a replay re-asks with the same words; absent otherwise."""
 
 
 def from_gate(outcome: Failed | Refused) -> FailureRecord:
@@ -77,8 +81,8 @@ def from_content(failure: ContentFailure) -> FailureRecord:
     return FailureRecord(cls="content", reason=failure.reason, retryable=True)
 
 
-def from_semantic(failure: SemanticFailure) -> FailureRecord:
-    return FailureRecord(cls="semantic", reason=failure.reason, retryable=True)
+def from_semantic(failure: SemanticFailure, note: str | None = None) -> FailureRecord:
+    return FailureRecord(cls="semantic", reason=failure.reason, retryable=True, note=note)
 
 
 def from_refused(refused: RefusedRequest) -> FailureRecord:

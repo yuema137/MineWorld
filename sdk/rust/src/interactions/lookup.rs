@@ -70,7 +70,9 @@ impl<S: InteractionSection> Interactions<S> {
 pub fn declare<S: InteractionSection>(declaration: SystemDeclaration) -> SystemDeclaration {
     declaration
         .owning::<Interactions<S>>()
-        .emitting::<SectionConfigured<S>>()
+        // Stated once at genesis, SystemInternal: nobody perceives a world's configuration (`ARC-61` item 8,
+        // `ARC-396`).
+        .emitting_internal::<SectionConfigured<S>>()
         .subscribing_to::<SectionConfigured<S>>()
 }
 
@@ -328,6 +330,36 @@ pub fn parameters_unplaced_while<S: InteractionSection>(
                 .base
                 .parameters_while(&found.classes, &subjects(read, roles, None), held)
         }
+    }
+}
+
+/// Whether the world's **unconditional** base rules permit `action` for these roles, asked with no place and
+/// nothing in force (`ARC-400`): the counterpart of [`parameters_unplaced`]. With nothing configured, `Ok`,
+/// the compiled default, reading nothing else.
+///
+/// Correct only for an action declared `regional: false`, whose rules no place scopes: a region's rules
+/// and a rule whose condition would have to hold are not asked. `roles` should not fill [`Role::Place`].
+///
+/// # Errors
+///
+/// [`Rejection::PermissionDenied`] when forbidden.
+pub fn permits_unplaced<S: InteractionSection>(
+    read: &WorldRead<'_>,
+    action: &ActionTypeId,
+    roles: &Roles,
+) -> Result<(), Rejection> {
+    let Some((found, _)) = configured::<S>(read, None) else {
+        return Ok(());
+    };
+    if found.base.permits_while(
+        &found.classes,
+        action,
+        &subjects(read, roles, None),
+        &BTreeSet::new(),
+    ) {
+        Ok(())
+    } else {
+        Err(Rejection::PermissionDenied)
     }
 }
 

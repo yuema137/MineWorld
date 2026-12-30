@@ -52,6 +52,20 @@ impl SystemPack for MessagesSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     const BIOGRAPHICAL: &'static [EventTypeId] = BIOGRAPHICAL;
     mineworld_sdk::configures!();
+
+    /// A letter that did not get there, for its sender (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// A fact this pack may not take: a defect in whoever stated it past the rule (`ARC-26`).
@@ -93,11 +107,11 @@ impl System for MessagesSystem {
             .owning::<PostalAddresses>()
             .providing::<SendMessage>()
             .providing::<ReadMessage>()
-            .emitting::<MessagesConfigured>()
+            .emitting_internal::<MessagesConfigured>()
             .emitting::<PostageRequested>()
             .emitting::<MessageSent>()
             .emitting::<MessageNotSent>()
-            .emitting::<LetterDelivered>()
+            .emitting_internal::<LetterDelivered>()
             .emitting::<MessageUndeliverable>()
             .emitting::<MessageRead>()
             .subscribing_to::<MessagesConfigured>()

@@ -1,0 +1,6 @@
+# Both seats `rule`, both in favour of every ballot on quiet hours.
+models:
+  rule:
+    parameters:
+      governance: { stances: [ { provision: quiet-hours, base: 1000 } ] }
+default: rule

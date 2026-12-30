@@ -1037,10 +1037,12 @@ dependencies = [
  "mineworld-persistence",
  "mineworld-posture",
  "mineworld-presence",
+ "mineworld-recollection",
  "mineworld-relationships",
  "mineworld-rule-controller",
  "mineworld-schedule",
  "mineworld-scheduled",
+ "mineworld-sdk",
  "mineworld-server",
  "mineworld-sleep",
  "mineworld-test-support",
@@ -1063,9 +1065,12 @@ version = "0.1.0"
 dependencies = [
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-decision",
+ "mineworld-drive",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
+ "mineworld-motivation",
  "mineworld-movement",
  "mineworld-needs",
  "mineworld-needs-facts",
@@ -1122,6 +1127,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-drive"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "mineworld-conversation",
+ "mineworld-decision",
+ "mineworld-group-activity",
+ "mineworld-movement",
+ "mineworld-packages",
+ "mineworld-rule-controller",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-economy"
 version = "0.1.0"
 dependencies = [
@@ -1155,11 +1176,13 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-employment-notice-requests",
  "mineworld-governance",
  "mineworld-inventory",
  "mineworld-item",
  "mineworld-kernel",
  "mineworld-movement",
+ "mineworld-notices",
  "mineworld-persistence",
  "mineworld-presence",
  "mineworld-schedule",
@@ -1170,6 +1193,14 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "mineworld-employment-notice-requests"
+version = "0.1.0"
+dependencies = [
+ "mineworld-contracts",
+ "serde",
 ]
 
 [[package]]
@@ -1246,6 +1277,7 @@ version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
  "mineworld-decision",
+ "mineworld-drive",
  "mineworld-motivated",
  "mineworld-price-reporter",
  "mineworld-rule-controller",
@@ -1284,11 +1316,14 @@ dependencies = [
  "mineworld-posture",
  "mineworld-presence",
  "mineworld-price-survey",
+ "mineworld-recollection",
  "mineworld-relationships",
  "mineworld-schedule",
  "mineworld-sdk",
  "mineworld-sleep",
+ "mineworld-test-support",
  "mineworld-weather",
+ "serde_json",
 ]
 
 [[package]]
@@ -1450,6 +1485,7 @@ dependencies = [
 name = "mineworld-movement"
 version = "0.1.0"
 dependencies = [
+ "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-kernel",
@@ -1457,7 +1493,9 @@ dependencies = [
  "mineworld-presence",
  "mineworld-sdk",
  "mineworld-test-support",
+ "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
 ]
 
@@ -1514,6 +1552,7 @@ dependencies = [
  "mineworld-attributes-model",
  "mineworld-authoring",
  "mineworld-contracts",
+ "mineworld-employment-notice-requests",
  "mineworld-kernel",
  "mineworld-presence",
  "mineworld-sdk",
@@ -1635,9 +1674,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "mineworld-recollection"
+version = "0.1.0"
+dependencies = [
+ "mineworld-consumption",
+ "mineworld-contracts",
+ "mineworld-economy",
+ "mineworld-governance",
+ "mineworld-kernel",
+ "mineworld-movement",
+ "mineworld-persistence",
+ "mineworld-presence",
+ "mineworld-sdk",
+ "mineworld-sleep",
+ "mineworld-test-support",
+ "mineworld-worldpack",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mineworld-relationships"
 version = "0.1.0"
 dependencies = [
+ "mineworld-authoring",
  "mineworld-contracts",
  "mineworld-conversation",
  "mineworld-group-activity",
@@ -1647,6 +1708,7 @@ dependencies = [
  "mineworld-sdk",
  "schemars",
  "serde",
+ "serde-saphyr",
  "serde_json",
 ]
 
@@ -1744,6 +1806,7 @@ version = "0.1.0"
 dependencies = [
  "mineworld-contracts",
  "mineworld-conversation",
+ "mineworld-home",
  "mineworld-kernel",
  "mineworld-movement",
  "mineworld-needs-facts",

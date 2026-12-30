@@ -135,7 +135,6 @@ def r3(ctx: Context, validated: str, days: str) -> tuple[bool, str]:
         days,
         "--save",
         str(save),
-        *score.stride(validated),
     )
     if code != 0:
         return False, f"R3 the saved {days}-day run exited {code}"
@@ -159,7 +158,6 @@ def long_run(ctx: Context, validated: str, days: int) -> tuple[bool, str]:
         SEED,
         "--days",
         str(days),
-        *score.stride(validated),
         timeout=ctx.left(),
     )
     took = time.monotonic() - started

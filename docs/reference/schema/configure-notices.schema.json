@@ -36,7 +36,7 @@
       "type": "integer"
     },
     "Publishers": {
-      "description": "The people who may post on a topic: 1 to 16 person keys, none twice.",
+      "description": "The people who may post on a topic: 0 to 16 person keys, none twice; none for a topic only requested notices are posted on (FR-1).",
       "items": {
         "$ref": "#/$defs/EntityKey"
       },
@@ -80,7 +80,7 @@
         },
         "publishers": {
           "$ref": "#/$defs/Publishers",
-          "description": "Who may post on it: 1 to 16 person keys."
+          "description": "Who may post on it: 0 to 16 person keys."
         },
         "valid_for": {
           "$ref": "#/$defs/ValidFor",

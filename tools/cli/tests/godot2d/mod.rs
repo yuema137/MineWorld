@@ -53,6 +53,37 @@ pub fn echo(tag: &str, line: &str) {
     let _ = writeln!(std::io::stderr().lock(), "[{tag}] {line}");
 }
 
+/// Judges the `SKIP` lines of a check's output `out`: a case the check could not measure. A passing test's output is
+/// not shown, so in CI a skip fails the test, or a check that measured nothing would read as green (#720); elsewhere it
+/// is printed, with the command that fetches the cast's bodies. Every test that runs a check which prints `SKIP` calls
+/// this (`scripts/test_ci_execution.py`).
+pub fn no_skip(script: &str, out: &str) {
+    judge_skips(script, out, std::env::var_os("CI").is_some());
+}
+
+/// [`no_skip`], told whether this is CI.
+pub fn judge_skips(script: &str, out: &str, ci: bool) {
+    let skipped: Vec<&str> = out
+        .lines()
+        .filter(|l| l.trim_start().starts_with("SKIP"))
+        .collect();
+    if skipped.is_empty() {
+        return;
+    }
+    for line in &skipped {
+        echo(script, line);
+    }
+    echo(
+        script,
+        "for the cast's bodies: git lfs pull --include \"clients/3d-spike/assets/characters/cast/**\"",
+    );
+    assert!(
+        !ci,
+        "{script} skipped a case, so this CI job measured less than it says; it needs \
+         `.github/actions/cast-lfs` before its Godot step: {skipped:?}"
+    );
+}
+
 /// The flags every harness launch of the 3D slice passes (ARC-291): trilinear filtering instead of
 /// anisotropic (the hosted macOS GPU cannot bind the anisotropic repeat samplers), and the low render
 /// cost (half render scale, GI none, no shadows, SSAO or glow) a software rasteriser can draw in time.
@@ -399,24 +430,47 @@ impl Drop for World {
     }
 }
 
-/// How the stub answers the client's `n`-th submitted request (1-based).
+/// How the stub answers the client's `n`-th submitted request, and how it walks the `n`-th stride of
+/// a walk (both 1-based).
+///
+/// The stub walks a walk itself, as movement does since `ARC-391`: once a `walk-to` is accepted, one
+/// stride of at most [`STUB_SPEED_MM_S`] toward the destination every world second (every wall second
+/// at the default time scale of 1), disclosed in the observer's `walking` record until the walk ends.
+/// The client asks for no stride.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StubScript {
     /// Answer this request `rejected too_far_away` and leave the observer where they were.
     pub reject: Option<usize>,
-    /// After answering this request, move the observer 5 m north, with no request asking for it.
+    /// After this stride, move the observer 5 m north, with no request asking for it; the walk goes on.
     pub teleport_after: Option<usize>,
+    /// After this stride, end the walk where it is (movement's `stalled`): the record is gone.
+    pub stall_after: Option<usize>,
     /// Offer `move` as unavailable (`too_far_away`) in every observation.
     pub move_unavailable: bool,
-    /// Accept this request but place the observer as the world would resolve a stride that met
-    /// something (step-11 §19: a body stopped short, or slid along a solid).
+    /// Place the observer after this stride as the world would resolve a stride that met something
+    /// (step-11 §19: a body stopped short, or slid along a solid).
     pub resolve: Option<(usize, Resolve)>,
-    /// Resolve this request and every later one so.
-    pub resolve_from: Option<(usize, Resolve)>,
-    /// After answering a request, send no observation for this many milliseconds: the client hears
-    /// the result long before it sees where the stride ended, as on a busy server.
-    pub quiet_ms: u64,
+    /// World seconds per wall second, told in the welcome (`time_scale`, `ARC-69`); 0 means 1. A
+    /// stride then comes every 1 000 / scale wall milliseconds.
+    pub time_scale: u32,
+    /// What to answer the `n`-th request with instead, if anything: a frame without its token.
+    pub answer: Option<fn(usize) -> Option<Value>>,
 }
+
+impl StubScript {
+    /// The stub's time scale, at least 1.
+    pub fn scale(&self) -> u32 {
+        self.time_scale.max(1)
+    }
+
+    /// One world second of wall time: how often the stub strides a walk.
+    fn stride_every(&self) -> Duration {
+        Duration::from_micros(1_000_000 / u64::from(self.scale()))
+    }
+}
+
+/// The stub's walking speed, millimetres per world second: movement's default (`ARC-391`).
+pub const STUB_SPEED_MM_S: i64 = 1_340;
 
 /// Where an accepted stride leaves the observer, against the point it asked for.
 #[derive(Clone, Copy, Debug)]
@@ -458,8 +512,8 @@ pub struct StubLog {
     pub position: (i64, i64),
     /// Where the observer's own walk goes while one is disclosed (`walk-to` accepted, not yet arrived).
     pub walking: Option<(i64, i64)>,
-    /// Where each submitted request left the observer, in order (the stub's own answer).
-    pub placed: Vec<(i64, i64)>,
+    /// Where each stride the stub walked left the observer, in order, with when.
+    pub strides: Vec<(Instant, (i64, i64))>,
     /// How many connections the interaction stub ([`offering`]) seated.
     pub connections: usize,
     /// Every frame the client sent to [`stub`], in arrival order, exactly as received (S20 SET-a,
@@ -485,15 +539,24 @@ pub async fn stub(script: StubScript) -> (SocketAddr, Arc<Mutex<StubLog>>) {
             .await
             .expect("a WebSocket");
         let mut seq = 0_u64;
-        let mut tick = tokio::time::interval(Duration::from_millis(100));
+        // Strides are timed on a 10 ms tick (a stride is 83 ms apart at 12×); an observation goes out
+        // every tenth, 100 ms apart, as before.
+        let mut tick = tokio::time::interval(Duration::from_millis(10));
+        let mut ticks = 0_u64;
         let mut seated = false;
         // `acted_through` (`PROTOCOL.md` §5): the newest request of this connection dispatched.
         let mut acted: Option<usize> = None;
-        let mut quiet_until = Instant::now();
+        // When the walk under way takes its next stride.
+        let mut next_stride: Option<Instant> = None;
         loop {
             tokio::select! {
                 _ = tick.tick() => {
-                    if seated && Instant::now() >= quiet_until {
+                    ticks += 1;
+                    if let Some(due) = next_stride.filter(|due| Instant::now() >= *due) {
+                        let mut log = shared.lock().expect("log");
+                        next_stride = stub_stride(&mut log, &script).then(|| due + script.stride_every());
+                    }
+                    if seated && ticks.is_multiple_of(10) {
                         seq += 1;
                         let (position, walking) = {
                             let log = shared.lock().expect("log");
@@ -521,67 +584,49 @@ pub async fn stub(script: StubScript) -> (SocketAddr, Arc<Mutex<StubLog>>) {
                                 "took_over": "none",
                                 "world": { "protocol": 2, "instance": "5705b0000000000000000000000057ab", "at": 0,
                                     "entities": 2, "systems": [], "seats": [frame["seat"]], "clients": 1,
-                                    "observations_dropped": 0, "faults": 0, "revision": null } });
+                                    "observations_dropped": 0, "faults": 0, "revision": null,
+                                    "time_scale": script.scale() } });
                             let _ = socket.send(Message::Text(welcome.to_string().into())).await;
                         }
                         Some("submit") => {
                             let request = frame["request"].clone();
-                            let (n, result, teleport) = {
+                            let next = shared.lock().expect("log").submitted.len() + 1;
+                            if let Some(mut said) = script.answer.and_then(|answer| answer(next)) {
+                                shared.lock().expect("log").submitted.push((Instant::now(), request));
+                                said["token"] = frame["token"].clone();
+                                let _ = socket.send(Message::Text(said.to_string().into())).await;
+                                continue;
+                            }
+                            let (n, result) = {
                                 let mut log = shared.lock().expect("log");
                                 log.submitted.push((Instant::now(), request.clone()));
                                 let n = log.submitted.len();
-                                let how = match (script.resolve, script.resolve_from) {
-                                    (Some((at, how)), _) if at == n => Some(how),
-                                    (_, Some((from, how))) if n >= from => Some(how),
-                                    _ => None,
-                                };
                                 let accepted = json!({ "accepted": { "events": [n.to_string()] } });
                                 let result = if script.reject == Some(n) {
-                                    if request["action_type"] == "walk-step" {
-                                        log.walking = None;
-                                    }
                                     json!({ "rejected": "too_far_away" })
                                 } else if request["action_type"] == "walk-to" {
-                                    // movement's `walk-to` (`ARC-75`): the walk is recorded, nobody moves.
+                                    // movement's `walk-to` (`ARC-75`): the walk is recorded, nobody moves
+                                    // yet; the world strides it a second later (`ARC-391`).
                                     let to = &request["payload"]["payload"]["to"]["place"]["local"];
                                     log.walking = Some((to["x"].as_i64().expect("x"), to["y"].as_i64().expect("y")));
+                                    next_stride = Some(Instant::now() + script.stride_every());
                                     accepted
-                                } else if request["action_type"] == "walk-step" {
-                                    // One stride of at most WALK_STRIDE along a straight route; the record
-                                    // is gone once the walk arrives.
-                                    match log.walking {
-                                        None => json!({ "rejected": "no_walk" }),
-                                        Some(goal) => {
-                                            let from = log.position;
-                                            let asked = stride_toward(from, goal);
-                                            log.position = how.map_or(asked, |how| how.place(from, asked));
-                                            if log.position == goal {
-                                                log.walking = None;
-                                            }
-                                            accepted
-                                        }
-                                    }
-                                } else {
+                                } else if request["action_type"] == "move" {
+                                    // A `move` of the walker's own ends the walk (`walk-ended { stopped }`).
                                     let to = &request["payload"]["payload"]["to"]["local"];
-                                    let asked = (to["x"].as_i64().expect("x"), to["y"].as_i64().expect("y"));
-                                    let from = log.position;
-                                    log.position = how.map_or(asked, |how| how.place(from, asked));
+                                    log.position = (to["x"].as_i64().expect("x"), to["y"].as_i64().expect("y"));
                                     log.walking = None;
+                                    next_stride = None;
                                     accepted
+                                } else {
+                                    // Anything else — `walk-step` among them since `ARC-391` — is no action here.
+                                    json!({ "rejected": "no_supported_interaction" })
                                 };
-                                let now = log.position;
-                                log.placed.push(now);
-                                (n, result, script.teleport_after == Some(n))
+                                (n, result)
                             };
                             acted = Some(n);
-                            quiet_until = Instant::now() + Duration::from_millis(script.quiet_ms);
                             let answer = json!({ "t": "result", "token": frame["token"], "action_id": n.to_string(), "result": result });
                             let _ = socket.send(Message::Text(answer.to_string().into())).await;
-                            if teleport {
-                                let mut log = shared.lock().expect("log");
-                                log.position.1 += 5000;
-                                log.teleported = Some((Instant::now(), log.position));
-                            }
                         }
                         _ => {}
                     }
@@ -610,6 +655,8 @@ pub struct StubWorld {
     pub place: Vec<Value>,
     /// Close the connection without answering this submit (1-based), then seat the reconnect.
     pub hang_up_on: Option<usize>,
+    /// Answer every request of this action type `rejected too_far_away`.
+    pub too_far_for: Option<&'static str>,
     /// Per frame (by its `seq`): component records added to the place's, and the observation's
     /// `events` — a world that moves and unlists things on a schedule (PR 13d).
     pub frames: Option<FrameSchedule>,
@@ -714,8 +761,14 @@ async fn serve(
                             return true;
                         }
                         acted = Some(n);
+                        let too_far = world.too_far_for.is_some_and(|kind| frame["request"]["action_type"] == kind);
+                        let result = if too_far {
+                            json!({ "rejected": "too_far_away" })
+                        } else {
+                            json!({ "accepted": { "events": [n.to_string()] } })
+                        };
                         let answer = json!({ "t": "result", "token": frame["token"], "action_id": n.to_string(),
-                            "result": { "accepted": { "events": [n.to_string()] } } });
+                            "result": result });
                         let _ = socket.send(Message::Text(answer.to_string().into())).await;
                     }
                     _ => {}
@@ -782,21 +835,43 @@ fn offering_observation(
         "relations": [], "events": events, "affordances": offers } })
 }
 
-/// movement's `WALK_STRIDE`: the most one `walk-step` carries a walker, in millimetres.
-const WALK_STRIDE: i64 = 1_340;
-
-/// The end of one `walk-step` from `from` toward `goal`: at most [`WALK_STRIDE`], never past it.
+/// The end of one stride from `from` toward `goal`: at most [`STUB_SPEED_MM_S`] × 1 s, never past it.
 fn stride_toward(from: (i64, i64), goal: (i64, i64)) -> (i64, i64) {
     let (dx, dy) = ((goal.0 - from.0) as f64, (goal.1 - from.1) as f64);
     let length = dx.hypot(dy);
-    if length <= WALK_STRIDE as f64 {
+    if length <= STUB_SPEED_MM_S as f64 {
         return goal;
     }
-    let k = WALK_STRIDE as f64 / length;
+    let k = STUB_SPEED_MM_S as f64 / length;
     (
         from.0 + (dx * k).round() as i64,
         from.1 + (dy * k).round() as i64,
     )
+}
+
+/// The world's stride of the walk under way, as the script says it resolves; `true` while the walk goes
+/// on (the record is gone once the walk arrives or the script stalls it).
+fn stub_stride(log: &mut StubLog, script: &StubScript) -> bool {
+    let Some(goal) = log.walking else {
+        return false;
+    };
+    let n = log.strides.len() + 1;
+    let from = log.position;
+    let asked = stride_toward(from, goal);
+    log.position = match script.resolve {
+        Some((at, how)) if at == n => how.place(from, asked),
+        _ => asked,
+    };
+    let now = Instant::now();
+    log.strides.push((now, log.position));
+    if script.teleport_after == Some(n) {
+        log.position.1 += 5000;
+        log.teleported = Some((now, log.position));
+    }
+    if log.position == goal || script.stall_after == Some(n) {
+        log.walking = None;
+    }
+    log.walking.is_some()
 }
 
 fn stub_observation(
@@ -828,7 +903,8 @@ fn stub_observation(
     ];
     if let Some(goal) = walking {
         own.push(json!({ "component_type": "walking", "entity": "9", "schema_version": 1,
-            "payload": { "destination": { "place": { "place": place, "local": { "x": goal.0, "y": goal.1, "z": 0 }, "facing": null } } } }));
+            "payload": { "destination": { "place": { "place": place, "local": { "x": goal.0, "y": goal.1, "z": 0 }, "facing": null } },
+                "speed_mm_s": STUB_SPEED_MM_S } }));
     }
     let acted = acted.map(|n| n.to_string());
     json!({ "t": "observation", "seq": seq, "revision": null, "acted_through": acted, "observation": {

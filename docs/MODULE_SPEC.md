@@ -295,6 +295,29 @@ A pack must also implement `mineworld_presence::PerceptionProvider`, because eve
 answers for its own actions in an observation (`systems/presence/src/interaction.rs`). The provider's
 default methods offer nothing and disclose nothing, so a pack with no actions writes an empty `impl`.
 
+Two of its methods speak of places a person is not in (`ARC-417`). Both are empty by default:
+
+```text
+own_places(person)        the places this pack knows to be the person's own, each with the component that
+                          says so: OwnPlace::by::<Home>(place)
+uses(person, place)       what the person can do at that place by this pack, as whole sentences in the first
+                          person: Use::act::<Sleep>("I can sleep there"), vouched for by an action the pack
+                          provides, or Use::state::<Employment>("I work there"), by a component it owns,
+                          for what is no act
+```
+
+`uses` agrees with what the pack answers to a request made at that place, as far as the place decides; a test of the
+pack holds the two together. It is asked only of places that some pack calls the person's own. Presence joins the
+answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person about themself and never stored:
+
+```text
+[ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
+```
+
+Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
+and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
+already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
 
@@ -367,10 +390,66 @@ SDK and the loader name no trait and no pack: a new catalog is one line in `syst
 owning pack's register function keeps `ARC-39` item 5's rules: write-once and process-wide, a different
 list refused naming both. An implementation is pure and inert where its pack's state is absent.
 
-The catalogs today, one line each: presence's `ArrivalResolver` (`register_resolvers`), movement's
+A catalog's owner may need to react to facts whose Rust types only its implementers can name. Its trait
+then has a method that lists those kinds, and the owner's `System::declaration` hands them to
+`SystemDeclaration::subscribing_to_kinds`. The kinds are declared in name order, each once, so the order of
+the catalog's line does not matter to a save. Their set does: a build whose implementers list another kind
+is a different composition, and a save taken before is refused by name, like any other changed declaration.
+The owner's `System::install` checks first that its catalog was registered, as `require_anchoring` does;
+otherwise it would silently hear nothing.
+
+The catalogs today, one line each: presence's `ArrivalResolver` (`register_resolvers`) and `LessonProvider`
+(`register_lessons`: what a pack's facts teach whoever perceived them, `ARC-405`), movement's
 `Wayfinder` (`register_wayfinders`), bodies' `Anchoring` (`register_anchorings`: who is held where they
 stand, and which points of a place a person must fit on; `ARC-147` note of 2026-10-19), relationships'
 `DecayCurve` (`register_curves`) and happenings' `HappeningGenerator` (`register_generators`).
+
+**A pack that publishes occasions** ([`DECISIONS.md`](DECISIONS.md) `ARC-398`; `ENGINEERING_RULES.md` §23 E-4).
+A pack whose state changes **with time alone** in a way a Person could perceive or be offered — a band crossing,
+a shop opening, an invitation expiring, the start of a Commitment — implements
+`mineworld_presence::OccasionProvider`, the **host-only scheduling channel**:
+
+```rust
+pub trait OccasionProvider {
+    /// A lower bound on the next instant strictly after `after` at which something this pack owns, and that
+    /// `person` could perceive or be offered, changes with time alone (no new fact).
+    fn next_occasion(&self, world: &WorldRead<'_>, person: EntityId, after: WorldTime) -> Option<WorldTime>;
+}
+```
+
+The contract, in full:
+
+- **A lower bound.** No change the pack owns that the Person could perceive or be offered happens in
+  `(after, returned)`. Returning an instant earlier than the change is harmless: the host consults, the seat
+  sees the same state, and the host asks again. Returning an instant **later** than a change is a defect. An
+  owner that searches within a horizon returns the horizon itself when it finds nothing inside it; `None` means
+  "never, absent new facts" and is returned only when that is true.
+- **What counts as a change.** A word, a band, a record or an offer appearing, disappearing or becoming
+  available. A continuous quantity stated as a number (a need's level, a motive's intensity, a familiarity) moves
+  almost every second and is not one: its owner publishes the crossing of its word or band. A listed pack answers for
+  everything it owns that changes this way.
+- **Strictly after.** The returned instant is `> after`.
+- **Pure.** A function of the `WorldRead` and its arguments; it writes nothing and reads no other pack's
+  private state (it may call another pack's published functions, as `motivation` calls `needs`').
+- **Host-only.** The instant is never put into a component record, an Observation, a disclosure, a render, a
+  label, a prompt, an MCP tool result, a journal row or a run-report line. Hosts count occasions by kind only.
+  The installed set's lint (`systems/installed/tests/occasion_lint.rs`) allows the provider names only in their
+  owners' crates and in the hosts' occasion code.
+- **Inert where its state is absent.** A Person the pack holds nothing about gets `None`.
+
+The installed set lists the build's occasion providers on one line, after `perception:` and before the
+extension lines; each listed type is also an installed pack and implements the trait:
+
+```text
+occasions: mineworld_presence::OccasionProvider => [ mineworld_<name>::<System>, … ];
+```
+
+The line expands into `Capability::occasion_provider(self, contexts) -> Option<Box<dyn OccasionProvider>>`
+(`Some` for a listed pack, built with `SystemPack::provider_in` as its perception provider is) and
+`Capability::occasion_types()` for the installed set's guard. `WorldPack::occasion_providers()` returns one value
+per listed pack the world enables, in composition order; a host takes the minimum of their answers for a Person.
+Installing an occasion-providing pack is therefore three lines in `systems/installed/`: its Cargo dependency, its
+`installed!` line, and its entry on the `occasions` line.
 
 **A configurable pack** ([`DECISIONS.md`](DECISIONS.md) `ARC-61`). A pack that accepts a world-level
 configuration (§4.1, `configure:`) implements `mineworld_authoring::PackConfiguration` — its
@@ -757,7 +836,7 @@ requires:                  # optional; every pack this world uses that is not bu
   mineworld-default-3d: "^0.1"   # found in a directory named by --packs or MINEWORLD_PACKS (ARC-54)
 
 hosting:                   # optional; how a host paces this world when it serves it (ARC-69). Host
-  time_scale: 12           #   pacing only: never seeded, never read by a pack, ignored by `run`. World
+  time_scale: 1            #   pacing only: never seeded, never read by a pack, ignored by `run`. World
                            #   seconds per wall second, 1 … 24 (a day lasts 24 h ÷ time_scale); refused
                            #   at load otherwise, naming this file and key. Absent: 1.
 
@@ -1057,16 +1136,25 @@ destination's name and nothing else, and it is absent — not empty — when no 
 depend on `naming`. A place's own `display-name` (`{ "name": …, "forms": { … } }`, `forms` absent when
 empty) reaches whoever stands in it. A client selects the form for its language — the locale's own, else
 the only form of its language part (`zh` for `zh_Hans`), else `name` — and never translates (`ARC-70`).
-`ways` discloses no tags and no names.
+`ways` discloses no names.
+
+**What a person is told about the way to each place** (`DECISIONS.md` `ARC-281`). A person is told, about themself only,
+`ways: [ { place, doors, length, tags } ]`: every place a chain of passages reaches, by doorway count and then id, at
+most 32 and never the place they stand in. `doors` counts the doorways and `length` is a lower bound in millimetres.
+`tags` are that place's tags as they stand now, in tag order, `[]` when it has none (operator ruling, 2026-12-22, note of
+2026-12-23): a person knows what kind of places their town has. Nothing else about the place is disclosed: not its
+occupants, stock, activity or name. Every Controller receives it. `schema_version` is `1`.
 
 Passages are also what a **walk** follows (`DECISIONS.md` `ARC-75`). Besides `move`, the `movement`
 system provides `walk-to { to: { place: <Location> } | { person: <PersonId> } }` — go to a point in this
 place or in any place joined to it by a chain of passages, to a place without a position (enter it), or
-to within 1 200 mm of a person in this place — and `walk-step`, no payload: the next stride of the
-walker's own walk, at most 1 340 mm, or the crossing at a doorway. The walk is `movement`'s `walking`
-component, disclosed to whoever perceives the walker as its destination and its next four waypoints;
-it takes no calendar time, and its pace is the cadence at which its sender asks for steps (one a wall
-second is 1.34 m/s). A destination no passage chain reaches, or one the route planner cannot reach, is
+to within 1 200 mm of a person in this place. The walk is `movement`'s `walking` component, disclosed to
+whoever perceives the walker as its destination, its next four waypoints and its speed (`speed_mm_s`).
+It takes calendar time (`DECISIONS.md` `ARC-391`): from the second after `walk-to`, movement's stride
+clock strides every walker once a world second — at most the walker's speed, or the crossing at a
+doorway — in `ARC-333` rank order. The speed is the person's `gait: { speed_mm_s }` section, else the
+world's `configure/movement.yaml` `walking_speed_mm_s`, else 1 340 mm/s (Weidmann 1993); both are
+integers 300 … 2 000, and a person is told their own as `gait`. There is no request for a stride. A destination no passage chain reaches, or one the route planner cannot reach, is
 refused with the code `no-route`. The route inside a place is planned by whichever pack owns the place's
 geometry, through `movement`'s `Wayfinder` catalog (`ARC-62`): with `bodies` enabled, round its solids
 and loose objects (`DEP-34`); without it, straight. A pack never authors a route.
@@ -1088,7 +1176,8 @@ in progress ranks below every walker. The give-way above moves every person in a
 ranks lower than the walker, walkers included, and never one who ranks higher; a walker's nudge, likewise,
 moves only people who rank lower (a direct `move` still nudges anyone). A stride stopped short, or a walker
 moved aside, by a walker who ranks higher is waiting, not a stall: it counts toward neither `STALLS_MAX`
-nor `REPLANS_MAX`, and 20 consecutive waiting steps (`WAITS_MAX`) end the walk `stalled`. Being moved
+nor `REPLANS_MAX`, and 20 consecutive waiting strides — twenty world seconds (`WAITS_MAX`) — end the
+walk `stalled`. Being moved
 aside by anybody never counts as one of the walk's own re-plans. A stride along a planned route is
 always clear by the resolver's own test, so it is never stopped short by a solid the planner went round.
 
@@ -1169,7 +1258,12 @@ economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, 
                               `[]` = closed all day; an empty interval or an overlap (naming the
                               intervals' indices) or a ninth is refused as the file loads, naming the
                               file. Outside its hours every way of buying from the shop is refused
-                              `shop-closed` and its `shop-stock` entry lists nothing; unattended,
+                              `shop-closed` and its `shop-stock` entry lists nothing with `open:
+                              false` — the posted hours, the sign a passer-by sees, so closed and
+                              sold out differ (`ARC-398`; schema 2, an old record decodes `open:
+                              true`); `next_hours_change` publishes each next boundary of any
+                              shop's hours on the occasion channel,
+                              and `next_proposal_lapse` a haggling proposal's end; unattended,
                               keepers may still re-price. Item — { reference:
                               <amount ≥ 1> }: the kind's typical worth, never charged. A price or
                               reference is 1 … 10^12. Refused at genesis by code: a person or
@@ -1226,6 +1320,27 @@ home      home       people   { place: <place key> }: the person's home, their u
                               `not-a-place`). No home changes at runtime. Disclosed to the person
                               only; other packs read it through `home_of` and `residents_of`, which
                               make no liveness claim (`ARC-388`)
+knows     relationships people  [ { person: <person key>, level: close | friend | friendly | acquaintance } |
+                              { person: <person key>, familiarity: 0 … 1 000, regard: −1 000 … 1 000 }, … ]:
+                              whom this person already knows when the world begins, and how they regard
+                              them (`ARC-400`). Directed: it says nothing about how the other regards them;
+                              the other person's file says that, or nobody does. A `level` is the lowest
+                              values that read as it (900/600, 600/300, 300/100, 0/0); the authored numbers
+                              are a statement of this world, not a measured quantity. An entry carries a level
+                              or both numbers, never one number, both forms or neither; the same person twice,
+                              a bound exceeded and an unknown key are refused, with line and column. Refused by
+                              the loader: the section in any but a person file, a key that is undeclared or not
+                              a person, and the section in a world that does not enable `relationships`.
+                              Refused at genesis, naming the holder: oneself (`knows-oneself`), more people
+                              than the holder's `known_at_most` (`knows-too-many`, never evicted), and a pair
+                              the world's unconditional `acquaint` rules forbid (`acquaint-forbidden`). Each
+                              entry seeds `acquaintance-authored { person, counterpart, familiarity, regard }`,
+                              perceived by the holder alone and biographical; caused by anything but genesis it
+                              is refused (`authored-after-genesis`). It is prior history: no
+                              `became-acquainted`, no `relationship-changed`, `first_met` is null, and fading
+                              counts from the world's start. The holder's disclosed `acquaintances` entry
+                              carries `words`, the pack's sentence about the tie as it reads now, until and
+                              unless the tie is forgotten; an entry formed in the world has none
 body      bodies     places,  Two forms, one per kind of file; mixing them, or neither, is refused,
                      items    naming the keys, and a form on the other kind of file is refused
                               (`bodies-section-kind`). Unknown keys refused.
@@ -1445,7 +1560,8 @@ refused by name, in this order:
    allowed ones.
 
 The **licence policy**'s default allows `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`,
-`Zlib`, `CC0-1.0` and `Unlicense`. An expression is allowed when it can be satisfied with those
+`Zlib`, `CC0-1.0`, `Unlicense` and `LicenseRef-MITNC-1.0`, the bundled packs' own licence and the only
+`LicenseRef` a policy knows (`ARC-55` note, 2026-12-25). An expression is allowed when it can be satisfied with those
 identifiers alone, with no `WITH` addition and no `+`: `MIT OR GPL-3.0-only` is allowed, `MIT AND
 GPL-3.0-only` is not. The policy is a typed value, so a world will be able to narrow or extend it
 through the generic configuration seam (S17); until then every world uses the default.
@@ -1535,6 +1651,7 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
   lateness-fines:
     title: Fines for lateness      # optional, 1 … 80 bytes; display only, no System reads it
     in_force: false                # optional, false: whether it is in force at genesis
+    show_effects: false            # optional, false: voters read what a ballot on it would change (`ARC-412`)
     electorate: { tag: resident }  # optional: the Persons carrying the tag; omitted = every Person
     proposers: { tag: resident }   # optional: who may `propose`; omitted = the electorate
     quorum: 3                      # votes cast a ballot needs to count, 1 … 10 000
@@ -1542,23 +1659,37 @@ provisions:                        # 1 … 64, by id: lowercase letters, digits 
     voting_minutes: 720            # how long a ballot is open, 15 … 43 200
 ballots:                           # optional, at most 64
   - { provision: lateness-fines, change: enact, day: 0, at: "18:00" }   # world day (0 = the first), HH:MM
+scheduled:                         # optional, at most 64 (ARC-385): ballot-free changes, list order at one instant
+  - { provision: lateness-fines, change: repeal, day: 9, at: "07:00" }
 ```
 
 Refused at load, naming the file, with the line and column the decoder stands at: an unknown key; a bound
 exceeded; a ballot on a provision `provisions` does not declare; a ballot whose change does not apply to its
-provision at that point of the schedule, read as though every earlier ballot on it passed (`enact` of one in
-force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
+provision at that point of the schedule, read as though every earlier ballot on it passed and every earlier
+`scheduled:` change on it came due (`enact` of one in force, `repeal` of one not in force); two ballots on one provision whose voting windows overlap. Refused at
 genesis, by the domain-neutral `InvalidGenesisContent` (`ARC-370`, code `ballot-not-after-genesis`, naming the
 entry): a scheduled ballot that does not open after the world begins. It seeds `governance-configured`,
-SystemInternal. At run time the pack states:
+SystemInternal. A `scheduled:` entry (`ARC-385`; *added 2026-12-09*, PR G20-B) is refused at load, by name, when
+its provision is not declared, its day is out of bound, another entry changes the same provision at the same
+instant, or its instant falls within a scheduled ballot's window on the same provision, opening to closing
+inclusive; at or before genesis it is refused as a ballot is. At run time the pack states:
 
 | Fact | Payload | Audience |
 | --- | --- | --- |
 | `ballot-opened` | `ballot`, `provision`, `change`, `closes_at`, `proposer` (absent when scheduled) | Public |
+| `scheduled-change-passed-over` | `provision`, `change`, `entry` (its index in `scheduled:`), `reason`: `already-in-force` or `not-in-force` — a scheduled ballot-free change that made no difference (`ARC-385`) | Public |
 | `ballot-passed-over` | `provision`, `change`, `entry` (its index in `ballots:`), `reason`: `already-open` (a Person's proposed ballot on the provision is open) or `change-not-applicable` (an earlier ballot did not pass) — a scheduled ballot that came due and opened nothing | Public |
 | `voted` | `ballot`, `voter`, `choice` | the voter only |
 | `ballot-closed` | `ballot`, `provision`, `change`, `yes`, `no`, `outcome` (`passed`, `failed`, `no-quorum`) | Public |
-| `provision-enacted`, `provision-repealed` | `provision`, `ballot`; caused by the `ballot-closed` that passed | Public |
+| `provision-enacted`, `provision-repealed` | schema 2 (`ARC-385`): `provision`, `ballot` (absent for a scheduled change), `by`: `ballot` or `schedule`; caused by the `ballot-closed` that passed, or by the provisions Process for a scheduled change | Public |
+
+**`show_effects`** (`ARC-412`; *added 2026-12-24*, PR BT-a). While a ballot on such a provision is open, each entry of a
+voter's `ballots` record also holds `effects`: a list of wordings, the same for every eligible voter, computed when read and
+never saved. The packs whose sections name the provision with `while:` write them, through the `ProvisionEffects` catalog
+(`ARC-62`): `employment` says for each group of employees what lateness would cost if the ballot passes and what it costs now;
+`conversation` and `motivation` say only that something changes that is not described. Where a rule applies to a single
+employee, voters may recognise that person, so it is off unless the author says it. The catalog must be registered before the
+world is assembled, as every extension catalog is.
 
 The pack's actions, records and aggregation are `ARC-380`'s; every field is in the generated
 [`docs/reference/configure.md`](reference/configure.md).
@@ -1963,6 +2094,16 @@ roles:                                 # defaults by authored role: tags, or any
 - **Guarantee.** Within each parent group, every value's realised count differs from its target by less than
   one person; for 1 000 covered people a synthetic resolution matches every declared marginal within 0.5 pp
   and every conditional within 2 pp for groups of at least 50.
+- **Unverified sources in research** (red team on #860, N5). A sampled source is **unverified** when at least one
+  person is drawn from a distribution whose source has status `verify`, or which carries a `verify` mark; people who
+  arrive later count for every attribute not fixed for them. `mineworld run` reports it: one `sources` line with the
+  counts by status and one line per unverified source, and nothing for a world that samples nobody. **A confirmatory arm
+  whose world samples an unverified source is `INCONCLUSIVE` by rule**: its pre-registration says so, and the run is not
+  refused. `mineworld attributes check <world> --strict-sources` exits 1 naming each, so a protocol can check first.
+  **Pinning verifies nothing** (red team on #871, B2): a lock entry of origin `locked` does not say whether its value was
+  drawn, so where the attribute's distribution is unverified the entry counts, is reported as "pinned, provenance
+  unknown", and is refused under `--strict-sources`. An authored value and a `ruled` entry are somebody's decision about
+  that person, and are exempt.
 - **`verify` marks** are reported by the tools and on S26's casting page and do not fail a load. A release
   (S23) refuses a reference world whose profile marks a **data** figure `verify`; a source of status
   `authored` is a convention, always shown as authored, and never refused for it (step-30 Q-S30-5).
@@ -2312,7 +2453,8 @@ parameters:
   entries are a list of their own, absent from the encoding when empty, so a section without `while` encodes as
   before. The lookup takes the set of conditions that hold; with an empty set it answers exactly what it answers
   without conditions.
-- *Owner duties.* An owner that opts in requires the system its conditions come from whenever its section names
+- *Owner duties.* An owner that opts in answers `governance`'s `ProvisionEffects` catalog, at least by saying that it
+  changes something not described (`ARC-412`; the installed set's test refuses one that does not); it requires the system its conditions come from whenever its section names
   a `while:` (refused by name otherwise), and refuses at genesis an id that system does not declare
   (`InvalidGenesisContent`, `ARC-370`), so a typo never makes an entry silently inert. `employment` is the first
   owner: its conditions are `governance`'s Provisions (`configure/governance.yaml`, §4.1), answered with its own
@@ -2517,6 +2659,11 @@ above: every instant they name that was "a line's instant" is now a line's **end
   still being said (a line to a third party never defers it). A parted Process ends only once its floor has cleared.
 - **Disclosure.** `speaking { until }` is disclosed about any perceived speaker exactly while the component exists
   (never the listener). Readers use `until` for wording only.
+- **The pack's `OccasionProvider`** (`ARC-398`, §3.1) is the earliest of: the end of every line being said in the
+  Person's place, by anybody (an onlooker's Observation changes too); the instant the Person and a parted partner in
+  the same place may talk again (`since + gap + 1 s`, or the end of a line still being said, if later), which states no
+  fact; and, where `forget_after_days` is set, the instant the Person's history drops a line (`at + kept + 1 s`). The
+  first two are `next_floor_change`. A conversation's end is a fact and is not on the channel.
 - **Sleep.** `sleep` and `sleep-until` are refused `Busy` while the sleeper is speaking, after the place permission,
   through `is_speaking`; sleep declares no system dependency on conversation.
 - Since this change the pack is at `SystemVersion` 8; a save composed with version 7 is refused at resume as drift.
@@ -2555,6 +2702,28 @@ is byte-identical to one written before they existed.
   author widens or narrows it with rules, for example `- { action: sleep, place: bench, effect: permit }` in a
   park world, or `- { action: sleep, actor: guest, effect: forbid }`. A forbidden place answers the request
   with `PermissionDenied`.
+- **Whose home** (*added 2026-12-24*, `ARC-416`). `own_home_only`, off by default, narrows the pack's own
+  fallback and nothing else. Where it is in force for the sleeper at the place — it is a parameter, so a region or a
+  class of persons may have it alone — a `residential` place no rule decides admits only those whose recorded home it
+  is (`home`'s published `home_of`). A neighbour's home and a `residential` place nobody lives in are refused
+  `PermissionDenied`; one's own home that is not tagged `residential` is no bed either. A matching rule and
+  `default: forbid` still decide first. A person with no home sleeps, in such a world, where a rule permits it or where
+  they are asked to stay. Being
+  overcome by sleep asks no place rule, this one included. Written `true` anywhere, regions included, it requires the
+  `home` system: a world without it is refused at load, naming `home`. `sleep` declares no system dependency on
+  `home`. The checks run in this order: the bounds, the place, then whether the person is speaking.
+- **A guest for the night: `invite-to-stay {}`** (*added 2026-12-24*, `ARC-416`). The target may stay where the actor
+  is. Checked in this order: two living Persons, not one — `NoSupportedInteraction`; the
+  actor is awake — `Busy`; `own_home_only` in force for the
+  actor there — `NoSupportedInteraction`; it is the actor's home — `PermissionDenied`; the target is in the same place —
+  `TooFarAway`; the target is awake, asked only now so that nobody elsewhere learns it — `Busy`; it is not the target's
+  home, and the target could have a bed there (no rule or default forbids it, and the place is `residential` or a rule
+  permits it) — `NoSupportedInteraction`. It is offered, complete, only when all of them pass, and is not an action of the section. It states `invited-to-stay { host, guest, place, until }` to its two
+  participants alone (a `consequences` entry may switch `biography` on), with `until` the instant `sleep-until` would
+  be offered for: the first `morning_minute` more than `shortest_minutes` ahead, by the host's parameters there. While
+  now is before `until`, that home admits the guest as their own does; at `until` it no longer does, and a sleep already
+  begun runs to its alarm. The guest holds `stay-invitations`, at most one for each home, and is shown it as
+  `{ stays: [{ place, until }] }`, themself alone.
 - **Parameters.**
 
   | Field | Bound | Default | Meaning |
@@ -2563,6 +2732,7 @@ is byte-identical to one written before they existed.
   | `longest_minutes` | 60 … 840 | 840 | the longest `for`; an upper bound, not a norm |
   | `shortest_minutes` | 15 … 120 | 15 | the shortest `for`, a nap |
   | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
+  | `own_home_only` | `true` or `false` | `false` | a `residential` place is slept in only by the people whose home it is (`ARC-416`) |
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
@@ -2576,7 +2746,7 @@ is byte-identical to one written before they existed.
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
   overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
   `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
-  sleeper's own acts still wake them. `SleepSystem` is version 3.
+  sleeper's own acts still wake them. `SleepSystem` is version 4 (3 before `own_home_only` and `invite-to-stay`).
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk
@@ -2777,6 +2947,48 @@ refused.
   **Saves.** `NeedsSystem` is version 4; the configured fact and `needs-interactions` are schema 4. Saves from
   earlier builds are refused as above.
 
+- **Hunger as it is felt** (*added 2026-12-23*, FN-1; `ARC-401`;
+  `.structured-coding/plans/research-use/pr-fn-felt-needs.md`). Food-energy only, off by default. More parameters, all
+  base only, each refused in `unitless` with `needs-model-parameter-conflict`:
+
+  | Field | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `hunger_feeling` | `level` \| `meal-swells` | `level` | `level`: the word reads the hunger level, as before. `meal-swells`: it reads the felt hunger below |
+  | `hunger_ebb_permille` | 0 … 1 000 less the `hungry` threshold (400 by default) | 300 | how much of the level is not felt far from every usual meal time, at a full habit. Authored |
+  | `swell_minutes` | 10 … 360 | 120 | a swell's rise, and its fall, each. Authored |
+  | `meal_learning_permille` | 0 … 1 000 | 140 | how far one meal moves a usual time and its strength, and what one missed meal takes. Below 50 no habit forms. Authored |
+  | `meal_match_minutes` | 15 … 360 | 90 | how near a meal must be to a usual time to count for it, inclusive. Authored |
+  | `meal_counts_from_kcal` | 1 … 100 000 | 200 | a smaller meal makes no habit. Authored |
+  | `energy_feeling` | `off` \| `on` | `off` | **declared, read by nothing yet:** `on` changes nothing until the energy word is built (FN-3) |
+  | `energy_low_from` | 1 … 1 000 | 600 | declared, read by nothing yet |
+
+  An ebb above its limit is refused at load as `hunger-ebb-too-large`: a starving person would feel less than hungry
+  between their meal times. A default ebb above the limit of moved thresholds is refused only under `meal-swells`.
+
+  **The felt hunger.** `felt = level × (1 000 − relief) ÷ 1 000`, `relief = ebb × (habit − swell) ÷ 1 000`, integers,
+  each floored. `habit` is the greatest strength among the person's usual meal times, 0 without any; `swell` the greatest
+  `strength × (1 − distance ÷ swell_minutes)`, never below 0. Everything is read at `e + ⌊(t − e) ÷ 900 s⌋ × 900 s`,
+  `e` the person's last eating act with energy, of any size, or their arrival. So nobody feels hungrier than they are, a feeling
+  changes only at such an instant or when the person eats, and its next change can be named exactly. The level, the reserve
+  and everything the body does are unchanged.
+
+  **Usual meal times** (`systems/needs/src/usual_meals.rs`). Nobody starts with one, and no file can author one. A Person has
+  at most 8, each a second of the day and a strength 0 … 1 000. Eating acts within 60 min of a first act are one meal, which
+  happened at that first act and counts from the act that brings it to `meal_counts_from_kcal`; what was eaten counts in
+  full, whatever the reserve's cap discards. A meal within `meal_match_minutes` of a usual time (the nearest, on the 24 h
+  circle) moves it by `meal_learning_permille` of the distance and its strength by that share of the way to 1 000; a meal near none makes
+  a new one of strength `meal_learning_permille`, in place of the weakest when there are 8. A usual time whose window passed
+  without a meal loses that share of its strength, and is gone below 50. Misses are counted when the times are read and
+  written at the next meal: no fact, no Process, no timer.
+
+  **The record** under `meal-swells` adds `felt_hunger` beside `hunger` (still the level); `words.hunger` and the `felt` entry follow
+  the felt hunger. It is additive to schema 3, and a `level` record is unchanged. A usual meal time, or a swell to come, is
+  disclosed to nobody, the person included. `motivation`'s `food` urge reads the felt hunger through `needs`' own function;
+  a Controller that decides on the number `hunger` keeps reading the level.
+
+  **Saves.** `NeedsSystem` is version 5; the configured fact and `needs-interactions` are schema 5. `Needs` stores the usual
+  times only under `meal-swells` and keeps schema 3. Saves from earlier builds are refused as above.
+
 ```yaml
 # configure/needs.yaml — a world without the sleep pack, where tiredness only rises
 parameters:
@@ -2821,23 +3033,39 @@ provision the section names (every balance folded, the in-force set changed in t
 Process, rates re-read). The pack states no fact while running, only `motivation-interactions-configured` at genesis.
 
 **Urges** on one 0 … 1 000 scale (Cabanac 1992): `company = max(0, b)`, `solitude = max(0, −b)` (owned); `food =
-food_curve(hunger)` with hunger from `needs`' own `Needs::current` (the unitless level, or `1 000·(1 − N/C)`), `sleep
+food_curve(hunger)` with the hunger the person feels, from `needs`' own `felt_hunger` (the level under `hunger_feeling:
+level`; under `meal-swells` the level less its relief, `ARC-401`), `sleep
 = sleep_curve(kss_tenths)` under `three-process` (awake only; read at the grid instant `⌊t/g⌋·g` from the epoch, or
 at needs' last fold if later) or `tiredness_curve(tiredness)` under `linear` (derived). `motivation` never recomputes
 hunger or KSS from `Needs` fields. Bands: thresholds per urge; words — `company`: `content`, `wanting-company`,
 `lonely`; `solitude`: `content`, `had-enough-company`, `craving-solitude`; `food`: `not-hungry`, `peckish`, `hungry`,
 `famished`; `sleep`: `alert`, `sleepy`, `struggling-to-stay-awake`, `fighting-sleep`.
 
-**The record** `motives`, to its holder alone: `{ motives: [{ id, intensity, band, bands, word }], in_contact, felt }`.
+**The record** `motives`, to its holder alone: `{ motives: [{ id, form, input?, intensity, band, bands, word }], in_contact, felt }`.
 `felt` follows the felt-states convention above and lists only the owned motives (`company`, `solitude`, English
 from `systems/motivation/src/felt.rs`, zh_Hans from `systems/motivation/labels/zh_Hans.yaml`): `food` and `sleep` are
 urges over body states `needs` already words as felt hunger and sleepiness. No rate, threshold, other Person's
 state or instant is disclosed.
 
+The record is the **decision record** on the common scale: every motive the catalog lists, owned and derived, so
+a Controller deciding from the Observation alone (E-9) reads the urges without recomputing a curve (`ARC-398`;
+red team on #860, N4, intended and labelled). Each entry carries `form` (`owned` | `derived`) and, for a derived
+one, `input` (`needs.hunger`, `needs.kss` under three-process, `needs.tiredness` under linear): `{ "id": "food",
+"form": "derived", "input": "needs.hunger", "intensity": 140, "band": 0, "bands": 4, "word": "not-hungry" }`. The
+`felt` list is the **perceived words** and carries owned motives only, so hunger is felt once, as `needs`' word. An
+added field needs no version: the record is unversioned JSON and a reader ignores unknown fields. The MCP adapter's
+`inspect` shows derived entries under "urges (from needs)" (**not built yet: lands with C6 of `pr-mt2-drive-occasions.md`**;
+until then `inspect` prints the record as it stands).
+
 **`next_band_change(read, person, at) -> Option<WorldTime>`** (published, host-only, `ARC-397` item 5): the first
 instant after `at` at which any of the Person's bands changes absent new facts, or `None` within 48 h — bisection to
-the second for the owned balance, `food` and linear `sleep` (each monotone between facts), a scan of grid instants for
-three-process `sleep`. Never in a record, Observation, render or label; MT-2's host-only scheduling channel calls it.
+the second for the owned balance and linear `sleep` (each monotone between facts); for `food`, `needs`' own
+`felt_hunger::next_change`, since a felt hunger may rise and fall between facts; a scan of grid instants for
+three-process `sleep` that skips ahead by the bound D-MT1-6 states (it changes no result). A Person without a
+`motives` component (no `arrived` yet) still has the derived motives (`food`, `sleep`) where `needs` holds their
+input; only the owned balance needs the component. Never in a record, Observation, render or label.
+**The pack's `OccasionProvider`** (`ARC-398`) is `next_band_change`, with `None` inside the horizon answered as
+`Some(at + 48 h)`: a lower bound to ask again, never "never".
 
 **Configuration** `configure/motivation.yaml` (the pack's Interaction List section, `ARC-63`): `motives` (`[social,
 food, sleep]`), `start` (0, authored), `alone_target` (1 000), `alone_half_life_minutes` (378, authored, informed by
@@ -3008,8 +3236,6 @@ property, and it never changes who a Person is (INV-1).
   pub struct Consult<'a> {                  // host context, never preferences
       pub seed: Seed,                       // the run's seed, the same for every seat
       pub pace: SimDuration,                // the answer window: the host's consult period, world seconds
-      pub stride: SimDuration,              // how often the host asks for a walk's next stride, world
-                                            // seconds: turns a way's length into a duration (ARC-282)
       pub observation: &'a Observation<Value>,
   }
   pub trait DecisionModel: Default + Send + Sync + 'static {
@@ -3017,11 +3243,11 @@ property, and it never changes who a Person is (INV-1).
       const PACKAGE: Package;               // the model crate's package identity (ARC-53)
       type Parameters: ModelParameters;     // typed, bounded, with defaults; () for none
       fn decide(&self, parameters: &Self::Parameters, consult: &Consult<'_>) -> Option<ActionRequest>;
-      fn step(&self, parameters: &Self::Parameters, consult: &Consult<'_>) -> Option<ActionRequest>;
   }
   ```
 
-  `decide` is the consult; `step` is the next stride of a disclosed walk between consults. A host holds
+  `decide` is the consult. A walk is not stepped by the model or the host: `movement` strides it once a
+  world second (`ARC-391`), and a way's duration follows from the disclosed `gait` speed. A host holds
   each seat's model as the object-safe `SeatModel` (`Configured<M>`: the model with its decoded
   parameters). `ModelParameters::decode` decodes a parameter block at the decoder's position, refusing an
   unknown key and an out-of-bound value there; a block made by `mineworld_sdk::parameters!` implements it
@@ -3040,11 +3266,20 @@ property, and it never changes who a Person is (INV-1).
   (step-17 §3.2): it joins a seat with the same frames as any client. Its `decisions.yaml` entry carries
   its `fallback` (and, once the PR that installs it defines them, model-specific parameters). While its
   process is absent, the seat's host runs the end of the fallback chain: `run` without `--cognition`
-  (QS24-12, and its header says so: `; alice: lm → rule (run hosts no out-of-process model)`), and
+  (QS24-12, and its header says so: `; alice: lm → rule (run hosts no out-of-process model; its fallback
+  leaves own-will acts alone)`), and
   `server --town` as the seat's in-server controller until the external process takes the seat over
   through the existing take-over path (S11-B). `run --cognition -- CMD` reverses QS24-12 for that run only
   (`ARC-383`): it spawns CMD and drives each such seat through it in lockstep, world time waiting for every
   consult; the header says `; alice: lm (lockstep cognition)`, and a handed-back instant runs the fallback.
+- **Acts of the person's own will (`ARC-407`).** A System declares, through `System::own_will`, the acts it provides
+  that count only because they are that person's choice: `vote` and `propose` (governance), `penalize` (employment). A
+  model that decides in a person's place is never shown their offers, so it makes its next choice and the act stays
+  undone. That is the fallback of a seat assigned an out-of-process model, whatever the reason it runs, and, on a
+  server, the in-server model of a seat that a connection has driven and left since the server started (a restarted
+  server does not know of earlier connections). A seat whose own model is in-process, and a seat's scheduled acts, are
+  not affected. The declaration is read once, at installation, and kept beside the
+  `SystemDeclaration`: it is in no save and on no wire, and a restored world takes it from the installed code.
 
 - **LM Controller (S10 P6b; `ARC-72`, `ARC-73`).** The `lm` model is the one out-of-process model this build
   installs (`external "lm"`). The LM Controller is a Python Controller Pack and a protocol client (`ARC-56`):
@@ -3053,8 +3288,7 @@ property, and it never changes who a Person is (INV-1).
   attempt) come from a language model through the P5 gateway; a model's text is a proposal that the
   controller validates, and a request is built only through `mineworld_sdk.offers`. It chooses movement
   only as a place to go (the `go` choice, `pr-le-leave-early.md`): an accepted `walk-to` is then walked by
-  the SDK's pacer (`mineworld_sdk.pacer`), one offered `walk-step` per wall second, under the seat's one
-  submit lock; it never chooses a position or a stride. A launcher may run it as its supervised child
+  the world (`ARC-391`); it never chooses a position or a stride. A launcher may run it as its supervised child
   ([`cognition-supervised.md`](cognition-supervised.md); `tools/launch/LAUNCHER.md` §10;
   `ARC-372`). When it cannot decide (a failed consult, an exhausted retry layer, a breached bound, an open
   breaker), it gives the seat back with `leave`, and the server's fallback model for that seat drives it
@@ -3122,6 +3356,140 @@ offered options; they cannot make an option available.
 the no-LLM utility model (step-24 DL-b). `lm` is the LM Controller (step-17 P6), which is the LLM example.
 A director is a Controller Pack seated on an Organization; it is valid only once the Organization-seat rule
 is decided and recorded before the director PR (step-24 QS24-2), and `CORE_CONCEPTS.md` §14 is amended then.
+
+**When a seat is consulted** (`ARC-398`; `ENGINEERING_RULES.md` §23 E-4). A model declares two properties,
+fixed per model or read from its parameters:
+
+```rust
+pub enum Occasions { Addressed, Perceived }   // which facts give the seat a consult one second later
+pub enum Lattice   { On, Off }                // the interim uniform rhythm for in-process seats
+trait DecisionModel { …; fn occasions(&self, p: &Self::Parameters) -> Occasions; fn lattice(&self, p: &Self::Parameters) -> Lattice; }
+```
+
+`drive`, below, is the one bundled model that declares `Perceived`.
+
+| Occasion | `Addressed` seat (`rule`, `motivated`: fixed, `ARC-392`) | `Perceived` seat (`drive`) |
+| --- | --- | --- |
+| (b) a fact | one the model's `addressed` accepts, at `occasion_instant(fact)` | every fact the Person perceives, at `occasion_instant(fact)` |
+| (c) the scheduling channel | not used (it would move legacy bytes) | the minimum over the world's `OccasionProvider`s (§3.1) |
+| first | the seat's first lattice instant | `genesis + k` |
+| lattice | on, the run's pace | off by default; `consult: { lattice: on }` turns it on and changes no fact |
+
+`occasion_instant(model, observer, fact)` (crate `mineworld-decision`) is the one place an occasion-(b) instant is
+decided: `fact.at + 1` for a `Perceived` seat; for an `Addressed` one the later of that and the end of the line
+(`ARC-393`). A line's end reaches a `Perceived` seat as occasion (c). `occasion_lookback` is the window a resumed host
+re-reads facts over. **Perception latency:** a fact recorded at `t` owes a `Perceived` seat a consult at `t + 1`, so a
+consult at `t` that only the lattice or the channel called for is not made once its Person has perceived a fact at
+`t`; a consult an earlier fact owes at `t` is made. When a seat sees a fact therefore never depends on the cadence. A
+`Perceived` seat's scheduled acts (§4.1) are judged at every consult it has, and it is consulted when each act's window
+opens; its model is not asked there unless something else calls for it. `mineworld run --lattice on|off` overrides the
+lattice of `Perceived` seats, and is refused when there is none. An external lockstep seat is stepped at occasion (c)
+besides its `--step` instants, and is shown the new state and nothing else. A `--town` seat with a `Perceived` model gets
+the same occasions from the server, without a promise of the exact instant. Consults of one seat at one instant merge; seats at one instant go in roster
+order. A run report states, per seat, the model, lattice on or off and its period, `think_every_minutes` for LM
+seats, and occasions counted by kind — never an instant.
+
+**The bundled needs-comparing model, `drive`** (`cognition/drive`, `ARC-398`; `motivation.md` §4.2). A pure,
+stateless, integer decision list over motive **bands**. It reads economy's `shop-stock` sign, presence's places and
+passages, movement's `ways`, home's own-home disclosure, the offers with their availability, and `motivation`'s `motives` record;
+nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its decision is a function of its
+parameters, the run seed, the seat's Person and the decision view `V` (bands per motive; the Person's own engaged
+Processes; offers with `available` and `complete`; the Person's place; per disclosed place its tags, the own-home
+flag and, for a shop, its `open` sign; who here sleeps, and whom here only the distance keeps from being invited). It never reads `Consult::elapsed`, `period`, `stride`, the
+Observation's instant, the calendar record or a wall clock (a grep test).
+
+```yaml
+# decisions.yaml
+models:
+  drive:
+    parameters:
+      choice:
+        act_from:   { company: 1, solitude: 1, food: 2, sleep: 1 }        # 0-based band per motive
+        precedence: [sleep, food, solitude, company]                       # ties within a band (prepotency)
+        keep_margin_bands: 1                                               # an engaged act is kept unless out-banded by this
+        unwanted_invitations: decline                                      # or ignore: leave them unanswered
+        serves:
+          company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
+          solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
+          food:     [eat, drink, { pick-up: { nourishes: true } }, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
+      consult: { lattice: off }
+```
+
+- **Decision.** Candidates are the motives whose band is at least `act_from`, ordered by band descending, then by
+  `precedence`. For the first candidate, the first `serves` entry the Observation offers **available** and complete
+  (or completable from the Observation alone: a target present, a destination disclosed) is submitted; else the next
+  candidate; else nothing.
+- **Engaged act.** An own Process the Observation discloses (a group activity's membership, an open conversation, a
+  walk under way, sleep, eating) serves the motive whose `serves` list contains it (a walk: the motive its destination
+  serves, recomputed from `V`). It is kept — the model returns nothing — unless the top candidate's band exceeds the
+  engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
+  has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
+  the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
+- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
+  before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
+  world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
+  walking past food that lies on the way, as past any other shop: the walk already serves the want.
+- **`make-room`** (#962): when the Person can carry no more and a free hand would feed them, they put down one thing that
+  does not nourish them, submitted as `put-down`. A free hand would feed them when some shop they know of is open,
+  wherever they are, or when food lies here and their list holds `pick-up` (#936). They put down one of the kind they hold
+  most of, ties as below, so a spare one goes before the only one. The world marks no thing as a present or as needed for
+  work, so among kinds held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses
+  nothing.
+- **Full hands go with me** (#962). No shop can sell anything to a Person whose hands are full, and they know it anywhere:
+  in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
+  refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
+  dear, walks from one to the next until they can remember what they found (G-MT2-5). `run`'s `walks` line shows it.
+- **Where a stronger motive's walk leads, a weaker one does not walk away** (#962). At a place that a `walk-to` entry's
+  filters match, and with no other place of the kind to try, no later `walk-to` of that list or of a motive ordered after it
+  is tried: the stronger motive would bring the Person back. What needs no walk is still done, and a
+  motive ordered before it leads them away, as does the shop's closing. So a hungry Person waits in the only
+  open shop that their list names, sold out or not, and may invite whoever is there. In Market Town the default list names
+  the café alone: the store is tagged `store` and `shop`. The rule holds for every list: a Person at home who wants to be
+  alone more than to eat stays there until hunger is as strong.
+- **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
+  has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
+  that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
+  are tried. `drive` never invites somebody it holds an entry for, open or declined. `invite` names its `kind`.
+  Nobody disclosed asleep is invited.
+- **Saying no** (operator, 2026-12-23). A Person who holds an invitation, for whom nothing above chose an act, declines
+  it: they do not want company now, or something more pressing has them. So a more pressing act comes first, and the
+  refusal when it is under way. It depends on the Person's own motives and never on who asked or how often. The inviter
+  sees the refusal until the invitation would have lapsed, and may ask again after that. `unwanted_invitations: ignore`
+  leaves such invitations unanswered.
+- **`approach`** (operator, 2026-12-23): walk up to somebody here whom only the distance keeps from being invited
+  (`invite` refused `TooFarAway`), who is not asleep, not in an activity and whom the Person holds no entry for. It is
+  submitted as `walk-to` a person, under `movement`'s ordinary rules. Nothing is decided by it: once there the Person
+  chooses again, and may invite them, or not.
+- **Where a Person without a home sleeps.** `sleep` lets nobody choose to sleep outside a place the world permits, and
+  `drive` adds no rule of its own. In a world with the three-process model and `overcome_from_kss_tenths` set, whoever
+  can no longer keep awake falls asleep where they are, whatever drives them (operator, 2026-12-23). Without it, a Person
+  with no home and no permitted place at hand stays awake.
+- **`walk-to` filters**, all read from the Observation: `home: own` (the Person's own home as `home` discloses it);
+  `tags` (a destination's disclosed tags, any of them: every place in `ways` discloses them, `ARC-281`);
+  `shop: open` (where the destination is a shop, its posted hours say open now: `shop-stock`'s `open`; a non-shop
+  destination passes). No filter reads another place's `stocked` list (E-9): whether a shop has food is learned on
+  arrival, where `buy` is offered or not. The current place is never a destination.
+- **`stay: true` on a `walk-to`** (operator ruling, 2026-12-22): being at a place that matches the entry's filters serves
+  the motive, so the Person stays. The entries after it are not tried, and of every candidate ordered after its
+  motive only what can be done without walking to another place; the entries before it are, so somebody lonely in the café accepts an invitation and invites whoever comes. A candidate
+  ordered before it (a higher band, or the same band earlier in `precedence`) takes the Person away, and when the place
+  stops matching, as a café that closes does, the walk goes on to another. It is no filter: alone it is refused
+  (`FilterMissing`). By default company goes to an open café or a park and stays, without knowing whether anybody is
+  there: that is learned by going. Somebody sleepy at home stays there, also when no sleep is offered, as just after
+  waking.
+- **Ties** between equal options: the smallest SipHash-1-3 of `(seed, person, option key)` (the `Draw` mixer); the
+  key is a stable id (place, activity, offer) and holds no instant.
+- **Refused at load**, with file, line and column: `act_from` beyond a motive's bands (`ActFromOutOfRange`); an unknown
+  motive (`UnknownMotive`); a `serves` act the build does not install (`UnknownAct`); an `invite` without its `kind`
+  (`KindMissing`); a filter on an act that cannot take
+  it (`FilterNotApplicable`); an act whose acceptance changes nothing in the actor's own Observation
+  (`UnperceivedEffect`, the act audit of `ARC-398`).
+- **Shop hours (`ARC-364` N1-I7).** A `drive` Person walks to a shop only through a `walk-to` whose filter requires
+  `shop: open`, and buys only where `buy` is offered available, so it never enters a shop disclosed closed and is never
+  refused `shop-closed`. A keeper's commute is the commitment motive's (MT-4).
+- **Not in MT-2:** no commitment motive (no shifts, and a shift starting ends no wait) and no conversation policy (MC-2).
 
 **The bundled no-LLM model, `motivated`** (`cognition/motivated`, DL-b, `DECISIONS.md` `DEP-47`, `DEP-48`).
 - **What it is.** A pure, stateless, integer utility model. It scores every option the observation offers by
@@ -3194,8 +3562,7 @@ first: a routine part at the workplace at or before the shift's start is made pu
 punctual part comes first, and otherwise the shift's next start at the workplace is a punctual part
 (`ARC-360` item 6).
 None of these bands takes a draw, and each returns at once when its
-record is not disclosed, so a world without `needs` and `sleep` decides exactly as before. A sleeper takes
-no stride (`step` asks nothing).
+record is not disclosed, so a world without `needs` and `sleep` decides exactly as before.
 - **Status.** It is installed but is never a default. A world selects it through a decision list, such as
   the opt-in `cognition/motivated/examples/social-cafe-all-motivated.yaml` for Social Café. Its rhythm acceptance AC-DLb-4 is recorded as FAIL
   (F-DLb-5, `pr-dl-b-motivated.md` §15).
@@ -3371,7 +3738,8 @@ and a policy cannot bypass them.
    "canonical dump" in this rule means that dump, and the physical share of a shared record is never charged.
 8. **Context bound.** A retrieval for a model call is at most 6 000 bytes, per section, as P4 D-P4-9 defines
    it. This bound is not changed by any policy, nor by the store's bound. Retrieval reads no row a policy
-   may have removed.
+   may have removed. With `[controller] keep_reasons` on (off by default), the person's own reasons beside the
+   memories chosen this way take up to 640 bytes more (`ARC-402`, item 9).
 9. **Pass log.** Each pass records the event key of its triggering fact (the newest ingested, the log's
    key), its day, its cause (`day` or `size`), its policy, outcome, the counts kept, merged, dropped and
    forced, the dump size before and after, the number of forgotten ranges, the decisions an assisted pass
@@ -3551,8 +3919,11 @@ class MemoryScope[P: ScopeParameters](Protocol):
   seat of one process and world instance shares `<store>/<instance>/memory.sqlite`; under `none` each seat has
   `<store>/<instance>/<seat>.sqlite`; resume files and decision logs stay at `<store>/<seat>.resume` and
   `<store>/<seat>.decisions.jsonl`. There is no record LRU (`cache_records`, QS28f-1): SQLite's page cache is the
-  only cache until S28-g measures a need. One `asyncio.Lock` per home serializes every write of its seats, because
-  an assisted retention pass awaits its model inside its transaction. `[controller] recall_episodes` stays beside
+  only cache until S28-g measures a need. One `asyncio.Lock` per home serializes every
+  change a retention pass works on (`absorb`, a seat's first row, its scopes), because an assisted pass awaits its
+  model between what it read and what it writes. No transaction of a home is open across an `await`, so the single
+  rows a seat writes while it observes (names, units and kinds it learns, what it got) need no lock: each is
+  committed by itself, and another seat's rollback cannot take it back. `[controller] recall_episodes` stays beside
   `person.sections.L1.lines` (QS28f-3). A stack changes what a person recalls, so it is the world author's;
   placement provably does not change it (`ARC-98`, `ARCHITECTURE.md` §9.3), so it is the operator's.
 
@@ -3777,7 +4148,8 @@ A 3D pack that casts characters may also carry `characters/casting.yaml`. Per ca
 - the quality-tier control and band;
 - the licence policy.
 
-The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which S26-src2 writes into `DECISIONS.md`).
+The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which also says how much
+of this is built).
 
 The population profile and its seed are not in it. They are the world's own data, read through the
 `attributes` pack (step 30).
@@ -4208,6 +4580,7 @@ mineworld decisions <world> [--decisions FILE] [--seat-model SEAT=MODEL]... [--j
 mineworld inspect <save-directory> [--last N]
 mineworld biography <world> --save DIR --person KEY [--json] [--packs DIR]...
 mineworld perceived <world> --save DIR --person KEY [--since ID] [--json] [--packs DIR]...
+mineworld recollection <world> --save DIR --person KEY... --at SECONDS [--forgotten | --json] [--packs DIR]...
 mineworld create <directory>
 mineworld far-field <world> --setting SETTING --into DIR [--force] [--packs DIR]...
 mineworld far-field --list
@@ -4228,17 +4601,17 @@ lists the world's item kinds composed with every required Entity Pack's (`ARC-71
 
 | Command | What it does |
 | --- | --- |
-| `server` | Hosts a World Pack for clients (`NETWORKING.md`). In-server controllers run on the world thread (`DECISIONS.md` `ARC-42`): `--agent SEAT` drives that seat with the reactive rule controller, which answers only what it hears while bound (`F-13`); `--town` drives every other seat with its resolved decision model (§4.1; with no decision list, the paced rule controller), seeded by `--seed N` (default 0) and consulted every `--cadence SECONDS` **wall** seconds (default 5; `--pace` is removed, with no alias, `ARC-69` item 11), seat `k` at `genesis + (k + m·pace)·time_scale` in world time; the reactive controller is consulted once a wall second. The pack's `decisions:` file, `--decisions FILE` and `--seat-model SEAT=MODEL` choose the `--town` seats' models; `--decisions` or `--seat-model` without `--town` is refused ("decisions choose how in-server seats decide; add --town"), a seat named by both `--agent` and `--seat-model` is refused, `--agent` otherwise wins over the list for its seat, and a seat whose fallback chain ends at `none` is not driven in-server. With a decision list in effect, the statistics line's `town:` statement ends with the decisions clause of §4.1 rule 7. A paced seat whose person is walking is also asked for the next stride of its walk (`walk-step`) once a wall second, every `time_scale` world seconds, so a hosted walker covers 1.34 m per wall second at any time scale (`ARC-42` note of 2026-10-09; `ARC-75`). Cadence is wall time so that the time scale never makes a hosted Person walk or talk faster (QTW-13, amending `ARC-40`). A client joining a seat an in-server controller drives takes it over; when it leaves, or its hold ends, the seat returns to a controller built afresh (`server/PROTOCOL.md` §4.2, `ARC-40`). `--hold SECONDS` is how long a dropped connection's seat is held for its `resume`, in wall seconds (default 30; `0` holds none). `--time-scale N` is how many world seconds pass per wall second (an integer ≥ 1). Its default is the save's last day-length scale in its host journal, else `hosting.time_scale` in `world.yaml` (§4.1), else 1; the startup line names which (`from the save`, `from world.yaml`, `from --time-scale`). A scale above 24 (a fast-forward) needs `--solo`, here and on the live route (`ARC-69` item 5). `--solo` declares a single-player world: it requires a loopback listen address (`127.0.0.0/8` or `::1`), and with any other address the server stops before listening, naming the flag and the address. It selects no code path. The scale is reported as `time_scale` in `/status` and every welcome, and may be changed live by `POST /admin/clock` (`server/PROTOCOL.md` §11.2). `--keyframe-every N` (an integer ≥ 1, default 50) makes every Nth frame to a client a whole observation and the others `delta` frames (`server/PROTOCOL.md` §5.3, `DECISIONS.md` `DEP-15`); `1` sends every frame whole. On Ctrl-C the server prints `[world] ticks N, p50 A ms, p99 B ms, longest tick M ms, cpu p50 C ms, cpu p99 D ms` — the world thread's tick in wall time, then in that thread's own CPU time (`ARC-42` note of 2026-10-15, `DEP-59`) — then `[world] perceived backlog peak N of B`, the most `perceived` facts any one connection had waiting at once against the bound B past which it is released `lagged` (`server/PROTOCOL.md` §5.8 Flow; pr-ca13 §6.1) — and one `[world] hosted <seat>: …` line per in-server controller with its consults and outcomes. `--save DIR` keeps the world in `DIR/world.sqlite`, created the first time and resumed afterwards. `--invite TOKEN` (or the environment variable `MINEWORLD_INVITE`; the flag wins) is the invite every client must present in its `join`; with neither, the server generates one and prints it once as `[mineworld] invite <token> — join with: <address> seat=<seat> invite=<token>`. There is no mode without an invite, loopback included (`server/PROTOCOL.md` §4.1, `DECISIONS.md` `DEP-14`). `--admin-token TOKEN` (or the environment variable `MINEWORLD_ADMIN_TOKEN`; the flag wins; `--help` names the variable and never a value) mounts the admin surface under `/admin` — sessions, seats, kick, release, and pausing and resuming the host clock (`server/PROTOCOL.md` §11, `DECISIONS.md` `ARC-44`) — and the server prints `[mineworld] admin surface: http://<address>/admin (bearer token as given)`; without it no `/admin` route exists and the server prints `[mineworld] no admin surface (no --admin-token)`. The admin token follows the invite's rules, is never printed, and must differ from the invite: an illegal token, or one equal to the invite, stops the server before it listens with a message that repeats neither. Launchers pass it through the environment, not the command line. On Ctrl-C — and on Windows also Ctrl-Break, closing the console window, or logging off — the server stops the same graceful way: it stops accepting connections, checkpoints the save and prints its statistics. `--stop-on-stdin-eof` adds one more way to ask for that same stop: end of standard input, or an error reading it. It exists for a parent with no console to signal through — a windowless launcher (`DECISIONS.md` `ARC-78`, [`tools/launch/LAUNCHER.md`](../tools/launch/LAUNCHER.md)) holds the server's standard input as a pipe and closes it, and a parent that dies closes it by dying. Whatever is read before the end is discarded; nothing on standard input is a command. Without the flag standard input is never read, and a closed or empty standard input changes nothing. |
+| `server` | Hosts a World Pack for clients (`NETWORKING.md`). In-server controllers run on the world thread (`DECISIONS.md` `ARC-42`): `--agent SEAT` drives that seat with the reactive rule controller, which answers only what it hears while bound (`F-13`); `--town` drives every other seat with its resolved decision model (§4.1; with no decision list, the paced rule controller), seeded by `--seed N` (default 0) and consulted every `--cadence SECONDS` **wall** seconds (default 5; `--pace` is removed, with no alias, `ARC-69` item 11), seat `k` at `genesis + (k + m·pace)·time_scale` in world time; the reactive controller is consulted once a wall second. The pack's `decisions:` file, `--decisions FILE` and `--seat-model SEAT=MODEL` choose the `--town` seats' models; `--decisions` or `--seat-model` without `--town` is refused ("decisions choose how in-server seats decide; add --town"), a seat named by both `--agent` and `--seat-model` is refused, `--agent` otherwise wins over the list for its seat, and a seat whose fallback chain ends at `none` is not driven in-server. With a decision list in effect, the statistics line's `town:` statement ends with the decisions clause of §4.1 rule 7. A paced seat is never asked for a stride: a hosted walker walks at its world-time speed, 1.34 m per world second by default, so at time scale *s* it covers *s* × 1.34 m per wall second (`ARC-391`, reversing the `ARC-42` note of 2026-10-09). Cadence is wall time so that a lattice period changes only granularity (QTW-13, amending `ARC-40`; `ARC-67` note of 2026-12-13). A client joining a seat an in-server controller drives takes it over; when it leaves, or its hold ends, the seat returns to a controller built afresh (`server/PROTOCOL.md` §4.2, `ARC-40`). `--hold SECONDS` is how long a dropped connection's seat is held for its `resume`, in wall seconds (default 30; `0` holds none). `--time-scale N` is how many world seconds pass per wall second (an integer ≥ 1). Its default is the save's last day-length scale in its host journal, else `hosting.time_scale` in `world.yaml` (§4.1), else 1; the startup line names which (`from the save`, `from world.yaml`, `from --time-scale`). A scale above 24 (a fast-forward) needs `--solo`, here and on the live route (`ARC-69` item 5). `--solo` declares a single-player world: it requires a loopback listen address (`127.0.0.0/8` or `::1`), and with any other address the server stops before listening, naming the flag and the address. It selects no code path. The scale is reported as `time_scale` in `/status` and every welcome, and may be changed live by `POST /admin/clock` (`server/PROTOCOL.md` §11.2). `--keyframe-every N` (an integer ≥ 1, default 50) makes every Nth frame to a client a whole observation and the others `delta` frames (`server/PROTOCOL.md` §5.3, `DECISIONS.md` `DEP-15`); `1` sends every frame whole. On Ctrl-C the server prints `[world] ticks N, p50 A ms, p99 B ms, longest tick M ms, cpu p50 C ms, cpu p99 D ms` — the world thread's tick in wall time, then in that thread's own CPU time (`ARC-42` note of 2026-10-15, `DEP-59`) — then `[world] perceived backlog peak N of B`, the most `perceived` facts any one connection had waiting at once against the bound B past which it is released `lagged` (`server/PROTOCOL.md` §5.8 Flow; pr-ca13 §6.1) — and one `[world] hosted <seat>: …` line per in-server controller with its consults and outcomes. `--save DIR` keeps the world in `DIR/world.sqlite`, created the first time and resumed afterwards. `--invite TOKEN` (or the environment variable `MINEWORLD_INVITE`; the flag wins) is the invite every client must present in its `join`; with neither, the server generates one and prints it once as `[mineworld] invite <token> — join with: <address> seat=<seat> invite=<token>`. There is no mode without an invite, loopback included (`server/PROTOCOL.md` §4.1, `DECISIONS.md` `DEP-14`). `--admin-token TOKEN` (or the environment variable `MINEWORLD_ADMIN_TOKEN`; the flag wins; `--help` names the variable and never a value) mounts the admin surface under `/admin` — sessions, seats, kick, release, and pausing and resuming the host clock (`server/PROTOCOL.md` §11, `DECISIONS.md` `ARC-44`) — and the server prints `[mineworld] admin surface: http://<address>/admin (bearer token as given)`; without it no `/admin` route exists and the server prints `[mineworld] no admin surface (no --admin-token)`. The admin token follows the invite's rules, is never printed, and must differ from the invite: an illegal token, or one equal to the invite, stops the server before it listens with a message that repeats neither. Launchers pass it through the environment, not the command line. On Ctrl-C — and on Windows also Ctrl-Break, closing the console window, or logging off — the server stops the same graceful way: it stops accepting connections, checkpoints the save and prints its statistics. `--stop-on-stdin-eof` adds one more way to ask for that same stop: end of standard input, or an error reading it. It exists for a parent with no console to signal through — a windowless launcher (`DECISIONS.md` `ARC-78`, [`tools/launch/LAUNCHER.md`](../tools/launch/LAUNCHER.md)) holds the server's standard input as a pipe and closes it, and a parent that dies closes it by dying. Whatever is read before the end is discarded; nothing on standard input is a command. Without the flag standard input is never read, and a closed or empty standard input changes nothing. |
 | `validate` | Reads and loads a World Pack and reports the world it describes: systems, places, people, seats, the identity each key received, the number of genesis facts. When `world.yaml` names a decision list, it is decoded (§4.1) and one line follows the `requires` lines: `  decisions  <n> assignment(s), default <id>`; without the key nothing new is printed. |
 | `replay` | Re-executes a save's whole journal from genesis and checks every fact and snapshot byte for byte (`ARC-25`). |
-| `run` | Runs a World Pack headless: no renderer, no network, no model. Every seat the pack offers is driven by its resolved decision model (§4.1, §5.1) — with no decision list, the seeded paced rule controller (`ARC-27`). `--pace SECONDS` (default 900 world seconds between a seat's consults) is a measurement knob, used by the FX-24 test (`ARC-69` item 11; `.structured-coding/plans/mvp0/pr-tw-c-host-clock.md` §5.8). `--stride SECONDS` (default 30, `RUN_STEP`) is how often a walking seat is asked for its next stride; it divides the pace, and a run takes at most `stride − 1` seats, so a larger World Pack passes a larger divisor of the pace (`ARC-341`). `--cognition -- CMD` (with `--save`) hosts every seat assigned an out-of-process model through CMD in lockstep, stepping it at every stride instant while world time waits (`ARC-383`). Described below. |
+| `run` | Runs a World Pack headless: no renderer, no network, no model. Every seat the pack offers is driven by its resolved decision model (§4.1, §5.1) — with no decision list, the seeded paced rule controller (`ARC-27`). `--pace SECONDS` (default 900 world seconds between a seat's consults) is a measurement knob, used by the FX-24 test (`ARC-69` item 11; `.structured-coding/plans/mvp0/pr-tw-c-host-clock.md` §5.8). Walks take world time and no seat is asked for a stride (`ARC-391`). `--step SECONDS` (default 30, `LOCKSTEP_STEP`) is the step period of lockstep external seats only; it divides the pace, and a run takes at most `step − 1` external seats and `pace − 1` in-process seats (`ARC-341` note of 2026-12-13). `--cognition -- CMD` (with `--save`) hosts every seat assigned an out-of-process model through CMD in lockstep, stepping it at every step instant while world time waits (`ARC-383`). Described below. |
 | `decisions` | Reads a World Pack and its decision list exactly as `run` does (the same decoder, `--decisions` and `--seat-model`, the same refusals), starts no world and writes nothing. Described below. |
 | `inspect` | Reports what a save holds, without resuming or writing it. Described below. |
 | `biography` | Prints a Person's objective biography, derived from a save's fact log without resuming or writing it ([`DECISIONS.md`](DECISIONS.md) `ARC-29`). Described below. |
 | `perceived` | Prints the facts a Person perceived, judged from a save's fact log by the same audience rule the server's `perceived` stream uses, without resuming or writing the save ([`DECISIONS.md`](DECISIONS.md) `ARC-43`). Described below. |
 | `create` | Writes a new, minimal World Pack into a directory that does not exist yet. Described below. |
 | `far-field` | Gives a world its far field from a reviewed setting (`DECISIONS.md` `ARC-376`): writes `<DIR>/2D` and `<DIR>/3D`, each a minimal valid Presentation Pack holding `far_field/<id>.yaml`, validates them as `packs validate` does, and prints their absolute paths for the clients' `--far-field`. Every refusal exits 2. Specified in §6.1.1, "Settings". `--list` prints the settings. |
-| `attributes` | A world's attribute catalogue (S30-c, `ARC-122`): `catalogue <world> [--json] [--facet F]` prints the declarations in effect in catalogue order and a count per namespace; `show <world> [--person KEY] [--json]` prints each person's resolved values with their origin (`authored` or `default`) and the holder's and another observer's rendered lines at the epoch; `check <world>` validates as `catalogue` does (a refusal exits 1, as every load refusal does), then lists restrictions no profile draws, the counts, and every pack's `uses:`. Reads the pack only; nothing printed reaches a fact. |
+| `attributes` | A world's attribute catalogue (S30-c, `ARC-122`): `catalogue <world> [--json] [--facet F]` prints the declarations in effect in catalogue order and a count per namespace; `show <world> [--person KEY] [--json]` prints each person's resolved values with their origin (`authored` or `default`) and the holder's and another observer's rendered lines at the epoch; `check <world>` validates as `catalogue` does (a refusal exits 1, as every load refusal does), then lists restrictions no profile draws, the counts, and every pack's `uses:`; `--strict-sources` first refuses a world that samples anybody from an unverified source (§4.1 "Population profiles"). Reads the pack only; nothing printed reaches a fact. |
 | `attributes resolve`, `attributes lock` | `resolve <world> [--json] [--person KEY] [--facet F] [--salt N] [--synthetic N]` prints every person's resolved values with their origins (`authored`, `ruled`, `locked`, `role`, `sampled { stratum, draw }`, `default`), the profile's header, sources, distributions, per-stratum support and realised-against-target counts, and the `verify` marks; one canonical JSON document, no float (S30-d, `ARC-123`). `lock <world> --person KEY --attribute ID --origin ruled|locked --at YYYY-MM-DD [--by TEXT] [--value V]` writes or replaces one entry of `locks/<name>.yaml` in its one canonical form; without `--value` it pins the value `resolve` gives now; a world naming no `lock:` is refused. |
 | `attributes backends` | `backends <world>` prints the backends the world's required packs provide (id, version, pack, licence, attribution, masks and the default, sampling modes, provenance), marking the one the world uses, then its `backend:` and `mask:` lines; `catalogue` and `check` print the same two lines in their header, and `check` adds the `verify` marks and the built-in catalogue's count with each reader line (S30-e, `ARC-126`). |
 | `packs` | Prints package identities (`DECISIONS.md` `ARC-53`): `list`, `show` one, `validate` one data pack. Described below. |
@@ -4258,11 +4631,11 @@ that fails to assemble, or whose genesis an owner refuses as `InvalidGenesisCont
 the entity key, the code and the field), exits non-zero and leaves an absent save directory absent — no
 `world.sqlite`, WAL or SHM — and `server` binds no port.
 
-Each seat `k` is consulted on the lattice `genesis + k + m·900` and, while its person is walking (has
-movement's `Walking`), also at the step instants `genesis + k + n·30`: `RUN_STEP`, a notional stride
-cadence, because `run` has no time scale (`ARC-27` note of 2026-10-09; `ARC-75`). At a step instant
-the controller is asked only for the next stride of its walk. A pack with 30 or more seats is refused
-naming `RUN_STEP`.
+Each in-process seat `k` is consulted on the lattice `genesis + k + m·900` only: its person's walk is
+strided by `movement` once a world second (`ARC-391`), so no host steps it. A lockstep external seat is
+also stepped at `genesis + k + n·step` (`--step`, default 30, `LOCKSTEP_STEP`) so that its cognition
+process can answer a line within `step` world seconds (Q-MA3b-1). A pack with `pace` or more in-process
+seats, or `step` or more external seats, is refused naming the flag.
 
 Each seat is consulted through its resolved decision model with the run's seed and the pace 900 as the
 answer window (§5.1); a seat whose fallback chain ends at `none` is never consulted. `--decisions FILE`
@@ -4271,11 +4644,13 @@ every invocation and never stored in the save, so a resumed run uses the list it
 
 `run` prints, in this order: one line naming the world and its seats (ending, only when a decision list
 is in effect, with the decisions clause of §4.1 rule 7, and one `; <seat>: <assigned> → <runs> (run hosts
-no out-of-process model)` clause per seat assigned an external model); one `day` line per completed
-simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
+no out-of-process model; its fallback leaves own-will acts alone)` clause per seat assigned an external model);
+one `day` line per completed simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
 this invocation recorded); a summary of consults (lattice and step), requests by action type and outcome, facts by
-event type, accepted strides (`move` — a `move` or a `walk-step`) and `talk` per seat in each 30-day bucket, faults, and the history
-fingerprint, which always covers the world's whole history; and last, on its own line beginning `wall`, the elapsed real time. Everything
+event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
+fingerprint, which always covers the world's whole history; when a seat's model is consulted on what its Person perceives (`drive`), or runs outside the process, `walks`,
+the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
+places that do not serve them, #962); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.
@@ -4382,6 +4757,13 @@ are also shown by display name, as `key "Name"`. The names come from the save's 
 read through the `naming` pack's published projection, so the command still names no event type of
 its own (`ARC-31`). `--json` adds `name` (the Person's) and `counterpart_names` (aligned with
 `counterparts`, `null` where unnamed) and changes no existing field.
+
+**`recollection`.** Prints what each `--person` held in their recollection at `--at`, a world time in seconds: one line per row, with
+its subject, slot, key, value, the day it was last perceived, on how many days, and the first and newest fact it stands on
+([`DECISIONS.md`](DECISIONS.md) `ARC-405`). The rows are world state, so the save is re-executed up to that instant, with
+`replay`'s comparison of every revision; it is never written. `--forgotten` prints instead what the Person had held by then and
+holds no more. `--json` prints one object per Person, `{ person, at, rows, forgotten, observation }`, where `observation` is
+what they perceived at that instant. A world without the `recollection` system prints no row. `--person` may be repeated.
 
 **`perceived`.** Reads `DIR/world.sqlite`'s manifest and fact table, and the World Pack `<world>` for
 the authoring keys, and nothing else: it opens the save, reads it and closes it, so no handle outlives

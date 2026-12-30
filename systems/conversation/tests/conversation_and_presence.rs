@@ -1001,11 +1001,13 @@ fn each_pack_writes_its_own_state_and_reads_the_others() {
         // Conversation owns two since S17's PR IL-b: its history, and its section of the World's
         // Interaction List (ARC-63), which an unconfigured world leaves empty. Movement owns two since
         // S15's PR 12n-1: its passages, and a walker's `walking` (ARC-75), listed by component type;
-        // three since LE: a place's disclosed `ways` to each reachable place. Conversation owns three
+        // three since LE: a place's disclosed `ways` to each reachable place; four since RP-a: a person's `gait`
+        // (ARC-391). Conversation owns three
         // since CC-d: a speaker's `speaking` (ARC-393).
         vec![
             "conversation",
             "conversation",
+            "movement",
             "movement",
             "presence",
             "conversation",

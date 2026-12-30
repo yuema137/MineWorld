@@ -2,15 +2,15 @@
 //! data (`DECISIONS.md` `ARC-282`; `pr-le-leave-early.md` SD-LE-5, §0.4).
 //!
 //! The world discloses facts only: schedule the next part of my day (`agenda.next`, with `punctual`),
-//! movement the way to each place (`ways`: doorway count and length, never a duration). The host
-//! states its stride cadence (`Consult::stride`). This module turns them into a lead time, and a
+//! movement the way to each place (`ways`: doorway count and length) and how fast I walk (`gait`, a
+//! stride each world second, `ARC-391`). This module turns them into a lead time, and a
 //! [`Commute`] policy — parameters a world writes in `decisions.yaml`, never constants — says how much
 //! slack and margin to keep and whether to plan at all:
 //!
 //! ```text
-//! strides(way)   = ceil(length ÷ WALK_STRIDE) + doors + 1       a stride per doorway crossing, and one
-//!                                                               for the first step after walk-to
-//! estimate(way)  = strides(way) × stride                        stride = the host's cadence, world s
+//! strides(way)   = ceil(length ÷ speed) + doors + 1             a stride per doorway crossing, and one
+//!                                                               for the second before the first stride
+//! estimate(way)  = strides(way) × 1 s                           speed = my disclosed `gait`, mm per s
 //! lead(way)      = min(cap, estimate × (1 000 + slack) ÷ 1 000 + margin)
 //! lead(absent)   = cap                                          the place is not in `ways`
 //! due at t       ⇔ mode = plan ∧ next.punctual ∧ I am not in next.place
@@ -20,13 +20,13 @@
 //!
 //! The guarantee: a person who sets out at the first due consult arrives by `from` whenever the walk
 //! takes no longer than `estimate × (1 000 + slack) ÷ 1 000 + margin`. Integer arithmetic only; a pure
-//! function of `(observation, pace, stride, policy)` — no clock, no state, no draw (`ARC-27`). Each
+//! function of `(observation, pace, policy)` — no clock, no state, no draw (`ARC-27`). Each
 //! model decides with it in its own way: `rule` as a precedence rung, `motivated` as a scored option.
 
 use core::fmt;
 
 use mineworld_contracts::{Component, Observation, PlaceId, SimDuration, WorldTime};
-use mineworld_movement::{Destination, WALK_STRIDE, Way, Ways};
+use mineworld_movement::{Destination, Gait, WALKING_SPEED, WalkingSpeed, Way, Ways};
 use mineworld_schedule::{Agenda, AgendaLabel, DisclosedAgenda, NextPart};
 use schemars::JsonSchema;
 use serde::de::{Error as DeError, MapAccess, Visitor};
@@ -151,56 +151,54 @@ impl<'de> Visitor<'de> for CommuteFields {
     }
 }
 
-/// The strides a way takes: one per [`WALK_STRIDE`] of its length, rounded up, one per doorway, and one
-/// for the first step after `walk-to` is resolved.
-pub fn strides(way: &Way) -> i64 {
+/// The strides a way takes at `speed`: one per `speed` millimetres of its length, rounded up, one per
+/// doorway, and one for the second between `walk-to` and the first stride (`ARC-391`).
+pub fn strides(way: &Way, speed: WalkingSpeed) -> i64 {
     let length = i64::from(way.length.value()).max(0);
-    let stride = i64::from(WALK_STRIDE.value());
+    let stride = i64::from(speed.mm_per_second());
     (length + stride - 1) / stride + i64::from(way.doors) + 1
 }
 
-/// How long a way probably takes, in world seconds, at the host's stride cadence.
-pub fn estimate(way: &Way, stride: SimDuration) -> i64 {
-    strides(way).saturating_mul(stride.seconds())
+/// How long a way probably takes, in world seconds: a stride is one world second (`ARC-391`).
+pub fn estimate(way: &Way, speed: WalkingSpeed) -> i64 {
+    strides(way, speed)
+}
+
+/// How fast I walk, as movement tells me (`gait`); the world default when it does not.
+pub fn speed(observation: &Observation<Value>) -> WalkingSpeed {
+    observation
+        .entity(observation.observer())
+        .and_then(disclosed::<Gait>)
+        .map_or(WALKING_SPEED, |gait| gait.speed())
 }
 
 impl Commute {
     /// The lead, in world seconds: how long before a part begins the person sets out for it. The cap
     /// when the way is not known.
-    pub fn lead(&self, way: Option<&Way>, stride: SimDuration) -> i64 {
+    pub fn lead(&self, way: Option<&Way>, speed: WalkingSpeed) -> i64 {
         let cap = self.cap_minutes * 60;
         let Some(way) = way else {
             return cap;
         };
-        let padded = estimate(way, stride).saturating_mul(1_000 + i64::from(self.slack)) / 1_000;
+        let padded = estimate(way, speed).saturating_mul(1_000 + i64::from(self.slack)) / 1_000;
         cap.min(padded.saturating_add(self.margin_minutes * 60))
     }
 
     /// The instant by which to set out for `next`, given what the observation discloses.
-    pub fn leave_by(
-        &self,
-        observation: &Observation<Value>,
-        next: &NextPart,
-        stride: SimDuration,
-    ) -> i64 {
+    pub fn leave_by(&self, observation: &Observation<Value>, next: &NextPart) -> i64 {
         let way = way_to(observation, next.place);
-        next.from.seconds() - self.lead(way.as_ref(), stride)
+        next.from.seconds() - self.lead(way.as_ref(), speed(observation))
     }
 
     /// The place to set out for now, if a commute is due at this consult (the rule above); nothing in
     /// `at-boundary` mode, with no punctual next part, or already there.
-    pub fn due(
-        &self,
-        observation: &Observation<Value>,
-        pace: SimDuration,
-        stride: SimDuration,
-    ) -> Option<PlaceId> {
+    pub fn due(&self, observation: &Observation<Value>, pace: SimDuration) -> Option<PlaceId> {
         let next = pending(observation)?;
         if self.mode == Mode::AtBoundary {
             return None;
         }
         let now = observation.at().seconds();
-        let leave_by = self.leave_by(observation, &next, stride);
+        let leave_by = self.leave_by(observation, &next);
         // Set out already: a walk of mine that goes to the part's place keeps the commute due, so a shorter
         // estimate from where the walk has got to cannot hand the consult to an errand that turns me
         // round (S35 N-h, D-Nh-8: a hungry walker went to and fro between the shop and the station).
@@ -240,19 +238,14 @@ pub fn pending(observation: &Observation<Value>) -> Option<NextPart> {
 /// an errand at a shop that is also their workplace, whose food sold out before they reached the counter
 /// (F-Nh-5) — is no longer held for the whole cap: while walking back and setting out again still fits,
 /// the part in force has its day. Nothing names a place, a person or a world.
-pub fn holds(
-    observation: &Observation<Value>,
-    commute: &Commute,
-    pace: SimDuration,
-    stride: SimDuration,
-) -> bool {
+pub fn holds(observation: &Observation<Value>, commute: &Commute, pace: SimDuration) -> bool {
     let now = observation.at().seconds();
     commute.mode == Mode::Plan
         && next_part(observation).is_some_and(|next| {
             let from = next.from.seconds();
             next.punctual
                 && now < from
-                && now + pace.seconds() > from - hold_window(observation, commute, &next, stride)
+                && now + pace.seconds() > from - hold_window(observation, commute, &next)
                 && observation.self_location().map(|here| here.place()) == Some(next.place)
         })
 }
@@ -276,31 +269,27 @@ pub fn errand_fits(
     observation: &Observation<Value>,
     commute: &Commute,
     pace: SimDuration,
-    stride: SimDuration,
     to: PlaceId,
 ) -> bool {
     let cap = commute.cap_minutes * 60;
+    let speed = speed(observation);
     let window = way_to(observation, to).map_or(cap, |way| {
-        cap.min(estimate(&way, stride).saturating_add(commute.lead(Some(&way), stride)))
+        cap.min(estimate(&way, speed).saturating_add(commute.lead(Some(&way), speed)))
     });
     let ahead = SimDuration::from_seconds(pace.seconds().saturating_add(window));
-    commute.due(observation, ahead, stride).is_none()
+    commute.due(observation, ahead).is_none()
 }
 
 /// [`holds`]' window, in world seconds: the round trip to the part in force, at most the cap.
-fn hold_window(
-    observation: &Observation<Value>,
-    commute: &Commute,
-    next: &NextPart,
-    stride: SimDuration,
-) -> i64 {
+fn hold_window(observation: &Observation<Value>, commute: &Commute, next: &NextPart) -> i64 {
     let cap = commute.cap_minutes * 60;
+    let speed = speed(observation);
     disclosed_agenda(observation)
         .map(|disclosed| disclosed.agenda.place())
         .filter(|place| *place != next.place)
         .and_then(|place| way_to(observation, place))
         .map_or(cap, |way| {
-            cap.min(estimate(&way, stride).saturating_add(commute.lead(Some(&way), stride)))
+            cap.min(estimate(&way, speed).saturating_add(commute.lead(Some(&way), speed)))
         })
 }
 

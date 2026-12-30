@@ -7,7 +7,7 @@
     {
       "parameters": [
         {
-          "cap_per_shift": 600
+          "announce_topic": ""
         }
       ]
     }
@@ -80,6 +80,11 @@
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
           },
+          "announce_topic": {
+            "$ref": "#/$defs/AnnounceTopic",
+            "default": "",
+            "description": "The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`."
+          },
           "cap_per_shift": {
             "default": 600,
             "description": "The most minor units deducted for one shift.",
@@ -121,6 +126,14 @@
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
+          },
+          "produce_permille": {
+            "default": 1000,
+            "description": "Per mille of each `produces` count a shift yields, after its proration by time present, rounded down: 1 000 is the job's own output, 500 half, 0 none (`ARC-386`; T5's supply cut).",
+            "format": "uint32",
+            "maximum": 2000,
+            "minimum": 0,
+            "type": "integer"
           },
           "target": {
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
@@ -209,6 +222,11 @@
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
                 },
+                "announce_topic": {
+                  "$ref": "#/$defs/AnnounceTopic",
+                  "default": "",
+                  "description": "The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`."
+                },
                 "cap_per_shift": {
                   "default": 600,
                   "description": "The most minor units deducted for one shift.",
@@ -250,6 +268,14 @@
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
+                },
+                "produce_permille": {
+                  "default": 1000,
+                  "description": "Per mille of each `produces` count a shift yields, after its proration by time present, rounded down: 1 000 is the job's own output, 500 half, 0 none (`ARC-386`; T5's supply cut).",
+                  "format": "uint32",
+                  "maximum": 2000,
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 "target": {
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",

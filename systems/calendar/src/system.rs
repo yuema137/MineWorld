@@ -171,7 +171,7 @@ impl System for CalendarSystem {
             .depending_on([PresenceSystem::ID])
             .owning::<CalendarDayRecord>()
             .owning::<CalendarLight>()
-            .emitting::<CalendarConfigured>()
+            .emitting_internal::<CalendarConfigured>()
             .emitting::<DayBegan>()
             .emitting::<DaylightChanged>()
             .subscribing_to::<CalendarConfigured>()

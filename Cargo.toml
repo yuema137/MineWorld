@@ -7,6 +7,7 @@ members = [
     # `cognition/*` glob would make Cargo look for a manifest that is not there.
     "cognition/decision",
     "cognition/installed",
+    "cognition/drive",
     "cognition/motivated",
     "cognition/price-reporter",
     "cognition/rule-controller",
@@ -26,6 +27,9 @@ members = [
     # needs' `overcome-by-sleep`, published apart so sleep decodes it without a Cargo cycle (needs
     # already hears sleep's facts; pr-ps1-sleep-pressure.md I-PS1-4). Nested, as postage.
     "systems/needs/facts",
+    # employment's two notice requests, published apart so notices, which the rule controller links, decodes
+    # them without linking a market pack (DECISIONS.md ARC-396, ARC-35 item 3). Nested, as postage.
+    "systems/employment/notice-requests",
     "tests/acceptance",
     "tests/support",
     "tools/cli",
@@ -44,7 +48,7 @@ resolver = "2"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97.1"
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
 authors = ["Yue Ma"]
 
 # One authoritative version per dependency across the workspace. A crate that needs a
@@ -62,6 +66,8 @@ mineworld-home = { path = "systems/home" }
 mineworld-messages-postage = { path = "systems/messages/postage" }
 # needs' overcome-by-sleep, which sleep reacts to (pr-ps1-sleep-pressure.md D-PS1-4, D-PS1-5).
 mineworld-needs-facts = { path = "systems/needs/facts" }
+# employment's requests to notices, which notices answers (ARC-396).
+mineworld-employment-notice-requests = { path = "systems/employment/notice-requests" }
 mineworld-appearance = { path = "systems/appearance" }
 mineworld-posture = { path = "systems/posture" }
 mineworld-kernel = { path = "kernel" }
@@ -73,6 +79,7 @@ mineworld-relationships = { path = "systems/relationships" }
 mineworld-schedule = { path = "systems/schedule" }
 mineworld-weather = { path = "systems/weather" }
 mineworld-motivated = { path = "cognition/motivated" }
+mineworld-drive = { path = "cognition/drive" }
 mineworld-price-reporter = { path = "cognition/price-reporter" }
 mineworld-rule-controller = { path = "cognition/rule-controller" }
 mineworld-scheduled = { path = "cognition/scheduled" }

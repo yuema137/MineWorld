@@ -1,13 +1,14 @@
 {
-  "about": "The literal table both estimates are checked against (pr-le-leave-early.md §0.3, AC-LE2-6): Rust mineworld_rule_controller::commute (commute_tests.rs) and Python mineworld_sdk.ways (sdk/python/tests/test_ways.py). strides = ceil(length_mm / 1340) + doors + 1; estimate_s = strides × stride_s; lead_s is rule's default policy (slack 500 per mille, margin 300 s, cap 7 200 s), checked by Rust only.",
+  "about": "The literal table both estimates are checked against (pr-le-leave-early.md §0.3, AC-LE2-6; re-cut for ARC-391, pr-research-parity.md RP-a a3): Rust mineworld_rule_controller::commute (commute_tests.rs) and Python mineworld_sdk.ways (sdk/python/tests/test_ways.py). strides = ceil(length_mm / speed_mm_s) + doors + 1; estimate_s = strides × 1 (a stride is one world second); lead_s is rule's default policy (slack 500 per mille, margin 300 s, cap 7 200 s): min(7200, floor(estimate_s × 1500 / 1000) + 300), checked by Rust only. Every value is hand-computed.",
   "rows": [
-    { "length_mm": 0, "doors": 0, "stride_s": 30, "strides": 1, "estimate_s": 30, "lead_s": 345 },
-    { "length_mm": 1340, "doors": 1, "stride_s": 30, "strides": 3, "estimate_s": 90, "lead_s": 435 },
-    { "length_mm": 1341, "doors": 1, "stride_s": 30, "strides": 4, "estimate_s": 120, "lead_s": 480 },
-    { "length_mm": 13400, "doors": 1, "stride_s": 30, "strides": 12, "estimate_s": 360, "lead_s": 840 },
-    { "length_mm": 13400, "doors": 1, "stride_s": 12, "strides": 12, "estimate_s": 144, "lead_s": 516 },
-    { "length_mm": 13400, "doors": 1, "stride_s": 1, "strides": 12, "estimate_s": 12, "lead_s": 318 },
-    { "length_mm": 52000, "doors": 3, "stride_s": 12, "strides": 43, "estimate_s": 516, "lead_s": 1074 },
-    { "length_mm": 1000000, "doors": 4, "stride_s": 30, "strides": 752, "estimate_s": 22560, "lead_s": 7200 }
+    { "length_mm": 0, "doors": 0, "speed_mm_s": 1340, "strides": 1, "estimate_s": 1, "lead_s": 301 },
+    { "length_mm": 1340, "doors": 1, "speed_mm_s": 1340, "strides": 3, "estimate_s": 3, "lead_s": 304 },
+    { "length_mm": 1341, "doors": 1, "speed_mm_s": 1340, "strides": 4, "estimate_s": 4, "lead_s": 306 },
+    { "length_mm": 13400, "doors": 1, "speed_mm_s": 1340, "strides": 12, "estimate_s": 12, "lead_s": 318 },
+    { "length_mm": 13400, "doors": 1, "speed_mm_s": 1000, "strides": 16, "estimate_s": 16, "lead_s": 324 },
+    { "length_mm": 13400, "doors": 1, "speed_mm_s": 2000, "strides": 9, "estimate_s": 9, "lead_s": 313 },
+    { "length_mm": 52000, "doors": 3, "speed_mm_s": 1340, "strides": 43, "estimate_s": 43, "lead_s": 364 },
+    { "length_mm": 1000000, "doors": 4, "speed_mm_s": 300, "strides": 3339, "estimate_s": 3339, "lead_s": 5308 },
+    { "length_mm": 10000000, "doors": 0, "speed_mm_s": 1000, "strides": 10001, "estimate_s": 10001, "lead_s": 7200 }
   ]
 }

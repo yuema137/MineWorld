@@ -70,7 +70,10 @@ pub fn child(record: &Path, label: &str, args: &[String], phase: &str) {
             );
         } else if label == "2d" {
             fs::write(record.join("world-instance"), instance).unwrap();
-            assert_eq!(welcome["world"]["time_scale"], 12);
+            assert_eq!(
+                welcome["world"]["time_scale"], 1,
+                "the world's own clock: real time (ARC-391)"
+            );
             for scale in [6, 12, 24] {
                 assert_eq!(
                     http(

@@ -194,8 +194,8 @@ async fn frames_for(client: &mut Client, window: Duration, into: &mut Vec<Server
 /// in two observations.
 #[tokio::test]
 async fn observation_events_are_exact_or_accounted_on_a_hosted_town() {
-    // The town lives at its own rate per world hour at every cadence (ARC-392): at the pack's 12x the test's 13 wall
-    // seconds are under three world minutes, in which the wanderer may perceive nothing. 900x with `--cadence 1`
+    // The town lives at its own rate per world hour at every cadence (ARC-392): at the pack's real time the test's
+    // 13 wall seconds are 13 world seconds, in which the wanderer may perceive nothing. 900x with `--cadence 1`
     // (a 900 s consult period, `run`'s pace, the longest the rule model allows) gives it three world hours.
     let server = Server::start(&[
         "server",

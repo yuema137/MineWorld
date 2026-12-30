@@ -32,6 +32,7 @@
 //! in which no action type is found, fails rather than passing an empty scan.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 // The GDScript lexer, shared with `client_text.rs` (moved unchanged by step-20 SD-SET-a-13).
 #[path = "support/gdscript.rs"]
@@ -45,18 +46,36 @@ use gdscript::lex;
 mod client_3d;
 
 /// The GDScript string literals that name an action: (file, literal, why it may be written there).
-const ACTION_LITERALS: [(&str, &str, &str); 44] = [
+const ACTION_LITERALS: [(&str, &str, &str); 52] = [
+    (
+        "clients/2d/scripts/intents.gd",
+        "sleep-until",
+        "names an act whose payload the world fills in, so that an offer without one is shown as the world's \
+         refusal (#1082); this file composes no payload for it",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "sleep-until",
+        "names an act whose payload the world fills in, so that an offer without one is shown as the world's \
+         refusal (#1082); this file composes no payload for it",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "invite",
+        "composed by the 3D client's one request builder from the typed activity kind (#1082), as the 2D \
+         client's intents.gd does",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "sleep",
+        "composed by the 3D client's one request builder from the typed minutes (#1082), as the 2D client's \
+         intents.gd does",
+    ),
     (
         "clients/2d/scripts/intents.gd",
         "walk-to",
         "composed by the 2D client's only submitter: a click on the floor asks the server to plan the \
-         walk (walk-to, ARC-75); the server routes and the client paces, as every client does",
-    ),
-    (
-        "clients/2d/scripts/intents.gd",
-        "walk-step",
-        "composed by the 2D client's only submitter: a click on the floor asks the server to plan the \
-         walk (walk-step, ARC-75); the server routes and the client paces, as every client does",
+         walk (walk-to, ARC-75); the server routes and walks it (ARC-391), as for every client",
     ),
     (
         "clients/2d/scripts/intents.gd",
@@ -149,6 +168,21 @@ const ACTION_LITERALS: [(&str, &str, &str); 44] = [
     ),
     (
         "clients/2d/scripts/intents.gd",
+        "publish-notice",
+        "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
+        "subscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
+        "unsubscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        "clients/2d/scripts/intents.gd",
         "throw",
         "composed by the 2D client's only submitter as the offered complete throw with `toward` set to \
          the clicked floor point (S12 PR 13d, ARC-342); the server decides the throw",
@@ -175,12 +209,6 @@ const ACTION_LITERALS: [(&str, &str, &str); 44] = [
         "walk-to",
         "the 3D client's one request builder asks the server to plan a walk (ARC-75), as the 2D client's \
          intents.gd does; a probe walks through it, never building the request itself",
-    ),
-    (
-        client_3d!("scripts/slice/intents.gd"),
-        "walk-step",
-        "the 3D client's one request builder steps the walk the server planned (ARC-75, `ADOPTION.md` §4.2), \
-         as the 2D client's intents.gd does; the server routes and the client paces (S34-f C5)",
     ),
     (
         client_3d!("scripts/slice/intents.gd"),
@@ -253,6 +281,21 @@ const ACTION_LITERALS: [(&str, &str, &str); 44] = [
         client_3d!("scripts/slice/intents.gd"),
         "withdraw-proposal",
         "composed by the client's only submitter from the answer row's proposal (S31-h §5.13)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "publish-notice",
+        "composed by the client's only submitter from the board's topic and the typed text and minutes (#1021)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "subscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
+    ),
+    (
+        client_3d!("scripts/slice/intents.gd"),
+        "unsubscribe",
+        "composed by the client's only submitter from the topic the board's row names (#1045)",
     ),
     (
         client_3d!("scripts/human.gd"),
@@ -1096,6 +1139,37 @@ fn a_tag_argument_is_exempt_and_nothing_else() {
     assert_eq!(bad.len(), 2, "{bad:?}");
     assert!(bad[0].starts_with("x.gd:1: \"bakery\""), "{bad:?}");
     assert!(bad[1].starts_with("x.gd:2: \"pier\""), "{bad:?}");
+}
+
+/// Python 3 by the name this machine gives it (Windows often has only `python`).
+fn python() -> &'static str {
+    ["python3", "python"]
+        .into_iter()
+        .find(|name| {
+            Command::new(name)
+                .arg("--version")
+                .output()
+                .is_ok_and(|said| said.status.success() && said.stdout.starts_with(b"Python 3"))
+        })
+        .expect("Python 3 is needed on PATH to run scripts/check_client_rules.py")
+}
+
+/// The other half of the rules lives in `scripts/check_client_rules.py` (R1 to R9). Its plain scan runs here,
+/// because every change to a client script runs this test.
+#[test]
+fn the_plain_scan_of_the_client_rules_finds_nothing() {
+    let scan = Command::new(python())
+        .arg("scripts/check_client_rules.py")
+        .current_dir(root())
+        .env("PYTHONIOENCODING", "utf-8")
+        .output()
+        .expect("the scan starts");
+    let said = String::from_utf8_lossy(&scan.stdout);
+    assert!(
+        scan.status.success() && said.contains("check_client_rules rules: PASS (0 finding(s))"),
+        "scripts/check_client_rules.py:\n{said}{}",
+        String::from_utf8_lossy(&scan.stderr)
+    );
 }
 
 /// The lexer: a comment is not read, a `#` inside a string does not start one, escapes and triple

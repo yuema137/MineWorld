@@ -15,6 +15,7 @@ from mineworld_cognition.controller.intent import build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
 from mineworld_cognition.controller.situation import Situation
+from mineworld_cognition.controller.triggers import feeling_due, felt_of
 from mineworld_cognition.controller.validate import Attempt, validate
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.retrieve import MemorySection
@@ -39,10 +40,15 @@ def _vote(choice: str) -> dict[str, Any]:
             "requires_target_available": False,
         },
         "payload": {"ballot": 1, "choice": choice},
+        # The wording governance gives the offer since FR-1 (`systems/governance/src/wording.rs`).
+        "wording": {
+            "text": f'vote {choice} on ballot 1: enact the provision "Fines for lateness"',
+            "refs": [],
+        },
     }
 
 
-def _observation(governed: bool) -> Observation:
+def _observation(governed: bool, effects: list[dict[str, Any]] | None = None) -> Observation:
     records = [_record("display-name", {"name": "Alice"})]
     if governed:
         records += [
@@ -60,6 +66,7 @@ def _observation(governed: bool) -> Observation:
                         "closes_at": 33 * 3600,
                         "voted": False,
                     }
+                    | ({} if effects is None else {"effects": effects})
                 ],
             ),
         ]
@@ -96,18 +103,18 @@ def _user(situation: Situation) -> str:
     return request.messages[1].text
 
 
-def test_the_prompt_states_the_provisions_the_ballot_and_two_distinct_votes() -> None:
+def test_the_prompt_states_the_ballot_and_two_distinct_worded_votes_and_no_provision_label() -> (
+    None
+):
     observation = _observation(governed=True)
     situation = Situation.of(observation, NameBook.load(open_view()))
-    assert [offer.detail for offer in situation.offers] == [
-        "yes on ballot 1: enact lateness-fines",
-        "no on ballot 1: enact lateness-fines",
-    ]
+    assert [offer.detail for offer in situation.offers] == [None, None]
     user = _user(situation)
-    assert "Provision Fines for lateness (lateness-fines): not in force" in user
+    # A-3 (FR-1 §6.3): no static `Provision … in force` line, whatever the record says.
+    assert "Provision " not in user and "in force" not in user.replace('"Fines for lateness"', "")
     assert "Ballot 1 open until 09:00: enact lateness-fines; I have not voted" in user
-    assert "1. vote (yes on ballot 1: enact lateness-fines)" in user
-    assert "2. vote (no on ballot 1: enact lateness-fines)" in user
+    assert '1. vote yes on ballot 1: enact the provision "Fines for lateness"' in user
+    assert '2. vote no on ballot 1: enact the provision "Fines for lateness"' in user
 
 
 def test_a_world_without_governance_renders_as_before() -> None:
@@ -136,3 +143,49 @@ def test_a_recorded_answer_votes_through_the_offer_it_names() -> None:
     dumped = request.model_dump(mode="json")
     assert dumped["payload"]["action_type"] == "vote"
     assert dumped["payload"]["payload"] == {"ballot": 1, "choice": "no"}
+
+
+def test_what_the_ballot_would_change_follows_its_own_line_in_my_names() -> None:
+    fine = "a shift started late or missed costs {0} for each started minute, at most {1} a shift."
+    money = [{"amount": {"value": value, "unit": "money"}} for value in (5, 300)]
+    effects: list[dict[str, Any]] = [
+        {
+            "text": f"If it passes, for 2 employees at {{2}}: {fine}",
+            "refs": [*money, {"entity": {"id": "77", "as": "place"}}],
+        },
+        {"text": "Now, for the same 2 employees: nothing is deducted for lateness.", "refs": []},
+    ]
+    names = NameBook.load(open_view())
+    names.learn_unit("money", "$", 2)
+    situation = Situation.of(_observation(governed=True, effects=effects), names)
+    # A voter who never learned the café's name reads "somewhere", as in every wording.
+    assert situation.governance == (
+        "Ballot 1 open until 09:00: enact lateness-fines; I have not voted",
+        "If it passes, for 2 employees at somewhere: a shift started late or missed costs $0.05 for each started "
+        "minute, at most $3.00 a shift.",
+        "Now, for the same 2 employees: nothing is deducted for lateness.",
+    )
+    assert "\n".join(situation.governance) in _user(situation)
+
+
+def test_a_ballot_without_effects_reads_as_before() -> None:
+    situation = Situation.of(_observation(governed=True), NameBook.load(open_view()))
+    assert situation.governance == (
+        "Ballot 1 open until 09:00: enact lateness-fines; I have not voted",
+    )
+
+
+def test_a_changed_line_is_no_occasion_to_think() -> None:
+    names = NameBook.load(open_view())
+    said: list[dict[str, Any]] = [
+        {"text": f"Now, for the same {n} employees: nothing is deducted for lateness.", "refs": []}
+        for n in (2, 3)
+    ]
+    before, after = (
+        Situation.of(_observation(governed=True, effects=[line]), names) for line in said
+    )
+    assert before.governance != after.governance
+    assert feeling_due(felt_of(after), felt_of(before)) is None
+    assert before.next == after.next, (
+        "the next part of my day, the other thing a seat watches, is untouched"
+    )

@@ -324,15 +324,16 @@ the contracts and below the System Packs; no type, word or id of it is in the ke
 ## 4.6 Inner state
 
 A Person's **inner state** is the part of its state that is not location, possessions, Relations or employment.
-It comes in four kinds. Each kind has a world-truth owner (a System) and may have a subjective counterpart in
-Controller memory (INV-4, §5.3).
+It comes in four kinds, the last of them in two parts. Each of the first three has a world-truth owner (a System)
+and may have a subjective counterpart in Controller memory (INV-4, §5.3).
 
 | Kind | Examples | World-truth owner | How it changes |
 | --- | --- | --- | --- |
 | (i) stable traits | identity (§4.1), `fixed` attributes, an authored persona | the attribute's owner; the persona's System | never |
 | (ii) dispositions | `evolving` attributes such as personality and values (§4.2), a revision of the persona, a **Stance** on an **Issue** | the attribute's owner; the persona's System; the System that declares the Issue | only by its owner accepting a change that cites its cause (INV-15) |
 | (iii) fast states | needs; **affect** (the `mood` of §4.3), a Person's own state and never a Relation's | the System that models each | lazily, from Events and the passage of time |
-| (iv) memory | episodes, consolidated summaries, beliefs, a self-narrative, intentions | none: Controller-side (§5.3) | by the Controller's memory policy |
+| (iv-a) **recollection** | what the Person perceived, and when, as typed values: a price seen, one's own vote | the System that keeps it | from the facts the Person perceived; forgets by a pure rule in its reduction |
+| (iv-b) interpretation | episodes, consolidated summaries, beliefs, a self-narrative, intentions | none: Controller-side (§5.3) | by the Controller's memory policy |
 
 **Issue.** An Issue is a declared subject on which a Person may hold a Stance, such as a public question or a
 choice of taste.
@@ -346,18 +347,20 @@ choice of taste.
 - It changes like an `evolving` attribute: only through its owner, and every change cites its cause.
 - **Expressing** a Stance is a separate act, an Assertion (§12.2), with an audience. Others perceive what was
   expressed, never what is held, so a Person may say one thing and hold another.
-- A private opinion that no System reads is memory (iv), not a Stance.
+- A private opinion that no System reads is interpretation (iv-b), not a Stance.
 
 **Rules.**
 1. Only kinds (i)–(iii) are world truth, and only through their owners. A Controller, including a language model,
    changes them only by submitting an `ActionIntent` that the owner validates (INV-6).
-2. Memory (iv) never becomes world truth by being written. It reaches the world only as Intents.
+2. Interpretation (iv-b) never becomes world truth by being written. It reaches the world only as Intents.
+   Recollection (iv-a) is world state *about a Person*: it records that they perceived something. It is never
+   evidence of how the world is, and no System but its owner reads it.
 3. A Controller may keep deterministic state of its own, such as learned weights or expectations about others,
    only if that state is a pure function of the Observations it received and its seed. That state is then rebuilt
-   on replay and never stored as a second history. This rule is about such Controller state only. Memory
-   (kind iv), including a language-model Controller's persisted memory home, is governed by §5.3.
+   on replay and never stored as a second history. This rule is about such Controller state only.
+   Interpretation (kind iv-b), including a language-model Controller's persisted memory home, is governed by §5.3.
 
-`Inner state`, `Issue` and `Stance` are defined terms with these meanings only.
+`Inner state`, `Issue`, `Stance` and `Recollection` are defined terms with these meanings only.
 
 ---
 
@@ -385,8 +388,9 @@ regenerated from events.
 
 ## 5.3 Subjective memory
 
-What a character saw, heard, believes, remembers, forgot, or misunderstood. Memory belongs to
-cognition, not to the world.
+What a character saw, heard, believes, remembers, forgot, or misunderstood. What a person **makes** of
+what they perceived belongs to cognition, not to the world. **That** they perceived it, and for how long
+they hold it, is state of the Person, and a System may own it (place 1 below; Recollection, §4.6).
 
 ```text
 World truth:      Bob lost his job.
@@ -407,7 +411,7 @@ save for as long as the save exists.
 Forgetting happens in one of two places, and ownership decides which:
 
 1. **System-owned person state** — a relationship's familiarity and regard, an acquaintance list, a
-   conversation's remembered lines — is a Component of a System. The owning System forgets it by a
+   conversation's remembered lines, a Person's recollection — is a Component of a System. The owning System forgets it by a
    pure rule inside its own reduction, so replay reproduces it exactly (ARC-25). Decay writes no
    fact and starts no Process; a level change caused by decay is observed lazily, and a biographical
    fact about it is emitted only by a reduction that touches the pair. No model may touch this place.
@@ -417,10 +421,13 @@ Forgetting happens in one of two places, and ownership decides which:
 
 A controller cannot forget world state for the world; it can only stop reading it.
 
-Whichever place forgets, what the person no longer holds is recorded as the **forgotten set**: the
-Event ID ranges that were perceived and are no longer held, kept sorted and bounded. A forgotten
-Event ID is never shown to the person again and is never cited by anything the person says, but it
-still resolves in the save, so tools may say that a person has forgotten a span of time. Memory
+What the person no longer holds is their **forgotten set**: the Event IDs that were perceived and are
+no longer held. Place 2 **records** it, as Event ID ranges kept sorted and bounded, since nothing else
+could reproduce it. Place 1 forgets by a pure rule, so its forgotten set is **derived** from the Event Log
+and that rule; it states a fact when a limit, not time, removes something. An Event ID is **forgotten**
+when **neither** place holds it any more: a language-model person's own store may have dropped a purchase
+that their recollection still cites. A forgotten Event ID is never shown to the person again and is never
+cited by anything the person says, but it still resolves in the save, so tools may say that a person has forgotten a span of time. Memory
 remembers or forgot; it never deletes the truth. Its bounds are stated in
 [`ARCHITECTURE.md`](ARCHITECTURE.md) §9.3, and the decisions in `DECISIONS.md` `ARC-86` and `ARC-87`.
 
@@ -434,6 +441,10 @@ person's access to it is their perception and nothing else: no scope, policy, qu
 service may grant a person access to a fact they did not perceive. How a controller's memory is
 stored, shared and sized is stated in [`ARCHITECTURE.md`](ARCHITECTURE.md) §9.3, and the decisions
 are `DECISIONS.md` `ARC-98` and `ARC-99`.
+
+**A published text is neither the truth nor anybody's memory.** The world keeps what was published, by
+whom and when, and never that it is true. A person knows of it only after perceiving it. That they read
+it is recollection; what they make of it is interpretation.
 
 ## 5.4 Hierarchical biography compression
 
@@ -853,7 +864,7 @@ consequence of a breach.
     still ends normally.
   - A punctual agenda part (`ARC-280`).
   - An accepted invitation's activity.
-- **What is not a Commitment:** a promise said only in speech is the speaker's intention in memory (§4.6, kind iv)
+- **What is not a Commitment:** a promise said only in speech is the speaker's intention in memory (§4.6, kind iv-b)
   until a System records it.
 
 `Commitment` is a defined term with this meaning only.
@@ -1285,9 +1296,37 @@ Observation
     self_location     where the observer itself is
     entities          the entities exposed to it, each with only the
                       components this observer is entitled to
-    events            the Events this observer is entitled to have learned of
-    affordances       what this observer may attempt, and the world's answer
+    events            the Events this observer is entitled to have learned of,
+                      each optionally with its Wording
+    affordances       what this observer may attempt, and the world's answer,
+                      each optionally with its Wording
 ```
+
+**Wording** (`ARC-396`). A perceived Event, an Affordance and the refusal an outcome carries may each carry a
+**Wording**: the owning System Pack's plain, factual English sentence about that one fact, offer or refusal, *as this
+observer perceives it*, with the entities and quantities it mentions kept as typed references rather than spelled
+into the text:
+
+```text
+Wording
+    text      one line, at most 280 bytes; references written {0}, {1}, …
+    refs      in order, each one of:
+                entity   { id, as: person | place | organization | item }   named by the reader from what the
+                                                                             observer perceived, else
+                                                                             "someone" / "somewhere" / "an item"
+                kind     item kind id                                         named from the item catalogue
+                amount   { value, unit }                                      formatted by the unit's disclosed record
+                instant  world time                                           "Day n HH:MM"
+                duration seconds                                              "33 minutes"
+    rule      optional: the rule that produced the fact or refusal — { provision id, title }
+```
+
+The owner of the fact (the System whose vocabulary the event type is), the System that provides the offered
+action, or the System that resolved a refused action writes the sentence and its perspective; no Controller, client
+or kernel composes domain text (I-FR-1). A reader only substitutes the references, which needs no domain meaning.
+A Wording is presentation under `ARC-129`'s rules: it is never a fact, never part of a payload, a digest, a save or
+a resume comparison. It is still a language-model Controller's input, so changing one is a prompt change. A fact
+with no Wording is the same bytes as before the term existed.
 
 For example, a perceived Person's entry carries, among its components, the `traits` component filtered for
 this observer (§4.5): the holder's own observation lists every non-hidden attribute value, and another
@@ -1299,6 +1338,12 @@ holds no component store, no entity registry, no world handle and no query, so t
 in it to widen. Asking it about an entity it does not list answers *nothing*, and there is no
 second call that would answer more. A Controller that was not shown something cannot distinguish
 that from the thing not existing, and that asymmetry is the feature (INV-13).
+
+**What a person can do elsewhere** (`ARC-417`). An Affordance speaks of what can be attempted from where the observer
+stands. About the places that are the observer's own or in their day (home, workplace, the next part of the day) the Observation
+also carries, among the observer's own components, what they can do there, in the words of the Systems that provide it.
+It is knowledge, not an Affordance: nothing can be submitted from it, and the act is judged when it is attempted. It is told
+to the observer alone, and says nothing of who else lives or works there.
 
 ## 15.2 Affordance: the world's answer about what can be attempted
 
@@ -1324,10 +1369,11 @@ contracts rather than conventions:
 1. **The reason is carried, not just the refusal.** A client told only *that* something is
    unavailable can grey it out; one told `TooFarAway` can say so, and a player who is told
    nothing learns nothing.
-2. **No display text.** The Affordance names the action type and the target; the client maps the
-   type to its own wording and reads the target's *name* from a component of that target in the
-   same Observation. A name is world data and must not be invented by a client, while wording and
-   language are presentation and must not be invented by the kernel.
+2. **No display text but the owner's Wording.** The Affordance names the action type and the target;
+   a client maps the type to its own wording, or shows the optional Wording the providing System
+   wrote (§15.1), and reads the target's *name* from a component of that target in the same
+   Observation. A name is world data and must not be invented by a client, while wording and
+   language are presentation and must not be invented by the kernel or by a client.
 3. **The requirement travels unevaluated.** A client can show what an action needs — a reach, a
    place — without checking it. Checking remains the server's, in one implementation shared by
    every client (§6.2).
@@ -1389,11 +1435,13 @@ nor of `Process` or `Event`.
 
 ```text
 calendar time   WorldTime. Every Event, every Process wake-up and every Observation is stamped in it;
-                dates, the sun, weather, routines, shifts and wages are functions of it. A System Pack
-                gives it a meaning (a calendar pack says which date an instant is); the kernel does not.
-embodied time   real (wall-clock) time as a body experiences it: how fast a player walks, how long a
-                line takes to type, how long an animation or a physics impulse plays. NOT a world
-                quantity: no Event, Component, Process or rule carries it. It exists only as the
+                dates, the sun, weather, routines, shifts and wages are functions of it, and so is
+                walking: a walk is movement's Process, one stride per world second at the walker's
+                speed (ARC-391). A System Pack gives it a meaning (a calendar pack says which date an
+                instant is); the kernel does not.
+embodied time   real (wall-clock) time as a body experiences it: how long a line takes to type, how
+                long an animation or a physics impulse plays, how fast a player's keys move them. NOT a
+                world quantity: no Event, Component, Process or rule carries it. It exists only as the
                 cadence at which embodied inputs reach the server.
 time scale      world seconds per wall second while a hosted world runs (an integer ≥ 1). Host pacing,
                 not world state.
@@ -1404,8 +1452,11 @@ Rules that follow:
 
 1. No System Pack, Controller decision or Event depends on the time scale or on paused. Only the host
    and the clients see them.
-2. A per-request rule — a stride, an impulse, a spoken line — is resolved at the instant its
+2. A per-request rule — a `move`, an impulse, a spoken line — is resolved at the instant its
    `ActionIntent` arrives, so the time scale cannot reach it.
+5. Walking is calendar time (`ARC-391`, reversing `ARC-67` item 2 for walking): the same world, seed and
+   requests give the same walk durations in every host. At time scale *s* a walk is therefore drawn *s*
+   times faster on screen; no rule reads *s* to correct it.
 3. Headless `run` has no time scale: it advances calendar time as fast as the machine allows.
 4. A calendar's local midnight is every multiple of 86 400 s from instant 0, the convention every
    calendar-driven pack shares.

@@ -15,13 +15,15 @@ a component not disclosed to this observer, or a shape a newer pack writes. Noth
 | `proposals`      | economy        | the observer, about itself | `MeLine.proposals`     |
 | `subscriptions`  | notices        | the holder           | `MeLine.subscriptions`       |
 | `notice-board`   | notices        | the holder           | `View.notices`               |
+| `topics`         | notices        | every living person, about itself | `View.topics`   |
 | `holdings`       | inventory      | the holder           | `MeLine.holdings`            |
 | `opened-units`   | inventory      | the holder           | `ItemCount.opened` in `MeLine.holdings` |
 | `employment`     | employment     | the employee         | `MeLine.job`                 |
 | `agenda`         | schedule       | the person           | `MeLine.agenda`, `MeLine.plans` |
-| `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`  |
-| `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`       |
+| `ways`           | movement       | the person           | `MeLine.plans.walk_minutes`, `MeLine.places` |
+| `acquaintances`  | relationships  | the holder           | `MeLine.acquaintances`; the `words` of a tie from before the world are read with names I have seen |
 | `invitations`    | group-activity | the invitee          | `MeLine.invitations`         |
+| `sent-invitations` | group-activity | the inviter        | `MeLine.sent_invitations`    |
 | `participation`  | group-activity | anyone perceiving    | `MeLine.doing`, `PersonLine.doing` |
 | `item-catalogue` | item           | anyone in the place  | `ItemCount.name`, `AskLine.name`, `OfferLine.about_names`, `inspect(item)` |
 | `loose-objects`  | bodies         | anyone in the place  | `OfferLine.about_names`, `inspect(item)` (the object's tags) |
@@ -58,7 +60,7 @@ import re
 from dataclasses import dataclass
 
 from mineworld_sdk import attributes, ways
-from mineworld_sdk.wire.contract import PerceivedEntity
+from mineworld_sdk.wire.contract import EntityRef, PerceivedEntity, Wording
 from mineworld_sdk.wire.ids import EntityId, JsonValue
 from pydantic import ValidationError
 
@@ -92,7 +94,9 @@ from mineworld_agent.models import (
     ProposalLine,
     ProposalsLine,
     SeatedLine,
+    SentInvitationLine,
     SitPointLine,
+    TopicLine,
     WealthLine,
     WeatherLine,
     WorldText,
@@ -377,6 +381,41 @@ def notices(refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon) -> lis
     return [line for line in lines if line is not None]
 
 
+def topics(me: PerceivedEntity | None) -> list[TopicLine]:
+    """The notices pack's `topics` on me: `{ topics: [TopicLine] }`, in the record's order. Whether the limit
+    leaves room for another notice is the pack's to judge; nothing here compares a time."""
+    found = _obj(payload(me, "topics"))
+    out: list[TopicLine] = []
+    for entry in _list(None if found is None else found.get("topics")):
+        line = _obj(entry)
+        if line is None:
+            continue
+        name, body = topic(line.get("topic")), line.get("body")
+        shortest, longest = _int(line.get("valid_min")), _int(line.get("valid_max"))
+        per_day = _int(line.get("per_day"))
+        may_publish, subscribed = line.get("may_publish"), line.get("subscribed")
+        if name is None or shortest is None or longest is None or per_day is None:
+            continue
+        if not isinstance(body, str) or (body != "prices" and body != "text"):
+            continue
+        if not isinstance(may_publish, bool) or not isinstance(subscribed, bool):
+            continue
+        issued = (_int(at) for at in _list(line.get("issued")))
+        out.append(
+            TopicLine(
+                topic=name,
+                body=body,
+                valid_min_s=shortest,
+                valid_max_s=longest,
+                per_day=per_day,
+                may_publish=may_publish,
+                subscribed=subscribed,
+                issued=[at for at in issued if at is not None],
+            )
+        )
+    return out
+
+
 BUY = "buy"
 
 
@@ -518,9 +557,9 @@ def agenda(refs: RefTable, me: PerceivedEntity | None) -> AgendaLine | None:
     )
 
 
-def plans(refs: RefTable, me: PerceivedEntity | None, stride_s: int) -> PlansLine | None:
-    """The next part of my day (`agenda.next`) and, from `ways`, about how long walking there takes when
-    one stride is `stride_s` world seconds."""
+def plans(refs: RefTable, me: PerceivedEntity | None) -> PlansLine | None:
+    """The next part of my day (`agenda.next`) and, from `ways` and my `gait`, about how long walking there
+    takes: a stride a world second at my walking speed (`ARC-391`)."""
     found = _obj(payload(me, "agenda"))
     following = None if found is None else _obj(found.get("next"))
     if following is None:
@@ -539,18 +578,45 @@ def plans(refs: RefTable, me: PerceivedEntity | None, stride_s: int) -> PlansLin
         place=refs.ref(place),
         from_at=begins,
         punctual=following.get("punctual") is True,
-        walk_minutes=None if way is None else ways.minutes(ways.estimate(way, stride_s)),
+        walk_minutes=None if way is None else ways.minutes(ways.estimate(way, _speed(me))),
     )
 
 
-def acquaintances(refs: RefTable, me: PerceivedEntity | None) -> list[AcquaintanceLine]:
+_PLACEHOLDER = re.compile(r"\{(\d+)\}")
+
+
+def _tie_words(value: JsonValue, lexicon: Lexicon) -> WorldText | None:
+    """A tie's `words` (`ARC-400`) with each person named as I have seen them named, else "someone", never an id.
+    `None` without words, or for ones that do not read."""
+    if value is None:
+        return None
+    try:
+        words = Wording.model_validate(value)
+    except ValidationError:
+        return None
+    if not all(isinstance(ref, EntityRef) for ref in words.refs):
+        return None
+
+    def name(match: re.Match[str]) -> str:
+        ref = words.refs[int(match.group(1))]
+        assert isinstance(ref, EntityRef)
+        return lexicon.people.get(ref.entity.id, "someone")
+
+    return WorldText(text=_PLACEHOLDER.sub(name, words.text), kind="label")
+
+
+def acquaintances(
+    refs: RefTable, me: PerceivedEntity | None, lexicon: Lexicon
+) -> list[AcquaintanceLine]:
+    """Whom I know. `first_met` is `None` for somebody I knew before the world began, whose entry also carries the
+    owner's words; an entry whose other numbers do not read is left out."""
     found = _obj(payload(me, "acquaintances"))
     out: list[AcquaintanceLine] = []
     for entry in _list(None if found is None else found.get("known")):
         line = _obj(entry)
         values = None if line is None else _obj(line.get("values"))
         person = None if line is None else entity_id(line.get("counterpart"))
-        if values is None or person is None:
+        if line is None or values is None or person is None:
             continue
         numbers = [
             _int(values.get(key))
@@ -559,13 +625,15 @@ def acquaintances(refs: RefTable, me: PerceivedEntity | None) -> list[Acquaintan
                 "regard",
                 "exchanges",
                 "activities_shared",
-                "first_met",
                 "last_contact",
             )
         ]
-        if any(number is None for number in numbers):
+        first = values.get("first_met")
+        if any(number is None for number in numbers) or not (
+            first is None or _int(first) is not None
+        ):
             continue
-        familiarity, regard, exchanges, shared, first, last = (n or 0 for n in numbers)
+        familiarity, regard, exchanges, shared, last = (n or 0 for n in numbers)
         out.append(
             AcquaintanceLine(
                 person=refs.ref(person),
@@ -573,8 +641,9 @@ def acquaintances(refs: RefTable, me: PerceivedEntity | None) -> list[Acquaintan
                 regard=regard,
                 exchanges=exchanges,
                 activities_shared=shared,
-                first_met=first,
+                first_met=_int(first),
                 last_contact=last,
+                words=_tie_words(line.get("words"), lexicon),
             )
         )
     return out
@@ -595,6 +664,34 @@ def invitations(refs: RefTable, me: PerceivedEntity | None) -> list[InvitationLi
         out.append(
             InvitationLine(
                 by=who, kind=WorldText(text=kind, by=who, kind="label"), at=at, until=until
+            )
+        )
+    return out
+
+
+def sent_invitations(refs: RefTable, me: PerceivedEntity | None) -> list[SentInvitationLine]:
+    """The invitations I made, as the `sent-invitations` record lists them; an entry that does not read is
+    left out. Whether one has lapsed is the pack's to say: it stops disclosing it."""
+    found = _obj(payload(me, "sent-invitations"))
+    out: list[SentInvitationLine] = []
+    for entry in _list(None if found is None else found.get("sent")):
+        line = _obj(entry)
+        if line is None:
+            continue
+        to, kind = entity_id(line.get("to")), line.get("kind")
+        at, until = _int(line.get("at")), _int(line.get("until"))
+        declined = line.get("declined")
+        if to is None or not isinstance(kind, str) or at is None or until is None:
+            continue
+        if not isinstance(declined, bool):
+            continue
+        out.append(
+            SentInvitationLine(
+                to=refs.ref(to),
+                kind=WorldText(text=kind, kind="label"),
+                at=at,
+                until=until,
+                declined=declined,
             )
         )
     return out
@@ -865,3 +962,10 @@ def weather(place: PerceivedEntity | None, time_of_day_s: int | None) -> Weather
         wind_dms=None if this is None else _int(this.get("wind_dms")),
         wind_from_deg=None if this is None else _int(this.get("wind_from_deg")),
     )
+
+
+def _speed(me: PerceivedEntity | None) -> int:
+    """My walking speed as movement tells me (`gait`), in mm per world second; movement's default otherwise."""
+    found = _obj(payload(me, ways.GAIT))
+    value = None if found is None else _int(found.get("speed_mm_s"))
+    return value if value is not None and value > 0 else ways.WALKING_SPEED_MM_S

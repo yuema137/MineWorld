@@ -35,7 +35,7 @@ from sit_points_variant import renamed_sit_points
 
 LISTENING = re.compile(r"listening on (?P<http>http://\S+) \((?P<url>ws://[^)\s]+)\)")
 STEPS = 200
-"""The most `walk-step`s one walk to a sit point may take before the recording fails by name."""
+"""The most observations one walk to a sit point may take before the recording fails by name."""
 
 
 def sit_points(observation: Observation) -> list[dict[str, JsonValue]]:
@@ -79,7 +79,7 @@ async def scene(url: str) -> None:
         seen = await asyncio.wait_for(wanderer.changed(seen), 30)
         if sit_available(seen.frame.observation, first["key"]):
             break
-        await accepted(wanderer, seen, "walk-step", {})
+        # The world walks it (`ARC-391`): nothing to send, only the next observation to wait for.
     else:
         raise RuntimeError(f"the wanderer did not reach {first['key']!r} in {STEPS} steps")
     await accepted(wanderer, seen, "sit", {"point": first["key"]})

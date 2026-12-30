@@ -4,10 +4,14 @@
 of one process share one home per world instance, at `<store>/<instance>/memory.sqlite`; under `"none"` each seat
 has its own, at `<store>/<instance>/<seat>.sqlite`. Nothing a seat recalls depends on the choice (I-S28-2).
 
-A home has one connection, and an assisted retention pass awaits its model inside its transaction
+A home has one connection, and an assisted retention pass awaits its model between what it read and what it writes
 (`memory/retention/host.py`). So each home has one `asyncio.Lock` (stdlib; one loop, one connection), and every call
-that can write to the home runs under it: a seat's first `home.seat()` here, and every `absorb` in the seat runner.
-Reads take no lock: while a pass awaits, nothing is written yet, so a read sees committed rows only.
+that changes what a pass works on runs under it: a seat's first `home.seat()` here, and every `absorb` in the seat runner.
+
+Reads take no lock, nor does a single row a seat writes while it observes: a name or a unit it learns
+(`memory/names.py`) and what it got (`controller/received.py`). Observing never waits for a model. That is safe because
+**no transaction of a home is open across an `await`**: each such write is committed by itself, and no other seat's
+rollback can take it back. A new `async` step inside a `transaction()` would break this.
 """
 
 from __future__ import annotations

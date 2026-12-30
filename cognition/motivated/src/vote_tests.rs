@@ -80,19 +80,13 @@ fn a_vote_is_its_own_choice_weighted_by_base_vote() {
 fn a_motivated_seat_votes_by_its_stance_and_only_with_one() {
     let pace = SimDuration::from_seconds(900);
     let decided = |settings: &Settings, observation: &Observation<Value>| {
-        decide(
-            settings,
-            7,
-            pace,
-            pace,
-            SimDuration::from_seconds(30),
-            observation,
-        )
-        .filter(|request| request.action_type().as_str() == "vote")
-        .map(|request| {
-            let payload: Value = serde_json::from_slice(request.payload().payload()).expect("JSON");
-            payload["choice"].as_str().unwrap_or_default().to_owned()
-        })
+        decide(settings, 7, pace, pace, observation)
+            .filter(|request| request.action_type().as_str() == "vote")
+            .map(|request| {
+                let payload: Value =
+                    serde_json::from_slice(request.payload().payload()).expect("JSON");
+                payload["choice"].as_str().unwrap_or_default().to_owned()
+            })
     };
     let yes = settings(r#"{ "stances": [{ "provision": "fines", "base": 1000 }] }"#);
     assert_eq!(decided(&yes, &voter(false)).as_deref(), Some("yes"));

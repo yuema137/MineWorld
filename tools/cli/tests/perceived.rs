@@ -284,8 +284,20 @@ fn joining(seat: &str, resume: Option<&str>, since: Value) -> Value {
 async fn a_resumed_stream_equals_the_offline_export() {
     let save = fresh("perceived-live-cafe");
     let path = save.to_str().expect("a printable path").to_owned();
-    let mut server =
-        Server::start(&["server", PACK, "--town", "--save", &path, "--hold", "10"]).await;
+    // 12x, the scale this was written at: in 40 wall seconds of real time (`ARC-391`'s default) a wanderer may
+    // perceive nothing after genesis, and the claims would hold over an empty stream.
+    let mut server = Server::start(&[
+        "server",
+        PACK,
+        "--town",
+        "--save",
+        &path,
+        "--hold",
+        "10",
+        "--time-scale",
+        "12",
+    ])
+    .await;
 
     let mut seen = Vec::new();
     let mut first = Client::connect(server.address).await;

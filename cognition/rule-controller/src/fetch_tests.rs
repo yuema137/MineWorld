@@ -459,7 +459,6 @@ fn a_disclosed_shift_is_an_appointment_beside_the_punctual_flag() {
     let due = Commute::default().due(
         &unflagged,
         mineworld_contracts::SimDuration::from_seconds(900),
-        mineworld_contracts::SimDuration::from_seconds(30),
     );
     assert_eq!(due, Some(place(STORE)), "within the cap of 07:00, due");
     // No routine part there: the shift itself, at its next start.
@@ -498,13 +497,10 @@ fn a_disclosed_shift_is_an_appointment_beside_the_punctual_flag() {
 #[test]
 fn an_errand_fits_only_while_the_commute_stays_ahead_of_it() {
     let seven = 86_400 + 7 * 3_600;
-    let (pace, stride) = (
-        SimDuration::from_seconds(900),
-        SimDuration::from_seconds(30),
-    );
+    let pace = SimDuration::from_seconds(900);
     let fits = |at: i64, job: Option<(u64, &str)>| {
         let observation = day(at, Some((STORE, seven, false)), job);
-        errand_fits(&observation, &Commute::default(), pace, stride, place(CAFE))
+        errand_fits(&observation, &Commute::default(), pace, place(CAFE))
     };
     let edge = seven - 7_200 - 900 - 7_200;
     assert!(

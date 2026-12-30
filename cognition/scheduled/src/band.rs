@@ -12,8 +12,7 @@
 //! The band is a pure function of (schedule, observation, acts already submitted): no clock, no state of
 //! its own. The host supplies the submitted acts from durable records — `run` and the in-server
 //! controller from the journal, through [`Scheduled::realised`] — so a resumed run decides exactly as an
-//! uninterrupted one. It runs at lattice consults only: a walk's next stride ([`Scheduled::step`]) is the
-//! model's alone.
+//! uninterrupted one. It runs at lattice consults only; a walk is strided by the world (`ARC-391`).
 
 use std::collections::BTreeSet;
 
@@ -104,8 +103,8 @@ impl Scheduled {
             .then(|| (index, act.request(observation.observer())))
     }
 
-    /// A lattice consult: the band, else the seat's model (and, for a walker the model leaves idle, its next
-    /// stride, as every host asks). Returns the request and, when the band made it, the act's index.
+    /// A lattice consult: the band, else the seat's model. Returns the request and, when the band made it,
+    /// the act's index. A walk is the world's to stride (`ARC-391`), so nothing here steps one.
     pub fn decide(
         &self,
         model: &dyn SeatModel,
@@ -114,17 +113,13 @@ impl Scheduled {
     ) -> (Option<ActionRequest>, Option<usize>) {
         match self.due(consult.observation, submitted) {
             Some((index, request)) => (Some(request), Some(index)),
-            None => (model.decide(consult).or_else(|| model.step(consult)), None),
+            None => (model.decide(consult), None),
         }
     }
 
-    /// A stride consult: the model's next stride only; the band never runs between lattice instants.
-    pub fn step(model: &dyn SeatModel, consult: &Consult<'_>) -> Option<ActionRequest> {
-        model.step(consult)
-    }
-
-    /// One consult as `run` makes it: [`Scheduled::decide`] on the lattice, [`Scheduled::step`] between lattice
-    /// instants. The host's one entry, so the stride rule the shared vectors pin is the one `run` follows.
+    /// One consult as a host makes it: [`Scheduled::decide`] on the lattice, nothing between lattice instants —
+    /// the band never runs there, and no host steps a walk (`ARC-391`). The host's one entry, so the rule the
+    /// shared vectors pin ("a walk stride: the band does not run") is the one every host follows.
     pub fn consult(
         &self,
         model: &dyn SeatModel,
@@ -135,7 +130,7 @@ impl Scheduled {
         if lattice {
             self.decide(model, consult, submitted)
         } else {
-            (Self::step(model, consult), None)
+            (None, None)
         }
     }
 

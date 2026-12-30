@@ -29,10 +29,6 @@ impl DecisionModel for Idle {
         None
     }
 
-    fn step(&self, (): &(), _: &Consult<'_>) -> Option<ActionRequest> {
-        None
-    }
-
     fn busiest_draw(&self, (): &()) -> mineworld_decision::PerHour {
         mineworld_decision::PerHour::ZERO
     }
@@ -202,10 +198,9 @@ fn the_shared_vectors_hold_for_the_rust_band() {
                 seed: Seed::new(7),
                 elapsed: SimDuration::from_seconds(900),
                 period: SimDuration::from_seconds(900),
-                stride: SimDuration::from_seconds(30),
                 observation: &seen,
             };
-            // `run`'s own entry: the band on the lattice, the model's stride between lattice instants.
+            // `run`'s own entry: the band on the lattice, nothing between lattice instants (`ARC-391`).
             let (request, fired) = band.consult(
                 &model as &dyn SeatModel,
                 &consult,

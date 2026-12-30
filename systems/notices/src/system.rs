@@ -11,7 +11,7 @@ use mineworld_attributes_model::{
 use mineworld_authoring::ProviderContexts;
 use mineworld_contracts::{
     ActionIntent, ComponentRecord, EntityId, EntityType, Event, EventEnvelope, EventTypeId,
-    LifecycleState, Rejection, RejectionCode, SystemId,
+    LifecycleState, Rejection, RejectionCode, SystemId, WorldTime,
 };
 use mineworld_kernel::{
     Declarations, Emission, KernelError, ProcessStart, System, SystemDeclaration, SystemIdentity,
@@ -22,13 +22,17 @@ use mineworld_sdk::SystemPack;
 use serde_json::Value;
 
 use crate::action::{PublishNotice, REQUIREMENT, Subscribe, Unsubscribe};
-use crate::board::{BoardState, Notice, NoticesProcess, board, board_process};
+use crate::board::{BoardState, Notice, NoticesProcess, Publisher, board, board_process};
 use crate::codec;
 use crate::component::{
     DisclosedSubscriptions, NoticeBoardRecord, Subscriptions, TopicLine, TopicsRecord,
 };
+use mineworld_employment_notice_requests::{NoticeRequested, NoticeWithdrawalRequested};
+
+use crate::body::{NoticeBody, WordedText};
 use crate::event::{
-    NoticePublished, NoticesConfigured, Origin, Subscribed, SubscriptionsSeeded, Unsubscribed,
+    NoticePublished, NoticeWithdrawn, NoticesConfigured, Origin, Subscribed, SubscriptionsSeeded,
+    Unsubscribed,
 };
 use crate::judge::{
     Change, code, judge_actor, judge_publish, judge_subscription, publishes_any, validity,
@@ -65,6 +69,20 @@ impl SystemPack for NoticesSystem {
         Self {
             labels: Labels::from_contexts(contexts),
         }
+    }
+
+    /// Notices posted and taken down, worded for each observer (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer, world)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
     }
 }
 
@@ -142,7 +160,10 @@ fn subscribers(read: &WorldRead<'_>, topic: &crate::TopicId) -> BTreeSet<EntityI
 }
 
 impl System for NoticesSystem {
-    const VERSION: SystemVersion = SystemVersion::new(1);
+    /// 2 since FR-1 (`ARC-396`): requested notices — `notice-requested`, `notice-withdrawal-requested`,
+    /// `notice-withdrawn`, an Organization publisher, standing notices keyed (topic, publisher, key) — and internal
+    /// configuration facts.
+    const VERSION: SystemVersion = SystemVersion::new(2);
 
     /// No required System dependency: attribute disclosure uses the optional running catalogue.
     /// The audience of a notice is honoured by
@@ -155,16 +176,19 @@ impl System for NoticesSystem {
             .providing::<PublishNotice>()
             .providing::<Subscribe>()
             .providing::<Unsubscribe>()
-            .emitting::<NoticesConfigured>()
-            .emitting::<SubscriptionsSeeded>()
+            .emitting_internal::<NoticesConfigured>()
+            .emitting_internal::<SubscriptionsSeeded>()
             .emitting::<Subscribed>()
             .emitting::<Unsubscribed>()
             .emitting::<NoticePublished>()
+            .emitting::<NoticeWithdrawn>()
             .subscribing_to::<NoticesConfigured>()
             .subscribing_to::<SubscriptionsSeeded>()
             .subscribing_to::<Subscribed>()
             .subscribing_to::<Unsubscribed>()
             .subscribing_to::<NoticePublished>()
+            .subscribing_to::<NoticeRequested>()
+            .subscribing_to::<NoticeWithdrawalRequested>()
             // The owner interface (S31-b2 §§5.3-5.4, ARC-124): subscribing needs no dependency
             // (ARC-28 item 2); in a world without `attributes` neither fact is ever stated.
             .subscribing_to::<AttributesComposed>()
@@ -336,6 +360,11 @@ impl System for NoticesSystem {
             world.insert(person, next)?;
         } else if kind == NoticePublished::EVENT_TYPE {
             let published: NoticePublished = codec::event_payload(event.payload())?;
+            if matches!(published.notice().publisher(), Publisher::Organization(_)) {
+                // A requested notice was posted when its request was answered (below), so that several requests
+                // in one cascade take consecutive numbers.
+                return Ok(Vec::new());
+            }
             let (id, state) = {
                 let read = world.read();
                 let Some(process) = board_process(&read) else {
@@ -348,9 +377,116 @@ impl System for NoticesSystem {
             }
             let next = state.posted(published.notice().clone());
             world.set_process_state::<NoticesProcess>(id, codec::encode(&next))?;
+        } else if kind == NoticeRequested::EVENT_TYPE {
+            let (id, state) = {
+                let read = world.read();
+                let Some(process) = board_process(&read) else {
+                    return Err(refused(kind, code("notices-unconfigured")));
+                };
+                (process.id(), board_for(&read, &kind)?)
+            };
+            let (notice, audience) = requested(&world.read(), event, &state)?;
+            let next = state.posted(notice.clone());
+            world.set_process_state::<NoticesProcess>(id, codec::encode(&next))?;
+            return Ok(vec![NoticePublished::new(notice).emission(audience)]);
+        } else if kind == NoticeWithdrawalRequested::EVENT_TYPE {
+            let asked: NoticeWithdrawalRequested = codec::event_payload(event.payload())?;
+            let (id, state) = {
+                let read = world.read();
+                let Some(process) = board_process(&read) else {
+                    return Err(refused(kind, code("notices-unconfigured")));
+                };
+                (process.id(), board_for(&read, &kind)?)
+            };
+            let publisher = Publisher::Organization(asked.employer());
+            let Ok(topic) = crate::TopicId::new(asked.topic()) else {
+                return Ok(Vec::new());
+            };
+            let Some(notice) = state
+                .standing_notice(&topic, publisher, asked.standing_key())
+                .cloned()
+            else {
+                return Ok(Vec::new());
+            };
+            let audience = requested_audience(&world.read(), notice.topic(), notice.audience());
+            let next = state.withdrawn(&topic, publisher, asked.standing_key());
+            world.set_process_state::<NoticesProcess>(id, codec::encode(&next))?;
+            return Ok(vec![NoticeWithdrawn::new(notice).emission(audience)]);
         }
         Ok(Vec::new())
     }
+}
+
+/// Answers employment's `notice-requested` (FR-1, `ARC-396` §6.2; the requester owns its request, `ARC-28`'s
+/// pattern — see the PR ledger's D-10): the topic must be declared (`unknown-topic`, naming it and the
+/// requester), then `notice-published` with the board's next number, to the topic's subscribers now who are in the
+/// request's audience. Notices reads the request's topic, employer, key, audience and text, and nothing of what
+/// the text says.
+fn requested(
+    read: &WorldRead<'_>,
+    event: &EventEnvelope,
+    state: &BoardState,
+) -> Result<(Notice, BTreeSet<EntityId>), KernelError> {
+    let kind = event.event_type().clone();
+    let asked: NoticeRequested = codec::event_payload(event.payload())?;
+    let topic = crate::TopicId::new(asked.topic()).ok();
+    if topic
+        .as_ref()
+        .is_none_or(|topic| state.topic(topic).is_none())
+    {
+        return Err(refused(
+            kind,
+            Rejection::System {
+                code: RejectionCode::from_static("unknown-topic"),
+                detail: Some(format!(
+                    "'{}' requested a notice on '{}', a topic configure/notices.yaml does not declare",
+                    event.provenance().emitted_by(),
+                    asked.topic()
+                )),
+            },
+        ));
+    }
+    let at = read.at();
+    let (standing, until) = match asked.valid_for() {
+        None => (Some(asked.standing_key().to_owned()), at),
+        Some(seconds) => (
+            None,
+            WorldTime::from_seconds(at.seconds() + i64::try_from(seconds).unwrap_or(i64::MAX)),
+        ),
+    };
+    let topic = topic.unwrap_or_else(|| unreachable!("checked above"));
+    let body = WordedText::new(asked.text(), asked.refs().to_vec())
+        .map_err(|error| refused(kind.clone(), code_detail("body-invalid", error.to_string())))?;
+    let notice = Notice::requested(
+        state.next_id(),
+        topic.clone(),
+        asked.employer(),
+        NoticeBody::Worded(body),
+        (at, until),
+        standing,
+        asked.audience().to_vec(),
+    );
+    let audience = requested_audience(read, &topic, asked.audience());
+    Ok((notice, audience))
+}
+
+fn code_detail(code: &'static str, detail: String) -> Rejection {
+    Rejection::System {
+        code: RejectionCode::from_static(code),
+        detail: Some(detail),
+    }
+}
+
+/// A requested notice's audience: the topic's subscribers now who are in `audience`.
+fn requested_audience(
+    read: &WorldRead<'_>,
+    topic: &crate::TopicId,
+    audience: &[mineworld_contracts::PersonId],
+) -> BTreeSet<EntityId> {
+    subscribers(read, topic)
+        .into_iter()
+        .filter(|person| audience.iter().any(|wanted| wanted.entity_id() == *person))
+        .collect()
 }
 
 /// A person's resolved `notices.subscriptions`, handed by `attributes` at genesis (S31-b2 §5.3): stated
@@ -464,6 +600,10 @@ impl PerceptionProvider for NoticesSystem {
         };
         let notices: Vec<Notice> = state
             .current(world.at())
+            .filter(|notice| {
+                // A requested notice is for its audience only (FR-1).
+                notice.audience().is_empty() || notice.audience().contains(&person)
+            })
             .filter(|notice| {
                 held.is_some_and(|held| held.contains(notice.topic()))
                     || state

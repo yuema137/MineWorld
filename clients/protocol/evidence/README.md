@@ -6,9 +6,8 @@ What the real Godot 4.7.2 engine produced, running `demo/` against a real
 
 ```text
 request-2d.json            the frames the 2D flavour submitted, as they went out: one `walk-to` the
-                           point beside Alice at the counter, the `walk-step`s it paced while the
-                           server walked it there round the café's furniture (`ARC-75`), then the
-                           `talk`
+                           point beside Alice at the counter, which the server routes round the
+                           café's furniture and walks itself (`ARC-75`, `ARC-391`), then the `talk`
 request-3d.json            the frames the 3D flavour submitted — the same seat, the same walk, the
                            same words, and a reported position on the `talk`, which is the only
                            difference AC-13 permits
@@ -46,8 +45,8 @@ rev2/rev2-market-town.log  `../run.sh rev2`: revision 2 from the far side in one
                            keyframe at three host pauses, dropped and resumed `held`, kicked
 rev2/server.log            the server it was made against
 request-2d-sit.json        AC-S34-8 (step 34, S34-f §5.8): the frames the 2D client sent when it clicked
-                           `window-stools.1` in Social Café as seat `visitor` -- a `walk-to` the point, the
-                           `walk-step`s it paced, then the `sit` (S34-e's shared chain on `too_far_away`)
+                           `window-stools.1` in Social Café as seat `visitor` -- a `walk-to` the point, which
+                           the world walks (`ARC-391`), then the `sit` (S34-e's shared chain on `too_far_away`)
 request-3d-sit.json        the frame the 3D client sent when it walked up to the same seat, looked at it and
                            pressed E, on another fresh Social Café: the `sit`, with its reported position
 transcript-2d-sit.log      both clients' printed lines from those runs (the checkout's path written `<repo>`).
@@ -57,7 +56,7 @@ transcript-3d-sit.log      Regenerate with `S34F_RECORD_EVIDENCE=clients/protoco
 ```
 
 Each AC-13 flavour runs against a world of its own because a client walks from where the world seated
-it, in steps the server plans and accepts one at a time (`ADOPTION.md` §4.2, `ARC-75`): frames
+it, by a walk the server plans and strides itself (`ADOPTION.md` §4.2, `ARC-75`, `ARC-391`): frames
 recorded on a world another run had already walked in could not be replayed against a fresh one.
 
 `tools/cli/tests/ac13_semantic_parity.rs` reads the `request-*.json` files and compares each pair with

@@ -43,3 +43,21 @@ func shoot_interior() -> void:
 	var body: Vector2 = app.walker.body_plan
 	await shoot("03_cafe_interior", 1.6, body + Vector2(1.5, -2.0))
 	await shoot("04_ref_framing", 2.3, body + Vector2(0.5, -1.0))
+
+
+## A clip: one frame every `1 / fps` wall seconds for `seconds`, at the current framing (the camera follows the player
+## as in play), written as `<name>/f_<ms>.png` with `ms` the wall milliseconds since the clip began, so the frames can
+## be assembled at their real spacing (`pr-research-parity.md` §4.6: the walk at scale 1 and 12, for the progress page).
+func record(name: String, seconds: float, fps := 10.0) -> void:
+	var dir := _dir().path_join(name)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var started := Time.get_ticks_msec()
+	var frames := 0
+	while Time.get_ticks_msec() - started < int(seconds * 1000.0):
+		await get_tree().create_timer(1.0 / fps).timeout
+		await RenderingServer.frame_post_draw
+		var image := get_viewport().get_texture().get_image()
+		image.resize(image.get_width() / 2, image.get_height() / 2)
+		image.save_png(dir.path_join("f_%06d.png" % (Time.get_ticks_msec() - started)))
+		frames += 1
+	print("EVIDENCE ", JSON.stringify({"clip": dir, "frames": frames, "seconds": seconds}))
