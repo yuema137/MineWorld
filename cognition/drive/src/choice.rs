@@ -10,7 +10,7 @@
 //!   where an entry's walk leads   I try its other places, then as above: the stronger motive would bring a walk for a
 //!                                weaker one back here
 //!   nothing for me there         a list that buys leads to no shop where I found nothing I could eat and pay for, until
-//!                                it opens again, its sign announces goods, or I have the money (`ARC-420`)
+//!                                it opens again, its sign announces goods, or I have the money (`ARC-424`)
 //!   my hands are full            a list that buys walks nowhere: no shop could sell me anything
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
@@ -147,7 +147,7 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
     None
 }
 
-/// Of each want whose list buys: whether I act on it and know of nothing that could serve it now (`ARC-420`). No entry offers
+/// Of each want whose list buys: whether I act on it and know of nothing that could serve it now (`ARC-424`). No entry offers
 /// anything, and I am not in a shop I have yet to look round. A sleeper acts on nothing.
 pub fn outlook(
     choice: &Choice,

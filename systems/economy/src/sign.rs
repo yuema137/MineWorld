@@ -1,4 +1,4 @@
-//! What a shop's sign says (`ARC-420`; `pr-drive-remembers-shops.md` §4.3): when it is open, and when new goods arrive.
+//! What a shop's sign says (`ARC-424`; `pr-drive-remembers-shops.md` §4.3): when it is open, and when new goods arrive.
 //!
 //! ```yaml
 //! goods_at: ["14:00"]    # new goods every day at 14:00

@@ -1,4 +1,4 @@
-//! The shops that have nothing for me, as far as I know (`ARC-420`; `pr-drive-remembers-shops.md` §4.4).
+//! The shops that have nothing for me, as far as I know (`ARC-424`; `pr-drive-remembers-shops.md` §4.4).
 //!
 //! ```text
 //! 1  I remember my last look at its shelf, whole: as many rows of that look as it counted

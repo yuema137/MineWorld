@@ -1,5 +1,5 @@
 //! What a remembered shelf does to a person's days, on a run (`pr-drive-remembers-shops.md` §7, T-5, T-6, T-7, T-9 and
-//! T-GEN; `ARC-420`).
+//! T-GEN; `ARC-424`).
 //!
 //! Herring Quay is made up here. No shipped world has its places, its foods, its prices or its times:
 //!

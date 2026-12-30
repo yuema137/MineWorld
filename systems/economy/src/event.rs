@@ -85,7 +85,7 @@ impl Funded {
 /// It carries the shop's authored sales [`Hours`], when any (`pr-nightlife.md` N1-I4): additive and
 /// optional, still schema 2. A fact without them — every `shop-opened` stated before N1 — opens a shop
 /// that is always open, and one stated without hours encodes exactly as before. The goods times of its sign
-/// (`ARC-420`) likewise.
+/// (`ARC-424`) likewise.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShopOpened {
     place: PlaceId,
@@ -317,7 +317,7 @@ impl Event for DeductionUnpaid {
     const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
 }
 
-/// What somebody inside an open shop sees on its shelf and could buy there, had they the money and a free hand (`ARC-420`):
+/// What somebody inside an open shop sees on its shelf and could buy there, had they the money and a free hand (`ARC-424`):
 /// each kind at the price they would be asked, in item order, and how many kinds more there were. To that person only; the
 /// fact is about the shop's place. Whoever keeps the shop may not buy there and is told of nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

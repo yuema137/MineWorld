@@ -51,7 +51,7 @@ fn the_source_reads_no_clock_no_intensity_no_remote_stock_and_no_need() {
             .lines()
             .filter(|line| !line.trim_start().starts_with("//"));
         instants += text.matches("observation.at()").count();
-        // One function reads the instant, for the signs that have come true since a look (`ARC-420`).
+        // One function reads the instant, for the signs that have come true since a look (`ARC-424`).
         let shelf = path.ends_with("shelf.rs");
         for (number, line) in code.enumerate() {
             if shelf && line.trim() == "let now = observation.at().seconds();" {

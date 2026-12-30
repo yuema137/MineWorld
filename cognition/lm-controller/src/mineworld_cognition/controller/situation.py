@@ -230,7 +230,7 @@ class Situation(CognitionModel):
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
     signs: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
-    """What the signs of the shops here and next door say (`ARC-420`); empty, and left out of the log, without signs."""
+    """What the signs of the shops here and next door say (`ARC-424`); empty, and left out of the log, without signs."""
 
     def place_called(self, answer: str | None) -> Place | None:
         """The listed place an answer names: by its label, as the list shows it, or by its name with everything in brackets

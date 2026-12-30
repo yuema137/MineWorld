@@ -1265,7 +1265,7 @@ economy   economy    people,  One section, three carriers (`ARC-38`, `ARC-112`, 
                               shop's hours on the occasion channel,
                               and `next_proposal_lapse` a haggling proposal's end; unattended,
                               keepers may still re-price. `goods_at: ["HH:MM", …]` (optional, at most
-                              24 times, each once; `ARC-420`) is what the shop's sign says about new goods, `[]`
+                              24 times, each once; `ARC-424`) is what the shop's sign says about new goods, `[]`
                               says that none are expected; `sign_may_be_wrong: true` lets it differ from the
                               shifts. Both are for a world with `goods_seen: on` (below). Item — { reference:
                               <amount ≥ 1> }: the kind's typical worth, never charged. A price or
@@ -1640,7 +1640,7 @@ currency:
   symbol: "$"         # 1–8 bytes, no control characters, no whitespace at either end; display only
   exponent: 2         # minor units per major unit = 10^exponent; 0 … 4 (ISO 4217's minor-unit column)
   symbol_at: before   # before | after
-goods_seen: off       # optional, off (ARC-420). on: people are told, and keep, what is on sale where they are, and every
+goods_seen: off       # optional, off (ARC-424). on: people are told, and keep, what is on sale where they are, and every
                       # shop has a sign. It needs `recollection` in the world, and a shop that never closes needs `goods_at`
 goods_seen_kinds: 32  # optional, 1 … 63, only beside `goods_seen: on`: how many kinds one look lists; a shop with more on
                       # sale is never ruled out by it
@@ -3403,7 +3403,7 @@ nothing else. **No dice, no clock, no rate, no continuous quantity** (E-6): its 
 parameters, the run seed, the seat's Person and the decision view `V` (bands per motive; the Person's own engaged
 Processes; offers with `available` and `complete`; the Person's place; per disclosed place its tags, the own-home
 flag and, for a shop, its `open` sign; who here sleeps, and whom here only the distance keeps from being invited). It never reads `Consult::elapsed`, `period`, `stride`, the
-Observation's instant, the calendar record or a wall clock (a grep test), with one exception (`ARC-420`): `shelf.rs` compares it with a
+Observation's instant, the calendar record or a wall clock (a grep test), with one exception (`ARC-424`): `shelf.rs` compares it with a
 shop's sign, and what comes out is only a set of shops.
 
 ```yaml
@@ -3449,7 +3449,7 @@ models:
   in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
   refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
   dear, walks from one to the next in a world where people do not remember what they found; `run`'s `walks` line shows it.
-- **A shop that had nothing for me** (`ARC-420`). In a world with economy's `goods_seen: on`, a list that holds `buy` leads to no shop of
+- **A shop that had nothing for me** (`ARC-424`). In a world with economy's `goods_seen: on`, a list that holds `buy` leads to no shop of
   which all of this holds: the Person holds every row of their last look at its shelf; no opening and no goods time on its sign has come
   since that look; nothing in it both nourishes them and costs no more than they have. "Leads to" has all three meanings: where to go,
   whether they are already there, and what their present walk is for. In every other list the same shop is still a place to be. If
@@ -4610,7 +4610,7 @@ repeatable: the directories a world's `requires:` is resolved in (§4.1), in the
 by the entries of the `MINEWORLD_PACKS` environment variable (a path list, `:`-separated on Unix; empty
 entries skipped). A root that does not exist or is not a directory is refused, naming it and whether it
 came from `--packs` or `MINEWORLD_PACKS`. A world without `requires:` needs none. `validate` refuses,
-where shops have signs, a sign that differs from the ends of the shifts that make goods for the shop (`ARC-420`). It prints one
+where shops have signs, a sign that differs from the ends of the shifts that make goods for the shop (`ARC-424`). It prints one
 `requires` line per requirement, after `seats`, only when the world states `requires:`; its `items` line
 lists the world's item kinds composed with every required Entity Pack's (`ARC-71`).
 
@@ -4667,7 +4667,7 @@ fingerprint, which always covers the world's whole history; when a seat's model 
 the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
 places that do not serve them, #962) and, for each want that a list serves by buying, a line such as `no food` with the hours a day each
 Person acted on that want while nothing they knew of could serve it, or that this is not known because nobody here remembers a shelf;
-one `sign` line for every shop whose sign differs from the shifts, meant or not (`ARC-420`); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
+one `sign` line for every shop whose sign differs from the shifts, meant or not (`ARC-424`); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.

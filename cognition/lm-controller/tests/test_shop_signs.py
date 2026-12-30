@@ -1,4 +1,4 @@
-"""The signs of shops on the page (`ARC-420`; `pr-drive-remembers-shops.md` §4.3, T-11): read at the shop and at its door,
+"""The signs of shops on the page (`ARC-424`; `pr-drive-remembers-shops.md` §4.3, T-11): read at the shop and at its door,
 nowhere else, in the words `economy` gives them. The record has the shape `systems/economy/src/sign.rs` writes; the town
 is made up: a quay with one doorway, to a smokery, and a net loft that is further away."""
 

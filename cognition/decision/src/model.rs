@@ -114,7 +114,7 @@ pub enum Lattice {
 }
 
 /// Whether a Person has somewhere to turn for a want that only things from a shop can serve, as far as they know: for a
-/// host's report, never for a decision (`ARC-420`).
+/// host's report, never for a decision (`ARC-424`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outlook {
     /// The want, as the model's decision list names it.

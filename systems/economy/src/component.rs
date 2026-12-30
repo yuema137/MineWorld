@@ -196,7 +196,7 @@ impl Shop {
         }
     }
 
-    /// The shop with a sign that everybody reads, `goods_at` on it when it says so (`ARC-420`).
+    /// The shop with a sign that everybody reads, `goods_at` on it when it says so (`ARC-424`).
     pub(crate) fn posting(mut self, goods_at: Option<GoodsTimes>, may_be_wrong: bool) -> Self {
         self.posted = Some(Posted {
             goods_at,
@@ -573,7 +573,7 @@ pub struct ShopStock {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StockedShop {
     place: PlaceId,
-    /// What its sign says, in a world with `goods_seen: on` (`ARC-420`).
+    /// What its sign says, in a world with `goods_seen: on` (`ARC-424`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sign: Option<Sign>,
     /// Whether its posted hours say it is open now: the sign. A record from before schema 2 has none and

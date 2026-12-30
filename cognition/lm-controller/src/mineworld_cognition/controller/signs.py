@@ -1,4 +1,4 @@
-"""The signs of the shops I can read now: at the shop I am in and at the shops whose doorway is here (`ARC-420`).
+"""The signs of the shops I can read now: at the shop I am in and at the shops whose doorway is here (`ARC-424`).
 
 `economy` discloses every shop's sign to everybody, with the sentence it says, in a world whose shops have signs. A person
 reads a sign where it hangs, so the page shows no other. What the shop has is not on it.

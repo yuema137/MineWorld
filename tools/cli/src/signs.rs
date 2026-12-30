@@ -1,4 +1,4 @@
-//! Whether a shop's sign says what the shifts make true (`ARC-420`; `pr-drive-remembers-shops.md` §4.3).
+//! Whether a shop's sign says what the shifts make true (`ARC-424`; `pr-drive-remembers-shops.md` §4.3).
 //!
 //! `economy` publishes the sign and `employment` makes the goods, and neither knows the other's part. In a world whose shops
 //! have signs, `mineworld validate` refuses a shop whose sign announces goods when no shift ends, leaves out the end of a shift

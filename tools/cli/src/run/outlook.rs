@@ -1,4 +1,4 @@
-//! The report's `no food` line (`ARC-420`; `pr-drive-remembers-shops.md` §4.5): for how long somebody acted on a want that
+//! The report's `no food` line (`ARC-424`; `pr-drive-remembers-shops.md` §4.5): for how long somebody acted on a want that
 //! nothing they knew of could serve. A person who does not walk about looking for food is quiet, and `walks` says nothing of
 //! them; this line does.
 //!

@@ -52,7 +52,7 @@ pub const KEEPER_DUPLICATE: RejectionCode = RejectionCode::from_static("economy-
 pub const KEEPERS_TOO_MANY: RejectionCode = RejectionCode::from_static("economy-keepers-too-many");
 
 /// `goods_seen` is on, and a shop that never closes does not say when new goods arrive: whoever found nothing there would
-/// never have a reason to look again (`ARC-420`).
+/// never have a reason to look again (`ARC-424`).
 pub const SIGN_SAYS_NOTHING: RejectionCode =
     RejectionCode::from_static("economy-sign-says-nothing");
 

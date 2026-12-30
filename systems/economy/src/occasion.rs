@@ -5,7 +5,7 @@
 //! hours      a shop opens or closes: its `shop-stock` entry (the `open` sign and the kinds on sale, told
 //!            to every living Person wherever they stand, ARC-364 N1-I6), `buy` and `propose-price` there.
 //!            Exact; every shop concerns every Person
-//! goods      the sign of a shop says that new goods arrive now, where shops have signs (`ARC-420`). Exact
+//! goods      the sign of a shop says that new goods arrive now, where shops have signs (`ARC-424`). Exact
 //! proposal   a haggling proposal lapses at its `valid_until` with no fact (§5.10): its `proposals` line,
 //!            the answers offered to it, and a `seller-full` refusal anybody may be shown. A lower bound:
 //!            every live proposal is counted, whoever it is between

@@ -1,4 +1,4 @@
-//! `mineworld validate` and `mineworld run` on a shop whose sign differs from the shifts that fill it (`ARC-420`;
+//! `mineworld validate` and `mineworld run` on a shop whose sign differs from the shifts that fill it (`ARC-424`;
 //! `pr-drive-remembers-shops.md` §4.3, T-10), in a copy of the one bundled world that has shops.
 //!
 //! The ends of the shifts are Market Town's, read off `people/` by hand: Alice 14:00 at the café, Felix 13:00 at the store,

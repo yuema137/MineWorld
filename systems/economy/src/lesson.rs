@@ -12,7 +12,7 @@
 //!
 //! While a happening has a shop's prices adjusted, `price-set` teaches nothing: it states the operator's
 //! ask, and a buyer pays another number ([`Shop::adjustments`]). `listed` and `withdrawn` teach nothing
-//! yet: what a shop has is the shop's goods, which `goods-seen` teaches where it is on (`ARC-420`).
+//! yet: what a shop has is the shop's goods, which `goods-seen` teaches where it is on (`ARC-424`).
 //!
 //! **One look, whole or not.** A kind that is gone states nothing, so its old row stays: "it was there once". A row belongs to
 //! the last look when it was taught by the same fact as [`LOOKED_AT`]. Whoever holds fewer rows of that look than it counts

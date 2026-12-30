@@ -14,7 +14,7 @@
 //! goods_seen_kinds: 32                                     # optional, 1 … 63: the most kinds one look states
 //! ```
 //!
-//! `goods_seen` requires `recollection`, the pack that keeps what people saw (`ARC-420`): without it nobody could.
+//! `goods_seen` requires `recollection`, the pack that keeps what people saw (`ARC-424`): without it nobody could.
 //!
 //! No currency name, symbol or exponent is a constant anywhere in code: a world states its own, and a
 //! fantasy world may declare a coin no ISO table holds (`DEP-63`).

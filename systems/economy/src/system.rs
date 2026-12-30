@@ -194,7 +194,7 @@ impl System for EconomySystem {
     /// (`ARC-118`): it owns `proposals`, provides four haggling actions and states four facts. 6 since
     /// MSG-a (`ARC-389`): it answers messages' `postage-requested` with `postage-paid` or
     /// `postage-refused`. 7 since FR-1 (`ARC-396`): it owns `units`, discloses it beside `currency`, and words its
-    /// money facts and its offers. 8 since `ARC-420`: it hears who enters a place and what goods come and go, and
+    /// money facts and its offers. 8 since `ARC-424`: it hears who enters a place and what goods come and go, and
     /// states `goods-seen`.
     const VERSION: SystemVersion = SystemVersion::new(8);
 

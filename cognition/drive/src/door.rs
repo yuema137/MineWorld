@@ -2,7 +2,7 @@
 //! tags of places, a shop's sign. **None reads what another place has in stock**: a shop with nothing left
 //! is found out by going there (`pr-mt2-drive-occasions.md` D-MT2-8, C1), and remembered where people remember it.
 //!
-//! In a list that buys, an entry leads to no shop that has nothing for me as far as I know (`ARC-420`): where to go,
+//! In a list that buys, an entry leads to no shop that has nothing for me as far as I know (`ARC-424`): where to go,
 //! whether I am already there, and what my present walk is for. In every other list the same shop is still a place to be.
 
 use mineworld_contracts::PlaceId;

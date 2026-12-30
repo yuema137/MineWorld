@@ -1,5 +1,5 @@
 //! What a remembered shelf does to a hungry person's choice (`pr-drive-remembers-shops.md` §7, T-3, T-4, T-6 to T-8 at the
-//! level of one consult; `ARC-420`). The look, the sign and the purse are written by hand; every instant is worked out here.
+//! level of one consult; `ARC-424`). The look, the sign and the purse are written by hand; every instant is worked out here.
 //!
 //! Two shops of a made-up town: the smokery opens 09:10 to 17:20 with goods at 13:40, the kiosk never closes and expects
 //! none. Now is 15:00 on day 2.

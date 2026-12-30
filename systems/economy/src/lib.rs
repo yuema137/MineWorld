@@ -48,7 +48,7 @@
 //! owns        one `price-book`     the configured modifiers, when configured
 //!               Process
 //! hears       person-entered-place, and inventory's facts of goods coming and going: where `goods_seen` is on
-//!                                  (ARC-420, `src/shelf.rs`)
+//!                                  (ARC-424, `src/shelf.rs`)
 //! emits       goods-seen           what somebody in an open shop could buy there: to them alone
 //! owns        one `shelf` Process  what is on sale in each shop, to tell a change by, where `goods_seen` is on
 //! discloses   Wallet, wealth       to the holder only (ARC-114)

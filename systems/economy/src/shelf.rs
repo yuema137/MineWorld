@@ -1,4 +1,4 @@
-//! What a person sees on a shop's shelf: `goods-seen` (`ARC-420`; `pr-drive-remembers-shops.md` §4.2), stated only
+//! What a person sees on a shop's shelf: `goods-seen` (`ARC-424`; `pr-drive-remembers-shops.md` §4.2), stated only
 //! where `configure/economy.yaml` switches `goods_seen` on.
 //!
 //! ```text

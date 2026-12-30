@@ -1,5 +1,5 @@
 //! What people see on a shelf and what they keep of it (`pr-drive-remembers-shops.md` §7, T-1, T-2, T-3, T-10 and the
-//! economy's half of T-GEN; `ARC-420`), through the real loader and the real owners.
+//! economy's half of T-GEN; `ARC-424`), through the real loader and the real owners.
 //!
 //! A made-up harbour. Nothing in it is of a shipped world: other places, goods, prices, times and currency.
 //!
