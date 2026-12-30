@@ -11,9 +11,17 @@ with the runtime foot grounding on (or off, `--no-ik`), and writes one row per b
 - a frame the probe flags `unreached` (a step higher than `max_step_m`, which no leg holds in place) is
   listed, not judged.
 
+- while a body walks, one foot is always down: a frame in which **both** feet are more than
+  `floor.float.planted` above the ground beneath them **FAILs** as a hop (#1020). A jog leaves the ground on
+  purpose. A foot that is sunk in a step counts as down here, so a change that lifts it out can add a hop: the
+  frames in which no foot is within both bounds are printed beside it.
+
 A foot is named by the stretch of the course it is over itself, not the one its body is over. Where a step
 crosses the shoe, the probe also measures the shoe at the step's edge (`foot_sole.gd`); how many verdicts that
 changes is printed, so the count never falls silently (#1002).
+
+The faults that are known today are written down per body in `feet_record.json` (`mwcast/feet_record.py`), and
+`cast.py feet` fails on more of them, and on fewer until the file says so.
 
 Every body, foot and course segment prints its worst sink and float and the margin to its bound. `run` stages
 nothing: the probe runs in the client project itself (`--path clients/3d-spike`), which the nightly's slice
@@ -41,6 +49,8 @@ PROBE = "res://tools/feet_course.gd"
 # (pr-s36-p2-gait-contact.md bounded correction 2), so a foot passing the drift rule for a frame in
 # mid-swing is not judged as planted.
 MIN_RUN = 3
+# The course's stretch that is jogged (`feet_course.gd`).
+JOGGED = "jog_flat"
 # The probe rounds both readings to 0.01 mm.
 ROUNDING_MM = 0.011
 IMPORT_TIMEOUT_S = 3600
@@ -64,6 +74,28 @@ class Failure:
         return (
             f"FAIL {self.body} {self.foot} foot, segment {self.segment}, frame {self.frame}: "
             f"{self.height_mm:+.1f} mm ({self.why})"
+        )
+
+
+@dataclass(frozen=True)
+class Hop:
+    """Consecutive frames of one walking body with neither foot on the ground; heights of the highest one."""
+
+    body: str
+    segment: str
+    first: int
+    last: int
+    left_mm: float
+    right_mm: float
+
+    @property
+    def frames(self) -> int:
+        return self.last - self.first + 1
+
+    def line(self) -> str:
+        return (
+            f"FAIL {self.body} hops, segment {self.segment}, frames {self.first} to {self.last}: "
+            f"left {self.left_mm:+.1f} mm, right {self.right_mm:+.1f} mm"
         )
 
 
@@ -94,20 +126,33 @@ class Verdict:
         default_factory=lambda: dict[tuple[str, str, str], Extent]()
     )
     frames: int = 0
+    # walked frames, the hops among them, and the frames in which no foot is within both bounds
+    walked: int = 0
+    hops: list[Hop] = field(default_factory=lambda: list[Hop]())
+    unsupported: Counter[str] = field(default_factory=lambda: Counter[str]())
+    bodies: list[str] = field(default_factory=lambda: list[str]())
     # failures by the support points alone that the measurement at a step's edge clears, and the ones it adds
     edge_cleared: list[str] = field(default_factory=lambda: list[str]())
     edge_added: int = 0
 
     @property
     def passed(self) -> bool:
-        return not self.failures and self.frames > 0
+        return not self.failures and not self.hops and self.frames > 0
 
     def split(self) -> str:
         by_segment = Counter(f.segment for f in self.failures)
         rows = ", ".join(f"{segment} {count}" for segment, count in by_segment.most_common()) or "none"
+        hopped = Counter[str]()
+        for hop in self.hops:
+            hopped[hop.segment] += hop.frames
+        hop_rows = ", ".join(f"{segment} {count}" for segment, count in hopped.most_common()) or "none"
+        longest = max((hop.frames for hop in self.hops), default=0)
         return "\n".join(
             [
                 f"failing foot-frames by stretch: {rows}",
+                f"neither foot down while walking, by stretch: {hop_rows}",
+                f"  {hopped.total()} of {self.walked} walked frames in {len(self.hops)} hops, the longest "
+                f"{longest} frames; no foot within both bounds in {self.unsupported.total()}",
                 f"measured at a step's edge: {len(self.edge_cleared)} foot-frames failed by the support "
                 f"points alone and pass, {self.edge_added} passed and fail",
                 *(f"  cleared: {line}" for line in self.edge_cleared),
@@ -171,12 +216,47 @@ def judge(report: Mapping[str, object], tolerances: Tolerances) -> Verdict:
                 sides[side] = cast(dict[str, object], foot_row)
             rows.append((number, str(frame.get("segment", "?")), sides))
         verdict.frames += len(rows)
+        verdict.bodies.append(name)
         for side in SIDES:
             planted = _runs([bool(feet[side].get("planted", False)) for _, _, feet in rows])
             for (number, segment, feet), is_planted in zip(rows, planted, strict=True):
                 over = str(feet[side].get("segment", segment))
                 _judge_foot(verdict, name, side, number, over, feet[side], is_planted)
+        _judge_hops(verdict, name, rows)
     return verdict
+
+
+def _judge_hops(
+    verdict: Verdict, name: str, rows: Sequence[tuple[int, str, dict[str, dict[str, object]]]]
+) -> None:
+    hop: Hop | None = None
+    for number, segment, feet in rows:
+        where = f"{name} frame {number}"
+        left, right = (_number(feet[side], "height_mm", f"{where} {side}") for side in SIDES)
+        body = feet[SIDES[0]].get("body_mps")
+        walks = isinstance(body, int | float) and body > 0.0 and segment != JOGGED
+        if walks:
+            verdict.walked += 1
+            verdict.unsupported[name] += not any(
+                -verdict.sink_bound_mm <= height <= verdict.float_bound_mm for height in (left, right)
+            )
+        if not walks or min(left, right) <= verdict.float_bound_mm:
+            hop = None
+            continue
+        if hop is None or hop.last != number - 1:
+            hop = Hop(name, segment, number, number, left, right)
+            verdict.hops.append(hop)
+            continue
+        higher = min(left, right) > min(hop.left_mm, hop.right_mm)
+        hop = Hop(
+            name,
+            hop.segment,
+            hop.first,
+            number,
+            left if higher else hop.left_mm,
+            right if higher else hop.right_mm,
+        )
+        verdict.hops[-1] = hop
 
 
 def _runs(flags: Sequence[bool]) -> list[bool]:

@@ -8,7 +8,8 @@ T-4   words with a name nobody bears: the bread is bought, the words are not sai
 T-6   an offer that names the same act is no unused field; one beside `nothing` is counted, never asked again
 T-7   a farewell, then the walk
 T-9   the connection, the deadline, the budget or the call cap ends the consult after one half: `acted`
-T-13  an act that ends my presence waits for the words, whatever form it was chosen in, and is never lost with them
+T-13  an act that ends my presence waits for the words, whatever form it was chosen in, and is never lost with them; one
+      the world refuses while my line goes on is held to its end
 T-14  a fill is judged by its own text, the words by theirs
 ```
 
@@ -51,6 +52,7 @@ from mineworld_cognition.controller.consult import (
 )
 from mineworld_cognition.controller.deadline import EXPIRED, Expired, Expiry
 from mineworld_cognition.controller.fill.base import Fillable, FillPayload, FillShown, answered_text
+from mineworld_cognition.controller.held_act import HeldAct
 from mineworld_cognition.controller.parts import decide, unmet_after
 from mineworld_cognition.controller.parts_choice import unused_fields
 from mineworld_cognition.controller.parts_prompt import TOGETHER
@@ -801,15 +803,25 @@ def test_only_a_lost_connection_leaves_the_waiting_walk_unsent() -> None:
     ids=["sleep", "sleep-until"],
 )
 def test_nobody_lies_down_while_they_speak(sleep: dict[str, Any]) -> None:
-    world = World([answer(HELLO, sleep), json.dumps({"act": "nothing", "offer": None})])
-    record = world.decide()
-    assert world.log == ["ask", "talk", "ask"]
-    assert "I cannot lie down to sleep while I am still speaking." in world.told()
-    assert record.outcome == "acted"
+    """The world refuses the sleep while the line goes on. It is held to the line's end and not asked about."""
+    kind = "sleep-until" if sleep["act"] == "attempt" else "sleep"
+    world = World([answer(HELLO, sleep)], {kind: ["busy"]})
+    held: list[HeldAct] = []
+
+    async def line_ends(events: tuple[EventId, ...]) -> int | None:
+        assert events == ("101",), "the facts of my words"
+        return 4_120
+
+    deps = replace(world.deps(), line_ends=line_ends, hold_act=held.append)
+    record = run(decide(_two_part(), deps))
+    assert world.log == ["ask", "talk", kind], "one question, and one try"
+    assert ends(record) == {"words": ("accepted", 1), "act": ("held", 1)}
+    assert record.outcome == "acted" and unmet_after((), record) == ()
+    assert [(act.request, act.until) for act in held] == [(world.sent[-1], 4_120)]
 
     refused = World([answer(HELLO, sleep)], {"talk": ["busy", "busy"]})
     assert refused.decide().outcome == "acted"
-    assert refused.log[-1].startswith("sleep"), "nothing was said, so nothing keeps me awake"
+    assert refused.log[-1] == kind, "nothing was said, so nothing keeps me awake"
 
 
 # ── T-14: a fill has a check of its own ───────────────────────────────────────────────────────────

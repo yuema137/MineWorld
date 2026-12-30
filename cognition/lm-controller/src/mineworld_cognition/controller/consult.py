@@ -38,7 +38,7 @@ from __future__ import annotations
 import hashlib
 import random
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal
 
@@ -52,11 +52,12 @@ from mineworld_sdk.wire.contract import (
     SystemRejection,
     Wording,
 )
-from mineworld_sdk.wire.ids import EntityKey, EventIdField
+from mineworld_sdk.wire.ids import ActionTypeId, EntityKey, EventId, EventIdField
 from pydantic import Field
 
 from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
+from mineworld_cognition.config import default_acts_after_words
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
 from mineworld_cognition.controller.breaker import BreakerOutcome
 from mineworld_cognition.controller.choice import ContentFailure, SocialChoice, parse_choice
@@ -70,6 +71,7 @@ from mineworld_cognition.controller.failures import (
     from_semantic,
 )
 from mineworld_cognition.controller.fill.base import Fillable
+from mineworld_cognition.controller.held_act import HeldAct
 from mineworld_cognition.controller.intent import SemanticFailure, build
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import (
@@ -173,12 +175,21 @@ class ConsultDeps:
     """Two halves: sends an act that waited for the words, whatever the deadline says."""
     begun: Callable[[], None] = lambda: None
     """Two halves: an act was decided, so the consult is no longer abandoned for newer words; only its words are."""
+    line_ends: Callable[[tuple[EventId, ...]], Awaitable[int | None]] = lambda _events: _untimed()
+    """Two halves: the world second my line ends, by my own `spoke` fact among the events its request caused; `None`
+    when that is not known."""
+    hold_act: Callable[[HeldAct], None] = lambda _held: None
+    """Two halves: takes the act that the world would not have while my line goes on (`held_act`)."""
     sending: Callable[[Sending], None] = lambda _sending: None
     """Told of each request just before it is sent, and why (D-DA-2). Only for a consult with `reasons`."""
 
 
 async def _unheld() -> float | None:
     return 0.0
+
+
+async def _untimed() -> int | None:
+    return None
 
 
 async def _unsettled() -> Answered | RefusedRequest:
@@ -205,6 +216,10 @@ class ConsultInput:
     """Refuse words that name nobody the person was shown (`[controller] name_check`), where the locale has a rule."""
     words_with_act: bool = False
     """An answer may hold words and an act (`[controller] words_with_act`): the seat consults through `parts`."""
+    acts_after_words: frozenset[ActionTypeId] = field(
+        default_factory=lambda: frozenset(default_acts_after_words())
+    )
+    """Two halves: the kinds of act that wait until the words are settled (`[controller] acts_after_words`)."""
     answer_tokens: int = MAX_OUTPUT_TOKENS
     """The most tokens of one answer (`[controller] answer_tokens`)."""
     unmet: tuple[str, ...] = ()
@@ -255,9 +270,10 @@ class AttemptRecord(CognitionModel):
 
 
 PartName = Literal["words", "act"]
-PartEnd = Literal["accepted", "none", "refused", "failed", "dropped", "not-sent"]
+PartEnd = Literal["accepted", "none", "refused", "failed", "dropped", "not-sent", "held"]
 """How one half of a two-part decision ended: the world accepted it; there was none (`talk: none`, `act: nothing`);
-the world refused it for the last time; no usable answer came; its words went stale; or it was never sent."""
+the world refused it for the last time; no usable answer came; its words went stale; it was never sent; or it waits for the end of my own line, and a later row of the log says what
+became of it (`held_act.HeldActRecord`)."""
 
 
 class PartRecord(CognitionModel):
