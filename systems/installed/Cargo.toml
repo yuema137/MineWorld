@@ -43,6 +43,8 @@ mineworld-home = { workspace = true }
 mineworld-messages = { path = "../messages" }
 mineworld-motivation = { path = "../motivation" }
 mineworld-recollection = { path = "../recollection" }
+mineworld-archive = { path = "../archive" }
+mineworld-archive-filing = { workspace = true }
 
 [dev-dependencies]
 # The consistency guard's negative control installs two stub packs, which are systems.

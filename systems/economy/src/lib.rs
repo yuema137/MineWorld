@@ -82,6 +82,7 @@ pub mod component;
 pub mod configuration;
 pub mod currency;
 pub mod event;
+pub mod filing;
 pub mod haggle;
 pub mod hours;
 pub mod lesson;

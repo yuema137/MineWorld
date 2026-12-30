@@ -44,6 +44,7 @@ pub mod component;
 pub mod configuration;
 pub mod effects;
 pub mod event;
+pub mod filing;
 pub mod ids;
 pub mod lesson;
 pub mod process;

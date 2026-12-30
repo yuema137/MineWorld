@@ -1,0 +1,13 @@
+[package]
+name = "mineworld-archive-filing"
+description = "What a pack needs to file its own facts in a world's records: the Filer trait, a filing, and the build's catalog of filers. A vocabulary crate of the `archive` System Pack, so a filing pack never depends on the archive itself."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-contracts = { workspace = true }
+mineworld-kernel = { workspace = true }
+serde = { workspace = true }

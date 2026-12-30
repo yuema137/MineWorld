@@ -1,0 +1,32 @@
+[package]
+name = "mineworld-archive"
+description = "MineWorld's archive System Pack: records kept at Places that anybody there can look up. Other packs file their own public facts as worded entries; an entry says what was filed and when, never what is so."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-archive-filing = { workspace = true }
+mineworld-authoring = { workspace = true }
+mineworld-contracts = { workspace = true }
+mineworld-kernel = { workspace = true }
+# The default name of a Place, printed in a title. Read where a world has it, never required (ARC-28).
+mineworld-naming = { path = "../naming" }
+# Who is where, the offer and disclosure seams, and a person entering another Place.
+mineworld-presence = { workspace = true }
+mineworld-sdk = { workspace = true }
+# `fell-asleep`, whose published type ends a look-up. Never a dependency of the System (ARC-28).
+mineworld-sleep = { path = "../sleep" }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# Two real filers and the memory, in towns read by the real loader.
+mineworld-governance = { path = "../governance" }
+mineworld-recollection = { path = "../recollection" }
+mineworld-persistence = { workspace = true }
+mineworld-test-support = { workspace = true }
+mineworld-worldpack = { workspace = true }

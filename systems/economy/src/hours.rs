@@ -165,6 +165,27 @@ impl Hours {
         &self.0
     }
 
+    /// When a shop with these hours sells, as what is said of the shop: "sells every day from 06:00 to 23:00",
+    /// "sells at any hour" where none are written, "does not sell at any hour" when it is closed all day. The one
+    /// place hours become words.
+    pub fn words(hours: Option<&Self>) -> String {
+        let Some(hours) = hours else {
+            return "sells at any hour".to_owned();
+        };
+        let spans: Vec<String> = hours
+            .0
+            .iter()
+            .map(|opening| format!("{} to {}", opening.from, opening.until))
+            .collect();
+        match spans.split_last() {
+            None => "does not sell at any hour".to_owned(),
+            Some((only, [])) => format!("sells every day from {only}"),
+            Some((last, before)) => {
+                format!("sells every day from {} and {last}", before.join(", "))
+            }
+        }
+    }
+
     /// Whether these hours sell at `at`: its time of day lies in one of the intervals.
     pub fn open_at(&self, at: WorldTime) -> bool {
         let now = TimeOfDay::of(at);
@@ -277,5 +298,23 @@ mod tests {
             .expect("touching intervals cover the day but for 14:00–22:00");
         assert!(split.open_at(WorldTime::from_seconds(12 * 3_600)));
         assert!(!split.open_at(WorldTime::from_seconds(14 * 3_600)));
+    }
+
+    #[test]
+    fn hours_are_said_as_they_are_written() {
+        let said = |times: &[(i64, i64)]| {
+            let time = |hour| mineworld_schedule::TimeOfDay::new(hour, 0).expect("a time");
+            let openings = times
+                .iter()
+                .map(|(from, until)| Opening::new(time(*from), time(*until)));
+            Hours::words(Some(&Hours::new(openings.collect()).expect("hours")))
+        };
+        assert_eq!(Hours::words(None), "sells at any hour");
+        assert_eq!(said(&[]), "does not sell at any hour");
+        assert_eq!(said(&[(6, 23)]), "sells every day from 06:00 to 23:00");
+        assert_eq!(
+            said(&[(9, 12), (14, 18), (22, 2)]),
+            "sells every day from 09:00 to 12:00, 14:00 to 18:00 and 22:00 to 02:00"
+        );
     }
 }

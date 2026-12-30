@@ -30,6 +30,9 @@ members = [
     # employment's two notice requests, published apart so notices, which the rule controller links, decodes
     # them without linking a market pack (DECISIONS.md ARC-396, ARC-35 item 3). Nested, as postage.
     "systems/employment/notice-requests",
+    # What a pack needs to file its facts in a world's records, published apart so no filing pack links the
+    # archive (DECISIONS.md ARC-411). Nested, as postage.
+    "systems/archive/filing",
     "tests/acceptance",
     "tests/support",
     "tools/cli",
@@ -68,6 +71,8 @@ mineworld-messages-postage = { path = "systems/messages/postage" }
 mineworld-needs-facts = { path = "systems/needs/facts" }
 # employment's requests to notices, which notices answers (ARC-396).
 mineworld-employment-notice-requests = { path = "systems/employment/notice-requests" }
+# How a pack files its own facts in a world's records (ARC-411).
+mineworld-archive-filing = { path = "systems/archive/filing" }
 mineworld-appearance = { path = "systems/appearance" }
 mineworld-posture = { path = "systems/posture" }
 mineworld-kernel = { path = "kernel" }

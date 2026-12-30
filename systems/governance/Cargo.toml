@@ -8,6 +8,8 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+# How a pack files its own facts in a world's records (ARC-411): the trait alone, never the archive.
+mineworld-archive-filing = { workspace = true }
 # The configuration seam (ARC-61): `PackConfiguration`, decoded and seeded by the loader.
 mineworld-authoring = { workspace = true }
 mineworld-contracts = { workspace = true }
