@@ -827,7 +827,8 @@ world:
   id: social-cafe          # required. Must equal the pack directory's name.
   name: Social Café        # required. For a person; no system reads it.
   version: 0.1.0           # optional to the loader; semver. Required by `packs validate` (ARC-53)
-  license: MIT             # optional to the loader; an SPDX expression. Required by `packs validate`
+  license: LicenseRef-MITNC-1.0   # optional to the loader; an SPDX expression, or this project's own
+                           # licence. Required by `packs validate`. Your world: your own choice
 
 mineworld: "^0.1"          # optional to the loader; the framework versions this world is authored
                            # for. When present, a framework outside it is refused by name
