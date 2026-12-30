@@ -85,6 +85,12 @@ When the first line gets a no, or has no answer, the next open one is looked at 
 **The limit, accepted.** A line has one instant, and another only when the listener has said a line of their own while it is still open. So it can still pass unanswered when, at its
 instant, the listener does something else, such as eating, or answers an invitation, when its speaker is talking to a third person, or when its speaker is out of reach for a moment.
 
+*A second limit, found in review, 2026-12-29 (accepted by the coordinator).* The end of my own line is told only while that conversation runs. If it is
+over before I am asked, because the other left without a word while I spoke or because it had run the length the world allows, Ivan's line is lost
+as before. In the histories of `rule` from before this change this would concern 0 of 30,225 lines (Social Café, Lakeside and Market Town, seed 7, 30 days each).
+That does not cover worlds that set a longest length, nor people who take leave: there it can happen. `evidence/line-while-busy/count.py` counts such lines
+apart ("my own conversation was over"). If the count after the build shows them in a town, the other way is to tell a parted pair as well until the gap has passed.
+
 ## What stays
 
 - `RuleController`, which `--agent` connects from outside, keeps its own memory of what it answered.
@@ -113,6 +119,17 @@ instant, the listener does something else, such as eating, or answers an invitat
 - One more consult for every line said by somebody with `rule` or `motivated`. At that consult their other choices come up too, as at any consult: the initiatives are rates over the time since the last one, so their number does not grow (`ARC-392`).
 - **All recorded histories of these two change**, also where no line was lost, because the draw of an answer is made otherwise. Runs before and after cannot be compared line by line. The recordings are made again.
 - **#740 changes the same recordings.** The two builds should reach `main` directly after each other, so that baselines are recorded once.
+
+**Counted on histories from before the change** (seed 7, 30 days, `evidence/line-while-busy/count.py`). "Then" applies the new rule to the old history, so it
+shows how many lines get a moment at which they can be answered, not how many are answered. The counts of the build itself are made when it runs.
+
+| Town | Lines | Never considered, now | Then | Said during an exchange with a third person | Never considered, now | Then |
+| --- | --- | --- | --- | --- | --- | --- |
+| Social Café | 13,126 | 164 | 16 | 295 | 106 | 1 |
+| Lakeside | 11,789 | 139 | 15 | 256 | 91 | 0 |
+| Market Town | 5,310 | 89 | 59 | 54 | 19 | 0 |
+
+What remains is nearly all the first limit: at its moment the listener did something else, such as eating.
 
 ## Tests
 

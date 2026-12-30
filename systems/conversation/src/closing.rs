@@ -33,7 +33,7 @@ use mineworld_sdk::interactions;
 
 use crate::action::EndConversation;
 use crate::codec;
-use crate::component::{ConversationHistory, Speaking};
+use crate::component::{ConversationHistory, Running, Speaking};
 use crate::event::{Closing, ConversationEnded};
 use crate::floor;
 use crate::interactions::{ConversationParameters, owner_default};

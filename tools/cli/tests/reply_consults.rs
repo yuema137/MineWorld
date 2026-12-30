@@ -5,7 +5,8 @@
 //! line's end       every reply that quotes a line — "I remember you. You said …" — comes exactly when that line
 //!                  ends, max(h + 1, until) (CC-d: a line takes speaking time): the listener's reply consult, never
 //!                  its next lattice consult and never one second after a line still being said (M-4); some of
-//!                  the lines answered last longer than a second, so the two rules differ here
+//!                  the lines answered last longer than a second, so the two rules differ here. A line that ended while
+//!                  the listener was speaking is answered one second after their own line (ARC-429)
 //! once             no line is quoted back twice, though a reply consult and a lattice consult may share an
 //!                  instant (M-b4: an `elapsed` that is the pace again would answer a line in two windows)
 //! resume           the save cut at every revision from the longest answered line said to a seat to just after its
@@ -159,16 +160,27 @@ fn a_line_is_answered_at_its_end_once_and_a_crash_around_it_changes_nothing() {
         answered.len()
     );
 
-    // At the line's end, every time: the reply consult, not the listener's next lattice consult (CC-d).
+    // At the line's end, every time: the reply consult, not the listener's next lattice consult (CC-d). Or, for a line
+    // that ended while the listener was speaking, exactly one second after a line of their own ended (ARC-429).
     let at = |index: usize| facts[index].1.at().seconds();
     let ends = |index: usize| spoke(&facts[index].1).expect("a line").until().seconds();
     let due = |line: usize| ends(line).max(at(line) + 1);
     let late: Vec<(i64, i64, i64)> = answered
         .iter()
         .filter(|(line, reply)| at(*reply) != due(*line))
+        .filter(|(line, reply)| {
+            let replier = spoke(&facts[*reply].1).expect("a line").speaker();
+            !lines.iter().any(|(_, _, own)| {
+                let mine_over = own.until().seconds();
+                own.speaker() == replier && mine_over >= due(*line) && at(*reply) == mine_over + 1
+            })
+        })
         .map(|(line, reply)| (at(*line), ends(*line), at(*reply)))
         .collect();
-    assert!(late.is_empty(), "replies not at their line's end: {late:?}");
+    assert!(
+        late.is_empty(),
+        "replies neither at their line's end nor one second after the replier's own: {late:?}"
+    );
     // Some answered line lasts more than a second, so "one second after" and "at the end" differ (M-4).
     assert!(
         answered.iter().any(|(line, _)| ends(*line) > at(*line) + 1),
