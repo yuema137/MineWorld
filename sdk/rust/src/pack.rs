@@ -252,6 +252,12 @@ pub trait SystemPack: System + Default {
     }
 
     /// This pack's wording of one of its offers to `observer` (`ARC-396`). By default unworded.
+    ///
+    /// Words say one of two things. On an offer that carries its payload or has a target, they name what may be
+    /// chosen: "buy one coffee". On a refused offer with neither, they are the reason of the refusal, a whole
+    /// sentence in the observer's voice, and a language-model person reads it as a line about where they are:
+    /// "I may not sleep here: …". So a pack leaves an offer with neither payload nor target unworded unless its
+    /// words are that sentence.
     fn word_offer(
         &self,
         offer: &Affordance<serde_json::Value>,

@@ -222,6 +222,13 @@ def test_a_refused_offer_that_says_why_is_one_line_about_the_place() -> None:
         refused("anchor"),
         refused("sell", {"wording": {"text": "sell one net", "refs": []}, "payload": {"net": 1}}),
         refused(
+            "wave",
+            {
+                "wording": {"text": "wave to the harbour master", "refs": []},
+                "target": raw["self_location"]["place"]["entity"],
+            },
+        ),
+        refused(
             "mend",
             {
                 "wording": {"text": "mend the net", "refs": []},
