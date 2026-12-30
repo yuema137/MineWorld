@@ -13,7 +13,7 @@ use mineworld_contracts::{
 use mineworld_group_activity::{
     AcceptInvitation, DeclineInvitation, GroupActivityEnded, GroupActivityStarted,
     INVITATION_LIFETIME, Invite, JoinGroupActivity, LeaveGroupActivity, Participation,
-    accept_requirement, decline_requirement, join_requirement, leave_requirement,
+    SentInvitations, accept_requirement, decline_requirement, join_requirement, leave_requirement,
 };
 use mineworld_presence::PersonEnteredPlace;
 use support::{CAFE_DOOR, Cafe, STREET_DOOR, at, kind, record, t, types};
@@ -394,6 +394,69 @@ fn offers_and_disclosure_say_what_the_pack_knows_and_no_more() {
         .is_none(),
         "a member is not offered to join what they are already part of"
     );
+}
+
+/// What `who` is shown of the invitations they made: to whom, until when, declined or not.
+fn sent(
+    cafe: &Cafe,
+    who: mineworld_contracts::EntityId,
+    when: i64,
+) -> Vec<(mineworld_contracts::EntityId, i64, bool)> {
+    let seen = cafe.observation(who, when);
+    let mut about: Vec<_> = seen
+        .entities()
+        .iter()
+        .flat_map(|entity| entity.components())
+        .filter(|record| record.component_type().as_str() == "sent-invitations")
+        .collect();
+    let Some(record) = about.pop() else {
+        return Vec::new();
+    };
+    assert!(about.is_empty(), "one record, about the observer");
+    let sent: SentInvitations = serde_json::from_value(
+        record
+            .payload_for::<SentInvitations>()
+            .expect("labelled")
+            .clone(),
+    )
+    .expect("decodes");
+    sent.sent()
+        .iter()
+        .map(|it| {
+            assert_eq!(it.kind().as_str(), "coffee");
+            let until = it.until().seconds() - t(0).seconds();
+            (it.to().entity_id(), until, it.declined())
+        })
+        .collect()
+}
+
+/// The operator's ruling on F-MT2-9 (2026-12-22): whoever invites sees whom they asked, until when, and that
+/// one was declined, until it lapses; nobody else does. An acceptance ends it; a repeat replaces it.
+#[test]
+fn an_inviter_sees_their_own_invitations_until_they_lapse() {
+    let mut cafe = Cafe::new();
+    let (alice, bob, carol) = (cafe.alice, cafe.bob, cafe.carol);
+    cafe.invite(10, alice, bob);
+    cafe.invite(20, alice, carol);
+    let both = vec![(bob, 1_810, false), (carol, 1_820, false)];
+    assert_eq!(sent(&cafe, alice, 20), both);
+    assert_eq!(sent(&cafe, bob, 20), vec![]);
+    assert_eq!(sent(&cafe, carol, 20), vec![]);
+
+    cafe.decline(30, bob, alice);
+    let declined = vec![(bob, 1_810, true), (carol, 1_820, false)];
+    assert_eq!(sent(&cafe, alice, 30), declined);
+    let (again, _) = cafe.invite(40, alice, bob);
+    assert!(accepted(&again), "a repeated invitation stays accepted");
+    let repeated = vec![(bob, 1_840, false), (carol, 1_820, false)];
+    assert_eq!(sent(&cafe, alice, 40), repeated);
+
+    let _ = cafe.world.advance_to(t(1_820)).expect("advances");
+    assert_eq!(sent(&cafe, alice, 1_820), repeated);
+    let _ = cafe.world.advance_to(t(1_821)).expect("advances");
+    assert_eq!(sent(&cafe, alice, 1_821), vec![(bob, 1_840, false)]);
+    cafe.accept(1_830, bob, alice);
+    assert_eq!(sent(&cafe, alice, 1_830), vec![]);
 }
 
 #[test]

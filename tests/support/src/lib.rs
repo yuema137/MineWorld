@@ -23,6 +23,7 @@
 #![warn(missing_docs)]
 
 pub mod manifest;
+pub mod occasions;
 pub mod process;
 mod remove;
 

@@ -465,7 +465,11 @@ async fn reconnects_to_a_restarted_world_and_to_a_replaced_one() {
             tagged(lines, "EVIDENCE ")
                 .iter()
                 .any(|e| e.get("self").is_some())
-                && lines.iter().filter(|l| l.starts_with("RESULT ")).count() >= 3
+                && tagged(lines, "RESULT ")
+                    .iter()
+                    .filter(|answer| answer["result"].get("accepted").is_some())
+                    .count()
+                    >= 3
         })
         .await;
     if let Some(selfie) = evidence(&drive.lines(), "self").first() {
@@ -571,6 +575,99 @@ async fn a_refused_walk_ends_the_walk() {
     assert!(
         reconciled.iter().any(|r| r["frames"].as_u64() <= Some(1)),
         "followed within one frame: {reconciled:?}"
+    );
+}
+
+/// The action types and the destinations (x, millimetres) of what the client asked for.
+fn asked(log: &godot2d::StubLog) -> Vec<(String, Option<i64>)> {
+    log.submitted
+        .iter()
+        .map(|(_, request)| {
+            let kind = request["action_type"].as_str().expect("an action type");
+            let x = &request["payload"]["payload"]["to"]["place"]["local"]["x"];
+            (kind.to_owned(), x.as_i64())
+        })
+        .collect()
+}
+
+/// #1201: `unavailable` is a plain word on the wire, not an object. A request answered with it, or with anything this
+/// client does not know, is over like any refused one: the next click and the next key are asked for, and the player is
+/// told each time.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
+async fn an_answer_that_is_no_object_ends_the_request() {
+    use serde_json::json;
+    let (address, log) = stub(StubScript {
+        answer: Some(|n| {
+            let result = match n {
+                2 => json!("postponed"),
+                3 => json!(7),
+                4 => Value::Null,
+                5 => json!({}),
+                _ => json!("unavailable"),
+            };
+            Some(json!({ "t": "result", "action_id": n.to_string(), "result": result }))
+        }),
+        ..StubScript::default()
+    })
+    .await;
+    let (status, lines) = Drive::start(address, "carol", &["--drive=plain-answers"])
+        .finish()
+        .await;
+    assert!(status.success(), "the run ends cleanly");
+    let asked = asked(&log.lock().expect("log"));
+    let kinds: Vec<&str> = asked.iter().map(|(kind, _)| kind.as_str()).collect();
+    let mut expected = vec!["walk-to"; 5];
+    expected.push("move");
+    assert_eq!(kinds.get(..6), Some(&expected[..]), "{asked:?}");
+    let told: Vec<&String> = lines
+        .iter()
+        .filter(|line| line.starts_with("TOAST "))
+        .collect();
+    assert!(told.len() >= 6, "the player is told of each: {told:?}");
+    for (said, why) in told.iter().zip([
+        "not possible",
+        "postponed",
+        "unknown",
+        "unknown",
+        "unknown",
+        "not possible",
+    ]) {
+        assert!(said.contains(why), "{why}: {said}");
+    }
+}
+
+/// #1202: a walk refused by the request budget is held and asked for again, unless the player has opened a menu or the
+/// settings, or sat down, since.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
+async fn a_held_walk_is_dropped_by_a_menu_and_by_sitting_down() {
+    let (address, log) = stub(StubScript {
+        // The first walk of each case. The fourth request is the sitting down, and the sixth the last walk asked for again.
+        answer: Some(|n| {
+            [1, 2, 3, 5].contains(&n).then(|| {
+                serde_json::json!({ "t": "refused", "code": "rate_limited", "detail": "", "retry_after_ms": 300 })
+            })
+        }),
+        ..StubScript::default()
+    })
+    .await;
+    let (status, _lines) = Drive::start(address, "carol", &["--drive=held-walks"])
+        .finish()
+        .await;
+    assert!(status.success(), "the run ends cleanly");
+    let walk = |x| ("walk-to".to_owned(), Some(x));
+    assert_eq!(
+        asked(&log.lock().expect("log")),
+        [
+            walk(4000),
+            walk(5000),
+            walk(6000),
+            ("take-seat".to_owned(), None),
+            walk(7000),
+            walk(7000)
+        ],
+        "a menu, the settings and sitting down each drop the held walk; nothing else does"
     );
 }
 
@@ -752,8 +849,12 @@ async fn an_unavailable_walk_is_still_asked_for() {
 }
 
 /// `pr-research-parity.md` §4.6, D-RP-7 (M-a6): the client draws a walk at the speed the world walks
-/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %, measured against the wall
-/// clock over the frames the drawn body moved. A client that drew every walk at one constant speed
+/// it × the time scale — 1.34 m/s at scale 1, 16.08 m/s at 12 — within 5 %. Each step is divided by the
+/// engine's time for the frame that drew it, and the engine's time is held against the wall clock over the
+/// whole walk (`_drawn_walk` in the client's `drive.gd`). No single step may be longer than the speed allows
+/// in 1/30 s, whatever its frame took. For the speed, a frame over 1/30 s is left out; when those are more
+/// than the frames measured, or most of the walk went by in frames over 0.1 s, the test is INCONCLUSIVE and
+/// fails, because the rest would not speak for the walk. A client that drew every walk at one constant speed
 /// fails at one scale or the other.
 #[tokio::test]
 #[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d -- --ignored"]
@@ -780,10 +881,24 @@ async fn a_walk_is_drawn_at_the_worlds_speed_times_the_scale() {
             "{scale}x: read the disclosed speed: {drawn}"
         );
         let want = world * f64::from(scale);
-        let median = drawn["median_m_s"].as_f64().expect("a speed");
+        let longest = drawn["longest_m"].as_f64().expect("longest_m");
         assert!(
-            drawn["frames"].as_u64() >= Some(10) && (median - want).abs() <= 0.05 * want,
-            "{scale}x: drawn at {median:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
+            longest <= want / 30.0 * 1.01,
+            "{scale}x: one step was {longest:.3} m long; {want:.3} m/s allows {:.3} m in 1/30 s: {drawn}",
+            want / 30.0
+        );
+        assert!(
+            drawn["stalls"].as_u64().expect("stalls") <= drawn["frames"].as_u64().expect("frames"),
+            "INCONCLUSIVE: {scale}x: this machine was too slow to measure the walk: most frames took over 1/30 s: {drawn}"
+        );
+        assert!(
+            drawn["gap_s"].as_f64().expect("gap_s") <= drawn["wall_s"].as_f64().expect("wall_s"),
+            "INCONCLUSIVE: {scale}x: this machine was too slow to measure the walk: most of it went by in frames over 0.1 s: {drawn}"
+        );
+        let speed = drawn["speed_m_s"].as_f64().expect("a speed");
+        assert!(
+            drawn["frames"].as_u64() >= Some(10) && (speed - want).abs() <= 0.05 * want,
+            "{scale}x: drawn at {speed:.3} m/s, the world's {want:.3} m/s ± 5 %: {drawn}"
         );
         let strides = log.lock().expect("log").strides.len();
         assert_eq!(strides, 15, "{scale}x: 19 m at 1.34 m a stride");

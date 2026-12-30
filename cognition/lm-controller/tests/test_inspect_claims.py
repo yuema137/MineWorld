@@ -122,6 +122,7 @@ def _decision(
     locale: str = "en",
     to_fill: str = "",
     refusal: str = "",
+    unmet: tuple[str, ...] = (),
 ) -> DecisionRecord:
     """The decision that said the line `event`, with what its prompt held."""
     observed: dict[str, JsonValue] = {"observer": who, "at": at, "self_location": None}
@@ -166,6 +167,7 @@ def _decision(
             observation=Observation.model_validate(observed | empty),
             locale=locale,
             to_fill=to_fill,
+            unmet=unmet,
         ),
         record=ConsultRecord(
             outcome="chose" if unsaid else "acted",
@@ -259,6 +261,30 @@ def test_a_line_is_compared_with_the_world_it_was_said_in() -> None:
     ]
 
 
+def test_a_line_is_compared_with_the_price_as_it_was_changed_last() -> None:
+    changed: dict[str, JsonValue] = {
+        "seller": CAFE_LTD,
+        "item": _ref(SOUP, "item"),
+        "from": 249,
+        "to": 300,
+    }
+    report = claims(
+        [
+            *WORLD,
+            _line(20, CAROL, BOB, "The soup is $3.00."),
+            _world_fact(21, "price-set", changed),
+            _line(22, CAROL, BOB, "The soup is $3.00."),
+            _line(23, CAROL, BOB, "The soup is $2.49."),
+        ],
+        [],
+    )
+    assert [(r.event, r.compared.verdict) for r in report.compared] == [
+        (20, "differs"),
+        (22, "agrees"),
+        (23, "differs"),
+    ]
+
+
 def test_a_false_hour_the_prompt_seems_to_state_is_listed() -> None:
     """The recorded case: Carol's own shopping or work starts at 07:00, and she says it of the shop."""
     words = "Lovely, Bob. Shop opens at seven, so we've a while yet."
@@ -278,8 +304,10 @@ def test_a_false_hour_the_prompt_seems_to_state_is_listed() -> None:
 # --- where a value came from ----------------------------------------------------------------------------------------
 
 
-def _memory_line(text: str, *, mine: bool = False) -> SectionLine:
-    return SectionLine(level="with", text=text, citation=Citation.of(EventId("20")), mine=mine)
+def _memory_line(
+    text: str, *, mine: bool = False, level: Literal["with", "L1"] = "with"
+) -> SectionLine:
+    return SectionLine(level=level, text=text, citation=Citation.of(EventId("20")), mine=mine)
 
 
 @pytest.mark.parametrize(
@@ -295,6 +323,8 @@ def _memory_line(text: str, *, mine: bool = False) -> SectionLine:
         ),
         ({"heard": "Nine, I think."}, "told"),
         ({"memory": (_memory_line("33 notable moments, 9 mine"),)}, "unshown"),
+        ({"memory": (_memory_line("9 mine; Bob said to me: «Hello.»", level="L1"),)}, "unshown"),
+        ({"memory": (_memory_line("2 mine; Bob said to me: «At nine.»", level="L1"),)}, "told"),
         ({}, "unshown"),
     ],
 )
@@ -436,6 +466,16 @@ def test_what_the_world_refused_a_choice_with_was_shown() -> None:
         rows = claims(facts, [_decision(20, words=words, refusal=refusal)]).values
         assert [r.status for r in rows if r.kind == "money"] == [status]
         assert any(r.strange for r in rows) == (not refusal)
+
+
+def test_what_the_prompt_said_did_not_happen_was_shown() -> None:
+    """A price read there, and in no other part of the prompt."""
+    unmet = 'Day 1 07:30: What I chose to do ("Buy Soup for $4.00") did not happen: sold out.'
+    words = "Soup was $4.00."
+    facts = [*WORLD, _line(20, CAROL, BOB, words)]
+    for given, status in (((unmet,), "shown"), ((), "unshown")):
+        rows = claims(facts, [_decision(20, words=words, unmet=given)]).values
+        assert [r.status for r in rows if r.kind == "money"] == [status]
 
 
 def test_a_name_shown_only_among_the_fillers_was_shown() -> None:

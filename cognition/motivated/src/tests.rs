@@ -315,16 +315,23 @@ fn known(counterpart: u64, familiarity: i32, regard: i32) -> Value {
 
 /// Familiarity and feeling are separate inputs (operator rulings of 2026-12-06, F-DLb-6): three people at
 /// the same distance, each addressable — a liked friend, a disliked acquaintance I know as well, and a
-/// stranger — are greeted, approached and invited in that order: friend, stranger, disliked.
+/// stranger — are greeted, approached and invited in that order: friend, stranger, disliked. The friend is known
+/// from before the world, so that entry also carries its owner's words, which are not this model's to read.
 #[test]
 fn a_liked_friend_outscores_a_stranger_who_outscores_a_disliked_acquaintance() {
     const FRIEND: u64 = 5;
     const DISLIKED: u64 = 6;
     const STRANGER: u64 = 7;
+    let mut friend = known(FRIEND, 500, 500);
+    friend["values"]["first_met"] = Value::Null;
+    friend["words"] = serde_json::json!({
+        "text": "I already knew {0} when day 1 began.",
+        "refs": [{ "entity": { "id": FRIEND, "as": "person" } }],
+    });
     let acquaintances =
         mineworld_contracts::ComponentRecord::new::<mineworld_relationships::Acquaintances>(
             id(ME),
-            serde_json::json!({ "known": [known(FRIEND, 500, 500), known(DISLIKED, 500, -500)] }),
+            serde_json::json!({ "known": [friend, known(DISLIKED, 500, -500)] }),
         );
     let me = PerceivedEntity::new(id(ME), EntityType::Person)
         .at(here())

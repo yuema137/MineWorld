@@ -28,8 +28,13 @@ they stand. Every felt word reaches every reader as `felt`, worded by the server
 (`labels/<locale>.yaml`). Details: [`MODULE_SPEC.md`](../../docs/MODULE_SPEC.md) §4.2,
 [`ARC-395`](../../docs/decisions/ARC-395.md).
 
+In a food-energy world, `hunger_feeling: meal-swells` lets hunger come and go while a person does not eat: it is
+felt in full around the times they usually eat and a little less in between. They learn those times from their own
+meals, and nobody starts with any. It is off by default ([`ARC-401`](../../docs/decisions/ARC-401.md)).
+
 ```sh
 cargo test -p mineworld-needs
+cargo test -p mineworld-consumption --test needs_felt_hunger   # through real meals
 ```
 
 The decisions are [`ARC-284`](../../docs/decisions/ARC-284.md) and

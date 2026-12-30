@@ -7,14 +7,17 @@ records are the controller's own types. Rotation keeps one older file, `<path>.1
 
 `replay_log` re-runs every logged consult offline: a `ModelGateway` over a `ReplayBackend` on the cassette, a submit
 that returns the logged answers, and a clock that never expires. It reports every key and every request that differs
-from the log. A cassette miss raises (`CassetteMiss`): it is never an outcome (R-P6-1).
+from the log. A page the budget refused was never sent: it is refused again (#1145). A page that was sent and has no
+recorded answer raises (`CassetteMiss`): a miss is never an outcome (R-P6-1).
 """
 
 from __future__ import annotations
 
 import json
+import operator
 import os
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
@@ -25,10 +28,12 @@ from mineworld_sdk.wire.frames import RefusalCode
 from mineworld_sdk.wire.ids import ActionId, EntityKey, EventIdField, WorldInstanceIdField
 from pydantic import Field
 
+from mineworld_cognition.backend.canonical import cassette_key
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
-from mineworld_cognition.budget import BudgetPolicy, MemoryLedger
+from mineworld_cognition.budget import BudgetPolicy, BudgetRefusal, Limit, MemoryLedger
 from mineworld_cognition.config import BUNDLED_RETRY, Layer
 from mineworld_cognition.controller.attributes import NO_ATTRIBUTES, SelfAttributes
+from mineworld_cognition.controller.choice import json_object
 from mineworld_cognition.controller.consult import (
     ConsultDeps,
     ConsultInput,
@@ -36,21 +41,24 @@ from mineworld_cognition.controller.consult import (
     ConsultRecord,
     LayerPolicies,
     NewestState,
-    consult,
+    unsaid_for,
 )
 from mineworld_cognition.controller.deadline import Expiry
 from mineworld_cognition.controller.failures import FailureRecord
+from mineworld_cognition.controller.parts import decide
+from mineworld_cognition.controller.parts_choice import asks_words, unused_fields
 from mineworld_cognition.controller.persona import Persona
-from mineworld_cognition.controller.prompt import Trigger
+from mineworld_cognition.controller.prompt import MAX_OUTPUT_TOKENS, Trigger, shown_situation
+from mineworld_cognition.controller.reasons import ToldReasons
 from mineworld_cognition.controller.retry import BoundRetry, RetryRegistry
 from mineworld_cognition.controller.scheduled import ScheduledRecord
 from mineworld_cognition.controller.situation import Situation
 from mineworld_cognition.controller.triggers import NotAnswered
-from mineworld_cognition.gateway import Budget, GateOutcome, ModelGateway
+from mineworld_cognition.gateway import Budget, Completed, GateOutcome, ModelGateway, Refused
 from mineworld_cognition.memory.attribution import DEFAULT_LOCALE
 from mineworld_cognition.memory.retention.host import PassReport
 from mineworld_cognition.memory.retrieve import MemorySection
-from mineworld_cognition.record import Cassette, ReplayBackend
+from mineworld_cognition.record import Cassette, CassetteMiss, ReplayBackend
 
 MIB = 1024 * 1024
 ROTATE_BYTES = 8 * MIB
@@ -67,6 +75,8 @@ class DecisionInput(CognitionModel):
 
     persona: Persona
     situation: Situation
+    """The situation the first prompt showed, each offer under the number the model read. A re-ask can show a later one,
+    which is not kept. Rows from before #1089 (`shuffle_people`) hold another order; read the situation with `shown`."""
     memory: MemorySection
     trigger: Trigger
     observation: Observation
@@ -75,9 +85,16 @@ class DecisionInput(CognitionModel):
     )
     """Who I am and how I speak (S30-f §5.6); empty in a log written before them, and then left out."""
     shuffle_people: bool = Field(default=False, exclude_if=lambda value: not value)
-    """Whether the consult showed its people and person-targeted offers in a drawn order (`[controller]
-    shuffle_people`, G-13); the order shown follows from it, the seat, the trigger and `situation.at`
-    (`prompt.shown_situation`). Left out when false, so a log without the switch reads as before."""
+    """Only in rows from before #1089, whose consult showed its people and person-targeted offers in a drawn order
+    (`[controller] shuffle_people`, G-13): `situation` holds the order **before** the draw, so the number of an answer
+    names another offer there. A reader of that time draws the order again when it finds this, so a row whose
+    `situation` is already drawn must never carry it: it would be drawn twice, and nothing would tell."""
+    as_shown: bool = Field(default=False, exclude_if=lambda value: not value)
+    """With `[controller] shuffle_people`: `situation` is in the drawn order, as the prompt showed it (#1089). Left out
+    when false, so a log without the switch reads as before."""
+    open_choice: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether the rules left the choice to the person (`[controller] open_choice`). `situation`
+    holds the places as the prompt listed them. Left out when false."""
     speech_rule: str | None = Field(default=None, exclude_if=lambda value: value is None)
     """The rule the words were judged by (`said.SPEECH_RULE`); absent from a log written before it had a name."""
     name_check: bool = Field(default=False, exclude_if=lambda value: not value)
@@ -86,6 +103,23 @@ class DecisionInput(CognitionModel):
     """The seat's language, for a reader of its words."""
     to_fill: str = Field(default="", exclude_if=lambda value: not value)
     """The fillers' section the prompt showed (`prompt.to_fill_text`); nothing else in the log holds it."""
+    words_with_act: bool = Field(default=False, exclude_if=lambda value: not value)
+    """Whether the answer might hold words and an act (`parts`). Left out when false."""
+    answer_tokens: int = Field(
+        default=MAX_OUTPUT_TOKENS, exclude_if=lambda value: value == MAX_OUTPUT_TOKENS
+    )
+    """The most tokens of one answer. Left out at the default."""
+    unmet: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
+    """What the prompt said of the last decision's halves that did not happen."""
+    reasons: ToldReasons | None = Field(default=None, exclude_if=lambda value: value is None)
+    """With `[controller] keep_reasons`: the person's own reasons that the prompt said, `{}` when there were none. The
+    `why` they answered with stands in the attempt's text. Left out without the switch."""
+
+    def shown(self, seat: EntityKey) -> Situation:
+        """The situation as `seat`'s first prompt showed it, for a row of any age: a drawn one is not drawn again."""
+        if not self.shuffle_people:
+            return self.situation
+        return shown_situation(seat, self.trigger, self.situation)
 
 
 def _nothing_said(value: tuple[object, ...]) -> bool:
@@ -158,6 +192,14 @@ class Counters(CognitionModel):
     unsaid_names: int = Field(ge=0, default=0)
     unsaid_identifiers: int = Field(ge=0, default=0)
     """Lines not said because they named nobody, twice (`pr-spoken-claims.md` §3.1). Not in `chose_nothing`."""
+    dropped_words: int = Field(ge=0, default=0)
+    """Two-part decisions (`parts`) whose act stood while their words were dropped as stale or superseded."""
+    unused_field: int = Field(ge=0, default=0)
+    """Fields of an answer that belong to nothing it chose, such as an offer beside a `say`: ignored, never refused.
+    Counted for every seat, so that runs with and without `words_with_act` compare."""
+    reply_out_of_reach: int = Field(ge=0, default=0)
+    """Consults raised by a line whose speaker had left the seat's reach when the line ended (`reach.Reach`). Counted
+    by the runner."""
     held_replies: int = Field(ge=0, default=0)
     """Lines spoken to the seat whose reply waited for the line in flight to end (CC-d §4.4): a decided line held
     by the hosted seat, a consult held to the line's end by the lockstep seat. Counted by the runner."""
@@ -175,6 +217,11 @@ class Counters(CognitionModel):
     """Calls that reached a backend; a budget refusal and a `queue_timeout` (no slot in time) are not counted."""
     scope_defects: int = Field(ge=0, default=0)
     """Memory scopes withheld from a consult (pr-s28c §5.8): counted by the runner, as `handbacks` is."""
+    told: dict[str, dict[str, int]] = Field(
+        default_factory=dict[str, dict[str, int]], exclude_if=operator.not_
+    )
+    """With `[controller] notice_told`, by kind of fact: how many were `told` to a model that answered, how many times one
+    `raised` a thought or `joined` another, and how many still wait (`waits`, `told.Told`). Left out when there is nothing."""
 
 
 class ScopeDefectRecord(CognitionModel):
@@ -272,7 +319,7 @@ LogLine = Annotated[
 
 def counters_from(records: Iterable[DecisionRecord]) -> Counters:
     """Counts recomputed from the consult records alone (AP6-13 checks the status line against this)."""
-    counts = {name: 0 for name in Counters.model_fields if name != "kind"}
+    counts = {name: 0 for name in Counters.model_fields if name not in ("kind", "told")}
     for item in records:
         result = item.record
         counts["consults"] += 1
@@ -283,14 +330,18 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
         counts["model_calls"] += len(calls) + (1 if result.outcome == "disconnected" else 0)
         if result.outcome == "acted":
             counts["acted"] += 1
-        if result.cause == "unknown_name":
+        unsaid = unsaid_for(result)
+        if unsaid == "unknown_name":
             counts["unsaid_names"] += 1
-        elif result.cause == "leak":
+        elif unsaid == "leak":
             counts["unsaid_identifiers"] += 1
         elif result.outcome == "chose":
             counts["chose_nothing"] += 1
         if result.outcome == "dropped":
             counts["dropped"] += 1
+        elif any(part.part == "words" and part.end == "dropped" for part in result.parts):
+            counts["dropped_words"] += 1
+        counts["unused_field"] += _unused(item)
         if result.outcome in ("fell_back", "budget", "disconnected"):
             counts["fallbacks"] += 1
         if "budget" in (result.outcome, result.stopped_by):
@@ -315,6 +366,13 @@ def counters_from(records: Iterable[DecisionRecord]) -> Counters:
                 counts["invalid_answers"] += 1
         counts["server_refusals"] += sum(1 for answer in item.answers if answer in SERVER_REFUSALS)
     return Counters.model_validate({"kind": "counters", **counts})
+
+
+def _unused(item: DecisionRecord) -> int:
+    """`unused_field` of one decision, over every answer that could be read."""
+    shown = item.input.shown(EntityKey(item.seat))
+    read = (json_object(attempt.text or "") for attempt in item.record.attempts)
+    return sum(len(unused_fields(answer, shown.offers)) for answer in read if answer is not None)
 
 
 class DecisionLog:
@@ -396,8 +454,7 @@ async def replay_log(
     try:
         for logged in read_decisions(log_path):
             checked += 1
-            replayed = await _replay_one(gateway, logged)
-            problem = _differs(logged.record, replayed)
+            problem = await _problem(gateway, logged)
             if problem is not None:
                 mismatches.append(f"consult {logged.consult} of {logged.seat}: {problem}")
     finally:
@@ -412,18 +469,74 @@ class _Frozen:
         return int(REPLAY_CLOCK_S)
 
 
-async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultRecord:
+async def _problem(gateway: ModelGateway, logged: DecisionRecord) -> str | None:
+    """How the replayed consult differs from the logged one, or `None`.
+
+    Words that nobody may say are asked for once more only when the budget has room (`ConsultDeps.affordable`), and the
+    log does not say when it had none. So a consult that does not come out as logged with room is replayed without, and
+    fits if that gives the log. If neither does, the difference with room is reported or raised. A day that did not ask
+    because the rule for asking was another one then looks the same."""
+    asked = False
+    given: _Given = {}
+
+    async def replayed(room: bool) -> str | None:
+        def affordable(_request: CompletionRequest) -> bool:
+            nonlocal asked
+            asked = True
+            return room
+
+        return _differs(logged.record, await _replay_one(gateway, logged, affordable, given))
+
+    async def fits_without_room() -> bool:
+        try:
+            return asked and await replayed(False) is None
+        except CassetteMiss:
+            return False
+
+    try:
+        problem = await replayed(True)
+    except CassetteMiss:
+        if await fits_without_room():
+            return None
+        raise
+    return None if problem is None or await fits_without_room() else problem
+
+
+_Given = dict[tuple[str, int], GateOutcome]
+"""What the recording answered to a page of the consult, the first time, the second and so on. It gives each answer once,
+and a consult replayed again needs the same ones."""
+
+
+async def _replay_one(
+    gateway: ModelGateway,
+    logged: DecisionRecord,
+    affordable: Callable[[CompletionRequest], bool],
+    given: _Given,
+) -> ConsultRecord:
     answers = iter(logged.answers)
     seat = EntityKey(logged.seat)
     inputs = logged.input
+    shown = inputs.shown(
+        seat
+    )  # so the consult draws no order of its own (`shuffle_people` stays off below)
+
+    words = _LoggedWords(logged.record)
+    budget = _LoggedBudget(logged.record)
 
     async def ask(request: CompletionRequest, timeout: float) -> GateOutcome:
-        return await gateway.complete(seat, request, timeout_s=timeout)
+        outcome = budget.refuses(request)
+        page = budget.page(request)
+        if outcome is None:
+            outcome = given.get(page) or await gateway.complete(seat, request, timeout_s=timeout)
+            given[page] = outcome
+        words.asked(request, outcome)
+        return outcome
 
     async def submit(request: ActionRequest) -> Answered | RefusedRequest:
         """Answers with the logged kind of answer. The consult branches on the kind alone, so the replayed
         rejection code is a placeholder: the log records kinds, and the requests and outcomes are what is compared."""
         answer = next(answers, "accepted")
+        words.sent(request)
         if answer == "accepted":
             result: ActionResult = Accepted.model_validate({"accepted": {"events": []}})
         elif answer == "unavailable":
@@ -440,11 +553,7 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
 
     # The re-ask notes the consult logged, in order (FR-1 §4.6): the replayed rejection is a placeholder, so the
     # note is replayed from the log rather than recomputed from it.
-    notes = iter(
-        attempt.failure.note
-        for attempt in logged.record.attempts
-        if attempt.layer == "semantic" and attempt.failure is not None
-    )
+    notes = iter(refusal_notes(logged.record))
 
     def refusal(answer: Answered) -> str:
         # A log written before the relay logged no note; its re-ask said `rejected` or `unavailable`.
@@ -455,31 +564,102 @@ async def _replay_one(gateway: ModelGateway, logged: DecisionRecord) -> ConsultR
 
     deps = ConsultDeps(
         ask=ask,
-        newest=lambda: NewestState(situation=inputs.situation, observation=inputs.observation),
+        newest=lambda: NewestState(situation=shown, observation=inputs.observation),
         refusal=refusal,
         # The pre-submit check read live state the log does not hold; its verdict is the logged outcome: a
         # consult logged `dropped` was superseded at submit time (S10 P7 F-P7-6).
-        current=lambda: logged.record.outcome != "dropped",
+        current=lambda: logged.record.outcome != "dropped" and not words.dropped(),
         submit=submit,
+        must_wait=lambda _proposal: words.waited,
+        settle=submit,
         clock=lambda: REPLAY_CLOCK_S,
         sleep=_no_sleep,
         policies=_bundled(),
         limits=ConsultLimits(expiry=Expiry.after(REPLAY_CLOCK_S, REPLAY_DEADLINE_S), max_calls=5),
+        affordable=affordable,
     )
-    return await consult(
+    return await decide(
         ConsultInput(
             seat=seat,
             persona=inputs.persona,
-            situation=inputs.situation,
+            situation=shown,
             memory=inputs.memory,
             trigger=inputs.trigger,
             attributes=inputs.attributes,
-            shuffle_people=inputs.shuffle_people,
+            open_choice=inputs.open_choice,
             name_check=inputs.name_check,
             locale=inputs.locale,
+            words_with_act=inputs.words_with_act,
+            answer_tokens=inputs.answer_tokens,
+            unmet=inputs.unmet,
+            reasons=inputs.reasons,
         ),
         deps,
     )
+
+
+def refusal_notes(record: ConsultRecord) -> tuple[str, ...]:
+    """What the world refused the consult's requests with, in order, as its re-asks showed it. The Controller's own
+    refusals carry no note, and neither does a log written before #861."""
+    return record.refusals or tuple(
+        attempt.failure.note
+        for attempt in record.attempts
+        if attempt.failure is not None and attempt.failure.note is not None
+    )
+
+
+class _LoggedWords:
+    """When a two-part decision's words were dropped, and whether its act was sent first: live state the log holds only
+    by its outcome (`ConsultRecord.parts`), found again by where the replay stands."""
+
+    def __init__(self, record: ConsultRecord) -> None:
+        self._part = next((part for part in record.parts if part.part == "words"), None)
+        self._tries = 0
+        self._sent = False
+        self.waited = bool(record.parts) and record.parts[0].part == "act"
+
+    def asked(self, request: CompletionRequest, outcome: GateOutcome) -> None:
+        if isinstance(outcome, Completed) and asks_words(request):
+            self._tries += 1
+
+    def sent(self, request: ActionRequest) -> None:
+        self._sent |= self._part is not None and request == self._part.request
+
+    def dropped(self) -> bool:
+        part = self._part
+        if part is None or part.end != "dropped" or self._tries < part.tries:
+            return False
+        return part.request is None or self._sent
+
+
+class _LoggedBudget:
+    """Which pages of a consult the budget kept from the model, by its attempts: no recording holds an answer to them."""
+
+    def __init__(self, record: ConsultRecord) -> None:
+        self._keys = [attempt.key for attempt in record.attempts]
+        # A refusal ends the consult, so it is the last attempt or there is none.
+        last = record.attempts[-1].failure if record.attempts else None
+        self._refused = last if last is not None and last.cls == "budget" else None
+        self._asked: Counter[str] = Counter()
+
+    def refuses(self, request: CompletionRequest) -> Refused | None:
+        """The logged refusal, when this is the page it met. The same page may have been sent before it: a call that
+        failed on the way is made again word for word."""
+        key = str(cassette_key(request))
+        self._asked[key] += 1
+        if (
+            self._refused is None
+            or key != self._keys[-1]
+            or self._asked[key] < self._keys.count(key)
+        ):
+            return None
+        limit = cast(Limit, self._refused.reason)
+        return Refused(BudgetRefusal(limit=limit, spent=0, asked=0, ceiling=0))
+
+    def page(self, request: CompletionRequest) -> tuple[str, int]:
+        """The page asked last, and the how-manieth time it was."""
+        key = str(cassette_key(request))
+        return key, self._asked[key]
 
 
 async def _no_sleep(seconds: float) -> None:
@@ -505,6 +685,10 @@ def _differs(logged: ConsultRecord, replayed: ConsultRecord) -> str | None:
         return f"outcome {replayed.outcome} != logged {logged.outcome}"
     if logged.request != replayed.request:
         return "the request differs"
+    if [(p.part, p.request, p.end) for p in logged.parts] != [
+        (p.part, p.request, p.end) for p in replayed.parts
+    ]:
+        return "a half of the decision differs"
     return None
 
 

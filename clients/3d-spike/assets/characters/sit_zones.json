@@ -30,205 +30,205 @@
       "by_body": {
         "vera-lindgren": {
           "set": "chair",
-          "arm_left_m": 0.332,
+          "arm_left_m": 0.3321,
           "arm_right_m": 0.3716,
-          "leg_left_m": 0.1889,
-          "leg_right_m": 0.1732,
-          "leg_forward_m": 0.595
+          "leg_left_m": 0.1893,
+          "leg_right_m": 0.173,
+          "leg_forward_m": 0.5955
         },
         "alba-ferreira": {
           "set": "chair",
-          "arm_left_m": 0.2953,
-          "arm_right_m": 0.3491,
-          "leg_left_m": 0.3164,
-          "leg_right_m": 0.3022,
-          "leg_forward_m": 0.4761
+          "arm_left_m": 0.2951,
+          "arm_right_m": 0.3489,
+          "leg_left_m": 0.3177,
+          "leg_right_m": 0.3009,
+          "leg_forward_m": 0.4844
         },
         "alice-moreau": {
           "set": "chair",
-          "arm_left_m": 0.2827,
-          "arm_right_m": 0.3348,
-          "leg_left_m": 0.2126,
-          "leg_right_m": 0.1917,
-          "leg_forward_m": 0.5502
+          "arm_left_m": 0.2824,
+          "arm_right_m": 0.3346,
+          "leg_left_m": 0.2144,
+          "leg_right_m": 0.1899,
+          "leg_forward_m": 0.5531
         },
         "bob-achterberg": {
           "set": "chair",
-          "arm_left_m": 0.3175,
-          "arm_right_m": 0.37,
-          "leg_left_m": 0.2481,
-          "leg_right_m": 0.2189,
-          "leg_forward_m": 0.5902
+          "arm_left_m": 0.3174,
+          "arm_right_m": 0.3699,
+          "leg_left_m": 0.2487,
+          "leg_right_m": 0.2182,
+          "leg_forward_m": 0.5905
         },
         "bruno-lindqvist": {
           "set": "chair",
-          "arm_left_m": 0.3317,
-          "arm_right_m": 0.382,
-          "leg_left_m": 0.2655,
-          "leg_right_m": 0.2284,
-          "leg_forward_m": 0.528
+          "arm_left_m": 0.3314,
+          "arm_right_m": 0.3817,
+          "leg_left_m": 0.2672,
+          "leg_right_m": 0.2266,
+          "leg_forward_m": 0.5272
         },
         "carol-mensah": {
           "set": "chair",
-          "arm_left_m": 0.2964,
+          "arm_left_m": 0.2963,
           "arm_right_m": 0.3464,
           "leg_left_m": 0.2283,
-          "leg_right_m": 0.2072,
-          "leg_forward_m": 0.5152
+          "leg_right_m": 0.2071,
+          "leg_forward_m": 0.5158
         },
         "celia-okafor": {
           "set": "chair",
-          "arm_left_m": 0.2929,
-          "arm_right_m": 0.3426,
-          "leg_left_m": 0.214,
-          "leg_right_m": 0.1856,
+          "arm_left_m": 0.2933,
+          "arm_right_m": 0.3425,
+          "leg_left_m": 0.2147,
+          "leg_right_m": 0.1849,
           "leg_forward_m": 0.5364
         },
         "dario-russo": {
           "set": "chair",
-          "arm_left_m": 0.2946,
-          "arm_right_m": 0.3365,
-          "leg_left_m": 0.2529,
-          "leg_right_m": 0.2166,
-          "leg_forward_m": 0.5739
+          "arm_left_m": 0.2948,
+          "arm_right_m": 0.3364,
+          "leg_left_m": 0.2538,
+          "leg_right_m": 0.2157,
+          "leg_forward_m": 0.5738
         },
         "dev-raman": {
           "set": "chair",
           "arm_left_m": 0.2848,
-          "arm_right_m": 0.3395,
-          "leg_left_m": 0.2546,
-          "leg_right_m": 0.2224,
-          "leg_forward_m": 0.5451
+          "arm_right_m": 0.3394,
+          "leg_left_m": 0.2551,
+          "leg_right_m": 0.2219,
+          "leg_forward_m": 0.5452
         },
         "erin-walsh": {
           "set": "chair",
-          "arm_left_m": 0.3026,
-          "arm_right_m": 0.3512,
-          "leg_left_m": 0.2347,
-          "leg_right_m": 0.1996,
-          "leg_forward_m": 0.5332
+          "arm_left_m": 0.3025,
+          "arm_right_m": 0.351,
+          "leg_left_m": 0.2364,
+          "leg_right_m": 0.1978,
+          "leg_forward_m": 0.5345
         },
         "felix-okafor": {
           "set": "chair",
           "arm_left_m": 0.3375,
           "arm_right_m": 0.3895,
-          "leg_left_m": 0.2739,
-          "leg_right_m": 0.2418,
-          "leg_forward_m": 0.6149
+          "leg_left_m": 0.2741,
+          "leg_right_m": 0.2421,
+          "leg_forward_m": 0.6155
         },
         "finn-halvorsen": {
           "set": "chair",
           "arm_left_m": 0.3692,
-          "arm_right_m": 0.4156,
-          "leg_left_m": 0.2903,
-          "leg_right_m": 0.2563,
-          "leg_forward_m": 0.5419
+          "arm_right_m": 0.4155,
+          "leg_left_m": 0.2906,
+          "leg_right_m": 0.2559,
+          "leg_forward_m": 0.542
         },
         "grace-liu": {
           "set": "chair",
-          "arm_left_m": 0.2489,
+          "arm_left_m": 0.2488,
           "arm_right_m": 0.3066,
-          "leg_left_m": 0.2176,
-          "leg_right_m": 0.1754,
-          "leg_forward_m": 0.506
+          "leg_left_m": 0.2182,
+          "leg_right_m": 0.1747,
+          "leg_forward_m": 0.5087
         },
         "hugo-marchetti": {
           "set": "chair",
-          "arm_left_m": 0.3221,
-          "arm_right_m": 0.3704,
-          "leg_left_m": 0.2502,
-          "leg_right_m": 0.2285,
-          "leg_forward_m": 0.4809
+          "arm_left_m": 0.322,
+          "arm_right_m": 0.3702,
+          "leg_left_m": 0.2514,
+          "leg_right_m": 0.2273,
+          "leg_forward_m": 0.4827
         },
         "ines-duarte": {
           "set": "chair",
-          "arm_left_m": 0.2815,
-          "arm_right_m": 0.3307,
-          "leg_left_m": 0.2168,
-          "leg_right_m": 0.1717,
-          "leg_forward_m": 0.5072
+          "arm_left_m": 0.2814,
+          "arm_right_m": 0.3306,
+          "leg_left_m": 0.2172,
+          "leg_right_m": 0.1712,
+          "leg_forward_m": 0.5073
         },
         "ivan-petrov": {
           "set": "chair",
-          "arm_left_m": 0.3104,
-          "arm_right_m": 0.3595,
-          "leg_left_m": 0.2538,
-          "leg_right_m": 0.2225,
-          "leg_forward_m": 0.5583
+          "arm_left_m": 0.3103,
+          "arm_right_m": 0.3594,
+          "leg_left_m": 0.2546,
+          "leg_right_m": 0.2216,
+          "leg_forward_m": 0.5587
         },
         "nils-aaltonen": {
           "set": "chair",
-          "arm_left_m": 0.365,
-          "arm_right_m": 0.4187,
-          "leg_left_m": 0.2752,
-          "leg_right_m": 0.2457,
-          "leg_forward_m": 0.613
+          "arm_left_m": 0.3649,
+          "arm_right_m": 0.4186,
+          "leg_left_m": 0.276,
+          "leg_right_m": 0.2447,
+          "leg_forward_m": 0.6133
         },
         "otto-brandt": {
           "set": "chair",
           "arm_left_m": 0.3443,
-          "arm_right_m": 0.3901,
-          "leg_left_m": 0.2546,
-          "leg_right_m": 0.2325,
-          "leg_forward_m": 0.5561
+          "arm_right_m": 0.39,
+          "leg_left_m": 0.2556,
+          "leg_right_m": 0.2313,
+          "leg_forward_m": 0.557
         },
         "wes-calloway": {
           "set": "chair",
-          "arm_left_m": 0.3228,
+          "arm_left_m": 0.3229,
           "arm_right_m": 0.3824,
-          "leg_left_m": 0.3047,
-          "leg_right_m": 0.2448,
-          "leg_forward_m": 0.6542
+          "leg_left_m": 0.3045,
+          "leg_right_m": 0.245,
+          "leg_forward_m": 0.654
         }
       },
-      "arm_lateral_m": 0.4187,
-      "leg_lateral_m": 0.3164,
-      "leg_forward_m": 0.6542,
+      "arm_lateral_m": 0.4186,
+      "leg_lateral_m": 0.3177,
+      "leg_forward_m": 0.654,
       "arm_lateral_by_forward_m": {
-        "-0.15": 0.3553,
+        "-0.15": 0.3551,
         "-0.10": 0.3688,
-        "-0.05": 0.3898,
-        "0.00": 0.4187,
-        "0.05": 0.4187,
-        "0.10": 0.4103,
-        "0.15": 0.3887,
-        "0.20": 0.3589,
-        "0.25": 0.3585,
-        "0.30": 0.3475,
-        "0.35": 0.3217,
-        "0.40": 0.2941,
-        "0.45": 0.2344,
-        "-0.20": 0.2296
+        "-0.05": 0.3878,
+        "0.00": 0.4186,
+        "0.05": 0.4186,
+        "0.10": 0.4101,
+        "0.15": 0.3884,
+        "0.20": 0.3592,
+        "0.25": 0.3589,
+        "0.30": 0.348,
+        "0.35": 0.3223,
+        "0.40": 0.2934,
+        "0.45": 0.2336,
+        "-0.20": 0.2294
       },
       "leg_lateral_by_forward_m": {
-        "0.25": 0.3019,
+        "0.25": 0.2958,
         "0.30": 0.3161,
-        "0.35": 0.3164,
-        "0.40": 0.3082,
-        "0.45": 0.3038,
-        "0.50": 0.3047,
-        "0.55": 0.2996,
-        "0.15": 0.2364,
-        "0.20": 0.2736,
-        "0.60": 0.2769,
-        "0.65": 0.2109
+        "0.35": 0.3177,
+        "0.40": 0.3124,
+        "0.45": 0.3036,
+        "0.50": 0.3045,
+        "0.55": 0.2994,
+        "0.15": 0.2162,
+        "0.20": 0.2697,
+        "0.60": 0.2767,
+        "0.65": 0.2105
       },
       "trunk_back_by_height_m": {
-        "0.05": 0.1588,
-        "0.10": 0.2139,
+        "0.05": 0.1587,
+        "0.10": 0.2146,
         "0.15": 0.2466,
-        "0.20": 0.3111,
+        "0.20": 0.3125,
         "0.25": 0.3234,
-        "0.30": 0.323,
-        "0.35": 0.3212,
-        "0.40": 0.3169,
-        "0.45": 0.313,
-        "0.50": 0.2907,
+        "0.30": 0.3227,
+        "0.35": 0.3213,
+        "0.40": 0.3165,
+        "0.45": 0.3119,
+        "0.50": 0.2873,
         "0.55": 0.293,
-        "0.60": 0.2887,
-        "0.65": 0.2557,
-        "0.70": 0.2268,
-        "0.75": 0.1372,
+        "0.60": 0.2876,
+        "0.65": 0.2503,
+        "0.70": 0.2261,
+        "0.75": 0.1251,
         "0.80": 0.0,
         "0.85": 0.0,
         "0.90": 0.0,
@@ -236,35 +236,35 @@
         "1.00": 0.0,
         "1.05": 0.0,
         "1.10": 0.0,
-        "0.00": 0.0907,
+        "0.00": 0.0924,
         "1.15": 0.0,
         "1.20": 0.0
       },
       "leg_played_lateral_by_forward_m": {
-        "0.25": 0.3355,
-        "0.30": 0.3372,
-        "0.35": 0.3354,
-        "0.40": 0.3304,
-        "0.45": 0.309,
-        "0.50": 0.3047,
-        "0.55": 0.2996,
-        "0.15": 0.294,
-        "0.20": 0.3125,
-        "0.10": 0.2618,
-        "0.60": 0.2837,
-        "0.65": 0.255
+        "0.25": 0.3367,
+        "0.30": 0.3383,
+        "0.35": 0.3367,
+        "0.40": 0.332,
+        "0.45": 0.3179,
+        "0.50": 0.3045,
+        "0.55": 0.2994,
+        "0.15": 0.2948,
+        "0.20": 0.3134,
+        "0.10": 0.2623,
+        "0.60": 0.2835,
+        "0.65": 0.2582
       },
       "leg_front_by_drop_m": {
-        "-0.50": 0.3732,
-        "-0.45": 0.1925,
-        "-0.40": 0.1424,
-        "-0.35": 0.1506,
-        "-0.30": 0.1738,
-        "-0.25": 0.1903,
-        "-0.20": 0.2041,
-        "-0.15": 0.225,
-        "-0.10": 0.2276,
-        "-0.05": 0.2429
+        "-0.50": 0.3722,
+        "-0.45": 0.1953,
+        "-0.40": 0.1415,
+        "-0.35": 0.1497,
+        "-0.30": 0.173,
+        "-0.25": 0.1894,
+        "-0.20": 0.2033,
+        "-0.15": 0.2266,
+        "-0.10": 0.2304,
+        "-0.05": 0.2461
       }
     }
   ]

@@ -19,7 +19,7 @@
 //!              contact_half_life_minutes  1 … 10 080, 90        authored, informed by Leikas & Ilmarinen 2017
 //!              contact_from               the facts that open and close contact, with their person fields
 //!              company_thresholds, solitude_thresholds   two, strictly increasing; [300, 600] (authored)
-//!              food_curve                 hunger → urge; anchored on needs' word thresholds
+//!              food_curve                 felt hunger → urge; anchored on needs' word thresholds
 //!              food_thresholds            three; [200, 500, 900]
 //!              sleep_curve                KSS tenths → urge; anchored on the KSS (PS-1 §2.3)
 //!              tiredness_curve            linear tiredness → urge; needs' word thresholds
@@ -223,8 +223,8 @@ mineworld_sdk::parameters! {
         /// The `solitude` urge's thresholds between `content`, `had-enough-company` and
         /// `craving-solitude`: [300, 600]. Authored.
         solitude_thresholds: Thresholds = Thresholds(vec![300, 600]), Increasing(2);
-        /// Hunger (needs' published value: the unitless level, or 1 000 × (1 − N/C)) to the food urge:
-        /// anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900).
+        /// Felt hunger (needs' published value: the level, or under `meal-swells` what is felt of it) to the
+        /// food urge: anchored on needs' word thresholds (400 peckish → 200, 600 hungry → 500, 900 famished → 900).
         food_curve: Curve = points(&[[0, 0], [400, 200], [600, 500], [900, 900], [1_000, 1_000]]), MonotoneCurve;
         /// The food urge's thresholds between `not-hungry`, `peckish`, `hungry` and `famished`.
         food_thresholds: Thresholds = Thresholds(vec![200, 500, 900]), Increasing(3);
@@ -267,6 +267,15 @@ impl InteractionSection for MotivationSystem {
         ("tiredness_curve", BASE),
         ("sleep_thresholds", BASE),
         ("sleep_grid_seconds", BASE),
+        // Listed so a region entry setting them is refused at its line and column: the lookup is by the
+        // person alone, so a region's value would otherwise be silently inert (red team on #860, N3;
+        // `pr-mt2-drive-occasions.md` T-18). A field this list omits may be scoped by every parameter role.
+        ("start", PERSON),
+        ("alone_target", PERSON),
+        ("alone_half_life_minutes", PERSON),
+        ("contact_target", PERSON),
+        ("contact_half_life_minutes", PERSON),
+        ("traits", PERSON),
     ];
     /// A parameter entry may apply only while a Provision is in force (`ARC-380`; `src/provisions.rs`).
     const CONDITIONS: bool = true;

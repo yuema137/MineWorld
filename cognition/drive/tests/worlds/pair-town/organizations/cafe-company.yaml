@@ -1,0 +1,11 @@
+tags: [business, cafe]
+note: Runs the café.
+
+holdings: { sandwich: 200 }
+
+economy:
+  wallet: 0
+  shop:
+    at: cafe
+    prices: { sandwich: 800 }
+    hours: [{ from: "07:00", until: "20:00" }]

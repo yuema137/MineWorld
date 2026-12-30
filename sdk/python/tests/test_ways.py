@@ -57,7 +57,12 @@ def _observation(components: list[dict[str, Any]]) -> Observation:
 
 def test_the_disclosed_record_is_read_in_order_and_unknown_entries_are_skipped() -> None:
     payload = [
-        {"place": {"entity": "3", "entity_type": "place"}, "doors": 1, "length": 13_400},
+        {
+            "place": {"entity": "3", "entity_type": "place"},
+            "doors": 1,
+            "length": 13_400,
+            "tags": ["cafe", 7, "public"],
+        },
         {"place": {"entity": "4", "entity_type": "place"}, "doors": True, "length": 1},
         {"place": "5", "doors": 1, "length": 1},
         {"place": {"entity": "6", "entity_type": "place"}, "doors": 2, "length": 0},
@@ -65,7 +70,7 @@ def test_the_disclosed_record_is_read_in_order_and_unknown_entries_are_skipped()
     record = {"entity": "101", "component_type": "ways", "schema_version": 1, "payload": payload}
     found = ways.of(_observation([record]))
     assert found == (
-        ways.Way(place=EntityId("3"), doors=1, length_mm=13_400),
+        ways.Way(place=EntityId("3"), doors=1, length_mm=13_400, tags=("cafe", "public")),
         ways.Way(place=EntityId("6"), doors=2, length_mm=0),
     )
     assert ways.of(_observation([])) == ()

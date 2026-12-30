@@ -61,9 +61,10 @@ pub struct Handback {
     pub consult: u64,
 }
 
-/// The most `submit` frames one step may carry: a consult submits once, and the margin covers a retried request
-/// (a walk is one `walk-to` the world walks, `ARC-391`). A fifth is refused and stops the run.
-pub const MAX_SUBMITS: u8 = 4;
+/// The most `submit` frames one step may carry: one scheduled act, and two tries of each half of a decision that holds
+/// words and an act (`ARC-402`). A sixth is refused and stops the run. The lockstep seat keeps the same number
+/// (`cognition/lm-controller`, `controller/lockstep.py`) and refuses at start a retry setting that could need more.
+pub const MAX_SUBMITS: u8 = 5;
 
 /// One fact as the `perceived` stream carries it (`server/PROTOCOL.md` §5.8).
 pub type WireFact = mineworld_contracts::PerceivedEvent<Value>;
@@ -390,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn a_frame_out_of_turn_or_for_another_seat_is_refused_and_a_fifth_submit_too() {
+    fn a_frame_out_of_turn_or_for_another_seat_is_refused_and_a_sixth_submit_too() {
         let alice = EntityKey::new("alice").expect("a key");
         let bob = EntityKey::new("bob").expect("a key");
         let done = |seat: &EntityKey| ChildFrame::Done {

@@ -256,6 +256,8 @@ func _placed(height: float) -> Dictionary:
 	await _frames_n(int(ceil((Human._sit_clips(_h.seat._seat_set)["SitIdle"] as Animation).length * FPS)))
 	_begin("")
 	_h.stand()
+	while _h.is_sitting():   # a seat out of the legs' reach is left over the pose's cross-fade
+		await process_frame
 	await _frames_n(10)
 	return _worst.duplicate(true)
 

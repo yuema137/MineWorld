@@ -46,8 +46,8 @@ pub use json::{
 };
 pub use mineworld_sdk::Package;
 pub use model::{
-    Configured, Consult, DecisionModel, ModelId, SeatModel, Seed, answerable_from, reply_instant,
-    reply_lookback,
+    Configured, Consult, DecisionModel, Lattice, ModelId, Occasions, SeatModel, Seed,
+    answerable_from, occasion_instant, occasion_lookback,
 };
 pub use models::{Catalog, Decoded};
 pub use own_will::LeavesOwnWill;

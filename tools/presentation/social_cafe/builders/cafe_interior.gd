@@ -24,6 +24,8 @@ const COUNTER_Z := -7.30
 const COUNTER_D := 0.78
 const COUNTER_TOP := 1.06          ## above the floor
 const BENCH_Z := -1.02
+const LEDGE_TOP := 0.97            ## above the floor
+const LEDGE_Z := BENCH_Z - 0.395   ## 50 mm in front of the bench's slab
 const SHELF_Z_OFF := 0.16          ## shelving stands this far off the back wall
 
 
@@ -80,7 +82,9 @@ static func _wall_linings(n: Node3D, x0: float, x1: float, z_back: float,
 	var rug := MeshInstance3D.new()
 	rug.mesh = pm
 	rug.material_override = SlicePalette.rug()
-	rug.position = Vector3(x0 + 1.95, fy + 0.012, -4.30)
+	# 2 mm above the boards: what stands on the rug stands at the floor's height (the world knows no rug), so a ball,
+	# a chair and a shoe sink into it by as much (`item.rest.floor` allows 3 mm; it was 12 mm until #989)
+	rug.position = Vector3(x0 + 1.95, fy + 0.002, -4.30)
 	n.add_child(rug)
 
 
@@ -486,12 +490,13 @@ static func _window_bench(n: Node3D, x0: float, x1: float, fy: float) -> void:
 	# a narrow drinks ledge under the window: shell, a solid here and in the
 	# world's `places/cafe.yaml` (ARC-306). The stools facing it, the tables,
 	# chairs, free-standing shelves and plants are the world's furnishings,
-	# drawn from its data by `furnishings.gd` (ARC-307), never placed here.
-	Build.box(n, Vector3((bx0 + bx1) * 0.5, fy + 0.74, BENCH_Z - 0.44),
-		Vector3(bx1 - bx0, 0.05, 0.34), SlicePalette.counter_top(), 0.0, true)
+	# drawn from its data by `furnishings.gd` (ARC-307), never placed here. Its
+	# measures are the solid's, explained there.
+	Build.box(n, Vector3((bx0 + bx1) * 0.5, fy + LEDGE_TOP - 0.015, LEDGE_Z),
+		Vector3(bx1 - bx0, 0.03, 0.25), SlicePalette.counter_top(), 0.0, true)
 	# cups on the ledge
-	_cup(n, bx0 + 1.30, fy + 0.768, BENCH_Z - 0.44, 0.5)
-	_cup(n, bx0 + 3.05, fy + 0.768, BENCH_Z - 0.44, -1.1)
+	_cup(n, bx0 + 1.30, fy + LEDGE_TOP + 0.003, LEDGE_Z, 0.5)
+	_cup(n, bx0 + 3.05, fy + LEDGE_TOP + 0.003, LEDGE_Z, -1.1)
 
 
 # --- the back room, and the opening into it ------------------------------------

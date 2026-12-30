@@ -18,7 +18,7 @@ mod headless;
 mod support;
 
 use godot2d::worlds::{menus, steps_file};
-use godot2d::{Drive, STUB_OBSERVER, StubWorld, offering, passed, record, tagged};
+use godot2d::{Drive, STUB_OBSERVER, StubLog, StubWorld, offering, passed, record, tagged};
 use serde_json::{Value, json};
 
 /// `value` with every number as a double: what the client read, since Godot parses every JSON number
@@ -340,6 +340,17 @@ async fn the_panels_show_what_is_disclosed() {
             (
                 record(
                     me,
+                    "sent-invitations",
+                    json!({ "sent": [
+                        { "to": pia, "kind": "chess", "at": 0, "until": 32400, "declined": false },
+                        { "to": pia, "kind": "tea", "at": 0, "until": 32400, "declined": true },
+                    ] }),
+                ),
+                None,
+            ),
+            (
+                record(
+                    me,
                     "agenda",
                     json!({ "label": "visit", "place": place, "routine": "4",
                 "since": 28800, "until": 43200 }),
@@ -407,6 +418,10 @@ async fn the_panels_show_what_is_disclosed() {
     has("holdings", &["30", "2"]);
     has("acquaintances", &["Pia Stub"]);
     has("invitations", &["Pia Stub", "coffee"]);
+    has(
+        "sent-invitations",
+        &["You invited Pia Stub", "chess", "09:00", "declined", "tea"],
+    );
     has("agenda", &["visit", "08:00", "12:00"]);
     has("employment", &["90.00", "25200", "54000"]);
     has("shop", &["30", "2.50", "4"]);
@@ -762,4 +777,82 @@ async fn a_line_waits_until_talk_is_offered_again() {
         "sent only after the observation that re-offers talk (sent {:?} before the re-offer)",
         reoffered.saturating_duration_since(*arrived)
     );
+}
+
+/// A bare room with a stool out of reach: the sit on it is offered `too_far_away`, a walk is offered as well.
+fn stool_out_of_reach() -> StubWorld {
+    StubWorld {
+        place: vec![record(
+            "1",
+            "sit-points",
+            json!([{ "key": "stool", "at": { "x": 6000, "y": 3000, "z": 0 }, "facing": 0 }]),
+        )],
+        offers: vec![
+            offer("walk-to", None, None, Ok(())),
+            offer(
+                "sit",
+                None,
+                Some(json!({ "point": "stool" })),
+                Err(json!("too_far_away")),
+            ),
+        ],
+        ..StubWorld::default()
+    }
+}
+
+/// The action types of what the client asked for, in order.
+fn asked_for(log: &StubLog) -> Vec<&str> {
+    log.submitted
+        .iter()
+        .map(|(_, request)| request["action_type"].as_str().expect("an action type"))
+        .collect()
+}
+
+/// #1211: a seat out of reach is clicked, so a walk there is asked for and a sit is to follow. When the settings drop
+/// that walk, or another one replaces it before it is sent, the sit is forgotten too: the player goes to somebody through
+/// a message's "walk to" button and does not sit down at the end. A walk to the seat left alone does end in the sit.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_interact_stub -- --ignored"]
+async fn a_walk_to_somebody_does_not_end_in_the_sit_of_an_earlier_walk() {
+    let gift = json!({ "item": { "entity": "30", "entity_type": "item" }, "count": 1 });
+    let mut world = StubWorld {
+        people: two_people(),
+        too_far_for: Some("give"),
+        ..stool_out_of_reach()
+    };
+    world.offers.push(offer(
+        "give",
+        Some(P),
+        Some(gift),
+        Err(json!("too_far_away")),
+    ));
+    let (address, log) = offering(world).await;
+    let (status, lines) = Drive::start(address, "carol", &["--drive=other-walk"])
+        .finish()
+        .await;
+    assert!(status.success() && passed(&lines), "the drive passes");
+    let log = log.lock().expect("log");
+    assert_eq!(
+        asked_for(&log),
+        ["give", "walk-to", "give", "walk-to", "walk-to", "sit"],
+        "the settings and another walk each forget the sit; a walk to the seat alone ends in it"
+    );
+}
+
+/// #1219: a place is clicked and, before the answer, a seat out of reach. The world refuses the first walk; the walk to the
+/// seat is the player's later wish, and it still ends in the sit.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_2d_interact_stub -- --ignored"]
+async fn a_refused_walk_does_not_forget_the_seat_clicked_after_it() {
+    let world = StubWorld {
+        too_far_at: Some(1),
+        ..stool_out_of_reach()
+    };
+    let (address, log) = offering(world).await;
+    let (status, lines) = Drive::start(address, "carol", &["--drive=refused-walk"])
+        .finish()
+        .await;
+    assert!(status.success() && passed(&lines), "the drive passes");
+    let log = log.lock().expect("log");
+    assert_eq!(asked_for(&log), ["walk-to", "walk-to", "sit"]);
 }

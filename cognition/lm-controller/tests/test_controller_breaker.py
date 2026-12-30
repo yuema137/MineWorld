@@ -3,12 +3,32 @@
 The breaker reads no clock: every test passes the wall second and the time scale. The cooldown is
 `cooldown_world_s / time_scale` wall seconds, so 3 600 world seconds at scale 1 is 3 600 wall seconds and at scale
 60 it is 60.
+
+The last test runs the real `SeatRunner` over a fake server and a fake clock: how long it stays away from a seat it gave
+back while its breaker is open (#759).
 """
 
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
+
 import pytest
 from mineworld_sdk.wire.ids import JsonValue
+from scripted_seat import (
+    FakeClock,
+    Link,
+    ScriptedServer,
+    observation,
+    perceived,
+    spoke,
+    until,
+    welcome,
+)
+from support import run
+from test_controller_seat import REFUSING, ScriptedAnswers
+from test_controller_seat import _cancel as cancel  # pyright: ignore[reportPrivateUsage]
+from test_controller_seat import _runner as runner  # pyright: ignore[reportPrivateUsage]
 
 from mineworld_cognition.controller.breaker import (
     BoundBreaker,
@@ -72,3 +92,68 @@ def test_half_open_with_a_failure_opens_again_for_a_full_cooldown() -> None:
 
 def test_never_is_always_closed() -> None:
     assert _feed(_breaker("never"), "f" * 50).kind == "closed"
+
+
+HANDBACK_S = 10
+"""`handback_s` of the runner's configuration in `test_controller_seat`."""
+LEAVING_S = 3
+
+
+class _SlowToLeave(Link):
+    """Giving the seat back takes `LEAVING_S`, so the wait after it is shorter than the whole cooldown."""
+
+    def __init__(self, clock: FakeClock, *frames: str) -> None:
+        super().__init__(*frames)
+        self._clock = clock
+
+    async def send(self, message: str, /) -> None:
+        await super().send(message)
+        if self.sent[-1]["t"] == "leave":
+            self._clock.now += LEAVING_S
+
+
+class _Timed(ScriptedServer):
+    """Notes the time of every attempt to connect."""
+
+    def __init__(self, clock: FakeClock, *plans: Link) -> None:
+        super().__init__(*plans)
+        self._clock = clock
+        self.at: list[float] = []
+
+    async def __call__(self) -> Link:
+        self.at.append(self._clock.now)
+        return await super().__call__()
+
+
+@pytest.mark.parametrize(
+    ("cooldown", "time_scale", "away"),
+    [
+        # Until the cooldown ends, counted from when the breaker opened; then the same at twelve times speed.
+        (90, 1, 90),
+        (1080, 12, 90),
+        # 7 s of the cooldown are left, or none: `handback_s` is longer.
+        (HANDBACK_S, 1, LEAVING_S + HANDBACK_S),
+        (4, 1, LEAVING_S + HANDBACK_S),
+    ],
+)
+def test_a_seat_given_back_is_rejoined_at_the_later_of_the_cooldown_and_the_handback(
+    tmp_path: Path, cooldown: int, time_scale: int, away: int
+) -> None:
+    async def scenario() -> list[float]:
+        clock = FakeClock()
+        joins = [welcome(resume=n, took_over="hosted", time_scale=time_scale) for n in (1, 2)]
+        first = _SlowToLeave(clock, joins[0], observation(1))
+        second = Link(joins[1], observation(2))
+        server = _Timed(clock, first, second)
+        # One failed consult opens the breaker, at the clock's start: only the leave and the runner's sleeps move it.
+        breaker = {"window": 1, "min_consults": 1, "cooldown_world_s": cooldown}
+        refusing = ScriptedAnswers(lambda request: REFUSING)
+        task = asyncio.create_task(runner(tmp_path, server, clock, refusing, breaker=breaker).run())
+        await until(lambda: "join" in first.kinds(), "the first join")
+        first.say(perceived("2", spoke("2", speaker="5")))
+        await until(lambda: len(second.joins()) == 1, "the rejoin")
+        await cancel(task)
+        return server.at
+
+    joined, rejoined = run(scenario())
+    assert rejoined - joined == away

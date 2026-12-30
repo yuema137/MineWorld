@@ -109,9 +109,6 @@ msgstr "door to {place}"
 msgid "ui.outside"
 msgstr "outside"
 
-msgid "ui.invite.prompt"
-msgstr "Invite {target} to (an activity, in your words):"
-
 msgid "ui.status.who"
 msgstr "{name}  ·  {place}"
 
@@ -141,6 +138,9 @@ msgstr "People you know"
 msgid "panel.invitations"
 msgstr "Invitations"
 
+msgid "panel.sent-invitations"
+msgstr "Your invitations"
+
 msgid "panel.agenda"
 msgstr "Your day"
 
@@ -161,6 +161,12 @@ msgstr "{speaker}: {utterance}"
 
 msgid "ui.row.invitation"
 msgstr "{inviter} invites you: {kind}"
+
+msgid "ui.row.invitation-sent"
+msgstr "You invited {invitee}: {kind} (until {until})"
+
+msgid "ui.row.invitation-declined"
+msgstr "{invitee} declined: {kind}"
 
 msgid "ui.row.agenda"
 msgstr "{label} at {place}, {from}–{until}"
@@ -203,10 +209,6 @@ msgstr "{name} ({symbol})"
 
 msgid "ui.row.sleep-terms"
 msgstr "You may sleep {shortest} to {longest} minutes at a time"
-
-# Suggestions while typing an activity kind: a suggestion, never a filter.
-msgid "suggest.invite-kind"
-msgstr "coffee, chat, walk"
 
 # A loose object the world names nowhere is called by its shape (PR 13d, ARC-342), and the aimed throw.
 msgid "ui.object.ball"

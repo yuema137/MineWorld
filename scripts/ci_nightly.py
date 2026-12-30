@@ -58,7 +58,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "artifacts" / "nightly"
 MAIN = "refs/heads/main"
 WORKFLOW = "nightly.yml"
-GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale", "optional")
+GROUPS = ("parity-long", "stability", "clients", "repeat", "memory-scale", "optional", "acceptance")
 # The flake samples of one OS: the nightly's repeat shards, which together run the whole suite (ARC-149 item 7;
 # every OS since ARC-110's note of 2026-11-30), and `main`'s push run's job of the same suite.
 REPEAT_SHARDS = (("linux", 3, "test"), ("mac", 3, "test-macos"), ("windows", 5, "test-windows"))
@@ -71,8 +71,9 @@ JOBS = (
     ("parity-long-windows", "parity-long"), ("parity-long", "parity-long"),
     ("stability-linux", "stability"), ("stability-mac", "stability"), ("stability-windows", "stability"),
     ("stability-windows-slow", "stability"),
-    ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-mac", "clients"),
-    ("clients-windows", "clients"),
+    ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-linux-3", "clients"),
+    ("clients-mac", "clients"),
+    ("clients-windows", "clients"), ("clients-windows-2", "clients"),
     ("farfield-linux", "clients"), ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),
     # pr-s28g: the 12-person memory scale gate for 300 days, one job per OS (ARC-83 notes of 2026-11-30). The
@@ -80,6 +81,8 @@ JOBS = (
     *((f"memory-scale-12-{os_name}", "memory-scale") for os_name in ("linux", "mac", "windows")),
     # S30-h1: optional packs' nightly checks and the workspace without them (X-S30-19).
     ("optional-linux", "optional"),
+    # #913: the long acceptance runs that `core` has no time for (ci_layer.py ACCEPTANCE).
+    ("acceptance-linux", "acceptance"),
 )
 WEEKLY_WORKFLOW = "weekly.yml"
 WEEKLY_JOBS = tuple(f"memory-scale-100-{os_name}" for os_name in ("linux", "mac", "windows"))
@@ -92,6 +95,10 @@ WEEKLY_RELEASE_RUN_NAME = "Weekly memory scale (release gate)"
 # when its ruling lands.
 # The 100-person gate's entry was removed when the operator ruled it weekly (2026-11-30).
 KNOWN_REDS: dict[str, str] = {}
+# The same for one test: `{target::test: its issue and what is known}`. Its job stays FAIL, and every other failure of
+# that job is named beside it. Only the test's name is compared, not the cause of its failure. Remove an entry with the
+# pull request that repairs it; the report says when its issue is closed (closed_known_reds).
+KNOWN_RED_TESTS: dict[str, str] = {}
 TREND_NIGHTS = 14
 ISSUE_TITLE = "Nightly CI is red on main"
 
@@ -375,12 +382,38 @@ def read_verdict(path: Path) -> tuple[str, list[str]] | None:
     return (found if found in VERDICTS else "INCONCLUSIVE"), detail
 
 
+def known_tests(row: Row) -> list[str]:
+    """The KNOWN_RED_TESTS that failed in this job."""
+    failed = {line.rpartition(" ")[2] for line in row.detail if line.startswith("failed test ")}
+    return [test for test in KNOWN_RED_TESTS if test in failed]
+
+
 def known_red(row: Row) -> Row:
     """A row of KNOWN_REDS that is not green carries its explanation first. It stays red: an explained red is
     still not a pass, and only the ruling it waits for removes it from KNOWN_REDS."""
     if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped"):
         row.detail = [f"known red: {KNOWN_REDS[row.job]}", *row.detail]
+    for test in known_tests(row):
+        issue = KNOWN_RED_TESTS[test].partition(",")[0]
+        row.detail = [f"{line} (known: {issue})" if line.startswith("failed test ") and line.endswith(f" {test}")
+                      else line for line in row.detail]
     return row
+
+
+def closed_known_reds(repo: str) -> list[str]:
+    """What the report says about KNOWN_RED_TESTS whose issue is no longer open, or could not be read."""
+    lines = []
+    for test, why in KNOWN_RED_TESTS.items():
+        issue = why.partition(",")[0]
+        try:
+            state = json.loads(gh("issue", "view", issue.lstrip("#"), "-R", repo, "--json", "state"))["state"]
+        except (Unmet, ValueError, KeyError) as error:
+            lines.append(f"- `{test}`: the state of {issue} could not be read ({error})")
+            continue
+        if state != "OPEN":
+            lines.append(f"- `{test}`: {issue} is closed. Remove the entry from KNOWN_RED_TESTS; if the test still "
+                         "fails, it is a new failure")
+    return ["", "### Known reds to look at", *lines, ""] if lines else []
 
 
 def classify_jobs(needs: dict[str, dict[str, object]], groups: list[str], artifacts: Path,
@@ -593,6 +626,8 @@ def render_rows(suite: Suite, rows: list[Row], env: dict[str, str], is_red: bool
         out.append(f"| {row.job} | {row.verdict} | {row.wall} | {detail} |")
     known = [f"- **{row.job}** ({row.verdict}): {KNOWN_REDS[row.job]}" for row in rows
              if row.job in KNOWN_REDS and row.verdict not in ("PASS", "skipped")]
+    known += [f"- `{test}`: {why}" for test, why in KNOWN_RED_TESTS.items()
+              if any(f" {test} (known: " in line for row in rows for line in row.detail)]
     if known:
         out += ["", "### Known reds (explained, awaiting a ruling; still red)", *known]
     return out
@@ -735,10 +770,11 @@ VERDICT_FILE = "night-verdict.json"
 """What the verdict step hands the report step: {"verdict": "green"|"red", "skipped": bool, "body": str}."""
 
 
-NOTED_JOBS = ("cache-warm",)
+NOTED_JOBS = ("cache-warm", "cast-lfs")
 """Jobs the report needs but does not judge (#722 review): their result is a line in the night's text, never a verdict
 row and never a reporting failure. `cache-warm` writes main's removability Cargo caches; a failure means slower pull
-requests, not a red night."""
+requests, not a red night. `cast-lfs` fetches the cast's bodies for the client jobs; when it fails they do not run, and
+their missing verdicts make the night red: the line says why (#720)."""
 
 
 def cache_warm_note(needs: dict[str, dict[str, object]]) -> str:
@@ -748,6 +784,15 @@ def cache_warm_note(needs: dict[str, dict[str, object]]) -> str:
         return ""
     return (f"\n**cache-warm: {result}.** Pull requests restore an older removability Cargo cache, or none, until it "
             f"succeeds; this does not change the night's verdict (#698).\n")
+
+
+def cast_lfs_note(needs: dict[str, dict[str, object]]) -> str:
+    """One line when `cast-lfs` neither succeeded nor was skipped: why the client jobs that need it did not run."""
+    result = str(needs.get("cast-lfs", {}).get("result", "skipped"))
+    if result in ("success", "skipped"):
+        return ""
+    return (f"\n**cast-lfs: {result}.** The cast's bodies were not fetched (Git LFS), so the client jobs that measure "
+            f"them did not run and have no verdict (#720).\n")
 
 
 def night_verdict(artifacts: Path) -> int:
@@ -764,7 +809,7 @@ def night_verdict(artifacts: Path) -> int:
     else:
         body, code = night_body(env, needs, gate_result, artifacts)
         skipped = False
-    body += cache_warm_note(needs)
+    body += cache_warm_note(needs) + cast_lfs_note(needs)
     print(body, flush=True)
     if env.get("GITHUB_STEP_SUMMARY"):
         Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
@@ -808,6 +853,7 @@ def night_body(env: dict[str, str], needs: dict[str, dict[str, object]], gate_re
     body = render_report(rows, env, main_line, flake_section(artifacts, main_samples),
                          drift_section(repo, ref, sha, run_id, artifacts), benchmark_section(artifacts),
                          trend_section(repo, ref, run_id), is_red)
+    body += "\n".join(closed_known_reds(repo))
     if gate_result != "success":
         body = f"**The gate did not succeed ({gate_result}); nothing is known about tonight.**\n\n" + body
     return body, 1 if is_red else 0
@@ -914,11 +960,11 @@ def no_verdict_file_report() -> tuple[list[tuple[str, bool]], int]:
     return posted, code
 
 
-def cache_warm_verdict(result: str) -> tuple[int, bool]:
-    """The verdict step on a green skipped night whose cache-warm ended `result`: its exit code, and whether the
-    night's text notes it (no network)."""
+def noted_job_verdict(job: str, result: str) -> tuple[int, bool]:
+    """The verdict step on a green skipped night whose `job` (one of NOTED_JOBS) ended `result`: its exit
+    code, and whether the night's text notes it (no network)."""
     saved = dict(os.environ)
-    os.environ.update({"NEEDS": json.dumps({"gate": {"result": "success"}, "cache-warm": {"result": result}}),
+    os.environ.update({"NEEDS": json.dumps({"gate": {"result": "success"}, job: {"result": result}}),
                        "GATE_RUN": "false", "GATE_REASON": "skipped: main unmoved", "GATE_INHERITED": "green"})
     os.environ.pop("GITHUB_STEP_SUMMARY", None)
     try:
@@ -928,7 +974,7 @@ def cache_warm_verdict(result: str) -> tuple[int, bool]:
     finally:
         os.environ.clear()
         os.environ.update(saved)
-    return code, "cache-warm: " in body
+    return code, f"{job}: " in body
 
 
 def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
@@ -936,7 +982,7 @@ def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
     (#722 review: cache-warm runs only when the gate ran): its exit code, and whether the text notes it. The jobs'
     rows and the network sections are stubbed; the verdict and the note are the code under test."""
     names = ("classify_jobs", "walls", "main_push_run", "drift_section", "trend_section", "flake_section",
-             "benchmark_section")
+             "benchmark_section", "closed_known_reds")
     saved = ({name: globals()[name] for name in names}, dict(os.environ))
     globals().update({
         "classify_jobs": lambda needs, groups, artifacts, *rest: [Row(job, group, "PASS") for job, group in JOBS],
@@ -944,6 +990,7 @@ def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
         "main_push_run": lambda repo, sha: ("main push run: stub", {}),
         "drift_section": lambda *arguments: [],
         "trend_section": lambda *arguments: [],
+        "closed_known_reds": lambda repo: [],
         "flake_section": lambda *arguments: [],
         "benchmark_section": lambda *arguments: [],
     })
@@ -987,6 +1034,54 @@ def said_on_weekly(comments: list[str], body: str, marker: str) -> bool:
         return already_said("o/r", marker)
     finally:
         globals()["gh"] = saved
+
+
+def known_red_state(answer: str | None) -> str:
+    """closed_known_reds with one entry over a stubbed `gh` that answers `answer`, or fails."""
+    saved, entries = globals()["gh"], dict(KNOWN_RED_TESTS)
+
+    def answering(*arguments: str) -> str:
+        if answer is None:
+            raise Unmet("gh issue view: HTTP 502")
+        return json.dumps({"state": answer})
+
+    globals()["gh"] = answering
+    KNOWN_RED_TESTS.clear()
+    KNOWN_RED_TESTS["t::a"] = "#7, a self-test explanation"
+    try:
+        return "\n".join(closed_known_reds("o/r"))
+    finally:
+        globals()["gh"] = saved
+        KNOWN_RED_TESTS.clear()
+        KNOWN_RED_TESTS.update(entries)
+
+
+def known_red_test_cases() -> list[tuple[str, bool]]:
+    """KNOWN_RED_TESTS turns no row green. One entry of its own, so the cases hold when the list is empty."""
+    entries, test, other = dict(KNOWN_RED_TESTS), "t::a", "failed test nightly-1: client_2d::walks"
+    KNOWN_RED_TESTS.clear()
+    KNOWN_RED_TESTS[test] = "#7, a self-test explanation"
+    try:
+        row = known_red(Row("clients-mac", "clients", "FAIL", [f"failed test nightly-1: {test}", other]))
+        alone = known_red(Row("clients-mac", "clients", "FAIL", [f"failed test nightly-1: {test}"]))
+        text = "\n".join(render_rows(NIGHTLY, [row], {}, True, ""))
+        passed = "\n".join(render_rows(NIGHTLY, [Row("a", "b", "PASS", [])], {}, False, ""))
+    finally:
+        KNOWN_RED_TESTS.clear()
+        KNOWN_RED_TESTS.update(entries)
+    return [
+        ("a known red test is marked, stays red, and hides no other failure",
+         row.detail == [f"failed test nightly-1: {test} (known: #7)", other]
+         and row.verdict == "FAIL" and red([row], "success")),
+        ("a job whose only failure is a known red test stays FAIL and the night red",
+         alone.detail == [f"failed test nightly-1: {test} (known: #7)"]
+         and alone.verdict == "FAIL" and red([alone], "success")),
+        ("the summary lists the known red test", f"- `{test}`: #7" in text),
+        ("a known red test that passes is not listed", "### Known reds" not in passed),
+        ("the report says when a known red's issue is closed", "#7 is closed" in known_red_state("CLOSED")),
+        ("an open issue needs no word", known_red_state("OPEN") == ""),
+        ("an issue that cannot be read is said, and stops nothing", "could not be read" in known_red_state(None)),
+    ]
 
 
 def self_test() -> int:
@@ -1210,7 +1305,7 @@ def self_test_workflow() -> list[tuple[str, bool]]:
         ("a successful or skipped cache-warm adds nothing",
          cache_warm_note({"cache-warm": {"result": "success"}}) == cache_warm_note({}) == ""),
         ("a failed cache-warm leaves a green night green",
-         cache_warm_verdict("failure") == (0, True)),
+         noted_job_verdict("cache-warm", "failure") == (0, True)),
         ("a night that ran, every row green, cache-warm failed: green, and noted",
          real_green_night_with_cache_warm("failure") == (0, True)),
         ("a night that ran, every row green, cache-warm green: green, no note",
@@ -1220,6 +1315,13 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          real_green_night_with_cache_warm("cancelled") == (0, True)),
         *[(f"the note names the result: {result}", f"cache-warm: {result}." in cache_warm_note(
             {"cache-warm": {"result": result}})) for result in ("failure", "cancelled")],
+        # #720: a failed or cancelled fetch of the cast's bodies is named; a good or unselected one is not.
+        ("a cast-lfs that did not finish is named, any other is not",
+         [bool(cast_lfs_note({"cast-lfs": {"result": r}})) for r in ("failure", "cancelled", "success", "skipped")]
+         == [True, True, False, False] and "cast-lfs: failure." in cast_lfs_note({"cast-lfs": {"result": "failure"}})),
+        ("a cast-lfs that did not finish is in the night's own text, a good one is not",
+         [noted_job_verdict("cast-lfs", r) for r in ("failure", "cancelled", "success")]
+         == [(0, True), (0, True), (0, False)]),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
         # #721 review R1: the gate reads the verdict step by name; it runs first, always, before the report step.
@@ -1335,6 +1437,11 @@ def self_test_verdicts() -> list[tuple[str, bool]]:
                  "stability-mac": {"result": "success"}, "stability-windows": {"result": "failure"}}
         rows = {row.job: row for row in classify_jobs(needs, ["stability"], artifacts)}
         cases.append(("every known red is a job of JOBS", set(KNOWN_REDS) <= {job for job, _ in JOBS}))
+        cases.append(("every known red test exists and names its issue", all(
+            re.match(r"#\d+, ", why) and f"fn {test.partition('::')[2]}(" in (
+                ROOT / "tools" / "cli" / "tests" / f"{test.partition('::')[0]}.rs").read_text(encoding="utf-8")
+            for test, why in KNOWN_RED_TESTS.items())))
+        cases += known_red_test_cases()
         saved = dict(KNOWN_REDS)
         KNOWN_REDS.clear()
         KNOWN_REDS["memory-scale-12-linux"] = "a self-test explanation"

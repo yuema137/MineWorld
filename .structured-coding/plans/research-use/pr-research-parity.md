@@ -343,9 +343,15 @@ record, as today.
     wall second, above ARC-97's sustained budget `R = 10` wherever a budget is set.
   - a5 therefore makes the report distance `max(0.5 m, drawn speed / 8 per s)`, capped at 1.9 m. At 12× that is about
     1.9 m and 8.5 requests per second: within `R`, and each request within `MAX_STRIDE`.
+  - Corrected by #1050: the body moves in steps, 0.27 m each at 12×, so a report asked for at 1.9 m came at up to 2.1 m
+    in 3D and was refused, and in 2D the run-ahead clamp dropped the step and the body stood still. The report now comes
+    one step short of 1.9 m, never two within a tenth of a second while a key is held (one request of the
+    budget), and the keys go no faster than that allows: 1.9 m in a tenth of a second and one frame, 16.3 m/s at 60 frames a second (in 3D a
+    ceiling of 19 m/s before, which asked 12 times a second with the run key at 8×; in 2D no ceiling). Both clients take
+    it from `MineWorldKeyReports`.
   - **The ceiling this exposes:** with `MAX_STRIDE` 2 m per request and `R` 10 per second, no budgeted client can walk
     faster than 20 m/s of wall time. At 24× (32 m/s) the player's keys are therefore capped below everyone else's
-    speed: about 0.8 m/s of world time.
+    speed: about 0.7 m/s of world time.
   - This is recorded under Q-RP-2. Option (C), a server-side speed bound expressed in world time, is the durable remedy;
     raising `MAX_STRIDE` is not, because it is a per-request bound kept for its own reasons (ARC-26).
   - a5's validation drives the 2D key path (`tools/cli/tests/request_rate_2d.rs`, the operator-machine test) at scales

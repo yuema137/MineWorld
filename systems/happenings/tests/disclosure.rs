@@ -7,9 +7,10 @@ mod support;
 use mineworld_contracts::{
     ActionId, ActionIntent, ActionRecord, ActionResult, Component, EntityId,
 };
-use mineworld_happenings::{HappeningsAnnounced, HappeningsHere};
+use mineworld_happenings::{HappeningsAnnounced, HappeningsHere, HappeningsSystem};
 use mineworld_kernel::World;
 use mineworld_presence::observe;
+use mineworld_sdk::SystemPack;
 use serde_json::Value;
 use support::{DAY, HOUR, PlaceMe, key, place, providers, run, t};
 
@@ -52,6 +53,29 @@ fn kinds(payload: &Value) -> Vec<String> {
                 .to_owned()
         })
         .collect()
+}
+
+/// What a person is told in words, at the instant of each fact's world: a beginning and an end carry no title, so it is
+/// read from the configured kinds (`ARC-396`). The concert has none.
+#[test]
+fn a_beginning_and_an_end_are_told_by_the_configured_title() {
+    let (world, keys, facts) = run(Some(TOWN), 2 * DAY + 21 * HOUR);
+    let ada = keys[&key("ada")];
+    let told: Vec<String> = facts
+        .iter()
+        .filter(|fact| fact.at() >= t(2 * DAY + HOUR))
+        .filter_map(|fact| HappeningsSystem.word_fact(fact, ada, &world.read()))
+        .map(|wording| wording.text().to_owned())
+        .collect();
+    assert_eq!(
+        told,
+        [
+            "Saturday market began at {0}.",
+            "Saturday market ended at {0}.",
+            "Concert began at {0}.",
+            "Concert ended at {0}.",
+        ]
+    );
 }
 
 #[test]

@@ -17,7 +17,8 @@ submit   the frame round trip: `submit`, then the run's `answer` (dispatched at 
 ```
 
 A line spoken to the seat is consulted at the first step whose `at` reaches the line's `until` (CC-d §4.4,
-`hold.waits`): until then it waits in the slot, and it is dropped unconsulted if it went stale meanwhile (#821).
+`hold.waits`) and at which the seat is not saying a line of its own (#1189): until then it waits in the slot, and it is
+dropped unconsulted if it went stale meanwhile (#821).
 
 Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceilings wait and a failed call is sent
 again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
@@ -36,6 +37,7 @@ import operator
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 from mineworld_sdk.session import Answered, RefusedRequest
 from mineworld_sdk.wire.contract import (
@@ -50,7 +52,7 @@ from pydantic import Field
 
 from mineworld_cognition.backend.model import CognitionModel, CompletionRequest
 from mineworld_cognition.config import CognitionConfig, ControllerConfig, controller_for
-from mineworld_cognition.controller import daily, fill
+from mineworld_cognition.controller import daily, fill, walk_end
 from mineworld_cognition.controller.assignment import LmSeat
 from mineworld_cognition.controller.consult import (
     Cause,
@@ -59,7 +61,6 @@ from mineworld_cognition.controller.consult import (
     ConsultRecord,
     LayerPolicies,
     NewestState,
-    consult,
     refusal_note,
 )
 from mineworld_cognition.controller.consult_inputs import prepare
@@ -77,8 +78,13 @@ from mineworld_cognition.controller.log import (
     UnaskedRecord,
     counters_from,
 )
+from mineworld_cognition.controller.parts import decide, unmet_after, was_answered
 from mineworld_cognition.controller.prompt import Trigger
 from mineworld_cognition.controller.provenance import SaidFrom
+from mineworld_cognition.controller.reach import Reach
+from mineworld_cognition.controller.reason_keeper import ReasonKeeper, ReasonsState
+from mineworld_cognition.controller.reasons import Sending
+from mineworld_cognition.controller.received import Received, ReceivedState
 from mineworld_cognition.controller.scheduled import (
     ScheduledRecord,
     SeatBand,
@@ -87,6 +93,8 @@ from mineworld_cognition.controller.scheduled import (
 )
 from mineworld_cognition.controller.seat import layer_policies
 from mineworld_cognition.controller.situation import Situation, learn_from, observer_asleep
+from mineworld_cognition.controller.telling import Telling
+from mineworld_cognition.controller.told import Told, ToldState
 from mineworld_cognition.controller.triggers import (
     Asked,
     Felt,
@@ -103,6 +111,7 @@ from mineworld_cognition.controller.triggers import (
     person_of,
     upcoming_due,
 )
+from mineworld_cognition.controller.walk_end import WalkEnd
 from mineworld_cognition.errors import ConfigError
 from mineworld_cognition.gateway import GateOutcome, Router
 from mineworld_cognition.memory.home import SeatView
@@ -140,6 +149,11 @@ type Dispatch = Callable[[ActionRequest], Awaitable[Answered | RefusedRequest]]
 """One request of the step, its answer read as the consult reads a hosted one."""
 
 
+MAX_SUBMITS = 5
+"""The requests one step may carry (`tools/cli/src/lockstep/frames.rs`): a scheduled act, and two tries of two halves
+(`ARC-402`)."""
+
+
 class SeatState(CognitionModel):
     """What a lockstep seat holds between steps beyond its memory home, as of the home's `cursor`."""
 
@@ -155,6 +169,8 @@ class SeatState(CognitionModel):
     daily: DailyState | None = None
     """The daily-life triggers' state (pr-lm-daily-life D-LDL-7); `None` in a file written before them, and the
     first observation then sets the baseline."""
+    walk_end: WalkEnd | None = Field(default=None, exclude_if=lambda value: value is None)
+    """How my last walk ended, when the world told me and I did not choose it (`walk_end`)."""
     served_through: int | None = None
     """The instant of the last step served whole."""
     """The instant of a step stopped before its consult (the checkpoint), which a resumed run must step again."""
@@ -167,6 +183,16 @@ class SeatState(CognitionModel):
     behind: tuple[tuple[Trigger, int], ...] = Field(default=(), exclude_if=operator.not_)
     """The lines that wait behind `pending`, in order. Both are left out when there is nothing to say, so the file of
     a seat nobody else spoke to is the one written before they existed."""
+    left: tuple[EventIdField, ...] = Field(default=(), exclude_if=operator.not_)
+    """Of those lines, the ones that ended after their speaker had gone (`reach.Reach`)."""
+    received: ReceivedState | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What I hold and have got (`received`), with `[controller] notice_received`."""
+    reasons: ReasonsState | None = Field(default=None, exclude_if=lambda value: value is None)
+    """The reasons still to be shown (`reason_keeper`), with `[controller] keep_reasons`."""
+    told: ToldState | None = Field(default=None, exclude_if=lambda value: value is None)
+    """What I was told and no model has heard yet (`told`), with `[controller] notice_told`."""
+    unmet: tuple[str, ...] = Field(default=(), exclude_if=operator.not_)
+    """What of the last decision did not happen, for the next prompt to say once (`parts.unmet_after`)."""
 
 
 class LockstepSeat:
@@ -194,6 +220,13 @@ class LockstepSeat:
         self._controller: ControllerConfig = controller_for(config, key)
         self._gateway = gateway
         self._policies: LayerPolicies = layer_policies(config, key, social)
+        needed = 1 + 2 * self._policies.semantic.attempts
+        if self._controller.words_with_act and needed > MAX_SUBMITS:
+            raise ConfigError(
+                f"seat {key}: with words_with_act, {self._policies.semantic.attempts} semantic attempts may send"
+                f" {needed} requests in one step (a scheduled act, and each try of the words and of the act), but a"
+                f" step carries at most {MAX_SUBMITS}: lower retry.semantic attempts or switch words_with_act off"
+            )
         summarize = router.for_tier("summarize")
         self._retention: Retention = resolve(
             seat.memory or DEFAULT_CHOICE,
@@ -221,6 +254,7 @@ class LockstepSeat:
         self._felt: Felt | None = None
         self._asked: Asked | None = None
         self._daily: DailyState | None = None
+        self._walk_end: WalkEnd | None = None
         self._asleep_dropped = 0
         self._consult_count = 0
         self._records: list[DecisionRecord] = []
@@ -228,6 +262,11 @@ class LockstepSeat:
         self._resume_at: int | None = None
         self._served_through: int | None = None
         self._moved_on = MovedOn()
+        self._reach = Reach()
+        self._unmet: tuple[str, ...] = ()
+        self._received = Received() if self._controller.notice_received else None
+        self._reasons = ReasonKeeper() if self._controller.keep_reasons else None
+        self._told = Told() if self._controller.notice_told else None
         self._holding: EventId | None = None
         """The waiting line whose consult waits for the line's end (CC-d §4.4): its event, while it waits."""
         self._held_replies = 0
@@ -296,6 +335,8 @@ class LockstepSeat:
                     action_id=result.action_id, result=result.result, wording=result.wording
                 )
                 self._moved_on.acted(request, _accepted(reply), store.cursor())
+                if self._told is not None and isinstance(reply.result, Accepted):
+                    self._told.acted(reply.result.accepted.events)
                 return reply
             return RefusedRequest(code=result.code, detail=result.detail)
 
@@ -315,6 +356,8 @@ class LockstepSeat:
             self._controller.greet_cooldown_s,
         )
         found = detect(*arguments, due_events=due) if due else detect(*arguments)
+        if self._told is not None:
+            self._told.covered({trigger.event for trigger in found})
         asleep = observer_asleep(observation)
         for trigger in found:
             if trigger.kind == "arrived" and asleep:
@@ -322,7 +365,9 @@ class LockstepSeat:
             elif trigger.kind == "arrived":
                 self._greetings.arrived(trigger, heard_at[trigger.event])
             elif self._guard.admits(trigger, store, observation):
+                self._reach.heard(trigger)
                 self._pending.offer(trigger, heard_at[trigger.event], 0.0)
+        self._reach.observed(observation)
         self._offer_upcoming(store, observation)
         self._offer_feeling(store, observation)
         self._daily = daily.offer(
@@ -334,10 +379,16 @@ class LockstepSeat:
             seat=self._key,
             event=store.cursor() or EventId("0"),
             received_at=0.0,
+            end=self._walk_end,
         )
         if asleep:
             self._asleep_dropped += self._greetings.drop_waiting()
         self._greetings.offer(observation, self._pending, 0.0)
+        self._offer_tellings(store, observation)
+        if self._reasons is not None:
+            self._reasons.observed(
+                observation, self._situation(store, observation), end=self._walk_end
+            )
 
         # A checkpoint before the consult, while its trigger still waits: a model that stays unavailable stops the
         # run here (`fatal`), and the resumed run, which steps this instant again, consults the same trigger.
@@ -348,6 +399,8 @@ class LockstepSeat:
             record = await self._consult(observation, waiting.trigger, waiting.heard_at, answered)
             if record.outcome in HANDBACK_OUTCOMES:
                 handback = Handback(cause=fallback_class(record), consult=self._consult_count)
+                if self._told is not None:
+                    self._told.replaced(observation.at)
             self._handbacks += handback is not None
         self._save_state(store.cursor(), at=frame.at)
         return handback
@@ -360,13 +413,15 @@ class LockstepSeat:
 
         A line spoken to me that is still in flight at the step's instant stays in the slot: a consult is made at
         one instant and cannot hold its reply, so it is made at the first step whose `at` reaches the line's
-        `until` — observation time, as the run's hosts schedule an in-process seat's reply. A line so held is
+        `until` — observation time, as the run's hosts schedule an in-process seat's reply. So does one heard while I
+        say a line of my own: the world takes my answer only when I have ended (#1189). A line so held is
         dropped there, unconsulted, when it went stale meanwhile (#821, `hold.stale`): the conversation ended, or
         the seat set out or fell asleep (a scheduled act). So is a line that waited behind another person's
-        (`hold.turn_lost`); a line dropped costs nothing, so the next one is looked at in the same step."""
+        or for my own to end (`hold.turn_lost`); a line dropped costs nothing, so the next one is looked at in the same
+        step."""
         while (waiting := self._pending.peek()) is not None:
             trigger = waiting.trigger
-            if waits(trigger, observation.at):
+            if waits(trigger, observation):
                 if self._holding != trigger.event:
                     self._holding = trigger.event
                     self._held_replies += 1
@@ -383,7 +438,8 @@ class LockstepSeat:
                 self._unanswered(trigger, why)
                 continue
             spoken = self._superseded(trigger)
-            lost = turn_lost(waiting, store, observation, self._moved_on, spoken)
+            turn = waiting._replace(waited=waiting.waited or held)
+            lost = turn_lost(turn, store, observation, self._moved_on, spoken)
             if lost is None:
                 return waiting
             self._pending.drop(trigger, lost)
@@ -425,12 +481,21 @@ class LockstepSeat:
         if not facts or through is None:
             return
         assert self._held is not None, "the store is held before the seat steps"
+        held = store.cursor()
         async with self._held.lock:
             if observation is not None:
                 learn_from(observation, NameBook.load(store))
             report = await absorb(store, tuple(facts), through, self._retention)
             if report.passes:
                 self._log.passes(str(self._key), report.passes)
+        if self._received is not None:
+            self._received.heard(facts, self._me)
+        new = [fact for fact in facts if held is None or event_key(fact.id) > event_key(held)]
+        self._walk_end = walk_end.newest(self._walk_end, new, self._me, NameBook.load(store))
+        if self._reasons is not None:
+            self._reasons.heard(new, self._me, store)
+        if self._told is not None:
+            self._told.heard(facts, self._me)
         for fact in facts:
             if fact.event_type == SPOKE:
                 speaker = person_of(body_of(fact), "speaker")
@@ -438,7 +503,12 @@ class LockstepSeat:
                     self._last_line[speaker] = fact.id
 
     def _situation(self, store: SeatView, observation: Observation) -> Situation:
-        return Situation.of(observation, NameBook.load(store), locale=self._controller.locale)
+        return Situation.of(
+            observation,
+            NameBook.load(store),
+            locale=self._controller.locale,
+            elsewhere_only=self._controller.open_choice,
+        )
 
     def _offer_upcoming(self, store: SeatView, observation: Observation) -> None:
         """As the hosted seat's `_offer_upcoming`, at the step's observation."""
@@ -473,12 +543,30 @@ class LockstepSeat:
         trigger = Trigger(event=event, kind="feeling", speaker=None, words=words)
         self._pending.offer(trigger, observation.at, 0.0)
 
+    def _tellings(self) -> tuple[Telling[Any], ...]:
+        return tuple(each for each in (self._received, self._told) if each is not None)
+
+    def _offer_tellings(self, store: SeatView, observation: Observation) -> None:
+        """What I have got and was told since, last of all: it joins what waits already (`Pending.add`)."""
+        for telling in self._tellings():
+            notice = telling.observed(observation, NameBook.load(store))
+            if notice is not None:
+                event = store.cursor() or EventId("0")
+                trigger = Trigger(event=event, kind=telling.KIND, speaker=None, words=notice.words)
+                self._pending.add(
+                    trigger, observation.at, 0.0, instead_of=notice.instead_of, joins=notice.joins
+                )
+
     # ── One consult ───────────────────────────────────────────────────────────────────────────────
 
     async def _consult(
         self, observation: Observation, trigger: Trigger, heard_at: int, answered: Dispatch
     ) -> ConsultRecord:
         store = self._store_or_raise()
+        self._reach.consulted(trigger)
+        for telling in self._tellings():
+            telling.consulted(trigger)
+        told = None if self._reasons is None else self._reasons.told(NameBook.load(store))
         prepared = prepare(
             seat=self._key,
             store=store,
@@ -489,6 +577,8 @@ class LockstepSeat:
             observation=observation,
             trigger=trigger,
             heard_at=heard_at,
+            unmet=self._unmet,
+            reasons=told,
         )
         for defect in prepared.defects:
             self._log.scope_defect(
@@ -501,8 +591,16 @@ class LockstepSeat:
             )
         answers: list[str] = []
         said: list[EventId] = []
+        purpose: Sending | None = None
 
-        async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
+        def sending(this: Sending) -> None:
+            nonlocal purpose
+            purpose = this
+
+        async def send(request: ActionRequest) -> Answered | RefusedRequest:
+            """Sends one request of the decision. The world has an accepted half at once, while the other may still wait
+            for a model call: the state is saved here, so that a process killed in between resumes after this instant.
+            The half that was open is then lost, and the decision has no row in the log."""
             answer = await answered(request)
             answers.append(_answer_kind(answer))
             if isinstance(answer, Answered) and isinstance(answer.result, Accepted):
@@ -510,7 +608,23 @@ class LockstepSeat:
                 if request.action_type == daily.WALK_TO:
                     # An accepted `go` arms `reached`; the world walks it (`ARC-391`, D-LDL-7).
                     self._daily = daily.armed(self._daily, request)
+                    self._walk_end = walk_end.before(self._walk_end, answer.result.accepted.events)
+                if self._reasons is not None and told is not None and purpose is not None:
+                    events = answer.result.accepted.events
+                    locale, number = self._controller.locale, self._consult_count + 1
+                    self._reasons.accepted(purpose, events, told, observation, locale, number)
+                    assert self._held is not None, "the store is held before the seat steps"
+                    async with self._held.lock:
+                        self._reasons.write(store, state=False)
+                if self._controller.words_with_act:
+                    self._unmet = ()  # this decision's prompt has said them
+                    for telling in self._tellings():
+                        telling.ended(answered=True)
+                    self._save_state(store.cursor(), at=observation.at)
             return answer
+
+        async def submit(request: ActionRequest) -> Answered | RefusedRequest | Expired:
+            return await send(request)
 
         world_at = prepared.world_at
 
@@ -528,13 +642,15 @@ class LockstepSeat:
                 situation=self._situation(store, observation), observation=observation
             )
 
-        record = await consult(
+        record = await decide(
             prepared.consult,
             ConsultDeps(
                 ask=ask,
                 newest=newest,
                 current=lambda: not self._superseded(trigger),
                 submit=submit,
+                settle=send,
+                sending=sending,
                 # Wall time, never world time: no deadline is measured on it (`NEVER`, §4.4 rule 1), and a
                 # retry's jitter is a real wall sleep while the run waits.
                 clock=time.monotonic,
@@ -549,6 +665,11 @@ class LockstepSeat:
                 ),
             ),
         )
+        self._unmet = unmet_after(self._unmet, record)
+        for telling in self._tellings():
+            telling.ended(was_answered(record))
+        if self._reasons is not None and told is not None:
+            self._reasons.ended(told, answered=was_answered(record))
         self._daily = daily.consulted(self._daily, observation.at)
         self._account(prepared.decision, record, tuple(answers), tuple(said))
         return record
@@ -589,6 +710,8 @@ class LockstepSeat:
                 "asleep_dropped": self._asleep_dropped,
                 "held_replies": self._held_replies,
                 "dropped_held": self._dropped_held,
+                "reply_out_of_reach": self._reach.count,
+                "told": {} if self._told is None else self._told.counters(),
             }
             | self._pending.counts()
             | self._guard.counts()
@@ -636,6 +759,7 @@ class LockstepSeat:
             felt=None if self._felt is None else (self._felt.pairs, self._felt.asleep),
             asked=None if self._asked is None else (self._asked.from_at, self._asked.at),
             daily=self._daily,
+            walk_end=self._walk_end,
             last_line={str(speaker): line for speaker, line in self._last_line.items()},
             checkpoint_at=checkpoint_at,
             served_through=None if checkpoint_at is not None else at,
@@ -643,6 +767,11 @@ class LockstepSeat:
             holding=self._holding,
             pending_waited=bool(held) and held[0].waited,
             behind=tuple((line.trigger, line.heard_at) for line in held[1:]),
+            left=self._reach.left(line.trigger for line in held),
+            unmet=self._unmet,
+            received=None if self._received is None else self._received.state,
+            reasons=None if self._reasons is None else self._reasons.state,
+            told=None if self._told is None else self._told.state,
         )
         partial = self._state_path.with_suffix(".json.partial")
         partial.write_text(state.model_dump_json(), encoding="utf-8")
@@ -674,10 +803,21 @@ class LockstepSeat:
         )
         self._last_line = {EntityId(speaker): line for speaker, line in state.last_line.items()}
         self._daily = state.daily
+        self._walk_end = state.walk_end
         self._resume_at = state.checkpoint_at
         self._served_through = state.served_through
         self._moved_on = MovedOn(state.moved_on)
         self._holding = state.holding
+        self._unmet = state.unmet
+        if self._received is not None:
+            self._received = Received(state.received)
+        if self._reasons is not None:
+            self._reasons = ReasonKeeper(state.reasons)
+        if self._told is not None and state.told is not None:
+            self._told = Told(state.told)
+        at = state.checkpoint_at if state.served_through is None else state.served_through
+        lines = [line.trigger for line in self._pending.held()]
+        self._reach.restore(state.left, lines, at or 0)
 
 
 def fallback_class(record: ConsultRecord) -> FallbackCause:

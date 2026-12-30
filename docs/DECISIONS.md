@@ -48,7 +48,8 @@ so almost every merge conflicted here. The split moved each record's text unchan
 5. [`decisions/INDEX.md`](decisions/INDEX.md) is generated, never hand-edited:
    `python3 scripts/check_decision_ids.py --write-index`. The same script without the flag runs in
    CI's fast and docs layers and fails when a file breaks rules 1–3, when this file holds a record
-   heading again, or when the index is stale.
+   heading again, when the index is stale, or when a tracked document outside `.structured-coding/`
+   cites an id that has no record.
 
 ## 3 Adding a record
 

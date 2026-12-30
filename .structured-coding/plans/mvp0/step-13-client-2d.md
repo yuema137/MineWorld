@@ -1597,6 +1597,7 @@ second; see the marker over both.
   The menu is rebuilt from every new observation while open; each item carries the affordance
   dictionary it was built from, so choosing submits exactly what was displayed; if the subject is no
   longer perceived, the menu closes.
+  *Changed on 2026-12-29 (`ARC-47` note 3, #1144): entries that cannot be done now and read the same are drawn once; the menu keeps them all.*
 - **D-b-3 — "Walk to <name>" is the offered `move`, not an extra rule.** It is listed (first, above a
   separator) only when the frame offers a target-less `move` (`intents.offered_walk(observation)` — the
   literal stays in `intents.gd`), greyed if that offer is unavailable, and chosen → `walker.approach(id)`:

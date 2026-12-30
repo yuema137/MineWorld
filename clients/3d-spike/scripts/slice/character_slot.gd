@@ -31,7 +31,7 @@ const SLOT_NAME := "CharacterSlot"
 
 ## What is in the slot right now, for the review package to state honestly.
 var source := "empty"
-## The body itself. Read for `visible` and for nothing else.
+## The body itself. Read for `visible`; the player's controller also draws it a little behind while a correction glides.
 var occupant: NPC = null
 ## Which body the occupant is (`SliceCast.body_key`): a cast character's id, `reference` (the reference
 ## character's body) or `town` (the town figure). Standalone, the slot holds the reference body.
