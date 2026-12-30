@@ -1,0 +1,18 @@
+name: door-run
+on:
+  push:
+    branches: [door-run/50]
+permissions:
+  contents: read
+jobs:
+  doors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: ./.github/actions/cast-lfs
+        with: { role: source }
+      - uses: ./.github/actions/godot
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg >/dev/null
+      - run: python3 door_run.py
