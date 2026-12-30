@@ -189,11 +189,11 @@ What no longer fits:
   needs, after checking that it holds those bytes. How §3.1 is shown changes, not what it claims.
   `announce_topic` is written into every configured payload since FR-1,
   so the bytes of the first recording (`94488cea5`) no longer fit either.
-- [ ] **ENGINEERING_RULES §23.** Nobody is told in words that output changed. `items-produced` reaches only the holder,
-  an organization, and the staff notice (`src/terms.rs`) compares only the terms of lateness. A Person reads that the
+- [x] **ENGINEERING_RULES §23.** Nobody was told in words that output changed. `items-produced` reaches only the holder,
+  an organization, and the staff notice (`src/terms.rs`) compared only the terms of lateness. A Person reads that the
   provision is in force, by its title, and can notice emptier shelves. Decided 2026-12-24: the staff
   notice will say what the rule is, never what to do, in a small PR of its own after BT-a. This PR stays a draft
-  until that sentence exists, so that no run uses a silent rule.
+  until that sentence exists, so that no run uses a silent rule. Written 2026-12-26 (`ARC-386` note).
 - [x] **PR BT-a** (`ARC-412`) names every parameter in one place. A change of output stands under what the ballot does
   not describe, for every job that makes goods, a manager's too (`Bound::output_changes`).
 

@@ -96,6 +96,26 @@ impl Terms {
     }
 }
 
+/// How much a shift makes at `permille` of the job's own output (`ARC-386`), as a clause without a title. The rule is read
+/// when the shift ends, for the whole shift (`src/system.rs`), so the clause is about a shift that ends.
+pub(crate) fn output(permille: u32) -> String {
+    match permille {
+        0 => "each shift that ends makes no goods".to_owned(),
+        1_000 => "each shift that ends makes its usual goods".to_owned(),
+        _ => {
+            let (percent, tenth) = (permille / 10, permille % 10);
+            let point = if tenth == 0 {
+                String::new()
+            } else {
+                format!(".{tenth}")
+            };
+            format!(
+                "each shift that ends makes {percent}{point}% of its usual goods, rounded down for each kind"
+            )
+        }
+    }
+}
+
 /// One employee, and the parameters that apply to them without and with a provision.
 pub(crate) struct Bound {
     pub(crate) person: PersonId,
@@ -199,6 +219,28 @@ mod tests {
                     ("nothing is deducted for lateness".to_owned(), Vec::new())
                 );
             }
+        }
+    }
+
+    #[test]
+    fn output_is_said_in_percent() {
+        for (permille, words) in [
+            (0, "each shift that ends makes no goods"),
+            (
+                5,
+                "each shift that ends makes 0.5% of its usual goods, rounded down for each kind",
+            ),
+            (
+                500,
+                "each shift that ends makes 50% of its usual goods, rounded down for each kind",
+            ),
+            (1_000, "each shift that ends makes its usual goods"),
+            (
+                1_255,
+                "each shift that ends makes 125.5% of its usual goods, rounded down for each kind",
+            ),
+        ] {
+            assert_eq!(output(permille), words);
         }
     }
 

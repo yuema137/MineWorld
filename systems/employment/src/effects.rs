@@ -227,6 +227,10 @@ pub fn terms_wordings() -> Vec<(String, Wording)> {
             written.push((format!("ballot {name} {employees} stands"), stands(&group)));
         }
     }
+    for (name, permille) in [("none", 0), ("half", 500), ("usual", 1_000)] {
+        let text = crate::terms::output_words(permille, "Short shifts", "staff.rules");
+        written.push((format!("notice output {name}"), words(text, Vec::new())));
+    }
     written
         .into_iter()
         .filter_map(|(name, wording)| Some((name, wording?)))
