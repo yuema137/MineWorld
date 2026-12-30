@@ -170,3 +170,13 @@ Each item is three things: made, checked by a program, read through.
 | 30 days headless, seed 7 | PASS, no fault |
 | A save of one day made with the world of a003fc3d0, run on to day 2 with the old and with the changed files | PASS: 7,668 facts and fingerprint 427cea0df19670ab both times |
 | Every one of the 13 places reached on foot from Alba's start | PASS |
+| The same old save on a server with the changed files, walking at each of the three new doors | PASS: a stride stops 260 mm before the wall and stays in the yard; the old world has no doors there |
+| `homes_round_a_yard` (both worlds) | PASS, 2026-12-30: `ropewalk-homes` for 5 days, Lakeside for 30; everybody at home at 22:30; `sleep` refused to everybody in the yard and accepted at home |
+| Planted: both yards tagged `residential` | caught in both worlds: "nobody lives in the yard" |
+| Planted: one cottage without `residential` | caught: "is a room to live in" |
+| Planted: one villager's evening in the yard | caught: "at 22:30 on day 30, ines is at home" |
+| `things_on_ground_check`, `player_placed_check`, `same_places_check`, `depiction_check`, `furniture_runs_check` | PASS, with provisional records of the two worlds' places |
+
+`camera_doorway_check` was corrected. It says that the camera sees as freely through the yard's gate as over its fence. Just inside the
+gate one now stands across from an open house door, which is closed to the camera by itself, as every house door is. Each gate is
+therefore judged with its own door only.
