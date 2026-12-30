@@ -24,7 +24,7 @@ import pytest
 import test_lockstep_seat
 from mineworld_sdk.reconnect import NotConnected
 from mineworld_sdk.resuming import ResumingSeat
-from mineworld_sdk.wire.contract import ActionRequest
+from mineworld_sdk.wire.contract import ActionRequest, Observation
 from mineworld_sdk.wire.ids import EventId
 from scripted_seat import (
     OBSERVER,
@@ -580,17 +580,31 @@ def test_hosted_between_two_connections_it_stays_held(
     assert hosted.sent == ["talk", "moor", "moor"]
 
 
-def test_hosted_stopped_after_it_was_sent_the_log_says_so(tmp_path: Path) -> None:
-    """Whether the world did it is not known any more. The decision's `held` is not left without an end."""
+def test_hosted_stopped_after_it_was_sent_the_log_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whether the world did it is not known any more. The decision's `held` is not left without an end, and the stop goes
+    on: whoever stopped the seat is not told that the act came to its end."""
     hosted = _Hosted(tmp_path, BOTH, QUIET)
+    do, ended = SeatRunner._do_held_act, list[str]()  # pyright: ignore[reportPrivateUsage]
+
+    async def watched(self: SeatRunner, seat: ResumingSeat, observation: Observation) -> None:
+        try:
+            await do(self, seat, observation)
+        except asyncio.CancelledError:
+            ended.append("stopped")
+            raise
+        ended.append("returned")
 
     async def then() -> None:
         await hosted.says_good_night()
+        monkeypatch.setattr(SeatRunner, "_do_held_act", watched)
         hosted.link.say(hosted.frame(2, 40))
         await until(lambda: len(_submits(hosted.link)) == 3, "the held act is sent")
 
     run(hosted.plays(then))
     assert [(each["became"], each["at"]) for each in _log(tmp_path)] == [("lost", 40)]
+    assert ended == ["stopped"]
 
 
 def test_hosted_what_i_did_while_it_waited_for_its_turn_ends_it(tmp_path: Path) -> None:
@@ -608,6 +622,48 @@ def test_hosted_what_i_did_while_it_waited_for_its_turn_ends_it(tmp_path: Path) 
     assert hosted.sent == ["talk", "moor", "purchase"]
     assert [(each["became"], each["reason"]) for each in _log(tmp_path)] == [
         ("lapsed", SOMETHING_ELSE)
+    ]
+
+
+def test_hosted_what_i_hold_instead_while_it_waited_for_its_turn_is_not_lost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The boat waits for its turn. Meanwhile I decide to buy bread after my words instead: the boat is over, and the
+    bread, which is held now, is bought when the seat looks next."""
+    hosted = _Hosted(tmp_path, BOTH, QUIET)
+    do, swapped = SeatRunner._do_held_act, list[int]()  # pyright: ignore[reportPrivateUsage]
+
+    async def meanwhile(self: SeatRunner, seat: ResumingSeat, observation: Observation) -> None:
+        held = self._held_acts.held  # pyright: ignore[reportPrivateUsage]
+        if swapped or held is None:
+            return await do(self, seat, observation)
+        async with self._submit_lock:  # pyright: ignore[reportPrivateUsage]
+            waits = asyncio.create_task(do(self, seat, observation))
+            await _settle()
+            bread = held.request.model_copy(
+                update={
+                    "action_type": "purchase",
+                    "payload": held.request.payload.model_copy(
+                        update={"action_type": "purchase", "payload": {"item": "bread"}}
+                    ),
+                }
+            )
+            self._hold_act(held.model_copy(update={"request": bread}))  # pyright: ignore[reportPrivateUsage]
+            swapped.append(1)
+        await waits
+
+    async def then() -> None:
+        await hosted.says_good_night()
+        monkeypatch.setattr(SeatRunner, "_do_held_act", meanwhile)
+        await hosted.sees(2, 40)
+        assert hosted.sent == ["talk", "moor"], "the boat is not moored any more"
+        await hosted.sees(3, 41)
+
+    run(hosted.plays(then))
+    assert swapped and hosted.sent == ["talk", "moor", "purchase"]
+    assert [(each["action_type"], each["became"]) for each in _log(tmp_path)] == [
+        ("moor", "lapsed"),
+        ("purchase", "accepted"),
     ]
 
 
