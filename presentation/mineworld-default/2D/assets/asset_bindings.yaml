@@ -113,6 +113,7 @@
         "facade:bakery": "sib_building_bakery",
         "facade:boathouse": "sib_building_boathouse",
         "facade:cottages": "sib_building_cottage_row",
+        "facade:cottage": "sib_building_house_cottage",
         "facade:apartments": "sib_building_apartment_block",
         "facade:cafe": "sib_building_cafe",
         "facade:residential": "sib_building_apartment_block",

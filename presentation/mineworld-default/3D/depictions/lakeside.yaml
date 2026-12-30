@@ -12,7 +12,10 @@
     {"tags": ["pier", "landmark"], "label": "Pier", "footprint_mm": [16000, -20000, 4000, 20000], "doorway_mm": [18000, 400]},
     {"tags": ["station"], "label": "Halt", "footprint_mm": [30000, 500, 8000, 5000], "doorway_mm": [29600, 3000]},
     {"tags": ["station", "ticket-office"], "label": "Tickets", "footprint_mm": [33400, 5500, 4600, 4600], "doorway_mm": [36000, 5100]},
-    {"tags": ["station", "platform"], "label": "Platform", "footprint_mm": [38000, -1000, 4000, 40000], "doorway_mm": [37600, 3000]}
+    {"tags": ["station", "platform"], "label": "Platform", "footprint_mm": [38000, -1000, 4000, 40000], "doorway_mm": [37600, 3000]},
+    {"tags": ["cottage-gate"], "label": "Gate Cottage", "footprint_mm": [-5000, 7000, 5000, 6000], "doorway_mm": [400, 8475]},
+    {"tags": ["cottage-pump"], "label": "Pump Cottage", "footprint_mm": [-5000, 14000, 5000, 6000], "doorway_mm": [400, 15475]},
+    {"tags": ["cottage-hill"], "label": "Hill Cottage", "footprint_mm": [0, 20000, 5000, 6000], "doorway_mm": [1475, 19600]}
   ],
   "spawn": {"at_mm": [3000, 13000], "up_m": 0.1, "yaw_deg": 180},
   "terrain": {
@@ -26,9 +29,18 @@
     "default_layer": "forest-floor",
     "regions": [
       {"name": "village", "polygon_mm": [[0, 6000], [18000, 6000], [18000, 20000], [0, 20000]],
-       "height": {"ramp": {"from_mm": [[0, 6000], [30000, 6000]], "from_m": 0.0, "to_mm": [[0, 20000], [30000, 20000]], "to_m": 0.6}},
+       "height": {"flat_m": 0.0},
        "layer": "grass",
-       "source": "S33-d sec.5.2: the cottage yard and the boathouse apron rise +0.00 ... +0.60 north, the hillside behind the village; approximate: S33-d C8's frame review replaces it"},
+       "source": "the cottages' yard, level with the lane as the square is (#1172, pr-lakeside-homes.md): three doors open onto it, the server's floors are planar, and the houses stand closer together than blend_m, so no two of their floors can be drawn at different heights. Until then it rose 0.60 m to the north (S33-d sec.5.2); the hillside now begins behind the cottages (the north profile)"},
+      {"name": "cottage-gate-floor", "polygon_mm": [[-5000, 7000], [0, 7000], [0, 13000], [-5000, 13000]],
+       "height": {"flat_m": 0.0}, "layer": "earth",
+       "source": "#1172: the ground under the room's floor, at the yard's level"},
+      {"name": "cottage-pump-floor", "polygon_mm": [[-5000, 14000], [0, 14000], [0, 20000], [-5000, 20000]],
+       "height": {"flat_m": 0.0}, "layer": "earth",
+       "source": "#1172: the ground under the room's floor, at the yard's level"},
+      {"name": "cottage-hill-floor", "polygon_mm": [[0, 20000], [5000, 20000], [5000, 26000], [0, 26000]],
+       "height": {"flat_m": 0.0}, "layer": "earth",
+       "source": "#1172: the ground under the room's floor, at the yard's level"},
       {"name": "square", "polygon_mm": [[18000, 6000], [30000, 6000], [30000, 18000], [18000, 18000]],
        "height": {"flat_m": 0.0},
        "layer": "setts",
@@ -111,9 +123,15 @@
     {"name": "yard-wall", "kind": "wall", "line_mm": [[0, 6000], [6000, 6000]], "height_m": 0.9, "width_m": 0.25,
      "material": "stone_brick_wall_001", "tint": "#c8c0b0", "open_at": ["cottages"],
      "source": "S33-d sec.5.5: the cottages' yard behind a low wall on the lane, its gate at the yard's door; centred on the yard's edge, the server's wall (12e); height approximate"},
-    {"name": "yard-wall-back", "kind": "wall", "line_mm": [[0, 6000], [0, 20000], [6000, 20000], [6000, 18000]], "height_m": 0.9, "width_m": 0.25,
+    {"name": "yard-wall-west-south", "kind": "wall", "line_mm": [[0, 6000], [0, 7000]], "height_m": 0.9, "width_m": 0.25,
      "material": "stone_brick_wall_001", "tint": "#c8c0b0",
-     "source": "S33-d sec.5.5: the yard's low wall on its west and north edges, between the cottages round it, and behind the boathouse's back to the yard's north-east corner; approximate"},
+     "source": "S33-d sec.5.5: the yard's low wall on its west and north edges, from the lane to the first cottage; it ends at each house, whose own wall closes the yard there (#1172); approximate"},
+    {"name": "yard-wall-west-middle", "kind": "wall", "line_mm": [[0, 13000], [0, 14000]], "height_m": 0.9, "width_m": 0.25,
+     "material": "stone_brick_wall_001", "tint": "#c8c0b0",
+     "source": "S33-d sec.5.5: the yard's low wall on its west and north edges, between the two western cottages; it ends at each house, whose own wall closes the yard there (#1172); approximate"},
+    {"name": "yard-wall-north", "kind": "wall", "line_mm": [[5000, 20000], [6000, 20000], [6000, 18000]], "height_m": 0.9, "width_m": 0.25,
+     "material": "stone_brick_wall_001", "tint": "#c8c0b0",
+     "source": "S33-d sec.5.5: the yard's low wall on its west and north edges, from the northern cottage to the yard's corner and down behind the boathouse; it ends at each house, whose own wall closes the yard there (#1172); approximate"},
     {"name": "yard-gatepost-west", "kind": "gate", "line_mm": [[2000, 6000], [2300, 6000]], "height_m": 1.2, "width_m": 0.25,
      "material": "stone_brick_wall_001", "tint": "#c8c0b0",
      "source": "S33-d sec.5.5: the yard's gate, its west post beside the door's gap; approximate"},
@@ -306,36 +324,60 @@
        ],
        "source": "S33-f sec.5.3 (Q-S33-5): the boat shed's room, seen once entered; the boat on its cradle and the workbench are the world's furnishings (ARC-307), not drawn here; the second lamp is the threshold light inside the doors; energies approximate"},
      "source": "S33-d sec.5.5, F-S33d-3: a two-storey timber boatbuilder's shed, 6 m frontage, 12 m deep, wide double doors to the lane (open from S33-f onto the room), rooms above with windows; shingle roof pending DEP-79's frame review, roof_slates_03 tinted meanwhile; heights approximate"},
-    {"name": "cottage-west-south", "depicts": null,
+    {"name": "cottage-gate", "depicts": ["cottage-gate"],
      "footprint_mm": [[-5000, 7000], [0, 7000], [0, 13000], [-5000, 13000]],
      "storeys": 1, "storey_m": 2.8, "plinth_m": 0.2,
      "walls": {"material": "painted_plaster_wall", "tint": "#f2ead8"},
      "roof": {"form": "gable", "ridge": "y", "pitch_deg": 45, "overhang_m": 0.3, "material": "roof_slates_03"},
      "openings": [
-       {"side": "e", "kind": "door", "storey": 0, "offset_m": 1.0, "width_m": 0.95, "height_m": 2.1, "state": "closed"},
-       {"side": "e", "kind": "window", "storey": 0, "offset_m": 3.5, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "dark"}
+       {"side": "e", "kind": "door", "storey": 0, "at_doorway": true, "width_m": 0.95, "height_m": 2.1, "state": "open"},
+       {"side": "e", "kind": "window", "storey": 0, "offset_m": 3.5, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "glazed"},
+       {"side": "w", "kind": "window", "storey": 0, "offset_m": 2.5, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "glazed"}
      ],
-     "source": "S33-d sec.5.5: a one-and-a-half-storey cottage, 5 x 6 m, on the yard's west side (x -20 ... -15), outside every place's floor; door closed (Q-S33-5); heights approximate"},
-    {"name": "cottage-west-north", "depicts": null,
+     "interior": {
+       "floor": {"material": "wood_floor_worn", "tint": "#d8c8b0"},
+       "ceiling": {"material": "painted_plaster_wall", "tint": "#efe4cc"},
+       "lights": [
+         {"at_mm": [-2500, 10000], "up_m": 2.5, "energy": 1.2, "range_m": 5.0, "colour": "#ffe0b0"}
+       ],
+       "source": "#1172: the cottage's one room, seen once entered; its table and chairs are the world's furnishings (ARC-307), not drawn here; the finishes and the lamp's energy are the bakery's, approximate"},
+     "source": "S33-d sec.5.5: a one-and-a-half-storey cottage, 5 x 6 m, on the yard's west side; #1172 (it changes Q-S33-5 for this house): it is a place with one room, its door open and its windows glazed onto the room; heights approximate"},
+    {"name": "cottage-pump", "depicts": ["cottage-pump"],
      "footprint_mm": [[-5000, 14000], [0, 14000], [0, 20000], [-5000, 20000]],
      "storeys": 1, "storey_m": 2.8, "plinth_m": 0.2,
      "walls": {"material": "painted_plaster_wall", "tint": "#e8dcc4"},
      "roof": {"form": "gable", "ridge": "y", "pitch_deg": 45, "overhang_m": 0.3, "material": "roof_slates_03"},
      "openings": [
-       {"side": "e", "kind": "door", "storey": 0, "offset_m": 1.0, "width_m": 0.95, "height_m": 2.1, "state": "closed"},
-       {"side": "e", "kind": "window", "storey": 0, "offset_m": 3.5, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "dark"}
+       {"side": "e", "kind": "door", "storey": 0, "at_doorway": true, "width_m": 0.95, "height_m": 2.1, "state": "open"},
+       {"side": "e", "kind": "window", "storey": 0, "offset_m": 3.5, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "glazed"},
+       {"side": "w", "kind": "window", "storey": 0, "offset_m": 2.5, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "glazed"}
      ],
-     "source": "S33-d sec.5.5: the second cottage on the yard's west side; approximate"},
-    {"name": "cottage-north-west", "depicts": null,
-     "footprint_mm": [[0, 20500], [5000, 20500], [5000, 26500], [0, 26500]],
+     "interior": {
+       "floor": {"material": "wood_floor_worn", "tint": "#d8c8b0"},
+       "ceiling": {"material": "painted_plaster_wall", "tint": "#efe4cc"},
+       "lights": [
+         {"at_mm": [-2500, 17000], "up_m": 2.5, "energy": 1.2, "range_m": 5.0, "colour": "#ffe0b0"}
+       ],
+       "source": "#1172: the cottage's one room, seen once entered; its table and chairs are the world's furnishings (ARC-307), not drawn here; the finishes and the lamp's energy are the bakery's, approximate"},
+     "source": "S33-d sec.5.5: a one-and-a-half-storey cottage, 5 x 6 m, the second on the yard's west side; #1172 (it changes Q-S33-5 for this house): it is a place with one room, its door open and its windows glazed onto the room; heights approximate"},
+    {"name": "cottage-hill", "depicts": ["cottage-hill"],
+     "footprint_mm": [[0, 20000], [5000, 20000], [5000, 26000], [0, 26000]],
      "storeys": 1, "storey_m": 2.8, "plinth_m": 0.2,
      "walls": {"material": "painted_plaster_wall", "tint": "#f0e4cc"},
      "roof": {"form": "gable", "ridge": "x", "pitch_deg": 45, "overhang_m": 0.3, "material": "roof_slates_03"},
      "openings": [
-       {"side": "s", "kind": "door", "storey": 0, "offset_m": 1.0, "width_m": 0.95, "height_m": 2.1, "state": "closed"},
-       {"side": "s", "kind": "window", "storey": 0, "offset_m": 3.0, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "dark"}
+       {"side": "s", "kind": "door", "storey": 0, "at_doorway": true, "width_m": 0.95, "height_m": 2.1, "state": "open"},
+       {"side": "s", "kind": "window", "storey": 0, "offset_m": 3.0, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "glazed"},
+       {"side": "n", "kind": "window", "storey": 0, "offset_m": 2.0, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "glazed"}
      ],
-     "source": "S33-d sec.5.5: a cottage on the yard's north side (z -23 ... -17), outside every place's floor; door closed; approximate"},
+     "interior": {
+       "floor": {"material": "wood_floor_worn", "tint": "#d8c8b0"},
+       "ceiling": {"material": "painted_plaster_wall", "tint": "#efe4cc"},
+       "lights": [
+         {"at_mm": [2500, 23000], "up_m": 2.5, "energy": 1.2, "range_m": 5.0, "colour": "#ffe0b0"}
+       ],
+       "source": "#1172: the cottage's one room, seen once entered; its table and chairs are the world's furnishings (ARC-307), not drawn here; the finishes and the lamp's energy are the bakery's, approximate"},
+     "source": "S33-d sec.5.5: a one-and-a-half-storey cottage, 5 x 6 m, on the yard's north edge (0.5 m further south than before, so that its door opens onto the yard); #1172 (it changes Q-S33-5 for this house): it is a place with one room, its door open and its windows glazed onto the room; heights approximate"},
     {"name": "cottage-north-east", "depicts": null,
      "footprint_mm": [[5500, 20500], [10500, 20500], [10500, 26500], [5500, 26500]],
      "storeys": 1, "storey_m": 2.8, "plinth_m": 0.2,
@@ -345,7 +387,7 @@
        {"side": "s", "kind": "door", "storey": 0, "offset_m": 1.0, "width_m": 0.95, "height_m": 2.1, "state": "closed"},
        {"side": "s", "kind": "window", "storey": 0, "offset_m": 3.0, "width_m": 1.0, "height_m": 1.2, "sill_m": 0.9, "state": "dark"}
      ],
-     "source": "S33-d sec.5.5: the second cottage on the yard's north side, behind the boathouse's line, not east of the yard; approximate"}
+     "source": "S33-d sec.5.5: the second cottage on the yard's north side, behind the boathouse's line, not east of the yard; scenery, its door closed: one would have to walk through the yard's wall to it (#1172); approximate"}
   ],
   "trees": {
     "species": [
@@ -447,7 +489,8 @@
       {"name": "ff_l9_lane_west", "at_mm": [15000, 3000], "eye_m": 1.66, "yaw_deg": 90, "pitch_deg": -1},
       {"name": "ff_l8_square_north", "at_mm": [23000, 7000], "eye_m": 1.66, "yaw_deg": 10, "pitch_deg": 4}
     ],
-    "probe_route": [["street"], ["bakery"], ["street"], ["boathouse"], ["street"], ["square"], ["street"],
+    "probe_route": [["street"], ["cottages"], ["cottage-gate"], ["cottages"], ["cottage-pump"], ["cottages"],
+                    ["cottage-hill"], ["cottages"], ["street"], ["bakery"], ["street"], ["boathouse"], ["street"], ["square"], ["street"],
                     {"tags": ["pier", "landmark"], "at_mm": [2000, 1500]}, ["street"],
                     ["station"], ["station", "ticket-office"], ["station"], ["station", "platform"], ["street"]]
   }
