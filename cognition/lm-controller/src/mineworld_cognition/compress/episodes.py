@@ -2,13 +2,17 @@
 
 An episode is a maximal run of consecutive L0 records, in perceived order, such that each record
 
-- is at the episode's place (a record with no place, or an `ambient` one, does not test the place);
+- does not move me to another place;
 - follows the previous record by at most 1 800 s of world time;
 - falls on the episode's day (`at // 86 400`, QP4-10).
 
-A record that does not fit closes the open episode and opens the next, so an `ambient` record (another
-person's comings and goings) never splits an episode by place; it opens one only when none is open.
-The counterparts are the union of the records'. Episodes are numbered in order, per seat, so the open
+A record that does not fit closes the open episode and opens the next. Where I am comes from my own movement
+alone (`MOVES`, #1090). A record's own place says where its fact was stated, and I perceive some from elsewhere:
+a talk I walked away from ends later, where we talked. Such a record joins the episode I am in, and the people it
+names are not added to those I was with. Until any place is known, my first movement or the first `notable` record that has a
+place gives it: the open episode takes that place and begins with that record, unless it already holds something
+to tell, which stays where it happened.
+The counterparts are the union of the other records'. Episodes are numbered in order, per seat, so the open
 episode's number is the one it will close with. It is stored, open, between ingest calls, so a seat
 resumes it exactly; `closed` turns it into a summary. Every statement names the seat (pr-s28a §5.8).
 """
@@ -26,6 +30,8 @@ from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.records import Episode, EventKey, L0Record, event_key, event_of
 
 GAP_S = 1800
+MOVES = frozenset({"arrived", "person-entered-place"})
+"""The presence pack's facts that say where their person is."""
 
 
 @dataclass
@@ -61,7 +67,13 @@ class Episodes:
         if current is not None and _fits(current, record):
             self._join(current, record)
             return
-        place = record.place if record.place is not None or current is None else current.place
+        if current is not None and self._begins_here(current, record):
+            self._settle(current, record)
+            self._join(current, record)
+            return
+        place = None if current is None else current.place
+        if _moves_me(record) or (place is None and record.salience == "notable"):
+            place = record.place or place
         if current is not None:
             self._close(current)
         number = current.number + 1 if current is not None else _next_number(self._store)
@@ -76,17 +88,40 @@ class Episodes:
         self._open = opened
         self._join(opened, record)
 
+    def _begins_here(self, current: _Open, record: L0Record) -> bool:
+        """Whether `record` says where I am, and all that the open episode holds so far is `ambient`."""
+        if current.place is not None or record.place is None or not _in_time(current, record):
+            return False
+        held = records_between(self._store, current.first_key, current.last_key)
+        return all(each.salience == "ambient" for each in held)
+
+    def _settle(self, current: _Open, record: L0Record) -> None:
+        """The open episode's place and beginning are `record`'s; who was already stated there is with me."""
+        current.place = record.place
+        current.opened_at = record.at
+        self._db.execute(
+            "UPDATE episodes SET place = ?, opened_at = ? WHERE seat = ? AND episode = ?",
+            (record.place, record.at, self._seat, current.number),
+        )
+        for each in records_between(self._store, current.first_key, current.last_key):
+            if each.place == record.place:
+                self._meet(current, each)
+
     def _join(self, current: _Open, record: L0Record) -> None:
         current.last_key = event_key(record.event)
         current.last_at = record.at
         current.records += 1
-        new = [c for c in record.counterparts if c not in current.who]
-        current.who.update(dict.fromkeys(new))
         self._db.execute(
             "UPDATE episodes SET last_key = ?, closed_at = ?, records = ? "
             "WHERE seat = ? AND episode = ?",
             (current.last_key, current.last_at, current.records, self._seat, current.number),
         )
+        if record.place is None or record.place == current.place:
+            self._meet(current, record)
+
+    def _meet(self, current: _Open, record: L0Record) -> None:
+        new = [c for c in record.counterparts if c not in current.who]
+        current.who.update(dict.fromkeys(new))
         self._db.executemany(
             "INSERT INTO episode_who (seat, episode, entity) VALUES (?, ?, ?)",
             [(self._seat, current.number, entity) for entity in new],
@@ -94,7 +129,8 @@ class Episodes:
 
     def _close(self, current: _Open) -> None:
         records = records_between(self._store, current.first_key, current.last_key)
-        text = self._summarizer.episode(records, self._names, place=current.place)
+        since = [record for record in records if record.at >= current.opened_at]
+        text = self._summarizer.episode(since, self._names, place=current.place)
         # Its importance and whether any record was mine, while every record is still held: retention
         # may later merge the records into it (pr-fg-b §5.4).
         span = (self._seat, current.first_key, current.last_key)
@@ -111,9 +147,19 @@ class Episodes:
 
 
 def _fits(current: _Open, record: L0Record) -> bool:
-    if record.at - current.last_at > GAP_S or record.at // DAY_S != current.day:
+    if not _in_time(current, record):
         return False
-    return record.salience == "ambient" or record.place is None or record.place == current.place
+    if record.place is None or record.place == current.place:
+        return True
+    return not _moves_me(record) and (current.place is not None or record.salience == "ambient")
+
+
+def _in_time(current: _Open, record: L0Record) -> bool:
+    return record.at - current.last_at <= GAP_S and record.at // DAY_S == current.day
+
+
+def _moves_me(record: L0Record) -> bool:
+    return record.mine and record.kind in MOVES
 
 
 def _next_number(store: SeatView) -> int:
