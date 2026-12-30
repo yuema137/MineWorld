@@ -9,7 +9,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
     WorldRead, WorldView,
 };
-use mineworld_presence::PerceptionProvider;
+use mineworld_presence::{OwnLine, PerceptionProvider};
 use mineworld_sdk::SystemPack;
 use serde::Serialize;
 use serde_json::Value;
@@ -19,6 +19,7 @@ use crate::codec;
 use crate::component::Holdings;
 use crate::event::{ItemsConsumed, ItemsProduced, ItemsTransferred, PortionUsed, Stocked};
 use crate::opened::{OpenedUnits, after_portion};
+use crate::with_me::with_me;
 
 /// What people and organizations hold.
 #[derive(Default)]
@@ -203,6 +204,11 @@ impl PerceptionProvider for InventorySystem {
             .filter(|_| observer == subject)
             .map(|opened| ComponentRecord::new::<OpenedUnits>(subject, codec::to_value(opened)));
         held.into_iter().chain(opened).collect()
+    }
+
+    /// What a person has with them (`src/with_me.rs`).
+    fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
+        with_me(world, person).into_iter().collect()
     }
 }
 

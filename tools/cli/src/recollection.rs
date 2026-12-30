@@ -52,6 +52,9 @@ pub struct RecollectionArgs {
     /// One JSON object per Person: rows, forgotten rows, and what they perceived at that instant.
     #[arg(long)]
     json: bool,
+    /// Lines "key seconds", ascending by seconds: what each perceived when the world first stood there.
+    #[arg(long, value_name = "FILE")]
+    pages: Option<PathBuf>,
     #[command(flatten)]
     packs: PackDirs,
 }
@@ -89,6 +92,28 @@ pub fn recollection(args: RecollectionArgs) -> Result<(), String> {
     let genesis = crate::saved_genesis(&backend).map_err(failed)?;
     pack.check_configuration(&genesis).map_err(described)?;
     let composed = pack.compose().map_err(described)?;
+
+    if let Some(file) = &args.pages {
+        let text = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+        let mut asked = text
+            .lines()
+            .map(|line| line.split_once(' ').expect("key seconds"))
+            .map(|(key, at)| (key.to_owned(), at.parse::<i64>().expect("seconds")))
+            .peekable();
+        let ids = loaded.ids();
+        let perception = PackPerception::new(composed.providers, composed.wordings);
+        replay_until(&backend, composed.world, at, |world| {
+            let now = world.now();
+            while let Some((key, wanted)) = asked.next_if(|(_, wanted)| *wanted <= now.seconds()) {
+                let person = ids[&EntityKey::new(&key).expect("a key")];
+                let context = PerceptionContext::new(world, person, now, &[]);
+                let seen = perception.observe(&context);
+                println!("{}", json!({ "person": key, "wanted": wanted, "at": now.seconds(), "observation": seen }));
+            }
+        })
+        .map_err(failed)?;
+        return Ok(());
+    }
 
     // Every row a Person was ever seen to hold, as it last stood. A row learned and dropped within one
     // revision is not seen here; its `recollection-dropped` fact names it.

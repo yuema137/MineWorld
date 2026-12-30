@@ -84,6 +84,7 @@ pub mod interaction;
 pub mod lesson;
 pub mod observe;
 pub mod occasion;
+pub mod own_state;
 pub mod resolve;
 pub mod system;
 pub mod uses;
@@ -97,6 +98,7 @@ pub use lesson::{
 };
 pub use observe::observe;
 pub use occasion::OccasionProvider;
+pub use own_state::{OWN_LINES, OwnLine, OwnState, ToldLine};
 pub use resolve::{
     ArrivalResolver, Arriving, Resolution, admission, register_resolvers, registered_resolvers,
     require_registered,

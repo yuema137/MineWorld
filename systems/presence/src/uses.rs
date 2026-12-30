@@ -60,11 +60,31 @@ pub struct Use {
     by: Voucher,
 }
 
-/// What stands for a [`Use`]: it is told while this is enabled.
+/// What stands for a sentence of a pack, a [`Use`] or an [`OwnLine`](crate::OwnLine): it is told while this is
+/// enabled.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Voucher {
+pub(crate) enum Voucher {
     Action(ActionTypeId),
     State(ComponentTypeId),
+}
+
+impl Voucher {
+    pub(crate) fn act<A: Action>() -> Self {
+        Self::Action(A::ACTION_TYPE)
+    }
+
+    pub(crate) fn state<C: Component>() -> Self {
+        Self::State(C::COMPONENT_TYPE)
+    }
+
+    /// Whether the pack behind it is enabled in `world`: the provider of the action, or the owner of the
+    /// component.
+    pub(crate) fn stands(&self, world: &World) -> bool {
+        match self {
+            Self::Action(action) => world.systems().provider(action).is_some(),
+            Self::State(component) => owned_by_an_enabled_system(world, component),
+        }
+    }
 }
 
 impl Use {
@@ -72,7 +92,7 @@ impl Use {
     pub fn act<A: Action>(words: impl Into<String>) -> Self {
         Self {
             words: words.into(),
-            by: Voucher::Action(A::ACTION_TYPE),
+            by: Voucher::act::<A>(),
         }
     }
 
@@ -80,7 +100,7 @@ impl Use {
     pub fn state<C: Component>(words: impl Into<String>) -> Self {
         Self {
             words: words.into(),
-            by: Voucher::State(C::COMPONENT_TYPE),
+            by: Voucher::state::<C>(),
         }
     }
 
@@ -165,20 +185,13 @@ fn disclosed(world: &World, each: Use) -> Option<DisclosedUse> {
     if each.words.trim().is_empty()
         || each.words.len() > USE_WORDS_BYTES
         || each.words.contains(char::is_control)
+        || !each.by.stands(world)
     {
         return None;
     }
     let action = match each.by {
-        Voucher::Action(action) => {
-            world.systems().provider(&action)?;
-            Some(action)
-        }
-        Voucher::State(component) => {
-            if !owned_by_an_enabled_system(world, &component) {
-                return None;
-            }
-            None
-        }
+        Voucher::Action(action) => Some(action),
+        Voucher::State(_) => None,
     };
     Some(DisclosedUse {
         action,
