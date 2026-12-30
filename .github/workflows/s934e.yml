@@ -1,0 +1,28 @@
+name: scratch-934e
+on:
+  push:
+    branches: [scratch/934e]
+permissions:
+  contents: read
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, new]
+        pace: [900, 120]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - env: { SIDE: "${{ matrix.side }}", PACE: "${{ matrix.pace }}" }
+        run: |
+          if [ $SIDE = base ]; then git checkout -q $(git merge-base HEAD origin/main) -- cognition worlds; fi
+          python3 dump24.py; mkdir -p out
+          for t in lakeside market-town social-cafe; do for s in 1 2 3 7 8 11 42 99; do
+          export TOWN=$t SEED=$s OUT=$PWD/out/$t-$s-$PACE-$SIDE.jsonl
+          cargo test --release -p mineworld-cli --test station_visit dump24 -- --ignored || exit 1; gzip -f $OUT; done; done
+          ls -la out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: "d-${{ matrix.side }}-${{ matrix.pace }}", path: out, retention-days: 3 }
