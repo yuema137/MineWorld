@@ -211,6 +211,11 @@
             "minimum": 10,
             "type": "integer"
           },
+          "rested": {
+            "$ref": "#/$defs/RestedRule",
+            "default": null,
+            "description": "Whether a body that has slept enough wakes by itself, and at which levels: none (the default: only an alarm, a voice or one's own act ends a sleep) or a block of which every key has a default, so `{}` switches it on (`ARC-428`). Base only; requires `three-process`."
+          },
           "restore": {
             "$ref": "#/$defs/Restore",
             "default": {
@@ -473,6 +478,11 @@
                   "maximum": 1000,
                   "minimum": 10,
                   "type": "integer"
+                },
+                "rested": {
+                  "$ref": "#/$defs/RestedRule",
+                  "default": null,
+                  "description": "Whether a body that has slept enough wakes by itself, and at which levels: none (the default: only an alarm, a voice or one's own act ends a sleep) or a block of which every key has a default, so `{}` switches it on (`ARC-428`). Base only; requires `three-process`."
                 },
                 "restore": {
                   "$ref": "#/$defs/Restore",

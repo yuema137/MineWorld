@@ -156,7 +156,10 @@ fn check_log(town: &Town) -> Counts {
                         counts.acted += 1;
                     }
                     WokeReason::Addressed => counts.addressed += 1,
-                    WokeReason::Alarm | WokeReason::Asked | WokeReason::Shoved => {}
+                    WokeReason::Alarm
+                    | WokeReason::Asked
+                    | WokeReason::Shoved
+                    | WokeReason::Rested => {}
                 }
             }
             _ => {}

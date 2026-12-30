@@ -27,7 +27,7 @@ use crate::offer::{disclosed, offered};
 use crate::place::may_sleep_at;
 use crate::process::{SleepProcess, SleepState};
 use crate::stay;
-use mineworld_needs_facts::OvercomeBySleep;
+use mineworld_needs_facts::{OvercomeBySleep, SleptEnough};
 
 /// Sleeping, and getting up.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -77,7 +77,8 @@ impl System for SleepSystem {
     // encoding (`ARC-370`'s precedent).
     // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
     // 4 since `own_home_only` and `invite-to-stay` (LT-s): the resolved section changed encoding again.
-    // 5 since `woke` has the reason `shoved` (#957, ARC-283 note 2026-12-29): the same log means other facts.
+    // 5 since `woke` has the reason `shoved` (#957, ARC-283 note 2026-12-29) and `rested`
+    // (ARC-428): the same log means other facts.
     const VERSION: SystemVersion = SystemVersion::new(5);
 
     /// Depends on presence, whose positions it reads. Hears presence's `arrived`, conversation's `spoke` and
@@ -103,7 +104,8 @@ impl System for SleepSystem {
                 .subscribing_to::<Arrived>()
                 .subscribing_to::<Spoke>()
                 .subscribing_to::<PersonShoved>()
-                .subscribing_to::<OvercomeBySleep>(),
+                .subscribing_to::<OvercomeBySleep>()
+                .subscribing_to::<SleptEnough>(),
         )
     }
 
@@ -224,7 +226,8 @@ impl System for SleepSystem {
     /// removes it and ends the Process when it is still running (an early wake), and so does a shove. `invited-to-stay` is the
     /// only write of [`StayInvitations`]. The world's section is reduced first.
     ///
-    /// Three other packs' facts end a sleep, each by stating `woke`. Bodies' `person-shoved` wakes the person
+    /// Four other packs' facts end a sleep, each by stating `woke`. Needs' `slept-enough` wakes the sleeper
+    /// (`rested`). Bodies' `person-shoved` wakes the person
     /// shoved (`shoved`), moved or not, and removes `Asleep` at once: the shoved person's own `arrived` follows
     /// in the same generation (`BD-7`) and must find nobody asleep, or it would state a second `woke`, `acted`.
     /// Conversation's `spoke` wakes an asleep speaker (`acted`) and, when the listener's
@@ -276,6 +279,11 @@ impl System for SleepSystem {
                 .into_iter()
                 .flatten()
                 .collect());
+        } else if *kind == SleptEnough::EVENT_TYPE {
+            let slept: SleptEnough = codec::event_payload(event.payload())?;
+            let mut wakes = Wakes::default();
+            wakes.add(&world.read(), slept.person(), WokeReason::Rested);
+            return Ok(wakes.0);
         } else if *kind == PersonShoved::EVENT_TYPE {
             let shoved: PersonShoved = codec::event_payload(event.payload())?;
             let mut wakes = Wakes::default();

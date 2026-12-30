@@ -223,6 +223,9 @@ const COSINE: [i128; 97] = [
 /// Seconds between two points of [`COSINE`].
 const COSINE_STEP: i128 = 900;
 
+/// The highest `high_asymptote_milli` a world may state.
+pub(crate) const LEVEL_MOST: u32 = 100_000;
+
 /// The model's constants, each a world parameter (`needs` `three_process`, base only), in integer
 /// units. Defaults: Åkerstedt, Folkard & Portin (2004); the same values FIPS's `TPM_make_pvec()` returns.
 /// The circadian peak `p` is per person and lives beside it (`circadian_peak_minute`).
@@ -281,7 +284,7 @@ impl ThreeProcess {
     pub const fn is_valid(&self) -> bool {
         self.low_asymptote_milli < self.break_level_milli
             && self.break_level_milli < self.high_asymptote_milli
-            && self.high_asymptote_milli <= 100_000
+            && self.high_asymptote_milli <= LEVEL_MOST
             && self.wake_decay_micro_per_hour > 0
             && self.sleep_recovery_micro_per_hour > 0
             && self.inertia_decay_micro_per_hour > 0
@@ -511,6 +514,9 @@ pub fn disclosed_kss(raw: i32) -> u16 {
 pub enum SleepinessWord {
     /// Below the first threshold (KSS 1 … 5).
     Alert,
+    /// Over the first threshold for sleep inertia alone: just woken, not short of sleep. Only in a world that
+    /// states `rested` (`ARC-428`); as mild as [`Alert`](Self::Alert).
+    JustWoken,
     /// From the first (KSS 6).
     Drowsy,
     /// From the second (KSS 7).
@@ -522,7 +528,7 @@ pub enum SleepinessWord {
 }
 
 impl SleepinessWord {
-    /// How many words: the `bands` of a `felt` entry.
+    /// How many bands: the `bands` of a `felt` entry.
     pub const BANDS: u8 = 5;
 
     /// The band of `kss_tenths` under `thresholds`: 0 … 4.
@@ -532,6 +538,18 @@ impl SleepinessWord {
             .filter(|limit| kss_tenths >= **limit)
             .count();
         u8::try_from(crossed).expect("0 … 4")
+    }
+
+    /// The word's slug, as the `felt` list and the record write it.
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Alert => "alert",
+            Self::JustWoken => "just-woken",
+            Self::Drowsy => "drowsy",
+            Self::Sleepy => "sleepy",
+            Self::StrugglingToStayAwake => "struggling-to-stay-awake",
+            Self::FightingSleep => "fighting-sleep",
+        }
     }
 
     /// The word for `kss_tenths` under `thresholds`.

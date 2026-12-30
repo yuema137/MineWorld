@@ -125,6 +125,8 @@ pub enum WokeReason {
     Acted,
     /// Somebody shoved the sleeper (bodies' `person-shoved`), whether or not the shove moved them.
     Shoved,
+    /// The sleeper had slept enough (needs' `slept-enough`, `ARC-428`).
+    Rested,
 }
 
 /// `person` woke after `slept` seconds asleep, for `reason`. Perceived by the place the sleeper is in

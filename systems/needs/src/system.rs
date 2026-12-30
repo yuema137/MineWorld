@@ -9,7 +9,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_needs_facts::OvercomeBySleep;
+use mineworld_needs_facts::{OvercomeBySleep, SleptEnough};
 use mineworld_presence::PerceptionProvider;
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
@@ -26,7 +26,10 @@ use crate::level::{Level, Mode};
 use crate::portion::portion_fed;
 use crate::usual_meals::UsualMeals;
 use crate::waking::awake_since;
-use crate::watch::{OvercomeWatch, WatchState, Watched, predict, rested_at, watching};
+use crate::watch::{
+    OvercomeWatch, WatchState, Watched, has_watch, next_due, rested_at, slept_enough,
+    waking_rested, watching,
+};
 
 /// An authored form of the other hunger model than the world's (`ARC-370`).
 pub const MODEL_MISMATCH: RejectionCode = RejectionCode::from_static("needs-model-mismatch");
@@ -64,12 +67,14 @@ impl System for NeedsSystem {
     /// is eaten by the portion (`ARC-375`): `meal_kcal`, and inventory's `portion-used` heard. 4 since
     /// `tiredness_model` (PS-1, Q-PS-12): the resolved section it owns changed encoding. 5 since
     /// `hunger_feeling` (`ARC-401`): the same, and under `meal-swells` [`Needs`] keeps usual meal times.
-    /// 6 since `usual-meals-given`: one more fact emitted and heard.
-    const VERSION: SystemVersion = SystemVersion::new(6);
+    /// 6 since `usual-meals-given`: one more fact emitted and heard. 7 since `rested` (`ARC-428`): with it the same
+    /// log means other wakings.
+    const VERSION: SystemVersion = SystemVersion::new(7);
 
     /// Depends on nothing in the registry: it hears inventory's `items-consumed` and sleep's
     /// `fell-asleep` and `woke` through their published types (`ARC-28`). Decay is lazy; the one
-    /// Process, the overcome watch, exists only where the world sets an overcome limit (PS-1).
+    /// Process, the overcome watch, exists only where the world sets an overcome limit (PS-1) or `rested`
+    /// (`ARC-428`).
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
             SystemDeclaration::of::<Self>()
@@ -86,7 +91,8 @@ impl System for NeedsSystem {
                 .subscribing_to::<FellAsleep>()
                 .subscribing_to::<Woke>()
                 .owning::<Watched>()
-                .emitting::<OvercomeBySleep>(),
+                .emitting::<OvercomeBySleep>()
+                .emitting_internal::<SleptEnough>(),
         )
     }
 
@@ -114,11 +120,11 @@ impl System for NeedsSystem {
     ///   left`'s kcal, capped; an `of` that is not the kind's portion count is refused
     ///   ([`PORTION_COUNT_DIFFERS`]);
     /// - `fell-asleep` and `woke` bring the needs to the instant and turn their mode; where the world
-    ///   sets an overcome limit, `needs-assigned` also starts the person's overcome watch, `fell-asleep`
-    ///   parks it and `woke` re-arms it (`src/watch.rs`).
+    ///   sets an overcome limit or `rested`, `needs-assigned` also starts the person's overcome watch, and
+    ///   `fell-asleep` and `woke` set when it is next due (`src/watch.rs`).
     ///
     /// A fact about anybody without [`Needs`] writes nothing. States nothing: only the watch's
-    /// [`wake`](System::wake) states `overcome-by-sleep`.
+    /// [`wake`](System::wake) states `overcome-by-sleep` and `slept-enough`.
     fn react(
         &self,
         world: &mut WorldView<'_, Self>,
@@ -163,9 +169,13 @@ impl System for NeedsSystem {
             let fell: FellAsleep = codec::event_payload(event.payload())?;
             let person = fell.person().entity_id();
             turn(world, person, Mode::Asleep, at)?;
-            // Asleep, sleepiness is not rated: the watch waits for the waking.
-            if let Some(watched) = world.read().component::<Watched>(person).copied() {
-                world.reschedule_process::<OvercomeWatch>(watched.process(), None)?;
+            let read = world.read();
+            let watched = read.component::<Watched>(person).copied();
+            let needs = read.component::<Needs>(person).copied();
+            if let (Some(watched), Some(needs)) = (watched, needs) {
+                // Asleep, sleepiness is not rated: the watch waits until they have slept enough, or for the waking.
+                let due = next_due(&needs, at, at, &parameters(&read, person));
+                world.reschedule_process::<OvercomeWatch>(watched.process(), due)?;
             }
         } else if *kind == Woke::EVENT_TYPE {
             let woke: Woke = codec::event_payload(event.payload())?;
@@ -178,7 +188,8 @@ impl System for NeedsSystem {
 
     /// The overcome watch falls due (D-PS1-4): a living Person, awake, whose raw KSS is at the world's
     /// limit now is overcome — `overcome-by-sleep`, to them alone — and the watch is re-armed after the
-    /// refractory in case nothing puts them to sleep (`sleep`'s `fell-asleep` parks it). Otherwise it
+    /// refractory in case nothing puts them to sleep (`sleep`'s `fell-asleep` sets it anew). Asleep and slept
+    /// enough (`ARC-428`), `slept-enough` is stated, and the watch waits for `sleep`'s `woke`. Otherwise it
     /// predicts again. A watch whose person has no needs, or is no longer a living Person, ends.
     fn wake(
         &self,
@@ -196,22 +207,29 @@ impl System for NeedsSystem {
         let now = read.at();
         let found = parameters(&read, person);
         let needs = read.component::<Needs>(person).copied();
-        let (Some(needs), Some(limit), true) =
-            (needs, watching(&found), living_person(&read, person))
+        let (Some(needs), true, true) = (needs, has_watch(&found), living_person(&read, person))
         else {
             world.end_process::<OvercomeWatch>(id)?;
             return Ok(Vec::new());
         };
-        if needs.mode() == Mode::Asleep {
+        if waking_rested(&found).is_some_and(|rested| slept_enough(&needs, now, &rested, &found)) {
             world.reschedule_process::<OvercomeWatch>(id, None)?;
-            return Ok(Vec::new());
+            return Ok(vec![
+                Emission::new::<SleptEnough>(
+                    codec::encode(&SleptEnough::new(state.person())),
+                    Visibility::SystemInternal,
+                )
+                .about(vec![person])
+                .with_participants(vec![person]),
+            ]);
         }
-        let Some(kss) = needs
-            .overcome_kss_tenths(now, &found)
-            .filter(|kss| *kss >= limit)
-        else {
-            let next = predict(&needs, now, now, limit, &found);
-            world.reschedule_process::<OvercomeWatch>(id, Some(next))?;
+        let Some(kss) = watching(&found).and_then(|limit| {
+            needs
+                .overcome_kss_tenths(now, &found)
+                .filter(|kss| *kss >= limit)
+        }) else {
+            let due = next_due(&needs, now, now, &found);
+            world.reschedule_process::<OvercomeWatch>(id, due)?;
             return Ok(Vec::new());
         };
         let awake_since = awake_since(&world.read(), person, &needs).unwrap_or(now);
@@ -247,7 +265,7 @@ fn refractory_end(now: WorldTime, found: &NeedsParameters) -> WorldTime {
     WorldTime::from_seconds(now.seconds() + i64::from(found.overcome_refractory_minutes) * 60)
 }
 
-/// Starts `person`'s overcome watch at `at`, in a world that sets `overcome_from_kss_tenths`; nothing
+/// Starts `person`'s overcome watch at `at`, in a world that sets `overcome_from_kss_tenths` or `rested`; nothing
 /// otherwise (`ARC-284` amended by PS-1).
 fn watch_from(
     world: &mut WorldView<'_, NeedsSystem>,
@@ -256,24 +274,24 @@ fn watch_from(
 ) -> Result<(), KernelError> {
     let read = world.read();
     let found = parameters(&read, person);
-    let (Some(limit), Some(needs)) = (watching(&found), read.component::<Needs>(person).copied())
-    else {
+    let (true, Some(needs)) = (has_watch(&found), read.component::<Needs>(person).copied()) else {
         return Ok(());
     };
     let Ok(who) = PersonId::new(person, EntityType::Person) else {
         return Ok(());
     };
-    let end = predict(&needs, at, at, limit, &found);
-    let start = ProcessStart::<OvercomeWatch>::new(codec::encode(&WatchState::new(who, false)))
-        .with_participants(vec![person])
-        .ending_at(end);
+    let mut start = ProcessStart::<OvercomeWatch>::new(codec::encode(&WatchState::new(who, false)))
+        .with_participants(vec![person]);
+    if let Some(due) = next_due(&needs, at, at, &found) {
+        start = start.ending_at(due);
+    }
     let process = world.start_process(start)?;
     world.insert(person, Watched::new(process))?;
     Ok(())
 }
 
 /// After `woke` (D-PS1-4): predict from now, or — when the sleep was an overcome one that ended before
-/// its alarm — from the end of the refractory, so a person woken while still over the limit is overcome
+/// its alarm and before they had slept enough — from the end of the refractory, so a person woken while still over the limit is overcome
 /// again no sooner than `overcome_refractory_minutes` later (I-PS1-6).
 fn rearm_after_waking(
     world: &mut WorldView<'_, NeedsSystem>,
@@ -293,21 +311,21 @@ fn rearm_after_waking(
         return Ok(());
     };
     let found = parameters(&read, person);
-    let (Some(limit), Some(needs)) = (watching(&found), read.component::<Needs>(person).copied())
-    else {
+    let Some(needs) = read.component::<Needs>(person).copied() else {
         return Ok(());
     };
-    let from = if state.overcome() && reason != WokeReason::Alarm {
+    let slept_out = matches!(reason, WokeReason::Alarm | WokeReason::Rested);
+    let from = if state.overcome() && !slept_out {
         refractory_end(at, &found)
     } else {
         at
     };
-    let next = predict(&needs, at, from, limit, &found);
+    let next = next_due(&needs, at, from, &found);
     world.set_process_state::<OvercomeWatch>(
         watched.process(),
         codec::encode(&WatchState::new(state.person(), false)),
     )?;
-    world.reschedule_process::<OvercomeWatch>(watched.process(), Some(next))?;
+    world.reschedule_process::<OvercomeWatch>(watched.process(), next)?;
     Ok(())
 }
 

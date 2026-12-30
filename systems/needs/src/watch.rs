@@ -1,15 +1,19 @@
 //! The overcome watch (`pr-ps1-sleep-pressure.md` D-PS1-4; `ARC-284` amended): one Process per person
-//! with needs, only where the world sets `overcome_from_kss_tenths`, expected to end at the instant the
-//! person's sleepiness is predicted to reach the limit.
+//! with needs, only where the world sets `overcome_from_kss_tenths` or `rested`. Awake, it is expected to end at
+//! the instant the person's sleepiness is predicted to reach the limit; asleep, at the instant they are
+//! predicted to have slept enough (`ARC-428`).
 //!
 //! ```text
 //! started      needs-assigned                  expected end = predict(now)
-//! parked       fell-asleep                     no expected end (asleep, KSS is not rated)
+//! asleep       fell-asleep                     slept_enough_at with `rested`, else parked: no expected end
 //! resumed      woke                            predict(now + refractory) if the sleep was overcome and
-//!                                              ended before its alarm, else predict(now)
+//!                                              ended before its alarm and before they had slept enough,
+//!                                              else predict(now); parked without an overcome limit
 //! consulted    at its expected end              living, awake and raw KSS ≥ limit → overcome-by-sleep;
-//!                                              then re-armed at now + refractory as a fallback, parked by
-//!                                              the fell-asleep that follows; otherwise predict(now)
+//!                                              then re-armed at now + refractory as a fallback, until
+//!                                              the fell-asleep that follows; otherwise predict(now).
+//!                                              Asleep and slept enough → slept-enough, then parked until
+//!                                              the woke that follows
 //! ```
 //!
 //! A reschedule writes no fact (I-PS1-6). Prediction is pure and integer (I-PS1-2): from `from`, step 5
@@ -23,8 +27,9 @@ use mineworld_kernel::{ProcessKind, owned_component};
 use serde::{Deserialize, Serialize};
 
 use crate::component::Needs;
-use crate::interactions::{NeedsParameters, rates};
+use crate::interactions::{NeedsParameters, TirednessModel, rates};
 use crate::level::{Mode, Need, current};
+use crate::rested::Rested;
 use crate::system::NeedsSystem;
 
 /// Seconds in a minute.
@@ -69,7 +74,7 @@ impl WatchState {
 }
 
 /// Which process watches a person: written only by this pack, beside [`Needs`], only in a world that
-/// sets `overcome_from_kss_tenths`, so no other world's state changes (I-PS1-1).
+/// sets `overcome_from_kss_tenths` or `rested`, so no other world's state changes (I-PS1-1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Watched {
     process: ProcessId,
@@ -162,9 +167,71 @@ pub fn rested_at(
     WorldTime::from_seconds(now.seconds() + low.max(1) * MINUTE)
 }
 
-/// Whether `three_process` is in force for `parameters`: the watch reads nothing else.
+/// The overcome limit in force for `parameters`: a three-process world that sets one.
 pub fn watching(parameters: &NeedsParameters) -> Option<i32> {
     let limit = parameters.overcome_from_kss_tenths.0?;
-    (parameters.tiredness_model == crate::interactions::TirednessModel::ThreeProcess)
-        .then_some(i32::from(limit))
+    (parameters.tiredness_model == TirednessModel::ThreeProcess).then_some(i32::from(limit))
+}
+
+/// The levels at which a body ends its own sleep, for `parameters`: a three-process world that states them.
+pub fn waking_rested(parameters: &NeedsParameters) -> Option<Rested> {
+    (parameters.tiredness_model == TirednessModel::ThreeProcess)
+        .then_some(parameters.rested.0)
+        .flatten()
+}
+
+/// Whether anybody is watched under `parameters`.
+pub fn has_watch(parameters: &NeedsParameters) -> bool {
+    watching(parameters).is_some() || waking_rested(parameters).is_some()
+}
+
+/// Whether a sleeper with `needs` has slept enough at `now`: `rested.first_sleep_minutes` have passed since they
+/// fell asleep, and `S + C + U` has reached `rested.wakes_from_milli`. `false` awake.
+pub fn slept_enough(
+    needs: &Needs,
+    now: WorldTime,
+    rested: &Rested,
+    parameters: &NeedsParameters,
+) -> bool {
+    let tiredness = needs.tiredness();
+    let first_sleep = i64::from(rested.first_sleep_minutes) * MINUTE;
+    tiredness.mode() == Mode::Asleep
+        && now.seconds() - tiredness.at().seconds() >= first_sleep
+        && needs
+            .alertness_without_inertia_micro(now, parameters)
+            .is_some_and(|level| level >= i128::from(rested.wakes_from_milli) * 1_000)
+}
+
+/// The first whole minute of a sleep, after `now`, at which its sleeper has slept enough; without one within 72
+/// hours, that bound, where the watch looks again. Minute by minute: the level is not monotone, because the time of
+/// day is in it.
+pub fn slept_enough_at(
+    needs: &Needs,
+    now: WorldTime,
+    rested: &Rested,
+    parameters: &NeedsParameters,
+) -> WorldTime {
+    let fell = needs.tiredness().at().seconds();
+    let next = (now.seconds() - fell).max(0) / MINUTE + 1;
+    (next..=next + HORIZON / MINUTE)
+        .map(|minute| WorldTime::from_seconds(fell + minute * MINUTE))
+        .find(|at| slept_enough(needs, *at, rested, parameters))
+        .unwrap_or_else(|| WorldTime::from_seconds(now.seconds() + HORIZON))
+}
+
+/// When `needs`' watch next has something to say, looked at from `now` (awake, not before `from`): `None` parks it.
+pub fn next_due(
+    needs: &Needs,
+    now: WorldTime,
+    from: WorldTime,
+    parameters: &NeedsParameters,
+) -> Option<WorldTime> {
+    match needs.mode() {
+        Mode::Awake => {
+            watching(parameters).map(|limit| predict(needs, now, from, limit, parameters))
+        }
+        Mode::Asleep => {
+            waking_rested(parameters).map(|rested| slept_enough_at(needs, now, &rested, parameters))
+        }
+    }
 }

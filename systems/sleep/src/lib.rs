@@ -28,6 +28,7 @@
 //!                                (`acted`) — decoded through its published type, no dependency
 //!             overcome-by-sleep  needs': the person falls asleep where they are, whatever the place
 //!                                rules, until the time their tiredness recovers (`mineworld-needs-facts`)
+//!             slept-enough       needs': the sleeper wakes, `rested` (the same crate)
 //! refuses     wake               `Unavailable` while overcome-asleep, until the alarm (PS-1 Q-PS-5)
 //! advance     AdvanceStop "sleep": a host's single-player night stops when this sleep ends (ARC-374)
 //! uses        `I can sleep there`, told of one's own places elsewhere where the rule above allows it (`ARC-417`)

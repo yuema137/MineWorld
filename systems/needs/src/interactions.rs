@@ -54,6 +54,7 @@ use crate::feeling::{
     EitherEnergyFeeling, EitherHungerFeeling, EnergyFeeling, HungerFeeling, ebb_limit,
 };
 use crate::level::{Curve, MAX, Rates};
+use crate::rested::{RestedBound, RestedRule, reachable};
 use crate::section::EATING;
 use crate::system::NeedsSystem;
 use crate::three_process::ThreeProcess;
@@ -423,6 +424,12 @@ mineworld_sdk::parameters! {
         /// The hunger level from which energy is felt as low: 600, about 14.4 h after a full reserve
         /// (authored). Not read yet. Base only; only in `food-energy`.
         energy_low_from: u16 = 600, 1 ..= 1_000;
+        @omitted at default {
+            /// Whether a body that has slept enough wakes by itself, and at which levels: none (the default: only
+            /// an alarm, a voice or one's own act ends a sleep) or a block of which every key has a default, so
+            /// `{}` switches it on (`ARC-428`). Base only; requires `three-process`.
+            rested: RestedRule = RestedRule(None), RestedBound;
+        }
     }
 }
 
@@ -477,10 +484,12 @@ impl InteractionSection for NeedsSystem {
         ("meal_counts_from_kcal", BASE),
         ("energy_feeling", BASE),
         ("energy_low_from", BASE),
+        ("rested", BASE),
     ];
 
     /// `eating` in the base restore requires `consumption`; `sleeping`, `sleep`. With nothing written
-    /// this is the defaults' answer: both. Being overcome by sleep needs `sleep` too, whatever restores.
+    /// this is the defaults' answer: both. Being overcome by sleep needs `sleep` too, whatever restores, and so
+    /// does waking rested.
     fn requires(section: &Section<Self>) -> Vec<SystemId> {
         let restore = base_restore(section);
         let overcome = section.entries.parameters.iter().any(|entry| {
@@ -489,11 +498,18 @@ impl InteractionSection for NeedsSystem {
                 .overcome_from_kss_tenths
                 .is_some_and(|limit| limit.0.is_some())
         });
+        let wakes_rested = section.entries.parameters.iter().any(|entry| {
+            entry
+                .fields
+                .rested
+                .as_ref()
+                .is_some_and(|rule| rule.0.is_some())
+        });
         let mut systems = Vec::new();
         if restore.eating() {
             systems.push(EATING);
         }
-        if restore.sleeping() || overcome {
+        if restore.sleeping() || overcome || wakes_rested {
             systems.push(SLEEPING);
         }
         systems
@@ -501,14 +517,16 @@ impl InteractionSection for NeedsSystem {
 
     /// Each model's parameters are exclusive of the other's (`ARC-370`), for hunger and for tiredness
     /// alike, wherever written, even shadowed; see [`hunger_fields`] and [`tiredness_fields`]. Then the ebb's
-    /// limit, which moves with the thresholds; see [`ebb_limit`].
+    /// limit, which moves with the thresholds, and the waking level's, which moves with the model; see [`ebb_limit`] and
+    /// [`reachable`].
     fn validate_authored(
         section: &Section<Self>,
         resolved: &Resolved<Self>,
     ) -> Result<(), ConfigurationRefusal> {
         hunger_fields(section, resolved.base.parameters.hunger_model)?;
         tiredness_fields(section, resolved.base.parameters.tiredness_model)?;
-        ebb_limit(section, &resolved.base.parameters)
+        ebb_limit(section, &resolved.base.parameters)?;
+        reachable(section, &resolved.base.parameters)
     }
 
     fn encode(resolved: &Resolved<Self>) -> Vec<u8> {
@@ -559,6 +577,7 @@ fn tiredness_fields(
                 "sleepiness_thresholds",
                 "overcome_wake_tiredness",
                 "overcome_refractory_minutes",
+                "rested",
             ] {
                 written(section, field, TIREDNESS_PARAMETER_CONFLICT, || {
                     not_of(field)
@@ -691,8 +710,8 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Nb-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        // 6 is the fact `usual-meals-given`; no default moved.
-        assert_eq!(NeedsSystem::VERSION.get(), 6);
+        // 6 is the fact `usual-meals-given`, 7 is `rested`; neither moved a default.
+        assert_eq!(NeedsSystem::VERSION.get(), 7);
         let defaults = NeedsParameters::default();
         assert_eq!(
             (
@@ -713,6 +732,11 @@ mod tests {
         );
         assert_eq!(defaults.thresholds, Thresholds([400, 600, 900]));
         assert!(defaults.restore.eating() && defaults.restore.sleeping());
+        assert_eq!(
+            defaults.rested,
+            RestedRule(None),
+            "off by default (`ARC-428`)"
+        );
         // Off by default (`ARC-401`).
         assert_eq!(
             (defaults.hunger_feeling, defaults.energy_feeling),

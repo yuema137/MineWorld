@@ -2755,7 +2755,8 @@ is byte-identical to one written before they existed.
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. `reason` is `alarm`, `asked`
   (`wake`), `addressed`, `shoved` (somebody's `person-shoved`, whether or not it moved the sleeper; *added 2026-12-29*,
-  `ARC-283`) or `acted` (the sleeper's own `arrived` or `spoke`). A third fact,
+  `ARC-283`), `rested` (needs' `slept-enough`: the body has slept enough; *added 2026-12-29*, `ARC-428`)
+  or `acted` (the sleeper's own `arrived` or `spoke`). A third fact,
   `alarm-set { person, alarm }`, goes to the holder only, so that replay can rebuild `Asleep` and the sleep
   Process; it is not in the Interaction List (no `consequences` entry may name it) and is never biographical.
   Of the first two, neither is
@@ -2766,7 +2767,7 @@ is byte-identical to one written before they existed.
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
   overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
   `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to, a shove and the
-  sleeper's own acts still wake them. `SleepSystem` is version 5 (4 before the reason `shoved`; 3 before `own_home_only` and
+  sleeper's own acts still wake them. `SleepSystem` is version 5 (4 before the reasons `shoved` and `rested`; 3 before `own_home_only` and
   `invite-to-stay`).
 
 ```yaml
@@ -2942,7 +2943,7 @@ refused.
   **The record** under `three-process` (additive to schema 3; a `linear` record is unchanged): `tiredness_model:
   "three-process"`; `words { hunger, sleepiness }` with no `tiredness` word; while awake `sleepiness { kss_tenths,
   word }`, `kss_tenths` clamped to the standard 10 … 90 and `word` one of `alert`, `drowsy`, `sleepy`,
-  `struggling-to-stay-awake`, `fighting-sleep` (MineWorld's own words for the KSS anchors' meaning; the
+  `struggling-to-stay-awake`, `fighting-sleep`, or `just-woken` where a world states `rested` (MineWorld's own words for the KSS anchors' meaning; the
   instrument's text is not reproduced); asleep, neither; `rates` without the tiredness rates. The numeric
   `tiredness` stays. The felt KSS includes sleep inertia, from the person's last waking — at genesis, the latest
   time their routine (`schedule`) left their home (`home`) at or before genesis, else genesis.
@@ -2963,7 +2964,33 @@ refused.
   it falls due and the person is a living Person, awake and at the limit, `needs` states `overcome-by-sleep {
   person, kss_tenths, awake_since, rested_at }` to the person alone (type in `mineworld-needs-facts`), with
   `rested_at` the first minute their tiredness would recover to `overcome_wake_tiredness` asleep. Reschedules
-  state nothing. A world without the limit starts no Process and stores nothing new.
+  state nothing. A world without the limit and without `rested` (below) starts no Process and stores nothing new.
+
+  **A body that has slept enough** (*added 2026-12-29*, `ARC-428`;
+  `.structured-coding/plans/research-use/pr-rested-sleep.md`). One more parameter, base only, absent by default and written into
+  the configured fact only when a world states it, so every other world's section keeps its bytes:
+
+  | Key of `rested` | Bound | Default | Meaning and source |
+  | --- | --- | --- | --- |
+  | `wakes_from_milli` | 5 000 … `high_asymptote_milli` of this world's `three_process` (14 300 by default), above it `needs-rested-out-of-reach` | 11 380 | thousandths of `S + C + U` at which a sleep ends by itself: the wake-up level of the model's sleep generator (Ingre et al. 2014, *PLOS ONE* 9:e108679) |
+  | `just_woken_below_milli` | 0 … `wakes_from_milli` | 10 000 | below it, somebody who has just woken can fall asleep again. MineWorld's own: with it the laboratory's long nights come out (Klerman et al. 2021). **Declared, read by nothing yet** |
+  | `just_woken_minutes` | 0 … 1 440 | 120 | how long "just woken" lasts; 0 is off (Ingre et al. 2014). **Declared, read by nothing yet** |
+  | `first_sleep_minutes` | 0 … 1 440 | 60 | the body ends no sleep before this; 0 is off (Ingre et al. 2014) |
+
+  `rested: {}` switches it on with the defaults. Refused at load: a value outside its bound, `just_woken_below_milli` above
+  `wakes_from_milli`, an unknown key, and the block in a `linear` world (`needs-tiredness-parameter-conflict`). A stated block
+  requires `sleep`.
+
+  While a person sleeps, their `overcome-watch` (kept wherever the limit or `rested` is set) is expected to end at the first
+  whole minute of the sleep at which `first_sleep_minutes` have passed and `S + C + U`, sleep inertia left out, is
+  `wakes_from_milli` or more. Then `needs` states `slept-enough { person }` (system-internal, type in `mineworld-needs-facts`)
+  and `sleep` answers with `woke { reason: rested }`. The alarm, a voice, a shove and one's own act still end a sleep at any
+  time, so the body only ever shortens one. A collapse ends the same way, and counts as slept out: no refractory follows.
+  Falling asleep while rested is not refused yet; until it is, no world should state the block, because a rested person who
+  goes on trying sleeps for `first_sleep_minutes` again and again.
+
+  In a world that states `rested`, the sleepiness word is `just-woken` ("still waking up") when the felt KSS is over the first
+  threshold and the KSS without sleep inertia is not. It has the band of `alert`; the number is unchanged.
 
   **Saves.** `NeedsSystem` is version 4; the configured fact and `needs-interactions` are schema 4. Saves from
   earlier builds are refused as above.
@@ -3015,7 +3042,7 @@ refused.
   disclosed to nobody, the person included. `motivation`'s `food` urge reads the felt hunger through `needs`' own function;
   a Controller that decides on the number `hunger` keeps reading the level.
 
-  **Saves.** `NeedsSystem` is version 6; the configured fact and `needs-interactions` are schema 5. `Needs` learns usual
+  **Saves.** `NeedsSystem` is version 7 (5 before `usual-meals-given` and `rested`); the configured fact and `needs-interactions` are schema 5. `Needs` learns usual
   times only under `meal-swells`; those a run gives are kept under `level` too, where nothing reads them. It keeps schema 3. Saves from earlier builds are refused as above.
 
 ```yaml
