@@ -241,6 +241,7 @@ A parameter entry may name `actor`, `target`, `place`.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `announce_topic` | [AnnounceTopic](#configure-employment-block-announcetopic) | no | `""` | — | The notices topic an employer posts the terms of a provision on, when the provision changes its staff's terms (FR-1, `ARC-396` §6.5); empty, the default: nobody is told, and a person learns the rule through its consequence. Requires `notices`. |
+| `attendance` | [Attendance](#configure-employment-block-attendance) | no | `"engaged"` | — | Who is at work during a shift (`ARC-413`): `engaged`, whoever is at the workplace and takes part in what goes on there, so time asleep there is not worked and not paid; `place`, whoever is at the workplace. |
 | `cap_per_shift` | whole number | no | `600` | 0 to 1000000 | The most minor units deducted for one shift. |
 | `deduction_enabled` | true or false | no | `false` | — | Whether lateness costs the employee money. Off, it is a complaint only and no money moves. |
 | `final_at` | whole number | no | `3` | 1 to 20 | How many make one final; read as at least `warning_at`. |
@@ -259,6 +260,17 @@ A parameter entry may name `actor`, `target`, `place`.
 A notices topic id, such as staff.rules, or empty for none.
 
 **Type:** text.
+
+<a id="configure-employment-block-attendance"></a>
+
+#### `Attendance`
+
+What being at work takes. Which states keep a person from taking part is each such pack's to say (`mineworld_presence::ClosesPeople`); this pack names none.
+
+**Type:** `engaged` or `place`.
+
+- `engaged`: To be at the workplace and take part in what goes on there.
+- `place`: To be at the workplace: the rule before `ARC-413`, for comparison with older runs.
 
 **Reference lists** a section may `extends`: `default`.
 
