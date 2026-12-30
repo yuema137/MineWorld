@@ -6,6 +6,7 @@
 
 mod support;
 
+use mineworld_drive::{DriveParameters, Motive, View, outlook};
 use support::{HOME, SOUP, STREET, Scene, TEA, parameters};
 
 const SMOKERY: u64 = 71;
@@ -188,4 +189,36 @@ fn without_signs_everything_is_as_before() {
     let mut scene = hungry().looked(SMOKERY, AFTER_GOODS, 9, 0, &[]);
     scene.signs.clear();
     assert_eq!(goes_to(&scene), [SMOKERY, KIOSK]);
+}
+
+/// What the run report counts: nowhere to turn only for somebody awake, hungry enough to act, with nothing to eat in hand,
+/// to whom every shop is known to have nothing. A world without signs cannot say.
+#[test]
+fn nowhere_to_turn_is_said_of_nobody_who_has_somewhere() {
+    let nowhere = |scene: &Scene| {
+        let seen = scene.build();
+        let choice = DriveParameters::default().choice;
+        outlook(&choice, support::SEED, seen.observer(), &View::of(&seen))
+            .into_iter()
+            .find(|(motive, _)| *motive == Motive::Food)
+            .expect("food is bought by default")
+            .1
+    };
+    let one = hungry().looked(SMOKERY, AFTER_GOODS, 9, 0, &[]);
+    let both = one.clone().looked(KIOSK, day(0, 1, 0), 3, 0, &[]);
+    assert_eq!(nowhere(&one), Some(false), "the kiosk is not known yet");
+    assert_eq!(nowhere(&both), Some(true));
+    assert_eq!(
+        nowhere(&both.clone().holding(&[(SOUP, 1)])),
+        Some(false),
+        "they have soup"
+    );
+    assert_eq!(
+        nowhere(&both.clone().holding(&[(TEA, 1)])),
+        Some(true),
+        "tea does not feed"
+    );
+    let mut unsigned = both;
+    unsigned.signs.clear();
+    assert_eq!(nowhere(&unsigned), None);
 }
