@@ -1,0 +1,12 @@
+[package]
+name = "mineworld-sleep-facts"
+description = "The one state the `sleep` System Pack publishes for a pack it depends on: that a person is asleep. A vocabulary crate of `sleep`, so `conversation` reads it without a Cargo cycle (pr-mc1-conversation-world.md D-MC1-1)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+mineworld-contracts = { workspace = true }
+serde = { workspace = true }

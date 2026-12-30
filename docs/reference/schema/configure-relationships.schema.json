@@ -137,6 +137,14 @@
             "minimum": -1000,
             "type": "integer"
           },
+          "departed_regard": {
+            "default": -15,
+            "description": "What walking out on somebody, while they speak or without having answered them, does to their regard for the one who left (MC-1). −15, an authored default; that leaving without a closing is a breach is from Goffman 1967 and Knapp et al. 1973. A study that depends on it also runs it at 0.",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": -1000,
+            "type": "integer"
+          },
           "familiarity_decay": {
             "$ref": "#/$defs/CurveName",
             "default": "none",
@@ -162,6 +170,14 @@
             "format": "uint16",
             "maximum": 1000,
             "minimum": 0,
+            "type": "integer"
+          },
+          "farewell_regard": {
+            "default": 0,
+            "description": "What taking leave does to the other's regard for the one who took it (MC-1). 0, an authored default.",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": -1000,
             "type": "integer"
           },
           "known_at_most": {
@@ -216,6 +232,14 @@
             "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
             "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
             "type": "string"
+          },
+          "unanswered_regard": {
+            "default": -10,
+            "description": "What a line nobody answered does to the speaker's regard for the person who was awake and never said a word (`ARC-390`, MC-1). −10, an authored default: no source measures the size. That being ignored lowers regard is from Williams, Cheung & Choi 2000. A study that depends on it also runs it at 0.",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": -1000,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -329,6 +353,14 @@
                   "minimum": -1000,
                   "type": "integer"
                 },
+                "departed_regard": {
+                  "default": -15,
+                  "description": "What walking out on somebody, while they speak or without having answered them, does to their regard for the one who left (MC-1). −15, an authored default; that leaving without a closing is a breach is from Goffman 1967 and Knapp et al. 1973. A study that depends on it also runs it at 0.",
+                  "format": "int32",
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "integer"
+                },
                 "familiarity_decay": {
                   "$ref": "#/$defs/CurveName",
                   "default": "none",
@@ -354,6 +386,14 @@
                   "format": "uint16",
                   "maximum": 1000,
                   "minimum": 0,
+                  "type": "integer"
+                },
+                "farewell_regard": {
+                  "default": 0,
+                  "description": "What taking leave does to the other's regard for the one who took it (MC-1). 0, an authored default.",
+                  "format": "int32",
+                  "maximum": 1000,
+                  "minimum": -1000,
                   "type": "integer"
                 },
                 "known_at_most": {
@@ -408,6 +448,14 @@
                   "description": "* for anyone, or an entity class: one defined in configure/classes.yaml, or an implicit class (person, place, item, organization).",
                   "pattern": "^(\\*|[a-z0-9]([a-z0-9_-]*[a-z0-9])?)$",
                   "type": "string"
+                },
+                "unanswered_regard": {
+                  "default": -10,
+                  "description": "What a line nobody answered does to the speaker's regard for the person who was awake and never said a word (`ARC-390`, MC-1). −10, an authored default: no source measures the size. That being ignored lowers regard is from Williams, Cheung & Choi 2000. A study that depends on it also runs it at 0.",
+                  "format": "int32",
+                  "maximum": 1000,
+                  "minimum": -1000,
+                  "type": "integer"
                 }
               },
               "type": "object"

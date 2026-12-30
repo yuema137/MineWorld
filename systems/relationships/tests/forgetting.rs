@@ -36,8 +36,9 @@ use support::{ALL, Cafe, of_type};
 
 const DAY: i64 = 86_400;
 
-const HALF_LIFE_A_DAY: &str =
-    r#"{ "parameters": [ { "familiarity_decay": "half-life", "familiarity_decay_days": 1 } ] }"#;
+/// Only decay moves anything here: in these scripts one of the two never answers (MC-1), and that costs nothing.
+const HALF_LIFE_A_DAY: &str = r#"{ "parameters": [
+    { "familiarity_decay": "half-life", "familiarity_decay_days": 1, "unanswered_regard": 0 } ] }"#;
 
 fn accepted(result: &ActionResult) -> bool {
     matches!(result, ActionResult::Accepted { .. })

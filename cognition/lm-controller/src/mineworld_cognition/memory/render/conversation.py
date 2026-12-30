@@ -1,7 +1,8 @@
 """The conversation pack's facts: `spoke {speaker, listener, utterance}`, `conversation-started
 {speaker, listener}` and `conversation-ended {speaker, listener, first_line_at, last_line_at, lines, how}`
 (action-duration D-AD-1: the end gives the conversation its extent in world time; pr-conversation-closings
-D-CC-3: `how` it ended, absent before schema 2)."""
+D-CC-3: `how` it ended, absent before schema 2; pr-mc1-conversation-world: who was never answered, and
+who left, schema 3)."""
 
 from __future__ import annotations
 
@@ -46,14 +47,30 @@ class TookLeave(Payload):
     farewell: Farewell
 
 
+class Departure(Payload):
+    by: PersonRef
+    walked_out: bool
+
+
+class WentAway(Payload):
+    departed: Departure
+
+
+class Unanswered(Payload):
+    speaker: PersonRef
+    addressee: PersonRef
+
+
 class Ended(Payload):
     speaker: PersonRef
     listener: PersonRef
     first_line_at: int
     last_line_at: int
     lines: int
-    how: Literal["silence", "length", "begun-anew"] | TookLeave = "silence"
+    how: Literal["silence", "length", "begun-anew"] | TookLeave | WentAway = "silence"
     """How it ended (pr-conversation-closings D-CC-3, schema 2). A schema-1 payload has none: a silence."""
+    unanswered: Unanswered | None = None
+    """Who spoke and was never answered (schema 3); absent when nobody was left so."""
 
 
 def _between(
@@ -126,12 +143,41 @@ def conversation_ended(fact: PerceivedEvent, me: EntityId, names: NameBook) -> R
         speaker, listener = listener, speaker
     gist = f"{_between(speaker, listener, me, names, 'talked with')}, {span} ({counted(payload.lines, 'exchange')})"
     gist += _closing(payload.how, speaker, listener, me, names)
+    if payload.unanswered is not None:
+        by, to = payload.unanswered.addressee.entity, payload.unanswered.speaker.entity
+        gist += f"; {_who(by, me, names)} did not answer {_whom(to, me, names)}"
+    elif isinstance(payload.how, WentAway):
+        gist += _departure(payload, fact.at, me, names)
     importance = ENDED_WITH_ME if me in (speaker, listener) else ENDED_WITHOUT_ME
     return Rendered(gist, counterparts(fact, me), "notable", began, importance)
 
 
+def _who(person: EntityId, me: EntityId, names: NameBook) -> str:
+    return "I" if person == me else names.person(person)
+
+
+def _whom(person: EntityId, me: EntityId, names: NameBook) -> str:
+    return "me" if person == me else names.person(person)
+
+
+def _departure(payload: Ended, at: int, me: EntityId, names: NameBook) -> str:
+    """`; Bob walked away while I was talking`, `; Bob left without answering me` or `; Bob left`: who left, and what
+    the fact says of it (pr-mc1-conversation-world D-MC1-2). Mid-line when it is before the last line's end."""
+    assert isinstance(payload.how, WentAway)
+    by = payload.how.departed.by.entity
+    speaker, listener = payload.speaker.entity, payload.listener.entity
+    other = listener if by == speaker else speaker
+    who = _who(by, me, names)
+    if not payload.how.departed.walked_out:
+        return f"; {who} left"
+    if at < payload.last_line_at:
+        talking = "I was" if other == me else f"{names.person(other)} was"
+        return f"; {who} walked away while {talking} talking"
+    return f"; {who} left without answering {_whom(other, me, names)}"
+
+
 def _closing(
-    how: Literal["silence", "length", "begun-anew"] | TookLeave,
+    how: Literal["silence", "length", "begun-anew"] | TookLeave | WentAway,
     speaker: EntityId,
     listener: EntityId,
     me: EntityId,

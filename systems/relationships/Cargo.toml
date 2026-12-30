@@ -30,3 +30,7 @@ serde_json = { workspace = true }
 # The tests decode a section from YAML text exactly as the World Pack loader does (DEP-10).
 serde-saphyr = { workspace = true }
 mineworld-movement = { workspace = true }
+# The shore of conversation's tests (MC-1): saved worlds, and people who sleep.
+mineworld-persistence = { workspace = true }
+mineworld-sleep = { path = "../sleep" }
+mineworld-test-support = { workspace = true }

@@ -141,6 +141,16 @@ impl Motivation {
         }
     }
 
+    /// The same balance, moved by `step` at the instant it was last folded to, within ±1 000.
+    #[must_use]
+    pub fn stepped(self, step: u16) -> Self {
+        let level = i32::from(self.level) + i32::from(step);
+        Self {
+            level: i16::try_from(level.clamp(-1_000, 1_000)).expect("clamped"),
+            ..self
+        }
+    }
+
     /// The contact set, for a change already folded to its instant.
     pub fn contact_mut(&mut self) -> &mut ContactSet {
         &mut self.contact

@@ -133,6 +133,31 @@ def test_how_a_conversation_ended_is_remembered_as_the_fact_states_it() -> None:
     assert all(unlabelled_digits(gists[key]) is None for key in gists)
 
 
+def test_being_ignored_and_being_left_are_remembered_as_the_fact_states_them() -> None:
+    # pr-mc1-conversation-world D-MC1-1, D-MC1-2 (schema 3): what happened, by whom, and nothing about why.
+    noon = 12 * 3600
+    ends = [
+        ("30", BOB, 306, {"unanswered": (ALICE, BOB)}, "Bob Achterberg did not answer me"),
+        ("31", BOB, 306, {"unanswered": (BOB, ALICE)}, "I did not answer Bob Achterberg"),
+        ("32", BOB, 3, {"left": (BOB, True)}, "Bob Achterberg walked away while I was talking"),
+        ("33", BOB, 9, {"left": (BOB, True)}, "Bob Achterberg left without answering me"),
+        ("34", BOB, 9, {"left": (BOB, False)}, "Bob Achterberg left"),
+        ("35", BOB, 3, {"left": (ALICE, True)}, "I walked away while Bob Achterberg was talking"),
+        ("36", BOB, 9, {"left": (ALICE, False)}, "I left"),
+    ]
+    gists, report = _gists(
+        [
+            conversation_ended(
+                int(event), noon + after, ALICE, other, CAFE, noon, noon + 5, 2, **how
+            )
+            for event, other, after, how, _ in ends
+        ]
+    )
+    for event, _, _, _, words in ends:
+        assert gists[event].endswith(f"(2 exchanges); {words}"), gists[event]
+    assert report.decode_fallbacks == 0
+
+
 def test_quoted_words_cannot_close_the_quote_or_break_the_line() -> None:
     # AP4-4 (b).
     gists, _ = _gists([spoke(10, 100, BOB, ALICE, "a » b « c\nd", CAFE)])

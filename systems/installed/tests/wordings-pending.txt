@@ -5,7 +5,6 @@
 # Generated from the gate's own computation on base f68fe44c6 + FR-1 C1-C2, cross-checked against
 # evidence/fact-rendering/fact-audit.tsv.
 attributes	trait-changed	FR-5
-conversation	conversation-ended	FR-3
 conversation	conversation-started	FR-3
 conversation	spoke	FR-3
 economy	funded	FR-2

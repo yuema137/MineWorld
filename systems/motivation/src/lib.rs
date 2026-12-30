@@ -45,6 +45,7 @@ pub mod half_life;
 pub mod interactions;
 pub mod next_change;
 pub mod provisions;
+mod snub;
 pub mod system;
 
 pub use component::{ContactSet, Motivation, Rates};

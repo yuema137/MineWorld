@@ -9,7 +9,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, System, SystemDeclaration, SystemIdentity,
     SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Offer, PerceptionProvider, Presence, PresenceSystem};
+use mineworld_presence::{Offer, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions::{self, Role, Roles};
 use serde::de::DeserializeOwned;
@@ -56,6 +56,20 @@ impl SystemIdentity for ConversationSystem {
 impl SystemPack for ConversationSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::interactions!();
+
+    /// Being ignored, and being left, worded for whom it happened to (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// This pack's own reason for refusing a request it cannot read.
@@ -82,7 +96,9 @@ impl System for ConversationSystem {
     /// 8 since CC-d (`ARC-393`): a line takes speaking time — `spoke` schema 2 and history entries
     /// carry `until`, the declaration gained `speaking`, the section the three speaking rates, and the
     /// Process state its floor and pending farewell. A save from before is refused by name.
-    const VERSION: SystemVersion = SystemVersion::new(8);
+    /// 9 since MC-1: `person-entered-place` is heard, `conversation-ended` is schema 3, and the Process
+    /// state keeps who said the latest line, to whom, and whether both have spoken.
+    const VERSION: SystemVersion = SystemVersion::new(9);
 
     fn declaration(&self) -> SystemDeclaration {
         interactions::declare::<Self>(
@@ -98,6 +114,7 @@ impl System for ConversationSystem {
                 .emitting_internal::<ProvisionApplied>()
                 .emitting_internal::<ProvisionLifted>()
                 .subscribing_to::<Spoke>()
+                .subscribing_to::<PersonEnteredPlace>()
                 .subscribing_to::<GovernanceConfigured>()
                 .subscribing_to::<ProvisionEnacted>()
                 .subscribing_to::<ProvisionRepealed>()
@@ -259,7 +276,8 @@ impl System for ConversationSystem {
         Ok(emissions)
     }
 
-    /// Reduces an exchange into the listener's history.
+    /// Reduces an exchange into the listener's history, and ends the conversations of somebody who is now in
+    /// another place (`closing.rs` `departed`).
     ///
     /// The whole of Alice remembering. It is one insert into one component this pack owns, from one
     /// fact this pack emitted — which is why `docs/MVP.md` §9.2 can call it a projection rather than a
@@ -279,11 +297,16 @@ impl System for ConversationSystem {
         if let Some(answered) = provisions::react(world, event, section) {
             return answered;
         }
+        if *event.event_type() == PersonEnteredPlace::EVENT_TYPE {
+            let entered: PersonEnteredPlace = codec::event_payload(event.payload())?;
+            return closing::departed(world, entered.person(), entered.place());
+        }
         if section || *event.event_type() != Spoke::EVENT_TYPE {
             return Ok(Vec::new());
         }
         let spoke: Spoke = codec::event_payload(event.payload())?;
         let listener = spoke.listener().entity_id();
+        closing::stated(world, spoke.speaker().entity_id(), listener, event.id())?;
         let roles = pair(spoke.speaker().entity_id(), listener);
         let read = world.read();
         let knobs = interactions::consequence::<Self>(

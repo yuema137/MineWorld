@@ -1,6 +1,6 @@
 //! T-10 (`pr-mt1-traits-social.md` I-MT1-1): the pair world without `motivation` runs the same script and
 //! has no `motives` record; its facts are those of the world with motivation minus motivation's configured
-//! fact, byte for byte — motivation adds nothing to anyone else's history.
+//! fact, byte for byte once a fact that names another says which it is and not its number — motivation adds nothing to anyone else's history.
 
 mod support;
 
@@ -9,8 +9,24 @@ use support::{Cafe, HOUR, Scratch, Setup, t};
 /// The script: alone, then a conversation 13:00 … 13:40, then silence; the log as (instant, type, bytes).
 type Log = Vec<(i64, String, Vec<u8>)>;
 
+/// `payload`, its unanswered line numbered as in a world without motivation's one configured fact, which comes before
+/// every line and moves their numbers by one.
+fn named(payload: &[u8], configured: u64) -> Vec<u8> {
+    let mut value: serde_json::Value = serde_json::from_slice(payload).expect("json");
+    let Some(line) = value.pointer_mut("/unanswered/line") else {
+        return payload.to_vec();
+    };
+    let number: u64 = serde_json::from_value::<String>(line.clone())
+        .expect("an event")
+        .parse()
+        .expect("a number");
+    *line = (number - configured).to_string().into();
+    serde_json::to_vec(&value).expect("encodes")
+}
+
 /// The scratch comes first, so that a caller's `let` drops it last: Windows cannot remove a save still open.
 fn run(setup: Setup, name: &str) -> (Scratch, Cafe, Log) {
+    let with_motivation = setup.section.is_some();
     let scratch = Scratch::new(format!("motivation-t10-{name}"));
     let mut cafe = Cafe::begin(&scratch, setup);
     let mut at = 6 * HOUR;
@@ -19,6 +35,7 @@ fn run(setup: Setup, name: &str) -> (Scratch, Cafe, Log) {
         at += 240;
     }
     cafe.advance(t(9 * HOUR));
+    let configured = u64::from(with_motivation);
     let log = cafe
         .log
         .iter()
@@ -27,7 +44,7 @@ fn run(setup: Setup, name: &str) -> (Scratch, Cafe, Log) {
             (
                 event.at().seconds(),
                 event.event_type().as_str().to_owned(),
-                event.payload().payload().to_vec(),
+                named(event.payload().payload(), configured),
             )
         })
         .collect();

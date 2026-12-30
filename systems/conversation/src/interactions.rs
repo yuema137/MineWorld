@@ -241,7 +241,7 @@ mod tests {
     /// compiled default, or the names the section is stored under, is a version change.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(ConversationSystem::VERSION.get(), 8);
+        assert_eq!(ConversationSystem::VERSION.get(), 9);
         let defaults = ConversationParameters::default();
         // A line's speaking time (ARC-393): the cited conversational rates.
         assert_eq!(

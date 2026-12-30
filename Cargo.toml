@@ -27,6 +27,9 @@ members = [
     # needs' `overcome-by-sleep`, published apart so sleep decodes it without a Cargo cycle (needs
     # already hears sleep's facts; pr-ps1-sleep-pressure.md I-PS1-4). Nested, as postage.
     "systems/needs/facts",
+    # sleep's `asleep`, published apart so conversation reads it without a Cargo cycle (sleep hears
+    # conversation's `spoke`; pr-mc1-conversation-world.md D-MC1-1). Nested, as needs' facts.
+    "systems/sleep/facts",
     # employment's two notice requests, published apart so notices, which the rule controller links, decodes
     # them without linking a market pack (DECISIONS.md ARC-396, ARC-35 item 3). Nested, as postage.
     "systems/employment/notice-requests",
@@ -66,6 +69,8 @@ mineworld-home = { path = "systems/home" }
 mineworld-messages-postage = { path = "systems/messages/postage" }
 # needs' overcome-by-sleep, which sleep reacts to (pr-ps1-sleep-pressure.md D-PS1-4, D-PS1-5).
 mineworld-needs-facts = { path = "systems/needs/facts" }
+# sleep's `asleep`, which conversation reads (pr-mc1-conversation-world.md D-MC1-1).
+mineworld-sleep-facts = { path = "systems/sleep/facts" }
 # employment's requests to notices, which notices answers (ARC-396).
 mineworld-employment-notice-requests = { path = "systems/employment/notice-requests" }
 mineworld-appearance = { path = "systems/appearance" }

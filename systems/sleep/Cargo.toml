@@ -22,6 +22,8 @@ mineworld-conversation = { workspace = true }
 # Types only: needs' `overcome-by-sleep`, which puts a person to sleep where they are (PS-1 D-PS1-5).
 # Never `mineworld-needs` itself, which depends on this crate (I-PS1-4).
 mineworld-needs-facts = { workspace = true }
+# This pack's own `asleep`, published apart so `conversation` can read it without a cycle (MC-1).
+mineworld-sleep-facts = { workspace = true }
 # Read only: `home_of`, for `own_home_only` (LT-s). No system dependency: a world that turns the
 # parameter on must enable `home`, which the section says at load (src/interactions.rs `requires`).
 mineworld-home = { workspace = true }

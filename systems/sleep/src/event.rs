@@ -15,24 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::system::SleepSystem;
 
-/// How a sleep began (PS-1 D-PS1-5): asked for, or overcome by sleep where one was.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum How {
-    /// The sleeper asked: `sleep` or `sleep-until`.
-    #[default]
-    Chosen,
-    /// needs' `overcome-by-sleep`: the person could not keep awake.
-    Overcome,
-}
-
-impl How {
-    /// Whether the sleep was asked for: the form written as no field at all, so a chosen sleep's facts
-    /// and state are the bytes they were before PS-1 (I-PS1-1).
-    pub const fn is_chosen(&self) -> bool {
-        matches!(self, Self::Chosen)
-    }
-}
+pub use mineworld_sleep_facts::How;
 
 /// `person` fell asleep at `place`, `how`. Perceived by the place unless the world's list narrows it to
 /// the participants (`how` too: one can see somebody collapse onto a bench). Not biographical unless

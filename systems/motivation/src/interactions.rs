@@ -18,6 +18,7 @@
 //!              contact_target             −1 000 … 1 000, −1 000
 //!              contact_half_life_minutes  1 … 10 080, 90        authored, informed by Leikas & Ilmarinen 2017
 //!              contact_from               the facts that open and close contact, with their person fields
+//!              unanswered_balance, departed_balance   0 … 1 000, 100 and 60   (authored; `src/snub.rs`)
 //!              company_thresholds, solitude_thresholds   two, strictly increasing; [300, 600] (authored)
 //!              food_curve                 felt hunger → urge; anchored on needs' word thresholds
 //!              food_thresholds            three; [200, 500, 900]
@@ -217,6 +218,13 @@ mineworld_sdk::parameters! {
         /// The facts that open and close contact and the payload fields naming whom each concerns:
         /// today's conversation and group-activity facts. Base only.
         contact_from: ContactFrom = ContactFrom::default(), ShapedContactFrom;
+        /// What a line nobody answered adds to the speaker's balance: 100, wanting company more (`ARC-390`, MC-1).
+        /// Authored; that being left out makes people seek company is from Maner et al. 2007, which gives no size on
+        /// this scale. A study that depends on it also runs it at 0.
+        unanswered_balance: u16 = 100, 0 ..= 1_000;
+        /// What being walked out on, mid-line or without an answer, adds to the balance of the one left: 60 (MC-1).
+        /// Authored, from the same source, with the same rule.
+        departed_balance: u16 = 60, 0 ..= 1_000;
         /// The `company` urge's thresholds between `content`, `wanting-company` and `lonely`: [300, 600].
         /// Authored (momentary loneliness items, van Roekel et al. 2015, give no cut-points).
         company_thresholds: Thresholds = Thresholds(vec![300, 600]), Increasing(2);
@@ -275,6 +283,8 @@ impl InteractionSection for MotivationSystem {
         ("alone_half_life_minutes", PERSON),
         ("contact_target", PERSON),
         ("contact_half_life_minutes", PERSON),
+        ("unanswered_balance", PERSON),
+        ("departed_balance", PERSON),
         ("traits", PERSON),
     ];
     /// A parameter entry may apply only while a Provision is in force (`ARC-380`; `src/provisions.rs`).

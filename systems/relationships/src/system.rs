@@ -5,7 +5,7 @@ use mineworld_contracts::{
     EventTypeId, PersonId, Rejection, RejectionCode, RelationTypeDeclaration, RelationTypeId,
     SystemId,
 };
-use mineworld_conversation::Spoke;
+use mineworld_conversation::{Closing, ConversationEnded, Spoke};
 use mineworld_group_activity::{GroupActivityEnded, InvitationAccepted, InvitationDeclined};
 use mineworld_kernel::{
     Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
@@ -121,7 +121,9 @@ impl System for RelationshipsSystem {
     /// 3 since S24's PR FG-a: the section's parameters gained decay (the configured fact's payload
     /// grows) and the declaration the fact `acquaintance-forgotten` (D-FGA-9).
     /// 4 since PR RI-a: the declaration gained the fact `acquaintance-authored` (`ARC-400`).
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    /// 5 since PR MC-1: it hears `conversation-ended`, and the section gained `unanswered_regard`,
+    /// `departed_regard` and `farewell_regard`.
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     /// No `depending_on`, no `providing`: it hears facts and writes only its own state.
     fn declaration(&self) -> SystemDeclaration {
@@ -134,6 +136,7 @@ impl System for RelationshipsSystem {
                 .emitting::<AcquaintanceForgotten>()
                 .subscribing_to::<AcquaintanceAuthored>()
                 .subscribing_to::<Spoke>()
+                .subscribing_to::<ConversationEnded>()
                 .subscribing_to::<InvitationAccepted>()
                 .subscribing_to::<InvitationDeclined>()
                 .subscribing_to::<GroupActivityEnded>(),
@@ -150,7 +153,7 @@ impl System for RelationshipsSystem {
     /// states what a reader can name: a new acquaintance, a level crossed.
     ///
     /// The world's Interaction List decides, per direction, whether the pair may form a relationship
-    /// at all (`acquaint`) and how much the contact moves it (the five increments), both at the place
+    /// at all (`acquaint`) and how much the contact moves it (the increments), both at the place
     /// the causing fact happened.
     fn react(
         &self,
@@ -309,6 +312,10 @@ fn changes(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Change>, 
             ..Change::new(a, b)
         }));
     }
+    if *kind == ConversationEnded::EVENT_TYPE {
+        let ended: ConversationEnded = codec::event_payload(event.payload())?;
+        return Ok(after_an_ending(&ended, &by));
+    }
     if *kind == InvitationAccepted::EVENT_TYPE {
         let accepted: InvitationAccepted = codec::event_payload(event.payload())?;
         return Ok(both(accepted.inviter(), accepted.invitee(), &|a, b| {
@@ -346,6 +353,49 @@ fn changes(world: &WorldRead<'_>, event: &EventEnvelope) -> Result<Vec<Change>, 
         return Ok(pairs);
     }
     Ok(Vec::new())
+}
+
+/// What the end of a conversation does to regard, `by` giving the world's increments for a pair: the ignored
+/// speaker's for the one who never answered, the one left's for whoever walked out on them, and the other's for
+/// the one who took leave. An increment of 0 is no contact at all.
+fn after_an_ending(
+    ended: &ConversationEnded,
+    by: &dyn Fn(PersonId, PersonId) -> RelationshipParameters,
+) -> Vec<Change> {
+    let other = |person: PersonId| {
+        if person == ended.speaker() {
+            ended.listener()
+        } else {
+            ended.speaker()
+        }
+    };
+    let closing = match ended.how() {
+        Closing::Departed {
+            by: leaver,
+            walked_out: true,
+        } => {
+            let left = other(leaver);
+            Some((left, leaver, by(left, leaver).departed_regard))
+        }
+        Closing::Farewell { by: leaver } => {
+            let left = other(leaver);
+            Some((left, leaver, by(left, leaver).farewell_regard))
+        }
+        Closing::Departed { .. } | Closing::Silence | Closing::Length | Closing::BegunAnew => None,
+    };
+    let ignored = ended.unanswered().map(|line| {
+        let regard = by(line.speaker, line.addressee).unanswered_regard;
+        (line.speaker, line.addressee, regard)
+    });
+    [closing, ignored]
+        .into_iter()
+        .flatten()
+        .filter(|(_, _, regard)| *regard != 0)
+        .map(|(person, counterpart, regard)| Change {
+            regard,
+            ..Change::new(person, counterpart)
+        })
+        .collect()
 }
 
 /// Applies one change: the edge and the entry together, then the facts a reader can name. A
