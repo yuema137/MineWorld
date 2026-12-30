@@ -12,7 +12,7 @@
   straddles become a gate with the courses). Both now hold for level ground and kerbs, as 29b says. Q-S36-P4-5 and
   Q-S36-P4b-1 (the jog's foot is not held) stay as they are.
 
-**Revision:** 4 (2026-12-29): frozen; §1.1 says what has been built since revision 3, §7.1 how the operator's condition is
+**Revision:** 4 (2026-12-29): frozen; §1.1 says what two other repairs do already, §7.1 how the operator's condition is
 met, §12 is the contract of delivery A, §13 the answers. Nothing else changed.
 
 **Issue:** #1002, option 3. **Builds on:** `pr-s36-p4-foot-grounding.md`, `pr-s36-p4b-colliders-jog.md`, `DEP-144`.
@@ -31,21 +31,28 @@ there. So two things go wrong at a kerb:
 
 After this PR a foot goes over a kerb or a door step and lands wholly on one side of it. Stairs improve in part (§5.3).
 
-## 1.1 What has been built since revision 3
+## 1.1 What two other repairs already do
 
-Two repairs of other faults do part of delivery A in their own way. They came first, so delivery A starts from them and
+Two repairs of other faults do part of delivery A in their own way. They come first, so delivery A starts from them and
 does not build a second mechanism beside them.
 
 | Part of delivery A | By | State |
 | --- | --- | --- |
 | A swinging foot is raised before it reaches an edge (§5.4, upward) | #1135 (#1020) | A look 50 ms ahead along the foot's way, and a foot deeper than `step_deep_m` is raised at once. It is not the curve of §5.4 |
-| The hips do not fall in one frame (§5.6, delivery A) | #1164 | They follow the ground with a limited rate, not with the rule of the foot that stood last |
+| The hips do not jump when the **body's own height** jumps by a step | #1164, planned, not on `main` yet | They follow the ground with a limited rate. This is another fault than §5.6's, where the hips fall although the body's height does not change, because the ground under a *swinging* foot counts |
 | The checks (commit 1) | both | `step_walk_check.gd` walks steps and slopes and counts how long a foot is in the ground; `feet_record.json` keeps the course's and the street's faults per person |
 
 **So commit 1 begins by counting again** with both on `main`: the rows of §2, and AC-1 to AC-3. Where a criterion holds
-already, nothing is built for it. Where one does not, commit 2 replaces the look-ahead by the curve of §5.4, or the hips'
-rate by the rule of §5.6. It never adds one on top of the other. The counts of §2 are older and stay as the record of
-what the operator was shown.
+already, nothing is built for it. If all hold, nothing is built at all, and the operator still gets the film and the
+question about delivery B. Where one does not hold, commit 2 builds the part that is missing:
+
+- **The foot's way:** the curve of §5.4 takes the place of the look-ahead; the two never work side by side. The curve must
+  keep `step_walk_check.gd` and `joint_speed_check.gd` green, and the number of pictures with neither foot down may not
+  rise, because AC-1 sees only feet that are too deep.
+- **The hips:** §5.6 replaces only *which ground* the hips settle on. Easing a jump of the body stays #1164's, and both
+  are needed.
+
+The counts of §2 are older and stay as the record of what the operator was shown.
 
 ## 2. Measured
 
@@ -371,8 +378,10 @@ Work can stop after commit 2. That is delivery A, a merge of its own.
   is in the suite, and the films of AC-10 (kerb, door step, stairs; before and after; the whole body) are on the progress
   page.
 - **Then it stops.** The operator decides on delivery B.
-- **The gate of 29b** is switched on in the same PR for level ground if its count is 0. For kerbs "no errors" is AC-4,
-  which only delivery B can reach.
+- **The gate of 29b** is switched on in the same PR for level ground if it has no errors there: on the flat stretch, 0
+  failing planted foot-frames and 0 swinging ones deeper than `floor.sink.foot`. Pictures with neither foot down (#1162)
+  are recorded only. For kerbs "no errors" is AC-4, which only delivery B can reach; without delivery B, kerbs stay
+  recorded only.
 - **Stops earlier and asks** if the cost breaks the rule of §6, if AC-1 cannot reach 0 at kerbs, or if a criterion would
   have to be loosened.
 
