@@ -126,23 +126,24 @@ class _Timed(ScriptedServer):
 
 
 @pytest.mark.parametrize(
-    ("cooldown", "away"),
+    ("cooldown", "time_scale", "away"),
     [
-        (90, 90),  # until the cooldown ends, counted from when the breaker opened
-        (
-            HANDBACK_S,
-            LEAVING_S + HANDBACK_S,
-        ),  # 7 s of the cooldown are left: `handback_s` is longer
-        (4, LEAVING_S + HANDBACK_S),
+        # Until the cooldown ends, counted from when the breaker opened; then the same at twelve times speed.
+        (90, 1, 90),
+        (1080, 12, 90),
+        # 7 s of the cooldown are left, or none: `handback_s` is longer.
+        (HANDBACK_S, 1, LEAVING_S + HANDBACK_S),
+        (4, 1, LEAVING_S + HANDBACK_S),
     ],
 )
 def test_a_seat_given_back_is_rejoined_at_the_later_of_the_cooldown_and_the_handback(
-    tmp_path: Path, cooldown: int, away: int
+    tmp_path: Path, cooldown: int, time_scale: int, away: int
 ) -> None:
     async def scenario() -> list[float]:
         clock = FakeClock()
-        first = _SlowToLeave(clock, welcome(resume=1, took_over="hosted"), observation(1))
-        second = Link(welcome(resume=2, took_over="hosted"), observation(2))
+        joins = [welcome(resume=n, took_over="hosted", time_scale=time_scale) for n in (1, 2)]
+        first = _SlowToLeave(clock, joins[0], observation(1))
+        second = Link(joins[1], observation(2))
         server = _Timed(clock, first, second)
         # One failed consult opens the breaker, at the clock's start: only the leave and the runner's sleeps move it.
         breaker = {"window": 1, "min_consults": 1, "cooldown_world_s": cooldown}

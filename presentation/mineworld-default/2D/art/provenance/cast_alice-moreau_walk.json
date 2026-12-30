@@ -62,7 +62,7 @@
     "source_file": "alice-moreau.gltf",
     "source_sha256": "353fda15e6bbb213edad7a6937f6ec701b109b755f97ca6fd864b26c5c483fb5",
     "source_bin_sha256": "2167ddb442b20179929eaedcb62c4fcfcc9a7a02db16352a236ababe2c85ef35",
-    "pose_sha256": "4ab6952363463304aed8ee56e8daed2cf69b7ac85b49f5808403ff11f4d40c0a",
+    "pose_sha256": "b3ef229d2f33d8b263a426ab45b072a249b3d0956fba9e462914a0c758a4b83e",
     "tool": "Blender 5.2.2 LTS (BLENDER_EEVEE), tools/character_pipeline/blender/render_sprites.py --walk-frames",
     "camera": {
       "projection": "orthographic",
@@ -75,7 +75,7 @@
       "outline_px": 1,
       "rule": "pixel height of the standing frame = stature_m * 64"
     },
-    "arm_table_sha256": "132d0755a9912319b6b4f304bfb0890ee4addddc76513dd8aec331f1e3bcb41e"
+    "arm_table_sha256": "861b45d1772a4e445b4d71fec98df038f055b0cce7bf057b142cb487da2c4c40"
   },
   "license": {
     "redistribution_allowed": true,

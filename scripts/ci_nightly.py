@@ -770,10 +770,11 @@ VERDICT_FILE = "night-verdict.json"
 """What the verdict step hands the report step: {"verdict": "green"|"red", "skipped": bool, "body": str}."""
 
 
-NOTED_JOBS = ("cache-warm",)
+NOTED_JOBS = ("cache-warm", "cast-lfs")
 """Jobs the report needs but does not judge (#722 review): their result is a line in the night's text, never a verdict
 row and never a reporting failure. `cache-warm` writes main's removability Cargo caches; a failure means slower pull
-requests, not a red night."""
+requests, not a red night. `cast-lfs` fetches the cast's bodies for the client jobs; when it fails they do not run, and
+their missing verdicts make the night red: the line says why (#720)."""
 
 
 def cache_warm_note(needs: dict[str, dict[str, object]]) -> str:
@@ -783,6 +784,15 @@ def cache_warm_note(needs: dict[str, dict[str, object]]) -> str:
         return ""
     return (f"\n**cache-warm: {result}.** Pull requests restore an older removability Cargo cache, or none, until it "
             f"succeeds; this does not change the night's verdict (#698).\n")
+
+
+def cast_lfs_note(needs: dict[str, dict[str, object]]) -> str:
+    """One line when `cast-lfs` neither succeeded nor was skipped: why the client jobs that need it did not run."""
+    result = str(needs.get("cast-lfs", {}).get("result", "skipped"))
+    if result in ("success", "skipped"):
+        return ""
+    return (f"\n**cast-lfs: {result}.** The cast's bodies were not fetched (Git LFS), so the client jobs that measure "
+            f"them did not run and have no verdict (#720).\n")
 
 
 def night_verdict(artifacts: Path) -> int:
@@ -799,7 +809,7 @@ def night_verdict(artifacts: Path) -> int:
     else:
         body, code = night_body(env, needs, gate_result, artifacts)
         skipped = False
-    body += cache_warm_note(needs)
+    body += cache_warm_note(needs) + cast_lfs_note(needs)
     print(body, flush=True)
     if env.get("GITHUB_STEP_SUMMARY"):
         Path(env["GITHUB_STEP_SUMMARY"]).write_text(body, encoding="utf-8")
@@ -950,11 +960,11 @@ def no_verdict_file_report() -> tuple[list[tuple[str, bool]], int]:
     return posted, code
 
 
-def cache_warm_verdict(result: str) -> tuple[int, bool]:
-    """The verdict step on a green skipped night whose cache-warm ended `result`: its exit code, and whether the
-    night's text notes it (no network)."""
+def noted_job_verdict(job: str, result: str) -> tuple[int, bool]:
+    """The verdict step on a green skipped night whose `job` (one of NOTED_JOBS) ended `result`: its exit
+    code, and whether the night's text notes it (no network)."""
     saved = dict(os.environ)
-    os.environ.update({"NEEDS": json.dumps({"gate": {"result": "success"}, "cache-warm": {"result": result}}),
+    os.environ.update({"NEEDS": json.dumps({"gate": {"result": "success"}, job: {"result": result}}),
                        "GATE_RUN": "false", "GATE_REASON": "skipped: main unmoved", "GATE_INHERITED": "green"})
     os.environ.pop("GITHUB_STEP_SUMMARY", None)
     try:
@@ -964,7 +974,7 @@ def cache_warm_verdict(result: str) -> tuple[int, bool]:
     finally:
         os.environ.clear()
         os.environ.update(saved)
-    return code, "cache-warm: " in body
+    return code, f"{job}: " in body
 
 
 def real_green_night_with_cache_warm(result: str) -> tuple[int, bool]:
@@ -1295,7 +1305,7 @@ def self_test_workflow() -> list[tuple[str, bool]]:
         ("a successful or skipped cache-warm adds nothing",
          cache_warm_note({"cache-warm": {"result": "success"}}) == cache_warm_note({}) == ""),
         ("a failed cache-warm leaves a green night green",
-         cache_warm_verdict("failure") == (0, True)),
+         noted_job_verdict("cache-warm", "failure") == (0, True)),
         ("a night that ran, every row green, cache-warm failed: green, and noted",
          real_green_night_with_cache_warm("failure") == (0, True)),
         ("a night that ran, every row green, cache-warm green: green, no note",
@@ -1305,6 +1315,13 @@ def self_test_workflow() -> list[tuple[str, bool]]:
          real_green_night_with_cache_warm("cancelled") == (0, True)),
         *[(f"the note names the result: {result}", f"cache-warm: {result}." in cache_warm_note(
             {"cache-warm": {"result": result}})) for result in ("failure", "cancelled")],
+        # #720: a failed or cancelled fetch of the cast's bodies is named; a good or unselected one is not.
+        ("a cast-lfs that did not finish is named, any other is not",
+         [bool(cast_lfs_note({"cast-lfs": {"result": r}})) for r in ("failure", "cancelled", "success", "skipped")]
+         == [True, True, False, False] and "cast-lfs: failure." in cast_lfs_note({"cast-lfs": {"result": "failure"}})),
+        ("a cast-lfs that did not finish is in the night's own text, a good one is not",
+         [noted_job_verdict("cast-lfs", r) for r in ("failure", "cancelled", "success")]
+         == [(0, True), (0, True), (0, False)]),
         ("every repeat shard of an OS is in JOBS",
          all(job in jobs for _, shards, _ in REPEAT_OS for job in shards)),
         # #721 review R1: the gate reads the verdict step by name; it runs first, always, before the report step.

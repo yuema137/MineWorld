@@ -19,6 +19,9 @@
 ##                same way from the street side: through its first passage
 ##                whose door sign (`to_tags`, `ARC-82`) names a drawn door's
 ##                entry (`_bind_street_anchor`).
+##   the street   an entry with a declared frame puts the street there, at the height of the lowest sill of the drawn doors
+##                ([method _street_at]), whichever place is seen first and whichever doorway leads to it (#1199). So
+##                every place lies where it lies in every game.
 ##   the rest     standing in a bound place, every passage it discloses binds
 ##                the place it leads to by DOORWAY COINCIDENCE: the drawn door
 ##                whose out-point lies within DOOR_MATCH of the doorway's scene
@@ -306,7 +309,7 @@ func _bind_anchor(place: String, shaped := false) -> void:
 		anchor = place
 		if e["drawn_as"] == STREET:
 			street = place
-		_bind(place, e["drawn_as"], e["volume"], e["door"], e["origin"])
+		_bind(place, e["drawn_as"], e["volume"], e["door"], _street_at(e) if e["drawn_as"] == STREET else e["origin"])
 		return
 	if e["drawn_as"] == STREET:
 		_bind_street_anchor(place, c)
@@ -328,13 +331,35 @@ func _bind_anchor(place: String, shaped := false) -> void:
 	var p: Dictionary = ps[0]
 	anchor = place
 	_bind(place, e["drawn_as"], e["volume"], e["door"], in_point(d) - _flat(p["here"]))
+	# its door need not open onto the street: a platform's opens onto the station's hall, by the door sign
+	var o := _candidate(p["to_tags"])
+	if o >= 0 and _entries()[o]["drawn_as"] != STREET:
+		var other: Dictionary = _entries()[o]
+		var at := out_point(d) - _flat(p["there"])
+		if other["door"] >= 0:
+			at.y = in_point(_doors()[other["door"]]).y   # its floor, as from the side its own door is on
+		_bind(p["to"], other["drawn_as"], other["volume"], other["door"], at)
+		return
 	var s := _street_entry(p["to"])
 	if s < 0:
 		misses[p["to"]] = {"at": out_point(d), "nearest": d[2], "distance": 0.0,
 			"why": "the depiction draws no street this place's tags allow"}
 		return
 	street = p["to"]
-	_bind(street, STREET, _entries()[s]["volume"], e["door"], out_point(d) - _flat(p["there"]))
+	_bind(street, STREET, _entries()[s]["volume"], e["door"],
+		_street_at(_entries()[s]) if _entries()[s]["origin"] != null else out_point(d) - _flat(p["there"]))
+
+
+## Where the street with a declared frame lies: there, at the height of the lowest sill of all the doors this depiction
+## draws. They are drawn before the first place is learned, so the height never changes. The frame's own height is the
+## carriageway's, and people come out of the doors onto the pavement; a higher sill has steps before it (#1199).
+## The limit: a single door drawn below the pavement (a cellar's, one at road level) would lower the street to it.
+func _street_at(e: Dictionary) -> Vector3:
+	var at: Vector3 = e["origin"]
+	var sill := INF
+	for d: Array in _doors():
+		sill = minf(sill, (d[0] as Vector3).y)
+	return Vector3(at.x, sill if sill < INF else at.y, at.z)
 
 
 ## Rule 2 seen from the street: the observer stands in the place the depiction's
@@ -399,6 +424,11 @@ func _bind_doorways(from: String) -> void:
 		var to: String = p["to"]
 		if drawn_as.has(to):
 			continue
+		var s := _candidate(p["to_tags"])
+		if street == "" and s >= 0 and entries[s]["drawn_as"] == STREET and entries[s]["origin"] != null:
+			street = to
+			_bind(to, STREET, entries[s]["volume"], -1, _street_at(entries[s]))
+			continue
 		var at := to_scene(from, p["here"])
 		var nearest := _nearest_door(at)
 		var best: int = nearest[0]
@@ -449,7 +479,7 @@ func _bind_unanchored(place: String) -> void:
 	for p in ways:
 		if _candidate(p["to_tags"]) != s:
 			continue
-		var origin: Vector3 = e["origin"]
+		var origin := _street_at(e)
 		var at := origin + _flat(p["there"])
 		var nearest := _nearest_door(at)
 		var best: int = nearest[0]
