@@ -196,7 +196,8 @@ func _check_made_up_house() -> void:
 	layout.origins[place] = Vector3(13.6, 0.0, -5.3)
 	layout.passages[place] = [{"here": {"x": 5000, "y": 1700}, "to": "the street"}]
 	var shells := SliceShells.new()
-	shells._draw(stage, layout, place, {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 5400, "y": 4200}}})
+	layout.shapes[place] = {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 5400, "y": 4200}}}
+	shells._draw(stage, layout, place, layout.shapes[place])
 	var room := shells.interior(place).grow(-SKIN_M)
 	var standing := func() -> int:
 		return art.keys().filter(func(n: MeshInstance3D) -> bool:
@@ -519,7 +520,8 @@ func _check_walls(label: String, here: Array) -> void:
 	var shape := {"floor": {"min": {"x": 0, "y": 0}, "max": {"x": 8000, "y": 6000}}}
 	var pictured := Node3D.new()
 	stage.add_child(pictured)
-	shells.build(pictured, shape, layout.passages["room"], Vector3.ZERO, shells.style_for([]))
+	layout.shapes["room"] = shape
+	shells.build(pictured, shape, layout.passages["room"], Vector3.ZERO, shells.style_for([]), shells.depths(layout, "room"))
 	var solid := Node3D.new()
 	stage.add_child(solid)
 	SliceShellDoors.new()._room_walls(solid, layout, shells, "room", AABB(Vector3(0.0, 0.0, -6.0), Vector3(8.0, 3.0, 6.0)))

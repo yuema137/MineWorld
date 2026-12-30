@@ -28,12 +28,13 @@ static func all() -> PackedStringArray:
 	return out
 
 
-## Draws `world` under `parent`. `far_field`: whose far field to take where the pack has none for `world`.
-static func draw(world: String, parent: Node, far_field := "") -> RecordedWorld:
+## Draws `world` under `parent`. `far_field`: whose far field to take where the pack has none for `world`. `depiction`: what
+## to draw it with instead of its own.
+static func draw(world: String, parent: Node, far_field := "", depiction: SliceDepiction = null) -> RecordedWorld:
 	var w := RecordedWorld.new()
 	parent.add_child(w.stage)
 	SliceDoors.rows.clear()   # a client draws one world; these are the doors of the world drawn before
-	w.depiction = SliceWorlds.open(world)
+	w.depiction = depiction if depiction != null else SliceWorlds.open(world)
 	var pack: String = SlicePack.select().dir
 	var far := MineWorldFarField.load_for(pack, w.depiction.far_field_key(), "3d")
 	if not far.ok() and far_field != "":

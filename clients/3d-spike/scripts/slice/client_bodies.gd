@@ -18,12 +18,11 @@
 class_name SliceClientBodies
 extends RefCounted
 
-## The perimeter walls, outside the floor: 200 mm thick and 3 000 mm high, the
-## sizes bodies' own Rapier perimeter uses (step-11 SD-B11).
-const WALL_THICKNESS := 0.20
+## The perimeter walls, outside the floor: `PlaceWall.thickness` thick and 3 000 mm high, the
+## height bodies' own Rapier perimeter uses (step-11 SD-B11).
 const WALL_TALL := 3.0
-## A gap cut in a perimeter wall at each disclosed doorway whose point lies
-## within DOOR_EDGE of that edge (12d puts every doorway 0.4 m inside, SD-D3). A
+## A gap cut in a perimeter wall at each disclosed doorway whose point lies within DOOR_EDGE of that edge or has no
+## nearer one (`DoorwayGap.openings`; 12d puts every doorway 0.4 m inside, SD-D3). A
 ## crossing is a placement, not a sweep (SD-B3): the server has no wall there to
 ## mirror, and the scene's own jambs still stop the body.
 const DOOR_GAP := 2.0
@@ -75,12 +74,13 @@ static func build(where: String, shape: Dictionary, passages: Array, layout: Sli
 	for p in passages:
 		if typeof(p) == TYPE_DICTIONARY and typeof(p.get("here")) == TYPE_DICTIONARY:
 			doors.append(_mm(p["here"]))
-	var t := WALL_THICKNESS
-	# each edge: its line, its extent along the line, and which side is outside
-	_edge(root, where, layout, base_y, Vector2(lo.x - t, lo.y - t), Vector2(hi.x + t, lo.y), doors, true, lo.y, "WallS")
-	_edge(root, where, layout, base_y, Vector2(lo.x - t, hi.y), Vector2(hi.x + t, hi.y + t), doors, true, hi.y, "WallN")
-	_edge(root, where, layout, base_y, Vector2(lo.x - t, lo.y), Vector2(lo.x, hi.y), doors, false, lo.x, "WallW")
-	_edge(root, where, layout, base_y, Vector2(hi.x, lo.y), Vector2(hi.x + t, hi.y), doors, false, hi.x, "WallE")
+	var t := PlaceWall.thickness
+	# each edge: its extent, the doorways that open in it, and which way it runs
+	var opens := func(out: Vector2) -> Array: return DoorwayGap.openings(shape, doors, out)
+	_edge(root, where, layout, base_y, Vector2(lo.x - t, lo.y - t), Vector2(hi.x + t, lo.y), opens.call(Vector2(0, -1)), true, "WallS")
+	_edge(root, where, layout, base_y, Vector2(lo.x - t, hi.y), Vector2(hi.x + t, hi.y + t), opens.call(Vector2(0, 1)), true, "WallN")
+	_edge(root, where, layout, base_y, Vector2(lo.x - t, lo.y), Vector2(lo.x, hi.y), opens.call(Vector2(-1, 0)), false, "WallW")
+	_edge(root, where, layout, base_y, Vector2(hi.x, lo.y), Vector2(hi.x + t, hi.y), opens.call(Vector2(1, 0)), false, "WallE")
 	var solids: Variant = shape.get("solids", [])
 	if typeof(solids) == TYPE_ARRAY:
 		var i := 0
@@ -103,13 +103,10 @@ static func build(where: String, shape: Dictionary, passages: Array, layout: Sli
 	return root
 
 
-## One perimeter wall: the box from `a` to `b` (metres, place frame), cut by a
-## DOOR_GAP wherever a doorway lies within DOOR_EDGE of the edge at `line`
-## (the shared span function, `SliceSpans`). `along_x` says the wall runs
-## east-west.
+## One perimeter wall: the box from `a` to `b` (metres, place frame), cut by a DOOR_GAP at each of `centres` (the shared
+## span function, `SliceSpans`). `along_x` says the wall runs east-west.
 static func _edge(root: Node3D, where: String, layout: SliceLayout, base_y: float, a: Vector2, b: Vector2,
-		doors: Array[Vector2], along_x: bool, line: float, label: String) -> void:
-	var centres := SliceSpans.openings(doors, along_x, line, DOOR_EDGE)
+		centres: Array, along_x: bool, label: String) -> void:
 	var start := a.x if along_x else a.y
 	var stop := b.x if along_x else b.y
 	var n := 0

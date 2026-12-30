@@ -301,7 +301,7 @@ and the shell solids. It is S36-P5's input for its mesh-against-solid check.
 ## 6. `places/shells.yaml`
 
 How the client draws a place **plainly from its disclosure** (`docs/decisions/ARC-52.md`). A place the
-server discloses and no depiction entry draws is glued into the scene at its passage and drawn by
+server discloses and no depiction entry draws is set into the scene one wall beyond its doorway (`DoorwayGap`, #1026) and drawn by
 `scripts/places/shells.gd` (`SliceShells`) from its own `place-shape`: a floor slab, four walls outside
 the floor with an opening and a lintel at each doorway, and a box per shell solid (a solid that names no
 furnishing; furnishings are §5's). A world with no depiction at all is drawn this way entirely
@@ -354,7 +354,7 @@ walls (`ARC-52`).
 | Case | Binding |
 | --- | --- |
 | the street, where its entry has a declared frame (`frame.origin_m`) | at that frame, at the height of the lowest sill of all the doors the depiction draws, whichever place is seen first and whichever doorway leads to it. A first place whose door sign names another drawn room (a platform behind its station's hall) binds that room, not the street. So every place lies at the same point in every game (#1199, `scripts/checks/same_places_check.gd`) |
-| a doorway that lands on no drawn door | a SHELL glued at the passage: origin = origin(from) + here − there (16f-b) |
+| a doorway that lands on no drawn door | a SHELL one wall (`PlaceWall.thickness`) beyond the floor it is reached from, edge to edge, the doorway points opposite each other (16f-b, #1026); glued at the points, origin = origin(from) + here − there, where no floor is disclosed or the two edges do not face each other |
 | a doorway that lands on a drawn **closed** door (a `doors` row with no room behind it, §8) | a SHELL with its doorway on the door's in-point, exactly as an enterable door's room: origin = in_point(door) − there (R-1) |
 | the seat's **first** place is one no entry is a candidate for | the depiction's one STREET entry with a declared frame binds the street as above, through the passage whose door sign names it. The place is then bound from the street side by the two rows above (R-2). With no framed street, or no passage to it, the place anchors at the scene's origin as a SHELL |
 | a place that discloses no `place-shape` | not drawn: the player's loading layer ends on the worded `link.in_place_undrawn` state (`SliceLink.is_known`), and the body is placed by the first observation of a drawn place |

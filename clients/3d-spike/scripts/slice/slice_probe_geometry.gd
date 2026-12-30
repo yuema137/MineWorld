@@ -21,7 +21,9 @@
 ##
 ## A place drawn plainly (`SliceShells`: a pack without art for it, #985) has no scene colliders: only the disclosed
 ## ones stop the body there. Its DRAWN walls and solids are measured instead, both ways, through a collider put on each
-## for the length of the check. A world drawn plainly names no door, so it is walked by its disclosed doorways.
+## for the length of the check. So are the walls of the other places drawn plainly, against the floor of this one
+## (#1026): a wall of a neighbour must not stand in it. A world drawn plainly names no door, so it is walked by its
+## disclosed doorways.
 ## It is expected only with `--expect-plain`: a pack that lost its depiction file is drawn plainly without a word, and
 ## its grey boxes would pass for its art.
 ##
@@ -352,6 +354,20 @@ func _place_rows(link: SliceLink, place: String, label: String) -> void:
 		_collider_row(link, place, label, cs, base, lo, hi, solids)
 	if stand_ins != null:
 		stand_ins.free()
+	await _neighbour_rows(link, place, label, base, lo, hi, solids)
+
+
+## What the other plainly drawn places put on this one's open floor (#1026): each of their drawn boxes against this
+## place's disclosure. Measured last and alone, so that a neighbour's wall can never stand in for a missing one here.
+func _neighbour_rows(link: SliceLink, place: String, label: String, base: float, lo: Vector2, hi: Vector2,
+		solids: Array) -> void:
+	for other: String in link.shells.nodes:
+		if other == place or not is_instance_valid(link.shells.nodes[other]):
+			continue
+		var drawn: Node3D = await _drawn_colliders(link.shells.nodes[other], "drawn by place %s" % other)
+		for cs in _scene_shapes(drawn):
+			_collider_row(link, place, label, cs, base, lo, hi, solids)
+		drawn.free()
 
 
 ## The floor's four edges as faces, seen from the floor.
@@ -365,7 +381,7 @@ static func _edges(lo: Vector2, hi: Vector2) -> Array:
 
 
 ## A box collider on every drawn box of a shell, on the art's layer, under a node of the scene the caller frees.
-func _drawn_colliders(shell: Node3D) -> Node3D:
+func _drawn_colliders(shell: Node3D, called := "drawn") -> Node3D:
 	var root := Node3D.new()
 	root.name = "DrawnShellColliders"
 	slice.world.add_child(root)
@@ -374,7 +390,7 @@ func _drawn_colliders(shell: Node3D) -> Node3D:
 		if mi.mesh == null or not mi.is_visible_in_tree():
 			continue
 		var body := StaticBody3D.new()
-		body.name = "drawn"
+		body.name = called.validate_node_name()
 		body.collision_layer = Build.LAYER_ART
 		body.collision_mask = 0
 		var cs := CollisionShape3D.new()

@@ -153,26 +153,31 @@ func _room_walls(root: Node3D, layout: SliceLayout, shells: SliceShells, place: 
 		return
 	var doors := []
 	for p in layout.passages.get(place, []):
-		var at := layout.to_scene(place, p["here"])
-		doors.append(Vector2(at.x, at.z))
+		doors.append(SliceShells._m(p["here"]))
 	var node := Node3D.new()
 	node.name = "ShellWalls_%s" % place.validate_node_name()
 	root.add_child(node)
-	var thick := SliceClientBodies.WALL_THICKNESS
-	for along in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+	var walls := shells.depths(layout, place)
+	var origin := layout.to_scene(place, {"x": 0, "y": 0})
+	for edge in SliceShells.EDGES:
+		var along := Vector3.AXIS_X if edge.x == 0.0 else Vector3.AXIS_Z
 		var across := Vector3.AXIS_Z if along == Vector3.AXIS_X else Vector3.AXIS_X
+		var outward := SliceLayout._across(edge)
+		var line: float = (room.end if outward[across] > 0.0 else room.position)[across]
+		var thick := float(walls[edge])
 		# the walls along x fill the corners, those along z stand between them
-		var corner := thick if along == Vector3.AXIS_X else 0.0
-		for line in [room.position[across], room.end[across]]:
-			var centres := SliceSpans.openings(doors, along == Vector3.AXIS_X, line, SliceClientBodies.DOOR_EDGE)
-			for piece in SliceSpans.split(room.position[along] - corner, room.end[along] + corner, centres,
-					SliceClientBodies.DOOR_GAP):
-				var box := AABB(room.position, room.size)
-				box.position[along] = piece[0]
-				box.size[along] = piece[1] - piece[0]
-				box.position[across] = line - (thick if line == room.position[across] else 0.0)
-				box.size[across] = thick
-				Build.box_blocker(node, node.to_local(box.get_center()), box.size)
+		var west := float(walls[Vector2(-1, 0)]) if along == Vector3.AXIS_X else 0.0
+		var east := float(walls[Vector2(1, 0)]) if along == Vector3.AXIS_X else 0.0
+		var centres := DoorwayGap.openings(layout.shapes[place], doors, edge).map(func(at: float) -> float:
+			return origin.x + at if along == Vector3.AXIS_X else origin.z - at)
+		for piece in SliceSpans.split(room.position[along] - west, room.end[along] + east, centres,
+				SliceClientBodies.DOOR_GAP):
+			var box := AABB(room.position, room.size)
+			box.position[along] = piece[0]
+			box.size[along] = piece[1] - piece[0]
+			box.position[across] = line - (thick if outward[across] < 0.0 else 0.0)
+			box.size[across] = thick
+			Build.box_blocker(node, node.to_local(box.get_center()), box.size)
 	_walls.append(node)
 
 

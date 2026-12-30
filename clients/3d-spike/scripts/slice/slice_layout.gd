@@ -36,9 +36,10 @@
 ##                (3D-UP R-1). `SliceShellDoors` makes that door passable.
 ##
 ## A doorway that lands on no drawn door binds its place as a SHELL (16f-b,
-## `ARC-52`): glued at the passage by translation only (`ARC-45` point 1), its
-## frame's origin at origin(here) + here - there, and drawn from its own
-## disclosure (`SliceShells`) once it is stood in. A world whose depiction draws
+## `ARC-52`): by translation only, one wall beyond the floor it is reached from
+## (`DoorwayGap`, #1026), and drawn from its own disclosure (`SliceShells`) once it
+## is stood in. Its own floor's edge is known only then, so its frame is set once
+## more at that moment and never again (`_settle`). A world whose depiction draws
 ## no entry at all (`SlicePlainDepiction`) anchors its first place at the scene's
 ## origin as a SHELL, and every other place follows by the same gluing. A doorway
 ## that lands on a drawn door already bound, or on one an entry claims for other
@@ -61,7 +62,7 @@ extends RefCounted
 const ROOM := "room"
 const DOOR := "door"
 const STREET := "street"
-## A place no depiction entry draws: glued at its passage (`ARC-45` point 1) and
+## A place no depiction entry draws: one wall beyond its doorway (`DoorwayGap`) and
 ## drawn plainly from its disclosed `place-shape` by `SliceShells` (16f-b,
 ## `ARC-52`).
 const SHELL := "shell"
@@ -77,6 +78,8 @@ const DOOR_INSET := 0.40
 ## door's clearance either side of a body, and the tolerance the project uses
 ## for scene-against-world geometry. Never widened after a measurement.
 const DOOR_MATCH := 0.15
+## Two sides of a doorway this near to opposite are in line: disclosed lengths are whole millimetres.
+const IN_LINE := 0.001
 
 ## place id -> its passages as the world disclosed them where the observer
 ## stood: [{ "to": id, "here": {x, y}, "there": {x, y} }], exactly as received
@@ -94,6 +97,15 @@ var doors := {}
 ## place id -> why a doorway to it bound nothing:
 ## { "at": scene point, "nearest": label, "distance": metres, "why": text }
 var misses := {}
+## place id -> the floor and solids the world disclosed for it (`place-shape`), once it was stood in
+var shapes := {}
+## "<from>><to>" -> { from, to, distance (metres), why }: the doorways whose two sides do not lie opposite each other in
+## the scene. A place keeps the frame it was first drawn in, so a second way into it may be out of line.
+var askew := {}
+## place id -> [the place it was reached from, the passage]: bound, its own floor not disclosed yet.
+var _unsettled := {}
+## The place stood in before this one: the way a new place is walked into.
+var _stood := ""
 ## The place that anchored the scene (in Social Café, the café room's), once
 ## the observer has stood in it.
 var anchor := ""
@@ -115,10 +127,16 @@ func learn(obs: MineWorldObservation) -> void:
 	var t: Variant = obs.entity(place).get("tags", [])
 	tags[place] = (t as Array).duplicate() if typeof(t) == TYPE_ARRAY else []
 	passages[place] = _passages_of(obs, place)
+	var shape: Variant = obs.component_value(place, "place-shape")
+	if typeof(shape) == TYPE_DICTIONARY and (shape.get("floor", {}) as Dictionary).has_all(["min", "max"]):
+		shapes[place] = shape
 	if anchor == "":
-		_bind_anchor(place, typeof(obs.component_value(place, "place-shape")) == TYPE_DICTIONARY)
+		_bind_anchor(place, typeof(shape) == TYPE_DICTIONARY)
+	_settle(place)
+	_stood = place
 	if anchor != "" and origins.has(place):
 		_bind_doorways(place)
+		_note_askew(place)
 
 
 ## The tags of the entries that can anchor the scene, as one line (`--layout`'s text).
@@ -157,6 +175,12 @@ func to_world(place: String, p: Vector3) -> Dictionary:
 	var rel := p - (origins.get(place, Vector3.ZERO) as Vector3)
 	rel.y = 0.0
 	return MineWorldSpace.from_3d(rel)
+
+
+## A point in this scene -> metres (east, north) in a bound place's frame.
+func to_metres(place: String, p: Vector3) -> Vector2:
+	var rel := p - (origins.get(place, Vector3.ZERO) as Vector3)
+	return Vector2(rel.x, -rel.z)
 
 
 ## The drawn door bound to `place`, as the registry holds it ([sill, yaw, …]), or [] when the place is bound
@@ -226,6 +250,28 @@ func knows_doorway(from: String, to: String) -> bool:
 		if p["to"] == to:
 			return true
 	return false
+
+
+## The doorways of `place` that open into a gap of one wall: every one with a place drawn from its disclosure on either
+## side and no drawn door in it. [] while the shape of `place` is not known.
+func gaps(place: String) -> Array[DoorwayGap]:
+	var out: Array[DoorwayGap] = []
+	for p in passages.get(place, []) if shapes.has(place) and origins.has(place) else []:
+		var to: String = p["to"]
+		if origins.has(to) and SHELL in [drawn_as[place], drawn_as[to]] and not _by_door(place, p):
+			out.append(DoorwayGap.of(shapes[place], p, shapes.get(to, {})))
+	return out
+
+
+## Whether both sides of doorway `g` of `place` lie opposite each other in the scene, so that a body can walk through.
+## A place nobody has stood in yet will lie opposite the doorway it is entered by.
+func in_line(place: String, g: DoorwayGap) -> bool:
+	return _unsettled.has(g.to) or (g.faces() and _off(place, g) <= IN_LINE)
+
+
+## How far the place behind `g` lies from where this doorway would put it, metres.
+func _off(place: String, g: DoorwayGap) -> float:
+	return _horizontal(origins[g.to], (origins[place] as Vector3) + _across(g.origin()))
 
 
 # --- binding ------------------------------------------------------------------------
@@ -436,7 +482,9 @@ func _bind_doorways(from: String) -> void:
 		var label: String = all_doors[best][2] if best >= 0 else ""
 		if best < 0 or best_d > DOOR_MATCH:
 			# no drawn door here: the place is glued at its passage and drawn as a shell
-			_bind(to, SHELL, "", -1, origins[from] + _flat(p["here"]) - _flat(p["there"]))
+			_bind(to, SHELL, "", -1, origins[from] + _reached(from, p))
+			if shapes.has(from):
+				_unsettled[to] = [from, p]
 			continue
 		if used.has(best):
 			misses[to] = {"at": at, "nearest": label, "distance": best_d,
@@ -448,6 +496,49 @@ func _bind_doorways(from: String) -> void:
 			continue
 		used[best] = to
 		_bind_behind_door(to, best, p["there"])
+
+
+## Where the frame of the place behind passage `p` of `from` lies in the frame of `from`: one wall beyond its floor, or
+## with the two doorway points on one spot where the world disclosed no floor (a world without bodies).
+func _reached(from: String, p: Dictionary) -> Vector3:
+	if not shapes.has(from):
+		return _flat(p["here"]) - _flat(p["there"])
+	return _across(DoorwayGap.of(shapes[from], p, shapes.get(p["to"], {})).origin())
+
+
+## `place` is stood in for the first time: its floor is known now, so its frame is set for good, before anything of it is
+## drawn and before any other place is bound from it. The doorway the body came through is the one that is in line, not
+## another that had told of the place before.
+func _settle(place: String) -> void:
+	if not _unsettled.has(place) or not shapes.has(place):
+		return
+	var from: String = _unsettled[place][0]
+	var way: Dictionary = _unsettled[place][1]
+	for p in passages.get(_stood, []) if _stood != from and origins.has(_stood) and shapes.has(_stood) else []:
+		if p["to"] == place and not _by_door(_stood, p):
+			from = _stood
+			way = p
+			break
+	origins[place] = origins[from] + _reached(from, way)
+	_unsettled.erase(place)
+
+
+## Notes every doorway of `place` whose other side is known and does not lie opposite it.
+func _note_askew(place: String) -> void:
+	for g in gaps(place):
+		if shapes.has(g.to) and not in_line(place, g):
+			askew["%s>%s" % [place, g.to]] = {"from": place, "to": g.to, "distance": _off(place, g),
+				"why": "that place was first reached another way" if g.faces() else "the two edges do not face each other"}
+
+
+## Whether passage `p` of `from` leads through a drawn door of either place.
+func _by_door(from: String, p: Dictionary) -> bool:
+	var at := to_scene(from, p["here"])
+	for place: String in [from, p["to"]]:
+		var door := door_of(place)
+		if not door.is_empty() and minf(_horizontal(at, out_point(door)), _horizontal(at, in_point(door))) <= DOOR_MATCH:
+			return true
+	return false
 
 
 ## [the index of the drawn door whose out-point lies nearest scene point `at`, horizontally, or -1; that
@@ -495,7 +586,7 @@ func _bind_unanchored(place: String) -> void:
 		if by_door:
 			_bind_behind_door(place, best, p["here"])
 		else:
-			_bind(place, SHELL, "", -1, origin + _flat(p["there"]) - _flat(p["here"]))
+			_bind(place, SHELL, "", -1, origin - _reached(place, p))
 		return
 	anchor = place
 	_bind(place, SHELL, "", -1, Vector3.ZERO)
@@ -525,6 +616,10 @@ func forget() -> void:
 	volumes.clear()
 	doors.clear()
 	misses.clear()
+	shapes.clear()
+	askew.clear()
+	_unsettled.clear()
+	_stood = ""
 	anchor = ""
 	street = ""
 
@@ -542,6 +637,11 @@ func _bind(place: String, how: String, volume: String, door: int, origin: Vector
 static func _flat(local: Variant) -> Vector3:
 	var p := MineWorldSpace.to_3d(local)
 	return Vector3(p.x, 0.0, p.z)
+
+
+## A length in a place's frame, metres (east, north), as a horizontal scene offset.
+static func _across(v: Vector2) -> Vector3:
+	return Vector3(v.x, 0.0, -v.y)
 
 
 static func _horizontal(a: Vector3, b: Vector3) -> float:

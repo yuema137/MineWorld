@@ -2,13 +2,15 @@
 ## `PRESENTATION.md` §6).
 ##
 ## A place the server discloses and no depiction entry draws is still drawn: `SliceLayout` glues it into
-## the scene at its passage (`ARC-45` point 1) and binds it as a SHELL, and this file draws it from its
-## disclosed `place-shape`:
+## the scene one wall beyond the floor it is reached from (`DoorwayGap`, #1026) and binds it as a SHELL, and this file
+## draws it from its disclosed `place-shape`:
 ##
 ##   the floor     a slab of the floor rectangle, its top at the place's floor -- ground the feet
 ##                 stand on (`Build.LAYER_WORLD`), because the plan has no height
-##   the walls     four walls outside the floor, as thick as the disclosed colliders, each split at
-##                 every doorway by the one span function (`SliceSpans`), a lintel over each opening
+##   the walls     four walls outside the floor, as thick as the disclosed colliders, or half as thick where a room
+##                 behind it draws the other half (`depths`); each split at every doorway by the one span function
+##                 (`SliceSpans`), a lintel over each opening
+##   the strips    the ground between this floor and the one behind each doorway, one wall deep (`_strips`)
 ##   the solids    a box of each shell solid's footprint and height (a solid that names no furnishing,
 ##                 `CORE_CONCEPTS.md` §6.5); furnished solids are `SliceFurnishings`'
 ##   the volume    the floor as the place's scene volume, so the body is reported in it
@@ -19,7 +21,7 @@
 ##
 ## A shell place one doorway away that has not been stood in has no disclosed shape yet (the server
 ## discloses only the room you stand in). It gets a THRESHOLD: a volume just past the current floor's
-## edge at the doorway's gap, so that walking through the gap reports the body in that place, and the
+## edge and the wall there, at the doorway's gap, so that walking through the gap reports the body in that place, and the
 ## server's answer discloses its shape.
 ##
 ## The look comes from the pack's `places/shells.yaml` (`MODULE_SPEC.md` §6.1, validated by
@@ -34,6 +36,8 @@ extends RefCounted
 const BINDING_FILE := "places/shells.yaml"
 ## The node every shell's drawing hangs under.
 const NODE_NAME := "Shells"
+## The node the ground between two floors hangs under.
+const STRIPS_NAME := "ShellStrips"
 ## Every scene volume this file makes is named with this prefix (`is_shell`).
 const VOLUME_PREFIX := "shell."
 ## A shell's floor slab: its thickness below the floor (a drawing size).
@@ -41,7 +45,7 @@ const FLOOR_T := 0.10
 ## A place volume reaches this far below the floor and this high (the box stub's sizes).
 const VOLUME_BELOW := 0.5
 const VOLUME_H := 3.5
-## How far past the current floor's edge a threshold reaches: one stride past the wall, well inside the
+## How far past the wall at the current floor's edge a threshold reaches: one stride past the wall, well inside the
 ## stride the server accepts across a doorway (a size of a volume, not a rule).
 const THRESHOLD_DEPTH := 1.0
 ## The parts a style has.
@@ -51,17 +55,22 @@ const PLAIN_COLOUR := {
 	"wall": Color(0.62, 0.62, 0.60), "floor": Color(0.48, 0.47, 0.44), "solid": Color(0.55, 0.55, 0.53),
 }
 const PLAIN_ROUGH := 0.85
+## The outward normals of a floor's four edges (x east, y north).
+const EDGES: Array[Vector2] = [Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]
 
 ## The parsed file ({} when absent or faulty).
 var file := {}
 var problems: PackedStringArray = []
 ## place id -> its drawing node.
 var nodes := {}
-## place id -> [shape, origin] it was drawn from.
+## place id -> [shape, origin, wall depths] it was drawn from.
 var _built := {}
 ## place id -> its scene volume: the floor once drawn, else a threshold.
 var volumes := {}
 var _next := 0
+## The ground drawn between two floors, as horizontal scene rectangles, and the node it hangs under.
+var _ground: Array[Rect2] = []
+var _strips_node: Node3D = null
 ## The scene root the volumes hang directly under (the depiction's world node).
 var _root: Node3D = null
 
@@ -96,6 +105,10 @@ func observe(obs: MineWorldObservation, layout: SliceLayout, world_root: Node3D)
 	var changed := false
 	if layout.drawn_as.get(here, "") == SliceLayout.SHELL:
 		changed = _draw(world_root, layout, here, shape)
+		# a room beside it may now share a wall with it
+		for other: String in _built.keys() if changed else []:
+			_draw(world_root, layout, other, _built[other][0])
+	_strips(world_root, layout, here, shape)
 	for p in layout.passages.get(here, []):
 		var to: String = p["to"]
 		if layout.drawn_as.get(to, "") == SliceLayout.SHELL and layout.is_drawn(to) and not volumes.has(to):
@@ -130,10 +143,10 @@ static func is_shell(volume: String) -> bool:
 
 
 ## The volume the body is reported in: `found` (`SliceWorld.place_at`), except that a shell's volume
-## never takes a point from the volume of the place the body is in (`current`). Glued frames overlap at
-## a doorway by the two doorway insets (`ARC-45`), so without this the body would be reported in the
-## next place while it still stands inside this one's walls; with it, the place changes only when the
-## body has left this place's floor, which the disclosed walls allow only through a doorway.
+## never takes a point from the volume of the place the body is in (`current`). Two places reached round a ring
+## of doorways may lie over each other, so without this the body would be reported in the next place while it
+## still stands inside this one's walls; with it, the place changes only when the body has left this place's
+## floor, which the disclosed walls allow only through a doorway.
 static func keep(root: Node3D, found: String, current: String, p: Vector3) -> String:
 	if found == current or current == "" or not is_shell(found):
 		return found
@@ -175,6 +188,10 @@ func forget() -> void:
 			(nodes[place] as Node).queue_free()
 	nodes.clear()
 	_built.clear()
+	_ground.clear()
+	if is_instance_valid(_strips_node):
+		_strips_node.queue_free()
+	_strips_node = null
 	for place in volumes.keys():
 		_free_volume(place)
 	volumes.clear()
@@ -195,11 +212,60 @@ func style_for(tags: Array) -> Dictionary:
 	return style
 
 
+## Whether `place` is drawn here with walls. Before it is stood in, its tags are those on the door sign (`ARC-82`).
+func draws_walls(layout: SliceLayout, place: String, door_sign: Array = []) -> bool:
+	return layout.drawn_as.get(place, "") == SliceLayout.SHELL \
+		and style_for(layout.tags.get(place, door_sign))["wall"] != null
+
+
+## How thick the walls of `place` are drawn: an edge's outward normal -> metres. One wall stands between two rooms; where
+## both draw it, each draws the part on its own side of the middle, so their faces never lie in each other. That is asked
+## of every room drawn so far, not only of those with a doorway between them.
+func depths(layout: SliceLayout, place: String) -> Dictionary:
+	var out := {}
+	for edge: Vector2 in EDGES:
+		out[edge] = PlaceWall.thickness
+	for g in layout.gaps(place):
+		if g.faces() and draws_walls(layout, g.to, _door_sign(layout, place, g.to)):
+			out[g.out] = PlaceWall.thickness * 0.5
+	if not layout.shapes.has(place):
+		return out
+	var here := _room(layout, place)
+	for other in _built:
+		if other == place or not draws_walls(layout, other):
+			continue
+		var there := _room(layout, other)
+		for edge: Vector2 in EDGES:
+			var between := _between(here, there, edge)
+			if between > 0.0:
+				out[edge] = minf(out[edge], between * 0.5)
+	return out
+
+
+## How far `there` lies beyond the edge of `here` with outward normal `edge` (scene rectangles, x east, y north), or 0.0
+## when it does not lie beside that edge or not beyond it.
+static func _between(here: Rect2, there: Rect2, edge: Vector2) -> float:
+	var axis := Vector2.AXIS_X if edge.x != 0.0 else Vector2.AXIS_Y
+	var beside := 1 - axis
+	if minf(here.end[beside], there.end[beside]) - maxf(here.position[beside], there.position[beside]) <= SliceLayout.IN_LINE:
+		return 0.0
+	var between := there.position[axis] - here.end[axis] if edge[axis] > 0.0 else here.position[axis] - there.end[axis]
+	return between if between > SliceLayout.IN_LINE else 0.0
+
+
+## The floor of `place` as a scene rectangle, x east and y north.
+static func _room(layout: SliceLayout, place: String) -> Rect2:
+	var floor_d: Dictionary = layout.shapes[place]["floor"]
+	var origin: Vector3 = layout.origins[place]
+	return Rect2(Vector2(origin.x, -origin.z) + _m(floor_d["min"]), _m(floor_d["max"]) - _m(floor_d["min"]))
+
+
 # --- drawing -------------------------------------------------------------------------------------
 
 func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictionary) -> bool:
 	var origin := layout.to_scene(place, {"x": 0, "y": 0})
-	if _built.has(place) and _built[place][0] == shape and _built[place][1] == origin:
+	var walls := depths(layout, place)
+	if _built.has(place) and _built[place] == [shape, origin, walls]:
 		return false
 	if nodes.has(place) and is_instance_valid(nodes[place]):
 		(nodes[place] as Node).queue_free()
@@ -213,8 +279,8 @@ func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictio
 	node.name = place.validate_node_name()
 	root.add_child(node)
 	nodes[place] = node
-	_built[place] = [shape, origin]
-	build(node, shape, layout.passages.get(place, []), origin, style_for(layout.tags.get(place, [])))
+	_built[place] = [shape, origin, walls]
+	build(node, shape, layout.passages.get(place, []), origin, style_for(layout.tags.get(place, [])), walls)
 	var floor_d: Dictionary = shape.get("floor", {})
 	var lo := _m(floor_d.get("min", {}))
 	var hi := _m(floor_d.get("max", {}))
@@ -226,8 +292,8 @@ func _draw(world_root: Node3D, layout: SliceLayout, place: String, shape: Dictio
 
 
 ## Draws one place's shell under `node`: `shape` its disclosed `place-shape`, `passages` as the layout
-## keeps them, `origin` where its frame's (0, 0) stands in the scene, `style` from `style_for`.
-func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, style: Dictionary) -> void:
+## keeps them, `origin` where its frame's (0, 0) stands in the scene, `style` from `style_for`, `walls` from `depths`.
+func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, style: Dictionary, walls: Dictionary) -> void:
 	var floor_d: Dictionary = shape.get("floor", {})
 	var lo := _m(floor_d.get("min", {}))
 	var hi := _m(floor_d.get("max", {}))
@@ -238,17 +304,21 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 		for p in passages:
 			if typeof(p) == TYPE_DICTIONARY and typeof(p.get("here")) == TYPE_DICTIONARY:
 				doors.append(_m(p["here"]))
-		var t := SliceClientBodies.WALL_THICKNESS
 		var mat := _material("wall", style["wall"])
 		var tall := float(style["wall"].get("height_m", 2.7))
 		var opening: Dictionary = style["opening"] if style["opening"] != null else {}
 		var gap := float(opening.get("width_m", SliceClientBodies.DOOR_GAP))
 		var head := minf(float(opening.get("height_m", 2.1)), tall)
-		# each edge: its outer box from `a` to `b`, which way it runs, and its line
-		_wall(node, origin, Vector2(lo.x - t, lo.y - t), Vector2(hi.x + t, lo.y), doors, true, lo.y, tall, gap, head, mat)
-		_wall(node, origin, Vector2(lo.x - t, hi.y), Vector2(hi.x + t, hi.y + t), doors, true, hi.y, tall, gap, head, mat)
-		_wall(node, origin, Vector2(lo.x - t, lo.y), Vector2(lo.x, hi.y), doors, false, lo.x, tall, gap, head, mat)
-		_wall(node, origin, Vector2(hi.x, lo.y), Vector2(hi.x + t, hi.y), doors, false, hi.x, tall, gap, head, mat)
+		var west := float(walls[Vector2(-1, 0)])
+		var east := float(walls[Vector2(1, 0)])
+		# each edge: its outer box from `a` to `b`; the walls that run east-west fill the corners
+		for edge: Vector2 in EDGES:
+			var t := float(walls[edge])
+			var line := hi if edge.x + edge.y > 0.0 else lo
+			var a := Vector2(lo.x - west, line.y) if edge.x == 0.0 else Vector2(line.x, lo.y)
+			var b := Vector2(hi.x + east, line.y) if edge.x == 0.0 else Vector2(line.x, hi.y)
+			_wall(node, origin, a.min(a + edge * t), b.max(b + edge * t), DoorwayGap.openings(shape, doors, edge),
+				edge.x == 0.0, tall, gap, head, mat)
 	var solids: Variant = shape.get("solids", [])
 	if style["solid"] != null and typeof(solids) == TYPE_ARRAY:
 		var mat := _material("solid", style["solid"])
@@ -259,11 +329,10 @@ func build(node: Node3D, shape: Dictionary, passages: Array, origin: Vector3, st
 				float(s.get("height", 0)) / 1000.0, mat, false)
 
 
-## One wall from `a` to `b` (metres, place frame), split at every doorway within the colliders'
-## DOOR_EDGE of its line, with a lintel from `head` to `tall` over each opening.
-func _wall(node: Node3D, origin: Vector3, a: Vector2, b: Vector2, doors: Array, along_x: bool, line: float,
+## One wall from `a` to `b` (metres, place frame), split at each of `centres`, with a lintel from `head` to `tall` over
+## each opening.
+func _wall(node: Node3D, origin: Vector3, a: Vector2, b: Vector2, centres: Array, along_x: bool,
 		tall: float, gap: float, head: float, mat: Material) -> void:
-	var centres := SliceSpans.openings(doors, along_x, line, SliceClientBodies.DOOR_EDGE)
 	var start := a.x if along_x else a.y
 	var stop := b.x if along_x else b.y
 	for piece in SliceSpans.split(start, stop, centres, gap):
@@ -304,7 +373,74 @@ func _volume(world_root: Node3D, origin: Vector3, lo: Vector2, hi: Vector2) -> S
 	return id
 
 
-## The threshold into `p["to"]`: past the current floor's edge at the doorway, a gap wide and
+## The ground between the floor of `here` and the floor behind each of its doorways, in the style of `here`, laid once for
+## every place that shares it. As wide as the doorway where a wall stands beside it; along the whole edge where neither
+## place draws a wall, or the ground would be open there.
+func _strips(world_root: Node3D, layout: SliceLayout, here: String, shape: Dictionary) -> void:
+	var origin := layout.to_scene(here, {"x": 0, "y": 0})
+	var floor_d: Dictionary = shape.get("floor", {})
+	var edge_of := Rect2(_m(floor_d.get("min", {})), Vector2.ZERO).expand(_m(floor_d.get("max", {})))
+	for g in layout.gaps(here):
+		if not g.faces():
+			continue
+		var along := Vector2(absf(g.out.y), absf(g.out.x))
+		var half := along * maxf(SliceClientBodies.DOOR_GAP,
+			_opening(layout, here, []) if draws_walls(layout, here) else _opening(layout, g.to, _door_sign(layout, here, g.to))) * 0.5
+		var near := g.here + g.out * g.inside
+		var strip := Rect2(near - half, Vector2.ZERO).expand(near + half)
+		if not draws_walls(layout, here) and not draws_walls(layout, g.to, _door_sign(layout, here, g.to)):
+			strip = Rect2(near * g.out.abs() + edge_of.position * along, edge_of.size * along)
+		strip = strip.expand(strip.position + g.out * PlaceWall.thickness).expand(strip.end + g.out * PlaceWall.thickness)
+		_lay(world_root, origin, strip, along, floor_material(layout.tags.get(here, [])))
+
+
+## Draws the parts of `strip` (place frame) that no strip covers yet.
+func _lay(world_root: Node3D, origin: Vector3, strip: Rect2, along: Vector2, mat: Material) -> void:
+	var a := _at(origin, strip.position)
+	var b := _at(origin, strip.end)
+	var rect := Rect2(a.x, a.z, 0.0, 0.0).expand(Vector2(b.x, b.z))
+	var axis := Vector2.AXIS_X if along.x != 0.0 else Vector2.AXIS_Y
+	var pieces := [rect]
+	for laid in _ground:
+		var left := []
+		for piece: Rect2 in pieces:
+			if not piece.grow(-SliceSpans.MIN_PIECE).intersects(laid):
+				left.append(piece)
+				continue
+			for part in SliceSpans.split(piece.position[axis], piece.end[axis], [laid.get_center()[axis]], laid.size[axis]):
+				var rest := piece
+				rest.position[axis] = part[0]
+				rest.size[axis] = part[1] - part[0]
+				left.append(rest)
+		pieces = left
+	if pieces.is_empty():
+		return
+	if not is_instance_valid(_strips_node):
+		_strips_node = Node3D.new()
+		_strips_node.name = STRIPS_NAME
+		world_root.add_child(_strips_node)
+	for piece: Rect2 in pieces:
+		_ground.append(piece)
+		var middle := piece.get_center()
+		Build.box(_strips_node, Vector3(middle.x, origin.y - FLOOR_T * 0.5, middle.y),
+			Vector3(piece.size.x, FLOOR_T, piece.size.y), mat, 0.0, true, Build.LAYER_WORLD)
+
+
+## How wide the style of `place` draws its openings, metres.
+func _opening(layout: SliceLayout, place: String, door_sign: Array) -> float:
+	var opening: Variant = style_for(layout.tags.get(place, door_sign))["opening"]
+	return float(opening.get("width_m", SliceClientBodies.DOOR_GAP)) if opening != null else SliceClientBodies.DOOR_GAP
+
+
+## The tags on the doorway from `here` to `to`.
+static func _door_sign(layout: SliceLayout, here: String, to: String) -> Array:
+	for p in layout.passages.get(here, []):
+		if p["to"] == to:
+			return p["to_tags"]
+	return []
+
+
+## The threshold into `p["to"]`: past the wall at the current floor's edge at the doorway, a gap wide and
 ## THRESHOLD_DEPTH deep, in the current place's frame.
 func _threshold(world_root: Node3D, layout: SliceLayout, here: String, shape: Dictionary, p: Dictionary) -> void:
 	var floor_d: Dictionary = shape.get("floor", {})
@@ -316,11 +452,11 @@ func _threshold(world_root: Node3D, layout: SliceLayout, here: String, shape: Di
 	var a := Vector2.ZERO
 	var b := Vector2.ZERO
 	if out.x != 0.0:
-		var edge := hi.x if out.x > 0.0 else lo.x
+		var edge := (hi.x if out.x > 0.0 else lo.x) + out.x * PlaceWall.thickness
 		a = Vector2(minf(edge, edge + out.x * THRESHOLD_DEPTH), d.y - half)
 		b = Vector2(maxf(edge, edge + out.x * THRESHOLD_DEPTH), d.y + half)
 	else:
-		var edge := hi.y if out.y > 0.0 else lo.y
+		var edge := (hi.y if out.y > 0.0 else lo.y) + out.y * PlaceWall.thickness
 		a = Vector2(d.x - half, minf(edge, edge + out.y * THRESHOLD_DEPTH))
 		b = Vector2(d.x + half, maxf(edge, edge + out.y * THRESHOLD_DEPTH))
 	var to: String = p["to"]

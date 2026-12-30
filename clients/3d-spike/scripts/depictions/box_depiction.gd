@@ -16,7 +16,6 @@ class_name SliceBoxDepiction
 extends SliceDepiction
 
 const WALL_H := 2.4
-const WALL_T := 0.2
 ## The gap left in a wall for a door, centred on the doorway.
 const DOOR_W := 1.4
 ## The place volumes reach this far below the ground (the slice's rule: a body standing on the floor is
@@ -185,7 +184,7 @@ func _door(g: Node3D, p: Dictionary, volume: String) -> int:
 func _walls(g: Node3D, rect: Rect2, doorways: Array, mat: Material) -> void:
 	var lo := rect.position
 	var hi := rect.end
-	var t := WALL_T * 1000.0
+	var t := PlaceWall.thickness * 1000.0
 	var edges := [
 		Rect2(lo.x, lo.y, hi.x - lo.x, t),
 		Rect2(lo.x, hi.y - t, hi.x - lo.x, t),

@@ -398,7 +398,7 @@ func _rooms(d: SliceDataDepiction) -> void:
 	for b: Dictionary in d._section("buildings"):
 		if b.get("interior") == null:
 			continue
-		var plan := DepictionInteriors._plan(b, d, -SliceBoxDepiction.WALL_T * 0.5)
+		var plan := DepictionInteriors._plan(b, d, -PlaceWall.thickness * 0.5)
 		var box := Rect2(plan[0], Vector2.ZERO)
 		for p in plan:
 			box = box.expand(p)
