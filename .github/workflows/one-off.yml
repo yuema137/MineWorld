@@ -1,0 +1,74 @@
+name: room-run
+on:
+  push:
+    branches: ["room-run/**"]
+permissions:
+  contents: read
+jobs:
+  stalls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: rustup toolchain install && cargo fetch --locked
+      - run: pip install --quiet uv && uv python install 3.14 && echo "$(dirname "$(uv python find 3.14)")" >> "$GITHUB_PATH"
+      - run: |
+          S=$PWD/../st; mkdir -p $S
+          cat > $S/stalls.py <<'PYEND'
+          import json,sqlite3,struct,sys
+          from collections import Counter,defaultdict
+          from pathlib import Path
+          from compression import zstd
+          d,label=Path(sys.argv[1]),sys.argv[2]
+          def facts(d):
+              db=sqlite3.connect(str(d/"world.sqlite"))
+              for (blob,) in db.execute("select facts from sealed order by first_revision"):
+                  raw=zstd.decompress(blob); o=0
+                  while o<len(raw):
+                      n,=struct.unpack_from("<I",raw,o+16); yield raw[o+20:o+20+n]; o+=20+n
+              for (b,) in db.execute("select fact from facts order by event_id"): yield b
+          pos={}; by={}; row=[]; names={}; end=Counter()
+          for raw in facts(d):
+              f=json.loads(raw); k=f["event_type"]
+              if k not in("arrived","stopped-short","walk-ended","sat-down","stood-up","gave-way"): continue
+              p=json.loads(bytes(f["payload"]["payload"])); w=p["person"]["entity"] if isinstance(p.get("person"),dict) else p.get("person"); t=f["at"]
+              if k=="arrived": l=p["location"]; pos[w]=(l["place"]["entity"],(l["local"]["x"],l["local"]["y"]) if l["local"] else None,t)
+              elif k=="stopped-short": by[w]=(p.get("by"),t)
+              elif k=="walk-ended":
+                  if p["outcome"]=="stalled":
+                      b=by.get(w,(None,0)); b=b[0] if b[1]>=t-5 else "nobody"; b=b.get("entity") if isinstance(b,dict) else b
+                      h=pos.get(w,(None,None,0)); q=pos.get(b); dd=p["destination"]
+                      to=dd["place"]["place"]["entity"]+("@%s"%[dd["place"]["local"][c] for c in "xy"] if dd["place"].get("local") else "") if "place" in dd else json.dumps(dd)[:50]
+                      row.append((t,w,h[0],h[1],to,b,q and q[1]))
+          print("STALL",label,"all",len(row),"places",Counter(r[2] for r in row).most_common(5))
+          print("STALL",label,"who+to",Counter((r[1],r[4]) for r in row).most_common(8))
+          print("STALL",label,"behind",Counter((r[5],r[6]) for r in row).most_common(8))
+          print("STALL",label,"spot",Counter((r[2],r[3] and (r[3][0]//500*500,r[3][1]//500*500)) for r in row).most_common(8))
+          g=defaultdict(int)
+          for r in row: g[(r[0]//3600//24+1,r[0]//3600%24)]+=1
+          print("STALL",label,"day,hour",sorted(g.items(),key=lambda x:-x[1])[:10])
+          last=None
+          for r in row:
+              if last and r[1]==last[1] and r[4]==last[4] and r[0]-last[0]<900: last=r; continue
+              print("STALL",label,"first",r); last=r
+          PYEND
+          cat > $S/box.yaml <<'BOXEND'
+          # A cardboard box on the café floor by the window, east of the lane to the counter: one loose object,
+          # not a kind (`docs/DECISIONS.md` `ARC-36` note). Walking into it pushes it; a person within 800 mm
+          # may kick or throw it. 400 mm on a side.
+
+          tags: [box, carton]
+
+          # Owned by the `bodies` system: the object's shape (half-extents, millimetres) and where it lies.
+          body:
+            shape: { box: { x: 200, y: 200, z: 200 } }
+            at: { place: cafe, x: 6600, y: 3650 }
+          BOXEND
+          for p in before:1e2a0cd5b now:72255a5ee joined:e0b2b4523 main:a003fc3d0; do n=${p%%:*}; git checkout -q -f --detach ${p#*:} && cargo build --locked -p mineworld-cli; echo "STALL build $n $?"
+          cp "$(find target/debug -maxdepth 1 -name 'mineworld*' -type f -perm -u+x | head -1)" $S/mw-$n; mkdir -p $S/$n/plain $S/$n/carton; cp -R worlds/market-town $S/$n/plain/; cp -R worlds/market-town $S/$n/carton/; cp $S/box.yaml $S/$n/carton/market-town/items/cafe-box.yaml; done
+          set +e
+          go() { D=$S/save; rm -rf $D; $S/mw-$1 run $S/$1/$2/market-town --headless --seed $3 --days 30 --save $D > $S/out.txt 2>&1; r=$?; [ $r = 0 ] || { echo "STALL $1 $2 $3 exit $r"; tail -3 $S/out.txt; }; python3.14 $S/stalls.py $D "$1 $2 $3"; rm -rf $D; }
+          for s in 1 3 7; do go before carton $s; go now carton $s; done
+          for s in 1 3 7; do go main carton $s; go joined carton $s; done
+          for s in 1 3 7; do go main plain $s; go joined plain $s; done
