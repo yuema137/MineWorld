@@ -3,7 +3,7 @@
 ## shelter, lantern and moored craft, all from the file.
 ##
 ##   boards     one merged mesh of boards `width_mm` wide with `gap_mm` gaps, laid `across` x or y, over a
-##              dark stringer slab `thickness_m` deep; on an approach each board sits at the ramp's height
+##              dark stringer slab `thickness_m` deep; on an approach each board lies on the ramp, as steep as it
 ##   approach   a ramp inside the footprint from its `side` edge at `from_m` to `surface_m` over `length_m`
 ##   piles      `bents` pairs of round piles from `to_m` to the stringers, a cap beam each, X-bracing
 ##   rails      round rails `height_m` above the surface (above the ramp along an approach), posts on a curb
@@ -133,7 +133,10 @@ static func _boards(node: Node3D, deck: Dictionary, d: SliceDataDepiction) -> vo
 		var a := _at(d, centre, top - BOARD_T * 0.5)
 		var size := Vector3(r.size.x / 1000.0, BOARD_T, width) if along_x \
 			else Vector3(width, BOARD_T, r.size.y / 1000.0)
-		_box_into(st, a, size)
+		# the ramp's rise from one long side of the board to the other
+		var side := Vector2(0.0, width * 500.0) if along_x else Vector2(width * 500.0, 0.0)
+		var rise := (surface_at(deck, centre + side) - surface_at(deck, centre - side)) / width
+		_box_into(st, a, size, Vector3(0.0, 0.0, -rise) if along_x else Vector3(rise, 0.0, 0.0))
 	st.generate_normals()
 	st.generate_tangents()
 	var mi := MeshInstance3D.new()
@@ -247,8 +250,8 @@ static func _ground(node: Node3D, deck: Dictionary, d: SliceDataDepiction) -> vo
 		node.add_child(body)
 
 
-## Adds an axis-aligned box (centre, size) to `st` as six quads.
-static func _box_into(st: SurfaceTool, c: Vector3, s: Vector3) -> void:
+## Adds an axis-aligned box (centre, size) to `st` as six quads; `rise`: how much its faces climb, per metre along x and z.
+static func _box_into(st: SurfaceTool, c: Vector3, s: Vector3, rise := Vector3.ZERO) -> void:
 	var h := s * 0.5
 	var faces := [
 		[Vector3(-1, 1, -1), Vector3(1, 1, -1), Vector3(1, 1, 1), Vector3(-1, 1, 1)],
@@ -261,7 +264,8 @@ static func _box_into(st: SurfaceTool, c: Vector3, s: Vector3) -> void:
 	for f in faces:
 		var q: Array = []
 		for v in f:
-			q.append(c + (v as Vector3) * h)
+			var off := (v as Vector3) * h
+			q.append(c + off + Vector3.UP * off.dot(rise))
 		for i in [0, 1, 2, 0, 2, 3]:
 			st.set_uv(Vector2((q[i] as Vector3).x + (q[i] as Vector3).y, (q[i] as Vector3).z + (q[i] as Vector3).y) / TEXTURE_M)
 			st.add_vertex(q[i])

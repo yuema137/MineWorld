@@ -72,6 +72,7 @@ def _authored(event: int, person: EntityId) -> PerceivedEvent:
         subjects=[ALICE],
         participants=[ALICE],
         place=None,
+        genesis=True,
     )
     return PerceivedEvent.model_validate(
         {**base.model_dump(mode="json"), "wording": _words(person)}

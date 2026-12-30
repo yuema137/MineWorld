@@ -477,6 +477,9 @@ msgstr "{action}：被拒收（{code}）"
 msgid "ui.result.unknown"
 msgstr "{action}：结果未知 — 请查看世界（没有重新发送）"
 
+msgid "ui.result.not-sent"
+msgstr "{action}：没有发送 — 没有连接"
+
 msgid "panel.wallet"
 msgstr "钱"
 
