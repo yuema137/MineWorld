@@ -2,6 +2,8 @@
 
 ## DESIGN FROZEN (operator, 2026-12-23)
 
+**Amended: DESIGN FROZEN (operator approved 2026-12-29, items 14 and 22).** The operator's words: "全部同意" and "方向基本都同意，但是要注意generic 不要hardcode". The first of these answers another question and is quoted for the record; the second approves the items under one condition: generic, nothing hardcoded. The two amendments are Q-RM-6 and Q-RM-7 in §9. Q-RM-6 changes Q-RM-4 for a rule in force; Q-RM-7 changes the criterion of T-11.
+
 The rulings were relayed by the primary coordinator and stand in §9. Frozen are the model of §3, the order of §4, and the scope, tests and stop conditions of §5.1 (MA-2a) and §5.2 (MA-1, reduced). MA-2b, MA-4, MA-5 and MA-6 get designs of their own. Nothing is implemented yet.
 
 **Request (operator, 2026-12-23, translated):** "Think further about how to make this more generic, so that every person has
@@ -216,7 +218,7 @@ First slots:
 | --- | --- |
 | `economy` | `price-at` (item, shop), `on-sale-at` and `hours-of` (from `goods-seen`), `i-bought` (item), `i-was-paid` |
 | `consumption` | `i-ate` (item), from `meal-ended`, for food and not for drinks; the newest row says when I last ate |
-| `governance` | `my-vote` (ballot), `ballot-result`, `provision-in-force` |
+| `governance` | `my-vote` (ballot) and `provision-in-force`, both lasting; `ballot-result` |
 | `employment` | `i-was-late`, `i-was-fined` (rule), `terms-that-bind-me` (rule), `works-at` (somebody I saw on shift). In MA-2b |
 | `presence` | `last-seen` (a person entering a place; not every step on a street) |
 
@@ -232,7 +234,7 @@ them, as today. New terms, or the end of the rule, replace the value. The row is
 | Reader | Use |
 | --- | --- |
 | Any Controller | the component `recollection` on their own entity in the Observation. Disclosed to the holder only |
-| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) What I did or what was done to me, where the home also shows it as a line of its own, is shown once, as the row (corrected 2026-12-24: the home's line was kept before, and says "an item" where the row says bread); what I only witnessed may stand in both |
+| LM seat | a section "What I did and know" of at most 600 bytes. 200 of them are reserved for rows whose subject is present, is named in the words just heard, or is on offer here; my own deeds and rows whose subject is myself have the rest, those of lasting slots first, then the newest. Of the rest, a row of a lasting slot, such as a rule in force, comes before what is only seen (measured in §10.1; it settles the first part of G-PM-8). **Of `i-ate` only the newest row is shown** ("I last ate at …"): it has one row per food, so a person who bought and ate six foods would otherwise fill the section with meals. `SlotDeclaration` says so for a slot (*newest only*), so the reader names no slot. The other rows stay in the component. What one part does not use, the other may. (With 400 bytes and the newest first, the replay loses 18 % of older votes.) What I did or what was done to me, where the home also shows it as a line of its own, is shown once, as the row (corrected 2026-12-24: the home's line was kept before, and says "an item" where the row says bread); what I only witnessed may stand in both |
 | `rule` | where the pack is installed, its fetch rule reads `on-sale-at`; with no row it walks to a shop whose posted sign says food, as `drive` does. **Where it is not installed, it shops by `shop-stock` exactly as today** (§3.9) |
 | `motivated`, `drive` | walk filters and considerations over a row's presence and value; `drive`'s "own experience" sentence (its deferred candidate kind) quotes the slot's Wording |
 | Outside agent | the same component through its tools, so it also knows what "its" person learned before it connected |
@@ -383,7 +385,7 @@ day 40, no bread since → the bread rows are gone from her Observation; the pur
 | T-9 | the component's type is private to the pack, and a dependency test fails when any other System names it or depends on the crate | an added dependency |
 | T-10 (corrected 2026-12-24) | `memory_quality.py agree`, on saves of this build, `rule` people, at least 3 seeds and 40 days, compared on days 2, 8, 30 and 40: every `i-bought`, `i-ate` and `my-vote` row equals the one worked out from `mineworld perceived`, with no code shared with the pack. At least one row must have been forgotten by day 40, else INCONCLUSIVE. Not covered here: other slots, votes' 180 days, the 128-row limit, language-model people | a day counted twice; a row not dropped after its days; another shop not starting the days again |
 | T-10b (split off 2026-12-24) | the section still states an own act when a crowd of newer prices is held: `test_newer_prices_do_not_push_an_own_act_off_the_page` in `cognition/lm-controller/tests/test_memory_quality.py`, judged as gate M-1 judges it | the section filled newest first with prices |
-| T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` (0.5 MiB a day). The town is made by `tools/worldgen/town.py` from `worlds/_specs/larkfield.yaml`, for no shipped world has 100 people. Two arms that differ in any fact but the pack's own are INCONCLUSIVE | — |
+| T-11 | 100 people, 30 days: time per fact, save growth and snapshot size, against `AC-SAVE-1` (0.5 MiB a day; since Q-RM-7 against `MEM-SAVE-ADDED`, what the pack adds). The town is made by `tools/worldgen/town.py` from `worlds/_specs/larkfield.yaml`, for no shipped world has 100 people. Two arms that differ in any fact but the pack's own are INCONCLUSIVE | — |
 | T-12 | gate M-1 on 30-day `rule` runs (§7) | the 200 reserved bytes given to own acts |
 | T-13 | a purchase the home has forgotten is still shown from its row, and a citation of it resolves; one that neither holds does not | the row filtered by the home's forgotten set |
 
@@ -517,6 +519,21 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Q-RM-3 | Build that memory first? | **Yes**, settled with Q-RM-1. The repair of the model's store alone brings recent purchases from 6 % to 9 % of consults. A list of one's own deeds, kept past midnight, brings nearly all, and it is built where every person has it and where it survives a change of Controller | Three PRs for the memory, one for the repair; golden prompts recorded twice. At most 30,000 input tokens per LM person a day, about US$0.003 |
 | Q-RM-4 | How long does a person remember something they never meet again? | **30 days for ordinary things, 180 for votes and fines, longer if met again on other days, at most a year.** Every world can configure all of it | None |
 | Q-RM-5 | Should a person's memory say that the fallback acted for them? | **Withdrawn.** By separate rulings of the same day the fallback no longer votes for a person a model controls, nor fines an employee in an employer's name, and `rule` no longer votes for a person whose human or outside agent has left. What remains, a meal or a walk, is marked in reports only (§3.6) | — |
+| Q-RM-6 (item 14) | Is a rule in force held as long as a vote, and does it stand before prices somebody saw? | **Yes** (2026-12-29). It changes Q-RM-4, which held a rule as an ordinary thing for 30 days | The section leaves less room for prices (§10.1) |
+| Q-RM-7 (item 22) | Is the save growth of T-11 judged by what the pack adds, at most 0.5 MiB a world day? | **Yes** (2026-12-29). It changes the criterion of T-11, which was the growth of the whole save | **The criterion was changed after the result was seen.** By the old one T-11 failed |
+
+### 9.1 Items 14 and 22 against "generic, nothing hardcoded"
+
+| | Q-RM-6: a rule in force | Q-RM-7: save growth |
+| --- | --- | --- |
+| Names in code | none. The pack that owns a fact declares its slot *lasting*; `governance` does so for `provision-in-force`. `recollection` and the section know the word *lasting* and no slot, provision or fact | none |
+| Numbers | `lasting_held_days` of `recollection`'s section: 180 days by default (Q-RM-4), 1 to 3,650, stated by each world | the budget `MEM-SAVE-ADDED`: 0.5 MiB a world day, the value `AC-SAVE-1` uses (`ARC-89`). It is a criterion of a measurement, no value any program reads |
+| In terms of kinds | any pack gets the same place in the section by declaring a slot lasting | the save of a town with the pack, less the save of the same town without it, over the days run. Any town will do; the size of the town is reported with it |
+| Proof on another world | a made town with another provision and `lasting_held_days: 12` | a town made by `tools/worldgen/town.py`, no bundled one |
+
+- **A repealed rule** keeps its row, now saying that it was repealed, and that row is lasting too: the owner declares a slot, not a value. It takes one line until it is forgotten, and it too stands before prices. That goes a little beyond the approved words, which speak of rules in force.
+- **Saves:** the change raises `recollection` to version 2. A save of a world that lists the pack, made before, is refused by name; no bundled world lists it.
+- **Not changed:** what a world's people see today. No bundled world lists `recollection`.
 
 ## 10. Gaps and risks
 
@@ -530,6 +547,22 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | G-PM-6 | Two people cannot yet compare what they know. Told-by beliefs (MA-4) and typed hearsay by `drive` come first |
 | G-PM-7 | The size of `access_anchor` (#724) is not touched. MA-1 adds no anchor rows |
 | G-PM-8 | A rule in force ranks by age, as a price somebody saw, and leaves the section after about two days where people see many prices. Measured 2026-12-24 on 389 pages of a three-day session of two scripted people, with a rule put on them: missing on 238. No own act and no vote was missing there. Nor does any pack teach a row for a fine or a wage deduction. To be settled, with the operator's word on how long a rule in force is held, before a world lists the pack |
+
+### 10.1 A rule in force in the section: the orders compared (G-PM-8, 2026-12-24)
+
+A three-day session of two scripted people in Market Town, without a language model, in which a ballot passed. On the 359 decisions made while the person held the rule, the section was built from the same rows in three orders. All three give the person's own acts their place first; they differ in what comes next.
+
+| After the person's own acts | Rule missing | Pages with a price in question left out |
+| --- | --- | --- |
+| what is in question, then by age (before the change) | 107 | 0 |
+| **lasting rows, then what is in question (as built)** | 0 | 54 |
+| what is in question, then lasting rows | 54 | 0 |
+
+- No own act was left out in any order. "In question" means present, on offer, or named in the words just heard. On each of the 54 pages at least one row in question was still shown.
+- **Why the rule comes first:** it is one line, and a price in question can be seen again in the shop.
+- **Three tries.** In the first the ballot failed, 4 to 5. In the second it passed, but the needs settings of that town left the section with room, and no order lost the rule. The third, above, uses the shipped needs settings.
+- **What was set for the trial:** the rule-driven voters were given an opinion on this ballot, and the share it needs was lowered from 50.1 % to 40 %. The votes (4 yes), the count and the rule in force came from the world.
+- **What it does not show:** it is one town, two people and three days, and says nothing about whether a model uses the line. Own acts that fill the section alone would still leave the rule out; that did not happen here.
 
 ## 11. Ledger (live)
 
@@ -545,9 +578,9 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | Freeze | [x] 2026-12-23 |
 | K-1 | [x] merged 2026-12-24, #894 |
 | T-10 corrected: a test that cannot be run is replaced by a narrower one, and T-10b split off | [x] 2026-12-24, §§5.1, 7, 10; coordinator, wording by the red team. No ruling of §9 and no threshold changes |
-| MA-2a, #912 | [ ] merged 2026-12-25, not accepted: T-1 to T-10b and T-12 PASS; T-11 FAIL as frozen, its limit is with the operator. No world may list `recollection` before both T-11 and T-12 pass and G-PM-8 is settled |
+| MA-2a, #912 | [ ] merged 2026-12-25, not accepted: T-1 to T-10b and T-12 PASS; T-11 FAIL as frozen; its growth passes under Q-RM-7, its time per fact is not measured yet. No world may list `recollection` before T-11 is complete and Q-RM-6 is built |
 | T-10 | [x] PASS, 2026-12-24: 12 people of Market Town, seeds 101, 102 and 103, 40 days each, compared on days 2, 8, 30 and 40: 653 rows expected, 0 different, 16 forgotten by day 40. The binary was built from `110279953`, before `main`'s #902 changed how a walk's clock ends; the pack and the world are the same since |
-| T-11 | [ ] **FAIL as frozen, in both arms**, 2026-12-26: a made town of 100, 30 days, seed 101, one complete run an arm, binary of `110279953`. Save growth 3.525 MiB a day with the pack and 3.474 without, limit 0.5; newest snapshot 231,395 and 213,696 bytes; 1,644,713 facts in both, the same kind by kind. The pack adds 0.051 MiB a day, all of it in the snapshots. The limit was ruled for Market Town, which has 12 people (`ARC-89`), and the town of 100 is over it without the pack. Whether another limit applies is with the operator; the proposal is to judge what the pack adds, at most 0.5 MiB a day. **That would change the criterion after the result was seen**, and has to be read so |
+| T-11 | [ ] **FAIL as frozen, in both arms**, 2026-12-26: a made town of 100, 30 days, seed 101, one complete run an arm, binary of `110279953`. Save growth 3.525 MiB a day with the pack and 3.474 without, limit 0.5; newest snapshot 231,395 and 213,696 bytes; 1,644,713 facts in both, the same kind by kind. The pack adds 0.051 MiB a day, all of it in the snapshots. The limit was ruled for Market Town, which has 12 people (`ARC-89`), and the town of 100 is over it without the pack. **Under Q-RM-7 the growth passes: 0.051 of 0.5 MiB a day (`MEM-SAVE-ADDED`). The criterion was changed after the result was seen, and has to be read so** |
 | T-11, time per fact | [ ] INCONCLUSIVE: the machine was short of memory (swap between 17 and 38 GB), and the job was stopped after the first run of each arm. **The repeat, planned before it runs:** the same town and seed, 10 days, a binary of `main`, in a quiet hour; four runs in turn (without, with, without, with). Reported: all four times, the quicker of each arm per fact, the spread within each arm, and swap and load before, after and once a minute. It is INCONCLUSIVE if the difference between the arms is no larger than the spread within one, or if swap or load moved much. No limit for the time was set, so the repeat gives a figure and no verdict |
 | T-12, gate M-1 | [x] PASS, 2026-12-24, on the three saves of T-10, code of `25ef14ec3`: acts of the last 7 days 372 of 372; votes of day 1 on day 30 66 of 66; other acts of 7 to 30 days 9 of 9; in a shop, something on offer 51 of 51; the largest section 600 bytes. The third figure rests on 9 acts, and the people are `rule` people: no proof that a model uses the page (§7) |
 | Red-team review of MA-2a's code | [x] 2026-12-24, three readings: the world part matches this design; the corrections of the measuring tool, the section and the tests are made and were read again |
