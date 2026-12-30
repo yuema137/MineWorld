@@ -104,7 +104,7 @@ reads the fact and shows them as well.
   `speed_mm_s` times the time scale, as `ADOPTION.md` §4.2 asks and as 2D and the other people in 3D do. The
   local collision does not stop it, because the world has already decided that the stride was possible. The
   correction rule rests meanwhile, as it does for a seated body, and starts again from where the walk ended. A
-  position further away than 3 m, or than half a second of drawn walking, is taken at once, as in 2D.
+  position further away than the larger of 3 m and half a second of drawn walking is taken at once, as in 2D.
 - **No observation of the walk for 5 seconds:** the client stops following it, as 2D does.
 - **The walk to a far seat uses the same code.** This repairs both faults of §1.
 - **A player who is sitting** can choose the entry too. The server stands the person up when the walk starts
@@ -114,9 +114,10 @@ reads the fact and shows them as well.
   at 120 a second), at every speed of the world.
   - At normal speed the world has taken two strides by then, or three with the delay of the messages: 2.7 to 4.0 m.
     The body then goes through the positions the world gave, in their order, one and a half times as fast as the walk,
-    until it has caught up (4 to 6 s) or has arrived. **While it catches up, the limit is 4.5 m instead of 3 m**, so
-    that the usual case has no jump.
-  - Further behind than 4.5 m, as in a fast world (32 m at 12 times, so usually already beside Grace), the body
+    until it has caught up (4 to 6 s) or has arrived. **While it catches up, the limit is what the
+    walk covers in 3.4 world seconds** (4.6 m at 1.34 m/s, 6.8 m at the 2.0 m/s a world may give a person) where that
+    is more than the usual limit, so that the usual case has no jump at any pace.
+  - Further behind than that, as in a fast world (32 m at 12 times, so usually already beside Grace), the body
     is put where the world has it, in one jump, when the clip is over.
   - A key pressed while the body gets up ends the walk in the world at once. The body moves when the clip is over.
 
@@ -199,7 +200,8 @@ Checks, in the real 3D client against a real server:
 6. A mouse movement during the walk leaves the view where the player put it.
 7. The player sits on a chair and chooses "Walk to Grace". The getting-up clip is drawn to its end. At x1 the body
    then catches up without a jump, by check 2, and arrives. At x12 there is at most one jump, when the clip ends, and it
-   leads to where the world has the body. A key during the clip ends the walk.
+   leads to where the world has the body. A key during the clip ends the walk. At x1 also with a person whose pace is
+   2000 mm/s: no jump. Planted fault: the limit written as 4.5 m.
 8. The player's own menu lists `walk-to` with the new words, and it cannot be chosen.
 
 Planted faults: the key does not end the walk (3 must fail); the body is put at each position at once (2 must
@@ -221,10 +223,10 @@ fail); the key sends a `move` from the drawn body instead (3 must fail at x12).
 | Parameter | Default | Where it comes from |
 | --- | --- | --- |
 | `unseen_after_ms` | 5000 | 2D's present value: how long without news before the walk is no longer followed |
-| `jump_beyond_mm` | 3000 | 2D's present value: a position further away is taken at once |
-| `jump_beyond_ms` | 500 | half a second of drawn walking, so that a faster walker or world does not jump at every stride |
+| `jump_beyond_mm` | 3000 | 2D's present value: a position further away is taken at once, unless `jump_beyond_ms` allows more |
+| `jump_beyond_ms` | 500 | the same as a time of drawn walking, also 2D's. The **larger** of the two holds, so that a faster walker or world does not jump at every stride |
 | `catch_up_ratio` | 1.5 | §4: how much faster than the walk a body goes that is behind |
-| `catch_up_within_mm` | 4500 | §4: the strides of 2.0 s of getting up, with the delay of the messages (4.0 m), and some room |
+| `catch_up_within_world_ms` | 3400 | §4: a time of walking at the record's own `speed_mm_s`: the three strides of 2.0 s of getting up and the delay of the messages, and some room |
 | `view_turn_deg_s` | 125 | the limit this client has for a turning view |
 
 - **The getting-up clip** is as long as the file that is played; its length is read from it and written nowhere.
