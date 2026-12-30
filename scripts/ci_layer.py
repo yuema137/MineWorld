@@ -86,7 +86,9 @@ LAYERS: dict[str, list[list[str]]] = {
     "core-archive": [["python3", "scripts/ci_archive.py", "build"]],
     "fast": [
         ["cargo", "fmt", "--all", "--check"],
+        ["python3", "scripts/check_doc_headings.py", "--self-test"],
         ["python3", "scripts/check_doc_headings.py"],
+        ["python3", "scripts/check_decision_ids.py", "--self-test"],
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/check_ci_pins.py"],
         ["python3", "scripts/check_scratch.py", "scan"],
@@ -116,6 +118,8 @@ LAYERS: dict[str, list[list[str]]] = {
         # checker's own planted cases.
         ["python3", "scripts/check_client_rules.py", "--self-test"],
         ["python3", "scripts/check_client_rules.py", "--check-packs"],
+        # The plain scan of the client scripts, here too: a change to the checker alone runs only `fast` (#1103).
+        ["python3", "scripts/check_client_rules.py"],
         # Optional packs stay optional (X-S30-18, S30-h1 §5.10): no tracked file outside an optional pack
         # and its declared paths names it; the checker's planted cases. Its declared binary checks run in
         # `python` (the `entities` area); the copy without every optional pack, in the nightly.
@@ -166,7 +170,9 @@ LAYERS: dict[str, list[list[str]]] = {
     # commands that read the audited docs set, plus the classifier's own self-test. Pure Python and the
     # standard library, run on the bare runner in `fast`'s place; no toolchain, no container.
     "docs": [
+        ["python3", "scripts/check_doc_headings.py", "--self-test"],
         ["python3", "scripts/check_doc_headings.py"],
+        ["python3", "scripts/check_decision_ids.py", "--self-test"],
         ["python3", "scripts/check_decision_ids.py"],
         ["python3", "scripts/ci_changes.py", "--self-test"],
     ],
@@ -380,9 +386,7 @@ LAYERS.update({
         # and its refusal path: a wrong invite exits 3 with a JOIN_REFUSED line and no invite in the output
         ["python3", "scripts/ci_join_refusal.py"],
         # S33-i's agent + 3D observer pair is its own layer, `agent-observer`, so that Windows runs it too.
-        # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job)
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--geometry"],
-        ["python3", "scripts/ci_godot.py", "slice", "--world", "--bodies"],
         # S14 16f-b (ARC-52): a world with no depiction, drawn plainly from the server's walls and walked
         # through its doorways; the art held to the disclosure with the greybox pack too
         ["python3", "scripts/ci_godot.py", "slice", "--world=bodies-yard", "--link"],
@@ -407,13 +411,15 @@ LAYERS.update({
          "--scene", "street", "--record-only"],
         # S36-P5: every drawn prop of both towns' café, street and store, dumped by the slice, then judged
         # against the disclosed solids and its drawn support (`cast.py contact-scene`, PIPELINE.md §18).
-        # Last, so a scene failure never hides the probes above; the dumps are uploaded with the night.
+        # Late, so a scene failure hides none of the probes above; the dumps are uploaded with the night.
         ["python3", "scripts/ci_godot.py", "slice", "--world", "--props",
          "--props-dump=artifacts/nightly/props/social-cafe"],
         ["python3", "scripts/ci_godot.py", "slice", "--world=market-town", "--props",
          "--props-dump=artifacts/nightly/props/market-town"],
         ["uv", "run", "--locked", "python", "tools/character_pipeline/cast.py", "contact-scene",
          "artifacts/nightly/props"],
+        # S15 12e: bodies in the 3D client (step-11 §22.4; the QE-9 requirement on 13c's clients job).
+        ["python3", "scripts/ci_godot.py", "slice", "--world", "--bodies"],
         ["python3", "scripts/check_scratch.py", "left", "--target-dir", "target"],
     ],
     # S33-i (AC-i-4, ARC-175): the scripted MCP agent walks Lakeside while a real 3D client watches from the

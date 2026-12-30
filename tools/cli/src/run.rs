@@ -209,6 +209,14 @@ pub fn run(request: &RunRequest) -> Result<(), String> {
     let saved = save.map(Fingerprint::of_save).transpose()?;
     let history = saved.as_ref().unwrap_or(&tally.history);
     tally.report(&seats, days, history, begun.how.starts_with("resumed"));
+    // Whoever is asked at every change can walk without end between two places that do not serve them (#962). Seats
+    // asked only on their lattice and when addressed, as `rule` is, are asked too seldom for that: no line for them.
+    if begun.occasions.watching() {
+        println!(
+            "walks      {}",
+            tally.walks(&seats, schedule.end - schedule.start.0)
+        );
+    }
     for (k, line) in begun.occasions.lines(pace) {
         println!("occasions  {}: {line}", seats[k]);
     }
@@ -742,6 +750,27 @@ impl Tally {
             .entry((action.to_owned(), outcome))
             .or_default() += 1;
         self.facts(dispatched.events());
+    }
+
+    /// The walks each person set out on in a day of the `seconds` this invocation ran, the most first.
+    fn walks(&self, seats: &[EntityKey], seconds: i64) -> String {
+        let of = |seat: &EntityKey| -> u64 {
+            let mine = |key: &(i64, EntityKey, String)| key.1 == *seat && key.2 == "walk-to";
+            let counts = self.activity.iter().filter(|(key, _)| mine(key));
+            counts.map(|(_, count)| count).sum()
+        };
+        let mut walks: Vec<(u64, &EntityKey)> = seats.iter().map(|seat| (of(seat), seat)).collect();
+        walks.sort_by_key(|(count, seat)| (std::cmp::Reverse(*count), *seat));
+        let day = u64::try_from(DAY).expect("a day is positive");
+        let ran = u64::try_from(seconds).unwrap_or(0).max(1);
+        let each = walks.iter().map(|(count, seat)| {
+            let tenths = count * day * 10 / ran;
+            format!("{seat} {}.{}", tenths / 10, tenths % 10)
+        });
+        format!(
+            "a day, the most first: {}",
+            each.collect::<Vec<_>>().join(", ")
+        )
     }
 
     fn day(&self, day: i64, revision: Option<u64>) {

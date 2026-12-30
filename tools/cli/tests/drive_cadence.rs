@@ -10,7 +10,8 @@
 //! lives     each of the three eats at the café while it is open, never enters it closed, and sleeps at home
 //! resume    a run stopped at each midnight and resumed states the facts of the run that was not
 //! fallback  `drive` in the place of an out-of-process model that is not there: the same facts, the same occasions
-//! report    each seat's line names its model and lattice and counts its occasions by kind; no instant
+//! report    each seat's line names its model and lattice and counts its occasions by kind; no instant. The `walks`
+//!           line is printed only where a seat is asked at every change
 //! ```
 
 mod headless;
@@ -238,6 +239,29 @@ fn drive_as_a_fallback_is_asked_when_drive_itself_would_be() {
     assert_eq!(asked(&direct), asked(&replaced));
 }
 
+/// The `walks` line is for seats that are asked at every change (#962). A run on the rule controller alone prints none, so
+/// its summary, which the parity baselines hold, is what it was.
+#[test]
+fn a_run_on_the_rule_controller_alone_reports_no_walks() {
+    let lists = fresh("drive-rule-list");
+    std::fs::create_dir_all(&lists).expect("made");
+    let list = lists.join("decisions.yaml");
+    std::fs::write(&list, "default: rule\n").expect("writes");
+    let list = list.to_str().expect("a printable path");
+    let printed = run("1", "1", &fresh("drive-rule"), &["--decisions", list]);
+    let lines = headless::lines(&printed, "occasions");
+    assert_eq!(lines.len(), 3, "{printed}");
+    for line in lines {
+        assert!(line.contains(": rule lattice every "), "{line}");
+    }
+    assert!(
+        printed.contains("requests   walk-to accepted "),
+        "{printed}"
+    );
+    let walks = headless::lines(&printed, "walks");
+    assert!(walks.is_empty(), "{walks:?}");
+}
+
 /// T-20: what the report says of each seat is its model, its lattice and counts, in fixed words, so there is no
 /// place in it for an instant the channel named.
 #[test]
@@ -252,6 +276,34 @@ fn the_report_names_what_drives_each_seat_and_counts_its_occasions() {
         let printed = run("1", "1", &fresh("drive-report"), &flags);
         let lines = headless::lines(&printed, "occasions");
         assert_eq!(lines.len(), 3, "{printed}");
+        let walks = headless::lines(&printed, "walks");
+        let [walks] = walks.as_slice() else {
+            panic!("{printed}")
+        };
+        let rates: Vec<f64> = walks
+            .strip_prefix("walks      a day, the most first: ")
+            .unwrap_or_else(|| panic!("{walks}"))
+            .split(", ")
+            .map(|each| {
+                each.split(' ')
+                    .nth(1)
+                    .expect("a rate")
+                    .parse()
+                    .expect("a number")
+            })
+            .collect();
+        assert_eq!(rates.len(), 3, "{walks}");
+        assert!(rates.is_sorted_by(|a, b| a >= b), "{walks}");
+        // The run is one day long, so the rates add up to the requests.
+        let made: f64 = headless::lines(&printed, "requests")
+            .iter()
+            .filter_map(|line| line.strip_prefix("requests   walk-to accepted "))
+            .map(|count| count.parse::<f64>().expect("a count"))
+            .sum();
+        assert!(
+            made > 0.0 && (rates.iter().sum::<f64>() - made).abs() < 0.01,
+            "{walks}: {made}"
+        );
         for (line, seat) in lines.iter().zip(["bo", "ed", "ivy"]) {
             let counts = line
                 .strip_prefix(&format!("occasions  {seat}: drive lattice {lattice}: "))

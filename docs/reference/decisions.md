@@ -514,10 +514,10 @@ One value for each motive.
 
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
-| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
-| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
-| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
-| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
+| `company` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.company`](#decisions-permotive2-company) | yes | — | — | `company`'s. |
+| `food` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.food`](#decisions-permotive2-food) | yes | — | — | `food`'s. |
+| `sleep` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.sleep`](#decisions-permotive2-sleep) | yes | — | — | `sleep`'s. |
+| `solitude` | list of one of `accept-invitation`, `decline-invitation`, `join-group-activity`, `leave-group-activity`, `end-conversation`, `eat`, `drink`, `sleep-until`, `approach`, `make-room` or [`PerMotive2.solitude`](#decisions-permotive2-solitude) | yes | — | — | `solitude`'s. |
 
 <a id="decisions-permotive2-company"></a>
 
@@ -527,6 +527,7 @@ One value for each motive.
 | --- | --- | --- | --- | --- | --- |
 | `buy` | [`PerMotive2.company.buy`](#decisions-permotive2-company-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
 | `invite` | [`PerMotive2.company.invite`](#decisions-permotive2-company-invite) | no | — | — | Ask somebody here to do something with me. |
+| `pick-up` | [`PerMotive2.company.pick-up`](#decisions-permotive2-company-pick-up) | no | — | — | Take a kind that lies here and nourishes me: `{ nourishes: true }`. |
 | `walk-to` | [`PerMotive2.company.walk-to`](#decisions-permotive2-company-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
 
 <a id="decisions-permotive2-food"></a>
@@ -537,6 +538,7 @@ One value for each motive.
 | --- | --- | --- | --- | --- | --- |
 | `buy` | [`PerMotive2.food.buy`](#decisions-permotive2-food-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
 | `invite` | [`PerMotive2.food.invite`](#decisions-permotive2-food-invite) | no | — | — | Ask somebody here to do something with me. |
+| `pick-up` | [`PerMotive2.food.pick-up`](#decisions-permotive2-food-pick-up) | no | — | — | Take a kind that lies here and nourishes me: `{ nourishes: true }`. |
 | `walk-to` | [`PerMotive2.food.walk-to`](#decisions-permotive2-food-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
 
 <a id="decisions-permotive2-sleep"></a>
@@ -547,6 +549,7 @@ One value for each motive.
 | --- | --- | --- | --- | --- | --- |
 | `buy` | [`PerMotive2.sleep.buy`](#decisions-permotive2-sleep-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
 | `invite` | [`PerMotive2.sleep.invite`](#decisions-permotive2-sleep-invite) | no | — | — | Ask somebody here to do something with me. |
+| `pick-up` | [`PerMotive2.sleep.pick-up`](#decisions-permotive2-sleep-pick-up) | no | — | — | Take a kind that lies here and nourishes me: `{ nourishes: true }`. |
 | `walk-to` | [`PerMotive2.sleep.walk-to`](#decisions-permotive2-sleep-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
 
 <a id="decisions-permotive2-solitude"></a>
@@ -557,6 +560,7 @@ One value for each motive.
 | --- | --- | --- | --- | --- | --- |
 | `buy` | [`PerMotive2.solitude.buy`](#decisions-permotive2-solitude-buy) | no | — | — | Buy a kind sold here that nourishes me: `{ nourishes: true }`. |
 | `invite` | [`PerMotive2.solitude.invite`](#decisions-permotive2-solitude-invite) | no | — | — | Ask somebody here to do something with me. |
+| `pick-up` | [`PerMotive2.solitude.pick-up`](#decisions-permotive2-solitude-pick-up) | no | — | — | Take a kind that lies here and nourishes me: `{ nourishes: true }`. |
 | `walk-to` | [`PerMotive2.solitude.walk-to`](#decisions-permotive2-solitude-walk-to) | no | — | — | `walk-to`'s filters. A place matches when every one that is written holds. |
 
 <a id="decisions-permotive2-company-buy"></a>
@@ -578,6 +582,16 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-company-pick-up"></a>
+
+#### `PerMotive2.company.pick-up`
+
+Take a kind that lies here and nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
 
 <a id="decisions-permotive2-company-walk-to"></a>
 
@@ -612,6 +626,16 @@ Ask somebody here to do something with me.
 | --- | --- | --- | --- | --- | --- |
 | `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
 
+<a id="decisions-permotive2-food-pick-up"></a>
+
+#### `PerMotive2.food.pick-up`
+
+Take a kind that lies here and nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
 <a id="decisions-permotive2-food-walk-to"></a>
 
 #### `PerMotive2.food.walk-to`
@@ -645,6 +669,16 @@ Ask somebody here to do something with me.
 | --- | --- | --- | --- | --- | --- |
 | `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
 
+<a id="decisions-permotive2-sleep-pick-up"></a>
+
+#### `PerMotive2.sleep.pick-up`
+
+Take a kind that lies here and nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
+
 <a id="decisions-permotive2-sleep-walk-to"></a>
 
 #### `PerMotive2.sleep.walk-to`
@@ -677,6 +711,16 @@ Ask somebody here to do something with me.
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `kind` | text | no | — | — | What to do, such as `coffee`: lowercase letters, digits and `-`. |
+
+<a id="decisions-permotive2-solitude-pick-up"></a>
+
+#### `PerMotive2.solitude.pick-up`
+
+Take a kind that lies here and nourishes me: `{ nourishes: true }`.
+
+| Field | Type | Required | Default | Bounds | Description |
+| --- | --- | --- | --- | --- | --- |
+| `nourishes` | true or false | no | — | — | Always `true`: only what nourishes me. |
 
 <a id="decisions-permotive2-solitude-walk-to"></a>
 

@@ -137,7 +137,9 @@ impl Default for Choice {
                 food: vec![
                     offered("eat"),
                     offered("drink"),
+                    Entry::PickUp,
                     Entry::Buy,
+                    Entry::MakeRoom,
                     Entry::WalkTo(WalkTo {
                         tags: tags(&["cafe", "grocery"]),
                         shop: Some(Open::Open),

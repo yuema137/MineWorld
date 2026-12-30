@@ -34,22 +34,28 @@ static func _root(parent: Node3D, nm: String) -> Node3D:
 	return n
 
 
+## How far a platform's coping and warning strip lie over its slab, metres.
+const PROUD_M := 0.002
+
+
 ## A platform over `rect` (scene x, z), its top at `top_y`, its edge on the side `edge` points to (a unit
 ## axis): the slab down `drop` to the trackbed, a stone coping `coping` wide on the edge, the detectable
-## warning strip `strip` wide inboard of the coping (2010 ADA §705), and the edge's air wall.
+## warning strip `strip` wide inboard of the coping (2010 ADA §705), and the edge's air wall. The slab is ground, as
+## high as it is drawn; the coping and the strip lie PROUD_M over it, less than a foot sinks by.
 static func platform(parent: Node3D, rect: Rect2, edge: Vector3, top_y: float, drop: float, strip: float,
 		coping: float, style: Dictionary) -> Node3D:
 	var n := _root(parent, "platform")
 	var c := Vector3(rect.get_center().x, top_y - drop * 0.5, rect.get_center().y)
-	Build.box(n, c - Vector3(0, 0.005, 0), Vector3(rect.size.x, drop - 0.01, rect.size.y), style["slab"], 0.0, true)
+	Build.box(n, c, Vector3(rect.size.x, drop, rect.size.y), style["slab"], 0.0, true, Build.LAYER_WORLD)
 	var across := absf(edge.x) > 0.5
 	var half := (rect.size.x if across else rect.size.y) * 0.5
 	var length := rect.size.y if across else rect.size.x
 	var line := c + edge * half
 	var cope_size := Vector3(coping, 0.06, length) if across else Vector3(length, 0.06, coping)
-	Build.box(n, Vector3(line.x, top_y - 0.025, line.z) - edge * coping * 0.5, cope_size, style["coping"])
+	Build.box(n, Vector3(line.x, top_y + PROUD_M - 0.03, line.z) - edge * coping * 0.5, cope_size, style["coping"])
 	var strip_size := Vector3(strip, 0.012, length) if across else Vector3(length, 0.012, strip)
-	Build.box(n, Vector3(line.x, top_y + 0.002, line.z) - edge * (coping + strip * 0.5), strip_size, style["strip"])
+	Build.box(n, Vector3(line.x, top_y + PROUD_M - 0.006, line.z) - edge * (coping + strip * 0.5), strip_size,
+		style["strip"])
 	var wall := Vector3(AIR_WALL.x, AIR_WALL.y, length) if across else Vector3(length, AIR_WALL.y, AIR_WALL.x)
 	Build.box_blocker(n, Vector3(line.x, top_y + AIR_WALL.y * 0.5, line.z) + edge * AIR_WALL.x * 0.5, wall)
 	n.set_meta("edge_line", line)

@@ -7,11 +7,13 @@ extends SceneTree
 ## Feeds each frame of the fixture to this client's own wiring (`SliceSeating`, as `SliceLink` calls it)
 ## and prints `SEATED <at> <id> <point>` per person drawn seated, in id order, then
 ## `DRAWN3` rows (place-local X/north in mm, seat height in micrometres), then
-## `seat_check: <n> frames`. It judges nothing itself: `tools/cli/tests/client_sit_rule.rs` compares
-## these lines with the 2D client's and with the fixture's expectation.
+## `seat_check: <n> frames`. `tools/cli/tests/client_sit_rule.rs` compares these lines with the 2D client's and with
+## the fixture's expectation. One thing it judges itself: everyone seated is drawn on the ground given, here GROUND_M
+## above the place's floor (#1168); else it prints `[FAIL]` and exits 1.
 ##
 ##   --fixture=<path>   the observations (default tests/fixtures/observations/sitting/contested-long-table.json)
 
+const GROUND_M := 0.25
 const DEFAULT_FIXTURE := "tests/fixtures/observations/sitting/contested-long-table.json"
 
 
@@ -37,6 +39,7 @@ func _run() -> void:
 	var figures := SliceFigures.new()
 	root.add_child(figures)
 	var layout := SliceLayout.new()
+	var off := 0
 	for frame in data["frames"]:
 		var obs := MineWorldObservation.new(frame)
 		for person in MineWorldSitRule.people_of(obs):
@@ -45,10 +48,14 @@ func _run() -> void:
 				root.add_child(n)
 				n.set_process(false)
 				figures.nodes[person.id] = n
-		var seated := seating.observe(obs, figures, layout)
+		var seated := seating.observe(obs, figures, layout,
+			func(at: Vector3) -> Vector3: return at + Vector3.UP * GROUND_M)
 		for id in figures.nodes:
 			if figures._seated.has(id):
 				var n: NPC = figures.nodes[id]
+				if absf(n.global_position.y - GROUND_M) > 0.001:
+					off += 1
+					print("[FAIL] %s is seated %.3f m off the ground" % [id, n.global_position.y - GROUND_M])
 				print("DRAWN3 %d %s seated %s %d %d %d" % [int(frame.at), id, seated[id],
 					roundi(n.global_position.x * 1000), roundi(-n.global_position.z * 1000),
 					roundi(float(figures._seated[id].height) * 1000000)])
@@ -62,4 +69,4 @@ func _run() -> void:
 	for n in figures.nodes.values():
 		n.free()
 	figures.free()
-	await SliceQuit.when_drained(self, 0)
+	await SliceQuit.when_drained(self, 0 if off == 0 else 1)

@@ -1024,7 +1024,7 @@ coordinator's decision the open checks are left to GitHub CI on Linux and are **
 | anything on the head with #902 in it | NOT RUN locally |
 | the other packages that `scripts/ci_impact.py` selects (it selects the full suite), the other CLI tests, clippy, the Python tests that need a server, `test_milestone_d_100_days`, `test_real_resume`, Godot, removability | NOT RUN, left to CI |
 | 20 mutants on the rulings of 2026-12-23 and on `LeavesOwnWill` | NOT RUN yet; they wait for the slot |
-| AC-MT2-9, the Haiku session | NOT RUN; after the red team's PASS |
+| AC-MT2-9, the Haiku session | OPEN, NOT RUN. Coordinator, 2026-12-26: US$0.10 probably does not pay for a whole day with today's settings (US$0.15 to 0.28 in three earlier sessions), and the frozen limit stays. Three points (thoughts from feelings and agenda at their instants, none from a clock, no budget hit caused by them) are read from the smoke run of the paid arms (#891, seed 900). That run has another seed and no `drive` seat, so the criterion stays open for that part |
 
 **Red team on #871 at `763cba136` (2026-12-24): PASS on the code.** Recorded from it:
 

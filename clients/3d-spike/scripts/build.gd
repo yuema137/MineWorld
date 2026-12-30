@@ -16,7 +16,8 @@ const LAYER_OBJECTS := 4
 ## The current place's disclosed walls and solids, invisible (step-11 §22
 ## SD-E4): the player collides with them; neither the camera nor the targeting
 ## ray masks them, because an invisible wall must not hide what the eye sees
-## (SD-E3, QE-8). A disclosed solid is drawn, so it also carries LAYER_CAMERA.
+## (SD-E3, QE-8). A disclosed solid is drawn, so it has a second collider of its
+## own height on LAYER_CAMERA.
 const LAYER_DISCLOSED := 8
 ## Art that stands on the floor: every wall, façade, jamb, counter, lamp or tree a builder makes
 ## collide (16f-b, `docs/decisions/ARC-52.md`: art only decorates). Where the current place discloses
@@ -29,8 +30,8 @@ const LAYER_ART := 16
 ## Drawn things the camera boom must not pass into but nothing else meets (promo v2: the rear camera
 ## at the café door went through a hanging basket's foliage). A prop placed by `SliceDressing.put` /
 ## `hang` or `Props.place`, and a foliage curtain, gets a box hull here from its drawn extents; a
-## disclosed solid is drawn by `SliceFurnishings` (an undrawn solid is never left, I-FD-5), so its
-## collider carries this layer beside LAYER_DISCLOSED. The player's body and the targeting ray do not
+## disclosed solid is drawn by `SliceFurnishings` (an undrawn solid is never left, I-FD-5), so it has
+## a collider here too, beside the one on LAYER_DISCLOSED. The player's body and the targeting ray do not
 ## mask it: it is the eye's, like SpringArm3D's own collision mask.
 ## Its own bit, distinct from LAYER_ART (the 16f-b / S33-d merge: both had taken 16).
 const LAYER_CAMERA := 32
@@ -300,7 +301,7 @@ static func blocker(parent: Node3D, pos: Vector3, r: float, h: float) -> void:
 	parent.add_child(sb)
 
 
-static func box_blocker(parent: Node3D, centre: Vector3, size: Vector3, yaw := 0.0) -> void:
+static func box_blocker(parent: Node3D, centre: Vector3, size: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = LAYER_ART
 	var cs := CollisionShape3D.new()
@@ -308,5 +309,5 @@ static func box_blocker(parent: Node3D, centre: Vector3, size: Vector3, yaw := 0
 	sh.size = size
 	cs.shape = sh
 	sb.add_child(cs)
-	sb.transform = Transform3D(Basis(Vector3.UP, yaw), centre)
+	sb.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch), centre)
 	parent.add_child(sb)

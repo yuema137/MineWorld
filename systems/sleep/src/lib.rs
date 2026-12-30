@@ -24,6 +24,7 @@
 //!                                rules, until the time their tiredness recovers (`mineworld-needs-facts`)
 //! refuses     wake               `Unavailable` while overcome-asleep, until the alarm (PS-1 Q-PS-5)
 //! advance     AdvanceStop "sleep": a host's single-player night stops when this sleep ends (ARC-374)
+//! uses        `I can sleep there`, told of one's own places elsewhere where the rule above allows it (`ARC-417`)
 //! section     configure/sleep.yaml (ARC-63)
 //! depends on  presence
 //! ```
@@ -38,6 +39,7 @@ mod advance;
 mod codec;
 mod offer;
 mod place;
+mod wording;
 
 pub mod action;
 pub mod component;

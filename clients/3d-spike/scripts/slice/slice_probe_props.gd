@@ -8,7 +8,8 @@
 ##                      the repository), holding
 ##                        the disclosed `place-shape` as observed (mm, place frame)
 ##                          and the same in the scene's frame (`SliceLayout.to_scene`,
-##                          so the check never re-implements the mapping);
+##                          so the check never re-implements the mapping), with the box round each
+##                          disclosed loose object, which stops a body as a solid does;
 ##                        the body band (`SliceProbeGeometry.BAND_LOW`/`BAND_HIGH`);
 ##                        every prop node `Props.gltf` tagged (`mw_prop`) whose
 ##                          bounds' centre lies on the place's floor: its model, the
@@ -120,6 +121,7 @@ func _dump_place(link: SliceLink, place: String, label: String) -> void:
 		var b := _flat(link, place, s["max"])
 		solids.append({"min": [minf(a.x, b.x), minf(a.y, b.y)], "max": [maxf(a.x, b.x), maxf(a.y, b.y)],
 			"height": float(s["height"]) / 1000.0})
+	solids.append_array(_loose_solids(link, place))
 	# the props of this place, and the drawn meshes near it as temporary colliders
 	var props: Array[Node3D] = []
 	_tagged(slice, props, lo, hi, base)
@@ -158,6 +160,21 @@ func _dump_place(link: SliceLink, place: String, label: String) -> void:
 	_props_total += rows.size()
 	print("-- %s: place %s, %d props, %d support meshes, %d solids -> %s" % [label, place, rows.size(),
 		bodies.size(), solids.size(), path])
+
+
+## The loose objects the place discloses (a ball, a crate), each as the upright box round it, in the scene's frame.
+## The world keeps them beside `place-shape`'s solids because they can be moved (`SliceObjects`, #989).
+static func _loose_solids(link: SliceLink, place: String) -> Array:
+	var out := []
+	var listing: Variant = link.client.latest.component_value(place, "loose-objects")
+	for entry in listing if typeof(listing) == TYPE_ARRAY else []:
+		var shape: Dictionary = entry["shape"]
+		var half := Vector3.ONE * float(shape["ball"]) if shape.has("ball") \
+			else Vector3(float(shape["box"]["x"]), float(shape["box"]["z"]), float(shape["box"]["y"]))
+		half /= 1000.0
+		var at := _flat(link, place, entry["at"])
+		out.append({"min": [at.x - half.x, at.y - half.z], "max": [at.x + half.x, at.y + half.z], "height": half.y * 2.0})
+	return out
 
 
 ## A place-frame point (mm) -> the scene's (x, z), metres.

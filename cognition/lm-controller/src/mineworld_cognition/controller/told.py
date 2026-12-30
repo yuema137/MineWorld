@@ -34,6 +34,7 @@ from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import worded
 
 OWN_ACT = "an act whose doer knows of it"
+NOT_COUNTED = "worded for memory (`ARC-396`); the thoughts it would raise are not counted"
 LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
     {
         ITEMS_TRANSFERRED: "getting an item is `received`'s",
@@ -45,6 +46,17 @@ LEFT_OUT: Final[Mapping[str, str]] = MappingProxyType(
         "price-set": OWN_ACT,
         "voted": OWN_ACT,
         "withdrawn": OWN_ACT,
+        "alarm-set": OWN_ACT,
+        "fell-asleep": NOT_COUNTED,
+        "happening-announced": NOT_COUNTED,
+        "happening-began": NOT_COUNTED,
+        "happening-ended": NOT_COUNTED,
+        "items-consumed": OWN_ACT,
+        "message-not-sent": "the refusal of my own letter; " + NOT_COUNTED,
+        "message-undeliverable": NOT_COUNTED,
+        "portion-used": OWN_ACT,
+        "weather-changed": "it reaches the whole town at once; " + NOT_COUNTED,
+        "woke": "my waking is an occasion of its own; another's is " + NOT_COUNTED,
     }
 )
 """The worded kinds that are not told, and why. A kind that gets a wording is told unless it stands here; it stands here

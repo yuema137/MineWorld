@@ -10,6 +10,7 @@ in for a stream wait; every wait has a ceiling.
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from pathlib import Path
 
@@ -163,7 +164,7 @@ def test_the_player_plays_market_town(mineworld: Start, tmp_path: Path) -> None:
     transcript = Transcript()
     began = time.monotonic()
 
-    async def play() -> tuple[str, list[str], int]:
+    async def play() -> tuple[str, list[tuple[str, str]], int]:
         config = PlayerConfig(server=server.url, state_dir=state)
         baseline = server.status().clients
         async with Player(config, Invite(INVITE), connector=wire) as player:
@@ -321,9 +322,10 @@ def test_the_player_plays_market_town(mineworld: Start, tmp_path: Path) -> None:
                 while server.status().clients != baseline:
                     await asyncio.sleep(0.1)
             welcomes = [w for tap in wire.taps for w in tap.welcomes()]
-            return repr(player), [str(w.get("resume")) for w in welcomes], visitor_results
+            kept = [(str(w.get("seat")), str(w.get("resume"))) for w in welcomes]
+            return repr(player), kept, visitor_results
 
-    shown, secrets, visitor_results = run(play(), timeout_s=150)
+    shown, welcomed, visitor_results = run(play(), timeout_s=150)
     acted, listed = facts(transcript.results[:visitor_results])
     assert not set(acted) & set(listed), "an act's own facts are shown once, never listed again"
     lines = {**listed, **acted}
@@ -345,10 +347,16 @@ def test_the_player_plays_market_town(mineworld: Start, tmp_path: Path) -> None:
     assert transcript.largest() <= 8192, transcript.largest()
     # AC-c-9: no invite, admin token or resume secret in any result or repr
     everything = transcript.text() + shown
-    for secret in [INVITE, ADMIN_CANARY, *secrets]:
+    for secret in [INVITE, ADMIN_CANARY, *(resume for _, resume in welcomed)]:
         assert secret not in everything
-    # ... and the newest visitor secret is in its state file, the one place it is written
-    assert secrets[1] in (state / "visitor.json").read_text(encoding="utf-8")
+    # ... and the newest visitor secret is in its state file, the one place it is written. Counted, not taken
+    # as the second: a slow machine may connect the visitor once more, and each welcome brings a new one (#1102)
+    of_visitor = [resume for seat, resume in welcomed if seat == "visitor"]
+    kept = json.loads((state / "visitor.json").read_text(encoding="utf-8"))["resume"]
+    holds = [n for n, resume in enumerate(of_visitor, start=1) if resume == kept]
+    assert holds == [len(of_visitor)], (
+        f"the visitor was welcomed {len(of_visitor)} times; the file holds the secret of {holds or 'none of them'}"
+    )
     assert not (state / "alice.json").exists(), "leave deleted Alice's"
     # step 8: what the Player showed equals the server's export, in order, no gap, no repeat
     # (the history before the join is the world's past, not news: D-c-18)

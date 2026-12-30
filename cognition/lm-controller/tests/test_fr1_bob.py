@@ -34,11 +34,20 @@ def _org(entity: EntityId) -> JsonValue:
     return {"entity": str(entity), "entity_type": "organization"}
 
 
+def _because_of(event: PerceivedEvent, cause: str) -> PerceivedEvent:
+    """`event` as a pack's reaction to the fact `cause`, which is how the kernel states it."""
+    return PerceivedEvent.model_validate(
+        {**event.model_dump(mode="json"), "caused_by": {"event": cause}}
+    )
+
+
 def _worded(event: PerceivedEvent, wording: JsonValue) -> PerceivedEvent:
     return PerceivedEvent.model_validate({**event.model_dump(mode="json"), "wording": wording})
 
 
 def bobs_fine() -> list[PerceivedEvent]:
+    """Three facts and no action: each is a reaction to the one before it, as the session recorded their causes. So
+    they are not one act, and the payment keeps a line of its own."""
     late = fact(
         2134,
         AT,
@@ -83,14 +92,14 @@ def bobs_fine() -> list[PerceivedEvent]:
     )
     return [
         _worded(
-            late,
+            _because_of(late, "2133"),
             {
                 "text": "I was {0} late for my shift at {1}.",
                 "refs": [{"duration": 1921}, {"entity": {"id": "4", "as": "place"}}],
             },
         ),
         _worded(
-            deduction,
+            _because_of(deduction, "2134"),
             {
                 "text": "My employer deducted {0} from my pay for being {1} late for my shift on {2}.",
                 "refs": [
@@ -102,7 +111,7 @@ def bobs_fine() -> list[PerceivedEvent]:
             },
         ),
         _worded(
-            transfer,
+            _because_of(transfer, "2135"),
             {"text": "I paid {0}.", "refs": [{"amount": {"value": 165, "unit": "money"}}]},
         ),
     ]

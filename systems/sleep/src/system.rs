@@ -10,7 +10,7 @@ use mineworld_kernel::{
     Declarations, Emission, KernelError, Process, ProcessStart, System, SystemDeclaration,
     SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
-use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem};
+use mineworld_presence::{Arrived, Offer, PerceptionProvider, Presence, PresenceSystem, Use};
 use mineworld_sdk::SystemPack;
 use mineworld_sdk::interactions;
 use serde_json::Value;
@@ -39,6 +39,20 @@ impl SystemIdentity for SleepSystem {
 impl SystemPack for SleepSystem {
     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
     mineworld_sdk::interactions!();
+
+    /// Falling asleep and waking, worded for each observer (`ARC-396`, `src/wording.rs`).
+    fn word_fact(
+        &self,
+        fact: &EventEnvelope,
+        observer: EntityId,
+        _world: &WorldRead<'_>,
+    ) -> Option<mineworld_contracts::Wording> {
+        crate::wording::fact(fact, observer)
+    }
+
+    fn wording_samples() -> Vec<mineworld_sdk::wording::WordingSample> {
+        crate::wording::samples()
+    }
 }
 
 /// The refusal of a `for` outside the bounds in force; its detail names them.
@@ -300,6 +314,14 @@ impl PerceptionProvider for SleepSystem {
         subject: EntityId,
     ) -> Vec<ComponentRecord<Value>> {
         disclosed(world, observer, subject)
+    }
+
+    /// Where a living Person may sleep, by the rule that judges their request there (`src/place.rs`).
+    fn uses(&self, world: &WorldRead<'_>, person: EntityId, place: PlaceId) -> Vec<Use> {
+        (living_person(world, person) && allowed(world, person, place))
+            .then(|| Use::act::<Sleep>("I can sleep there"))
+            .into_iter()
+            .collect()
     }
 }
 

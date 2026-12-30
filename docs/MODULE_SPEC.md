@@ -295,6 +295,29 @@ A pack must also implement `mineworld_presence::PerceptionProvider`, because eve
 answers for its own actions in an observation (`systems/presence/src/interaction.rs`). The provider's
 default methods offer nothing and disclose nothing, so a pack with no actions writes an empty `impl`.
 
+Two of its methods speak of places a person is not in (`ARC-417`). Both are empty by default:
+
+```text
+own_places(person)        the places this pack knows to be the person's own, each with the component that
+                          says so: OwnPlace::by::<Home>(place)
+uses(person, place)       what the person can do at that place by this pack, as whole sentences in the first
+                          person: Use::act::<Sleep>("I can sleep there"), vouched for by an action the pack
+                          provides, or Use::state::<Employment>("I work there"), by a component it owns,
+                          for what is no act
+```
+
+`uses` agrees with what the pack answers to a request made at that place, as far as the place decides; a test of the
+pack holds the two together. It is asked only of places that some pack calls the person's own. Presence joins the
+answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person about themself and never stored:
+
+```text
+[ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
+```
+
+Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
+and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
+already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
 
@@ -3365,7 +3388,7 @@ models:
         serves:
           company:  [accept-invitation, join-group-activity, { invite: { kind: coffee } }, approach, { walk-to: { tags: [cafe, park], shop: open, stay: true } }]
           solitude: [leave-group-activity, end-conversation, { walk-to: { home: own } }]
-          food:     [eat, drink, { buy: { nourishes: true } }, { walk-to: { shop: open, tags: [cafe, grocery] } }]
+          food:     [eat, drink, { pick-up: { nourishes: true } }, { buy: { nourishes: true } }, make-room, { walk-to: { shop: open, tags: [cafe, grocery] } }]
           sleep:    [sleep-until, { walk-to: { home: own, stay: true } }]
       consult: { lattice: off }
 ```
@@ -3380,7 +3403,28 @@ models:
   engaged motive's band by `keep_margin_bands`. A Person who is asleep decides nothing. A walk into a shop whose sign
   has turned to closed is ended (`move` to where they stand) when nothing else is chosen. An invitation that serves what
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
-- **What feeds.** `eat`, `drink` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them.
+- **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
+  before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
+  world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
+  walking past food that lies on the way, as past any other shop: the walk already serves the want.
+- **`make-room`** (#962): when the Person can carry no more and a free hand would feed them, they put down one thing that
+  does not nourish them, submitted as `put-down`. A free hand would feed them when some shop they know of is open,
+  wherever they are, or when food lies here and their list holds `pick-up` (#936). They put down one of the kind they hold
+  most of, ties as below, so a spare one goes before the only one. The world marks no thing as a present or as needed for
+  work, so among kinds held once neither is spared. With a hand free, or with nothing in hand but food, the entry chooses
+  nothing.
+- **Full hands go with me** (#962). No shop can sell anything to a Person whose hands are full, and they know it anywhere:
+  in a list that holds `buy`, no `walk-to` is tried, so that want leads nowhere and the others act. Nothing else that a shop
+  refuses is held against the next one: shelves and prices differ. So a Person for whom every shop is sold out, or too
+  dear, walks from one to the next until they can remember what they found (G-MT2-5). `run`'s `walks` line shows it.
+- **Where a stronger motive's walk leads, a weaker one does not walk away** (#962). At a place that a `walk-to` entry's
+  filters match, and with no other place of the kind to try, no later `walk-to` of that list or of a motive ordered after it
+  is tried: the stronger motive would bring the Person back. What needs no walk is still done, and a
+  motive ordered before it leads them away, as does the shop's closing. So a hungry Person waits in the only
+  open shop that their list names, sold out or not, and may invite whoever is there. In Market Town the default list names
+  the café alone: the store is tagged `store` and `shop`. The rule holds for every list: a Person at home who wants to be
+  alone more than to eat stays there until hunger is as strong.
 - **Waiting for an answer** (operator, 2026-12-22). While the Person's own `sent-invitations` holds an open entry nobody
   has answered, waiting is an engaged act of the motive whose `serves` holds `invite`, with a margin of 0: any candidate
   that orders before that motive takes the Person away. Meanwhile only the entries before `invite` in that motive's list
@@ -4081,7 +4125,8 @@ A 3D pack that casts characters may also carry `characters/casting.yaml`. Per ca
 - the quality-tier control and band;
 - the licence policy.
 
-The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which S26-src2 writes into `DECISIONS.md`).
+The rules are in `.structured-coding/plans/mvp0/step-26-cast.md` §7.4b.2 (`ARC-134`, which also says how much
+of this is built).
 
 The population profile and its seed are not in it. They are the world's own data, read through the
 `attributes` pack (step 30).
@@ -4580,7 +4625,9 @@ no out-of-process model; its fallback leaves own-will acts alone)` clause per se
 one `day` line per completed simulated day (`day D  revision R  facts F`; revision `-` without `--save`; F counts the facts
 this invocation recorded); a summary of consults (lattice and step), requests by action type and outcome, facts by
 event type, accepted movement requests (`move` — a `move` or a `walk-to`) and `talk` per seat in each 30-day bucket, faults, and the history
-fingerprint, which always covers the world's whole history; and last, on its own line beginning `wall`, the elapsed real time. Everything
+fingerprint, which always covers the world's whole history; when a seat's model is consulted on what its Person perceives (`drive`), or runs outside the process, `walks`,
+the walks each Person set out on in a day of this invocation, the most first (thousands mean somebody walks between two
+places that do not serve them, #962); one `occasions` line for every seat that anything drives, `rule` seats too; and last, on its own line beginning `wall`, the elapsed real time. Everything
 before the `wall` line is a function of the pack, the seed, the age and the code. The fingerprint
 (`FNV-1a 64` over every fact's stored encoding in `EventId` order, printed with the number of facts
 it covers) is for a person comparing two runs by eye; it is not a proof of equality.

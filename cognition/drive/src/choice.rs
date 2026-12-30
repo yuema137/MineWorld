@@ -7,6 +7,9 @@
 //!                                invitation that serves m too is accepted first
 //!   I await an answer            stop at a motive ordered after `invite`'s; in `invite`'s, stop at `invite`
 //!   a place to `stay` in, here    nothing after it in this list is tried; a weaker motive is, but not its walks
+//!   where an entry's walk leads   I try its other places, then as above: the stronger motive would bring a walk for a
+//!                                weaker one back here
+//!   my hands are full            a list that buys walks nowhere: no shop could sell me anything
 //!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
 //!                                way; else decline an invitation I hold; else nothing
@@ -117,17 +120,24 @@ fn chosen(choice: &Choice, seed: Seed, me: EntityId, view: &View) -> Option<Act>
         {
             return None;
         }
-        for entry in choice.serves.of(motive) {
+        let list = choice.serves.of(motive);
+        for entry in list {
             if asking && matches!(entry, Entry::Invite(_)) {
                 return None;
             }
             if let Entry::WalkTo(filters) = entry {
+                if list.contains(&Entry::Buy) && view.hands_full {
+                    continue; // no shop can serve this want, and I know it here: it leads nowhere
+                }
                 staying |= filters.keeps_me_here(view);
                 if staying {
                     break;
                 }
+                // Here, where this entry would lead: from outside it would bring me back, so nothing I want less, or
+                // less directly, may walk me away. Without this I pass the door for ever.
+                staying = filters.matches_here(view);
             }
-            if let Some(act) = option(entry, seed, me, view) {
+            if let Some(act) = option(entry, list, seed, me, view) {
                 return Some(act);
             }
         }
@@ -197,8 +207,8 @@ fn awaiting(choice: &Choice, view: &View) -> Option<Motive> {
     strongest(choice, view, |entry| matches!(entry, Entry::Invite(_)))
 }
 
-/// The option `entry` names that is open to me now, if any.
-fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
+/// The option `entry` of `list` names that is open to me now, if any.
+fn option(entry: &Entry, list: &[Entry], seed: Seed, me: EntityId, view: &View) -> Option<Act> {
     match entry {
         Entry::Offered(act) => {
             let feeding = matches!(act.as_str(), "eat" | "drink");
@@ -206,9 +216,23 @@ fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
                 !feeding || item.is_some_and(|item| view.nourishing.contains(&item))
             })
         }
-        Entry::Buy => offered("buy", seed, me, view, |item| {
+        Entry::PickUp | Entry::Buy => offered(entry.act(), seed, me, view, |item| {
             item.is_some_and(|item| view.nourishing.contains(&item))
         }),
+        Entry::MakeRoom if view.hands_full && a_free_hand_would_feed_me(list, view) => {
+            let held = |item| view.held.get(&item).copied().unwrap_or(0);
+            let open = view.offers.iter().filter(|offer| offer.act == "put-down");
+            let most = open
+                .filter(|offer| offer.complete)
+                .filter_map(|offer| offer.item)
+                .filter(|item| !view.nourishing.contains(item))
+                .map(held)
+                .max()?;
+            offered("put-down", seed, me, view, |item| {
+                item.is_some_and(|item| !view.nourishing.contains(&item) && held(item) == most)
+            })
+        }
+        Entry::MakeRoom => None,
         Entry::Invite(kind) => {
             let free = view
                 .offers
@@ -238,6 +262,11 @@ fn option(entry: &Entry, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
             .map(Act::WalkTo)
         }
     }
+}
+
+/// Whether food waits for a free hand: some shop is open, or some lies here and my list takes it.
+fn a_free_hand_would_feed_me(list: &[Entry], view: &View) -> bool {
+    view.shops.values().any(|open| *open) || (view.food_lies_here && list.contains(&Entry::PickUp))
 }
 
 /// The offer of `act` to take: complete, and naming a kind that passes.
