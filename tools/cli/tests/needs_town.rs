@@ -691,6 +691,28 @@ fn consolidated_nights(run: &Run, measured: &Measured) -> (usize, usize) {
     counted
 }
 
+/// Every night (18:00 to 12:00 the next day, whole inside the run, genesis' own day excepted) in which a seated
+/// person did not sleep at all (S35 N-i, F-Ni-5).
+fn nights_without_sleep(run: &Run, measured: &Measured) -> Vec<(u64, i64)> {
+    let midnight = run.genesis - run.genesis.rem_euclid(DAY);
+    let none = Vec::new();
+    let mut lost = Vec::new();
+    for person in &measured.seated {
+        let sleeps = measured.sleeps.get(person).unwrap_or(&none);
+        for night in 1..run.days - 1 {
+            let from = midnight + night * DAY + 18 * HOUR;
+            let to = midnight + (night + 1) * DAY + 12 * HOUR;
+            if !sleeps
+                .iter()
+                .any(|(slept, woke)| *slept < to && from < *woke)
+            {
+                lost.push((*person, night));
+            }
+        }
+    }
+    lost
+}
+
 #[test]
 #[ignore = "acceptance at the milestone (SPEED FIRST): AC-Nc3-1 … -3 and AC-Ni-1, all motivated, 30 days × seeds 1, 7, 42 in two towns"]
 fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
@@ -748,6 +770,12 @@ fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
                 &format!("{what}: AC-Nc3-2 at most two sleeps in ≥ 95 % of person-nights"),
                 whole * 100 >= nights * 95,
                 &format!("{whole} of {nights}"),
+            );
+            let lost = nights_without_sleep(&run, &measured);
+            holds &= verdict(
+                &format!("{what}: F-Ni-5 no night without sleep"),
+                lost.is_empty(),
+                &format!("(person, night) {lost:?}"),
             );
             holds &= verdict(
                 &format!("{what}: AC-Nc3-3 nobody famished (≥ 900) for more than 24 h"),

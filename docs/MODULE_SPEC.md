@@ -3573,7 +3573,8 @@ part does not restrict it. Where `needs` is disclosed, a walk to the agenda's pl
 force I have not reached, or to the punctual next part that the walk would make me late for. `motivated` offers a
 walk to `nearest_food`'s shop, weighed as eating, when hunger is at or above its own `fetch_from` (1 … 1 000,
 default 600, the same as `rule`'s), nothing nourishing is held and no food is offered here; from that hunger on,
-while food is within reach and no shift is in force, it does not offer the agenda. A shop beyond the disclosed ways
+while food is within reach, no shift is in force and eating scores within `top_band` of `stay` (it could be chosen instead of
+staying put), it does not offer the agenda; at an hour nobody eats the agenda is back, and with it the way home. A shop beyond the disclosed ways
 is not known to the person. A punctual part that is not a shift counts as a habit while it is in force, because
 `agenda` discloses the flag of the next part only.
 

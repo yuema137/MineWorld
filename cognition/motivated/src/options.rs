@@ -198,7 +198,7 @@ pub struct Context<'a> {
     /// keeps it only while the errand fits before a punctual next part ([`Self::hosted`]).
     pub errand: Option<PlaceId>,
     /// Hungry past my fetch line with no food held, food reachable, and no obligation in force: the agenda
-    /// does not call me away (S35 N-i §2.1 rule 2).
+    /// does not call me away while eating weighs enough to be chosen over staying (S35 N-i §2.1 rule 2).
     pub needs_first: bool,
     /// The host's pace, once [`Self::hosted`]; never defaulted.
     pub host: Option<SimDuration>,
@@ -419,9 +419,10 @@ pub fn choices(context: &Context<'_>) -> Vec<Choice> {
     let observation = context.observation;
     let mut choices = Vec::new();
     // Heading back to the part in force would undo a commute that has begun to matter, so the agenda is
-    // not offered while one is pressing (`ARC-282`).
+    // not offered while one is pressing (`ARC-282`). Whether a need keeps me from it is the scores' to say
+    // (`score::score_all`, S35 N-i §2.1 rule 2).
     let pressing = context.commute.is_some_and(|pending| pending.pressing());
-    if context.agenda.is_some() && !context.at_agenda && !pressing && !context.needs_first {
+    if context.agenda.is_some() && !context.at_agenda && !pressing {
         choices.push(Choice::Agenda);
     }
     if let Some(pending) = context.commute {

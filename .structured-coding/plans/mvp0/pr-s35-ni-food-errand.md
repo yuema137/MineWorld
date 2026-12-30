@@ -1,6 +1,14 @@
 # PR S35 N-i — Food errands: a hungry person goes to the nearest place that has food
 
-**Lifecycle:** `DESIGN FROZEN 2026-12-06 (r3)`.
+**Lifecycle:** `DESIGN FROZEN (operator approved 2026-12-29, item 25)`: r4, which changes rules 2, 3 and 4 of §2.1; the rest is r3,
+`DESIGN FROZEN 2026-12-06`.
+- **r4's ruling (2026-12-29), relayed by the coordinator:** "全部同意" ("I agree to all of it") and "方向基本都同意，但是要注意generic
+  不要hardcode" ("I agree with the direction of practically all of it, but mind: generic, nothing hardcoded"). Item 25: staying
+  for food and wanting to buy it are one measure, so at night a hungry person goes home to bed. It answers F-Ni-5 (§8).
+- **It changes an earlier ruling:** Q-Ni-r3-1's rule 3, "stays until they buy or the offer is gone".
+- **Generic:** the rule holds no hour, place or kind. It reads the scores of the decision list, and its only number is the list's
+  own `top_band`. Its test gives another list another answer at the same hour.
+- r3's approval:
 - **The operator's ruling (2026-12-06, evening), relayed by the coordinator:** "我觉得这些可以都按建议" ("I think
   these can all go as recommended").
 - **The item it answers:** the N-i r3 revision, branch `mvp0/pr-s35-ni-food-errand`, head `f6582b08` §9:
@@ -172,13 +180,14 @@ relations and institutions.* So the order is obligations > needs > habits.
      - Social Café has punctual parts and no needs. Its golden is byte-identical (ledger, r3 evaluation).
 2. **A need at or above the fetch line outranks a habit, never an obligation.**
    - Applies to a person with hunger ≥ `fetch_from` and nothing nourishing held.
-   - While food is reachable (an available food offer here, or an errand that fits), and no obligation is in force,
-     `motivated` does not offer `Agenda`.
+   - While food is reachable (an available food offer here, or an errand that fits), **the score that `eat` and `errand` share
+     reaches the band of `stay`** (within `top_band` of it), and no obligation is in force, `motivated` does not offer `Agenda`.
+     (r4. One measure for "stay for food" and "buy food": what could not be chosen over staying put keeps nobody from the day.)
    - The errand itself is offered only at or above the line.
-3. **At a food source with a pressing need, the person stays until they buy or the offer is gone.** This follows from
-   rule 2. No explicit hold: R-Ni-1's hold also enabled `sit`, and Dev sat in the café for 29 days.
-4. **When food is gone, the agenda returns.** When no food is offered here and no errand fits, `Agenda` is offered
-   again. Without this, sleep fell to 6.58 h.
+3. **At a food source with a pressing need, the person stays until they buy, the offer is gone, or eating no longer weighs enough
+   to be chosen over staying put** (r4). This follows from rule 2. No explicit hold: R-Ni-1's hold also enabled `sit`, and Dev sat in the café for 29 days.
+4. **When food is gone, or eating no longer weighs enough (r4), the agenda returns.** When no food is offered here and no errand
+   fits, `Agenda` is offered again. Without this, sleep fell to 6.58 h.
 5. **The fetch line (Q-Ni-r3-3).**
    - A shared constant `fetch::FETCH_LINE` = 600 beside `commute`. `rule`'s `fetch_from` default reads it.
    - `motivated` gets its own decision-list parameter `fetch_from` (1 … 1 000), defaulting to the constant.
@@ -324,6 +333,7 @@ done first, and the coordinator is told before recording.
 | Q-Ni-r3-2 | #693 first; AC-Ni-1 for everyone | As recommended |
 | Q-Ni-r3-3 | Shared `FETCH_LINE`; `motivated`'s own `fetch_from` | As recommended |
 | Q-Ni-r3-4 | Option A, no disclosure change | As recommended |
+| Q-Ni-r4-1 | F-Ni-5: "stay for food" and "buy food" by one measure, in place of rule 3's stay until bought (page item 25) | As recommended (2026-12-29, "全部同意"), generic, nothing hardcoded |
 
 ---
 
@@ -680,3 +690,11 @@ the agenda's score is lowered by the weight food has now. *Bedtime*: the need gi
 
 In Market Town no version loses a night or is late, and everyone eats on 30 of 30 days (main: one person never eats).
 `hungry_motivated_residents_buy_and_eat_at_mealtimes` (#600) passes with each cure.
+
+### C7 — r4: one measure for "stay" and "buy" (2026-12-29), and the merge of `origin/main`
+
+- [ ] `score::score_all` leaves `Agenda` out only while the best `eat` or `errand` score is within `top_band` of `stay`'s. The offer of
+  `Agenda` itself (`options::choices`) no longer reads the need. The scores are the ones the choice is drawn from, so the
+  prototype's second computation of the weight of food is gone.
+- [ ] Tests: `needs_tests::food_nobody_eats_at_this_hour_gives_the_agenda_back`; `needs_town` gates "no night without sleep" in both
+  towns (F-Ni-5).

@@ -830,7 +830,10 @@ fn a_need_at_the_fetch_line_outranks_a_habit_while_food_is_reachable() {
         let observation = scene.build();
         let mut context = crate::options::Context::new(&observation, &settings).expect("me");
         context.hosted(&settings.commute, PACE);
-        crate::options::choices(&context)
+        crate::score::score_all(&context, &settings)
+            .into_iter()
+            .map(|entry| entry.choice)
+            .collect::<Vec<_>>()
     };
     let at_park = |hunger: u16| Errand {
         agenda: Some(STREET),
@@ -851,6 +854,38 @@ fn a_need_at_the_fetch_line_outranks_a_habit_while_food_is_reachable() {
         ..at_park(900)
     });
     assert!(unreachable.contains(&Choice::Agenda), "{unreachable:?}");
+}
+
+/// S35 N-i §2.1 rules 2 to 4 (F-Ni-5): a hungry person is kept from their agenda by food only while eating weighs
+/// enough to be chosen over staying. At 23:00 nobody eats, so the same food at the same hunger gives the agenda
+/// back, sold here or a walk away; the hour is the scores', no clock is written into the rule: a list under which
+/// staying weighs next to nothing keeps the food first at 23:00 too.
+#[test]
+fn food_nobody_eats_at_this_hour_gives_the_agenda_back() {
+    let agenda_at = |hour: i64, sells: bool, stay: Option<u32>| {
+        let mut settings = Settings::defaults();
+        settings.base.stay = stay.unwrap_or(settings.base.stay);
+        let observation = Errand {
+            agenda: Some(STREET),
+            sells,
+            ..Errand::hungry(hour * 3_600, 900)
+        }
+        .build();
+        let mut context = crate::options::Context::new(&observation, &settings).expect("me");
+        context.hosted(&settings.commute, PACE);
+        assert!(context.needs_first, "food is within reach at {hour}:00");
+        crate::score::score_all(&context, &settings)
+            .iter()
+            .any(|entry| entry.choice == Choice::Agenda)
+    };
+    for sells in [true, false] {
+        assert!(!agenda_at(12, sells, None), "at lunch, sells here: {sells}");
+        assert!(agenda_at(23, sells, None), "at night, sells here: {sells}");
+        assert!(
+            !agenda_at(23, sells, Some(1)),
+            "another list, sells here: {sells}"
+        );
+    }
 }
 
 /// S35 N-i §2.1 rule 1, the agenda walk: with `needs` disclosed, heading for a habit (the street) that would
