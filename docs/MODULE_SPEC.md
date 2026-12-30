@@ -3428,7 +3428,7 @@ models:
   the Person is doing (they walk to find company, or are in a conversation) is accepted; the walk is then ended.
 - **What feeds.** `eat`, `drink`, `pick-up` and `buy` are taken only for a kind that `needs` tells the Person nourishes them. Of
   several kinds one act offers, the one that takes away most hunger is taken, by the number the Person's own `needs` record states
-  for a whole unit of it (`ARC-418`). Each act is judged on its own: an apple in the hand is eaten before a loaf is bought.
+  for a whole unit of it (`ARC-426`). Each act is judged on its own: an apple in the hand is eaten before a loaf is bought.
 - **`pick-up`** (#936): one thing that lies in the place where the Person is, as `item-transfer` offers it. It stands
   before `buy`, because it costs nothing, and after `eat` and `drink`, so nobody gathers food while they hold some. The
   world does not say whose the food is; `rule` and `motivated` take it in the same way. A Person on a walk for food keeps
