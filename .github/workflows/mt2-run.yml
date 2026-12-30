@@ -1,0 +1,17 @@
+name: mt2-run
+on:
+  push:
+    branches: ["mt2-run/**"]
+permissions:
+  contents: read
+jobs:
+  seated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/cast-lfs
+        with: { role: source }
+      - uses: ./.github/actions/godot
+      - run: bash .github/mt2/seated.sh
