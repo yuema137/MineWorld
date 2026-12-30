@@ -99,6 +99,34 @@ Proposed: bodies says why the stride ended early. `Resolution` and `stopped-shor
 movement then counts neither a stall nor a plan and keeps the route. Only the limit of waits in a row holds (`waits_max`).
 Declined: movement works it out from `arrived`. It would guess another system's rule, and case 3 would stay uncovered.
 
+## Amendment 1 (2026-12-29): PROPOSED, not approved. Built and measured on the branch; it lands only after the operator has seen it with its numbers
+
+**Why.** Built as designed, the target was met (18,280 moments nearer than 490 mm became 2,469), but 398 walks in 240 days ended stalled instead of 43, and 372 of
+them because they had waited 20 times in a row. Of 14 such walks in a traced run, 13 were one loop. Two people at one door, the first ranks higher:
+
+| | the first | the second |
+| --- | --- | --- |
+| the second begins | stands at (1548, 1406), wants the door at (2000, 400) | stands at the door |
+| the first asks for room | waits | steps aside to (800, 400) |
+| the second's own turn, in the same second | waits | walks back to the door |
+| the next second | asks again | the same again, until the first gives up |
+
+Before this item the first walked in the second in which room was made, so nobody could get back before them.
+
+**What is added to point 2:** *Nor does anybody of lower rank walk there: a stride of their own that would end in the stride a higher-ranked walker is waiting to
+take is turned or shortened like any other that comes too near, and if nothing fits they stand for that second.*
+
+- No new number, setting or contract. Ranks are those of `ARC-333`. Only the lower rank yields, so no two people wait for each other.
+- Walking across that stride and out of it stays allowed: whoever waits for it stands in that second.
+- Declined: "whoever makes room does not walk in that second". It is simpler, but in a world that states a longer wait they would walk back while the other still waits, and it
+  holds people who walk off in another direction.
+
+**Bar, set before measuring:** over the same eight seeds at most 65 stalled walks, and 468 with the carton (`main`: 43 and 360, plus twice the spread between seeds); the moments nearer than 490 mm still at least 80 %
+fewer. Reported beside it: new plans per walk by cause, the longest row of seconds in which one person yields, and how many walks end stalled as the lower-ranked one.
+
+**Tests:** two at one door with a wait of one second and of three; two whose ways meet at every angle and at different speeds; three in a chain and in a ring; two doorways side by side;
+the same at a door in the world made for this item, with other names and a wait of two seconds.
+
 ## Settings
 
 | Setting | Where | Default, unit, bounds | Source of the default |

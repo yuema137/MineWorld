@@ -25,6 +25,8 @@
 //! provides    kick, throw    target-less, the object in the payload; shove, a person
 //! discloses   PlaceShape     and a listing of the place's objects (each one's shape, position and
 //!                            tags: what a client calls it), to whoever perceives the place
+//!             LastWay        `last-way`, on the Person: the way they went in the present second (ARC-427)
+//! configures  make_room_wait_s   configure/bodies.yaml (settings.rs)
 //! resolves    arrivals       into a shaped place (presence's ArrivalResolver)
 //! plans       routes         through a shaped place (movement's Wayfinder; route.rs, DEP-34)
 //! asks        anchorings     who is held where they stand, and which points must fit (anchoring.rs)
@@ -52,10 +54,12 @@ mod launch;
 mod objects;
 mod occupancy;
 mod offer;
+mod pace;
 mod push;
 mod rapier;
 mod route;
 mod section;
+mod settings;
 mod shove;
 mod stride;
 mod wording;
@@ -94,7 +98,9 @@ pub use geometry::{
     THROW_REACH, THROW_STEPS, TOLERANCE,
 };
 pub use occupancy::{AuthoredOccupancy, Basis, OCCUPANCY_MAX, Occupancy, Use};
-pub use resolve::{Degraded, Objects, Outcome, Route, explain};
+pub use pace::LastWay;
+pub use resolve::{Degraded, Objects, Outcome, Route, Waited, explain};
 pub use route::{PLAN_MARGIN, WAYPOINTS_MAX, route_in};
 pub use section::{Body, Lies};
+pub use settings::{BodiesConfiguration, BodiesConfigured, MakeRoomWait, SettingsProcess};
 pub use system::BodiesSystem;

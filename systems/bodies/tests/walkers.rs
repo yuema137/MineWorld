@@ -6,7 +6,7 @@
 //! head-on door   two walkers meet in a 1 m doorway, one going in and one going out; both arrive, and
 //!                the one whose walk ranks lower gives way (AC-Ng-2)
 //! queue          a walker queued behind a walker of higher rank waits rather than stalls, walks on
-//!                when the queue clears, and still ends `stalled` within WAITS_MAX when it never does
+//!                when the queue clears, and still ends `stalled` within `waits_max` when it never does
 //!                (ARC-333 R2)
 //! street leg     Market Town's street, as its place file states it: walks to the store's door from
 //!                the pavement end with no stop by a solid (F-Ng-4, AC-Ng-3)
@@ -290,8 +290,8 @@ fn the_street_leg_to_the_store_meets_no_solid() {
 /// waiting, not stalled, so the back of the queue is still walking after more than STALLS_MAX seconds
 /// stopped behind the people ahead, and every walk arrives. (Before RP-a this test also held a walker
 /// whose sender stopped stepping, so that a queue never cleared and the walk behind it ended `stalled`
-/// after WAITS_MAX waiting steps. With the stride clock every walk strides each second, so a higher
-/// walker that stands still while walking no longer exists; WAITS_MAX ends only a jam whose head keeps
+/// after `waits_max` waiting steps. With the stride clock every walk strides each second, so a higher
+/// walker that stands still while walking no longer exists; `waits_max` ends only a jam whose head keeps
 /// being stopped itself, which `pr-research-parity.md` a6 measures per 1 000 walks.)
 #[test]
 fn a_queue_at_a_single_file_door_waits_and_clears() {
@@ -498,7 +498,7 @@ fn a_sleeper_hemmed_in_by_sleepers_still_gives_way() {
     println!("alice: {ended:?}; erin now at {erin:?}");
     assert_eq!(ended[0].map(|(_, outcome)| outcome), Some(Ended::Arrived));
     assert!(
-        ended[0].is_some_and(|(round, _)| round <= 4),
-        "out in four strides: {ended:?}"
+        ended[0].is_some_and(|(round, _)| round <= 6),
+        "out in four strides, and two seconds standing while Erin makes room (ARC-427): {ended:?}"
     );
 }

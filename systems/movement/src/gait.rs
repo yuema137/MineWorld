@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! default          1 340 mm per world second (Weidmann 1993), or configure/movement.yaml
-//!                  `walking_speed_mm_s` → movement-configured → the movement-settings Process
+//!                  `walking_speed_mm_s` (`settings.rs`)
 //! a person's own   the `gait:` section of a person file → gait-declared → Gait on the person
 //! a walker's speed Gait, else the configured default, else WALKING_SPEED
 //! ```
@@ -11,20 +11,17 @@
 //! A speed is a world rule: no host, client or controller holds one that changes where a person is
 //! (`INV-RP-3`), and nothing here reads the time scale (`INV-RP-2`).
 
-use mineworld_authoring::{
-    AuthoredSection, ConfigurationContext, ContentKind, PackConfiguration, SectionName, Seeding,
-};
+use mineworld_authoring::{AuthoredSection, ContentKind, SectionName, Seeding};
 use mineworld_contracts::{
     EntityId, EntityType, Event, EventSchemaVersion, EventTypeId, Millimetres, PersonId, Rejection,
     SystemId, Visibility,
 };
-use mineworld_kernel::{
-    Emission, Process, ProcessKind, SystemIdentity, WorldRead, owned_component,
-};
+use mineworld_kernel::{Emission, SystemIdentity, WorldRead, owned_component};
 use serde::{Deserialize, Serialize};
 
 use crate::action::MAX_STRIDE;
 use crate::codec;
+use crate::settings::settings;
 use crate::system::MovementSystem;
 
 /// The mean free walking speed of pedestrians, 1 340 mm per second: Weidmann (1993),
@@ -101,19 +98,6 @@ impl schemars::JsonSchema for WalkingSpeed {
     }
 }
 
-/// `configure/movement.yaml` (`ARC-61`): the world's default walking speed.
-///
-/// ```yaml
-/// walking_speed_mm_s: 1340   # 300 … 2000
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(example = serde_json::json!({ "walking_speed_mm_s": 1340 }))]
-pub struct MovementConfiguration {
-    /// How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000.
-    walking_speed_mm_s: WalkingSpeed,
-}
-
 /// The `gait:` section of a person file: how fast this person walks.
 ///
 /// ```yaml
@@ -144,38 +128,6 @@ owned_component! {
     owner = MovementSystem,
     component_type = "gait",
     schema_version = 1,
-}
-
-/// The world's walking speed, from its configuration (genesis; SystemInternal, about nobody —
-/// `ARC-61` item 8). Reduced into the movement-settings Process.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MovementConfigured {
-    walking_speed_mm_s: WalkingSpeed,
-}
-
-impl Event for MovementConfigured {
-    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("movement-configured");
-    const OWNER: SystemId = MovementSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
-}
-
-impl MovementConfigured {
-    /// The world walks at `walking_speed`.
-    pub const fn new(walking_speed: WalkingSpeed) -> Self {
-        Self {
-            walking_speed_mm_s: walking_speed,
-        }
-    }
-
-    /// As a fact ready to record: SystemInternal, about nobody (`ARC-61` item 8).
-    pub fn emission(&self) -> Emission {
-        Emission::new::<Self>(codec::encode(self), Visibility::SystemInternal)
-    }
-
-    /// The configured default.
-    pub const fn walking_speed(&self) -> WalkingSpeed {
-        self.walking_speed_mm_s
-    }
 }
 
 /// A person's own walking speed, from their `gait:` section (genesis). Reduced into [`Gait`].
@@ -215,37 +167,9 @@ impl GaitDeclared {
     }
 }
 
-/// The kind of the Process that holds the configured walking speed: started by `movement-configured`,
-/// uninterruptible, never woken.
-pub struct SettingsProcess;
-
-impl ProcessKind for SettingsProcess {
-    const PROCESS_TYPE: mineworld_contracts::ProcessTypeId =
-        mineworld_contracts::ProcessTypeId::from_static("movement-settings");
-    type Owner = MovementSystem;
-}
-
-/// What the settings Process holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Settings {
-    pub(crate) walking_speed_mm_s: WalkingSpeed,
-}
-
-/// The world's settings Process, if its configuration started one.
-pub(crate) fn settings<'a>(world: &WorldRead<'a>) -> Option<&'a Process> {
-    world.processes().find(|process| {
-        *process.owner() == MovementSystem::ID
-            && *process.process_type() == SettingsProcess::PROCESS_TYPE
-    })
-}
-
 /// The speed of a person without a [`Gait`] in this world.
 pub fn default_speed(world: &WorldRead<'_>) -> WalkingSpeed {
-    settings(world)
-        .and_then(|process| process.state_for::<SettingsProcess>().ok())
-        .and_then(|bytes| serde_json::from_slice::<Settings>(bytes).ok())
-        .map_or(WALKING_SPEED, |settings| settings.walking_speed_mm_s)
+    settings(world).walking_speed_mm_s
 }
 
 /// How fast `person` walks: their [`Gait`], or the world's default.
@@ -253,22 +177,6 @@ pub fn walking_speed(world: &WorldRead<'_>, person: EntityId) -> WalkingSpeed {
     world
         .component::<Gait>(person)
         .map_or_else(|| default_speed(world), Gait::speed)
-}
-
-impl PackConfiguration for MovementSystem {
-    type Configuration = MovementConfiguration;
-    const FACTS: &'static [EventTypeId] = &[MovementConfigured::EVENT_TYPE];
-
-    /// One `movement-configured`, SystemInternal, about nobody (`ARC-61` item 8).
-    fn seed(
-        _: &Seeding<'_, '_>,
-        configuration: &MovementConfiguration,
-        _: &ConfigurationContext<'_>,
-    ) -> Result<Vec<Emission>, Rejection> {
-        Ok(vec![
-            MovementConfigured::new(configuration.walking_speed_mm_s).emission(),
-        ])
-    }
 }
 
 impl AuthoredSection for MovementSystem {

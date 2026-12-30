@@ -28,10 +28,11 @@ use mineworld_presence::Presence;
 
 use crate::action::{
     DOORWAY_REACH, Destination, PERSON_APPROACH, PERSON_REACH, REPLANS_MAX, STALL_PROGRESS,
-    STALLS_MAX, TARGET_MOVED, WAITS_MAX,
+    STALLS_MAX, TARGET_MOVED,
 };
 use crate::component::{Asked, DISCLOSED_WAYS, Passages, Walking, Way};
 use crate::event::Ended;
+use crate::settings::settings;
 use crate::wayfinder::{self, RouteAnswer, RouteAsk};
 
 /// Why a walk is refused when no way leads to its destination (step-11 note N-1): part of this pack's
@@ -409,6 +410,7 @@ pub(crate) fn begin(
         stalls: 0,
         replans: 0,
         waits: 0,
+        held: false,
         stopped_by: None,
         moved_by: None,
         aimed_at: None,
@@ -457,8 +459,21 @@ fn stepped(
     // 1. The last stride: did it end where it was asked, and did it get anywhere?
     let mut replan = false;
     let mut waiting = false;
+    let mut why = "the target moved";
     if let Some(last) = walking.progress {
-        replan = *here != last.to;
+        // ARC-427: a held stride keeps its route while the walker stands; whoever was turned or cut short on the
+        // way plans again from where they are, and never round the person they yielded to.
+        let held = std::mem::take(&mut walking.held);
+        if held {
+            walking.stopped_by = None;
+        }
+        replan = if held {
+            *here != last.from
+        } else {
+            *here != last.to
+        };
+        why = if walking.moved_by.is_some() { "moved aside" } else if held { "cut short or turned for a way" }
+            else if walking.stopped_by.is_some() { "stopped by a person" } else { "stopped by something else" };
         let progressed = match (last.from.local(), here.local()) {
             (Some(from), Some(now)) if last.from.place() == here.place() => {
                 distance2(from, now) >= square(STALL_PROGRESS)
@@ -466,14 +481,15 @@ fn stepped(
             _ => true,
         };
         // ARC-333 R2: a stride stopped short by a walker whose walk ranks higher is waiting, not a
-        // stall; it is bounded by WAITS_MAX instead.
-        waiting = !progressed && replan && outranked_by_stopper(world, person, &walking);
+        // stall, and so is a held one (ARC-427); it is bounded by `waits_max` instead.
+        waiting = held || !progressed && replan && outranked_by_stopper(world, person, &walking);
         if progressed {
             walking.stalls = 0;
             walking.waits = 0;
         } else if waiting {
             walking.waits += 1;
-            if walking.waits >= WAITS_MAX {
+            if walking.waits >= settings(world).waits_max.strides() {
+                eprintln!("WAITSOUT");
                 return Step::End(Ended::Stalled);
             }
         } else {
@@ -493,7 +509,7 @@ fn stepped(
         Err(ended) => return Step::End(ended),
     };
     // 2b. Stopped short of a doorway, standing in it: step through (DOORWAY_REACH).
-    if replan
+    if (replan || waiting)
         && let (Some((next, there)), Some(door), Some(now)) =
             (target.crossing, target.at, here.local())
         && distance2(now, door) <= square(DOORWAY_REACH)
@@ -531,6 +547,7 @@ fn stepped(
                 return Step::End(Ended::Stalled);
             }
         }
+        eprintln!("PLANNED {}", if replan { why } else { "a new leg" });
         let avoid = if replan { walking.stopped_by } else { None };
         // ARC-330 R3: when the plan round the person who stopped the walker finds no way — their
         // grown box can cover a narrow doorway — plan once more without them; the next stride meets

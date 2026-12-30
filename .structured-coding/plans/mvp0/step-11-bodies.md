@@ -9673,6 +9673,10 @@ X12e-27 (2026-12-27, #984) ONLY THE DRAWING GLIDES. SD-E8, X12e-10 and M-E13 say
         move_and_collide. No longer: a correction puts the body at the server's place at once, and the glide
         moves only what is drawn, cut where a person or a thing stands. "The body" in B-a, B-b, B-f, C-3 and C-4 now
         means the drawn body. See the amendment in ARC-50
+ARC-427 (2026-12-29, #1203) WHOEVER ASKS FOR ROOM WAITS. SD-B6 and SD-B7: in the second in which somebody is nudged for
+        a walker, the walker stands; the stride is asked again when the world's
+        `make_room_wait_s` is over. Whatever step 4 or 6 of SD-B6 accepts must also keep clear of every way gone
+        in that second. I-11's bounds on a nudge are unchanged. A `move` and an entry (SD-B8) are not held
 ```
 
 ## 22.16 Follow-up for a separate `bodies` PR (design note; not 12e)

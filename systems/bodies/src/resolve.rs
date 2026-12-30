@@ -29,7 +29,7 @@ use crate::entry::entry;
 use crate::footprint::{Footprint, Placed, flaw};
 use crate::geometry::{CLEARANCE, PERSON_RADIUS, Point, Room, TOLERANCE, closest_pair};
 use crate::objects::lying_in;
-use crate::stride::stride;
+use crate::pace::{Second, stride};
 use crate::system::{BodiesSystem, name, standing_in};
 
 /// Which steps a resolution runs. Production runs every step; a unit test may turn one off to show
@@ -93,6 +93,21 @@ pub enum Objects {
     Solid,
 }
 
+/// Why a stride of the stride clock was made to wait (`ARC-427`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Waited {
+    /// It was not.
+    No,
+    /// Somebody steps aside for it now.
+    ForRoom,
+    /// Somebody stepped aside for it, and the world's `make_room_wait_s` has not passed.
+    StillForRoom,
+    /// Whoever is in its way could only go into a stride another walker is waiting to take.
+    KeptOff,
+    /// It would come too near a way already gone in this second: turned, shortened, or not taken.
+    ForAWay,
+}
+
 /// How an arrival into a shaped place was resolved — reported for tests and tools; the facts presence
 /// records are what the world holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +126,8 @@ pub struct Outcome {
     pub biased: bool,
     /// How the objects were treated.
     pub objects: Objects,
+    /// Whether, and why, the walker was made to wait.
+    pub waited: Waited,
 }
 
 impl Outcome {
@@ -124,6 +141,7 @@ impl Outcome {
             degraded: Degraded::No,
             biased: false,
             objects: Objects::Untouched,
+            waited: Waited::No,
         }
     }
 }
@@ -133,6 +151,8 @@ pub(crate) struct Answer {
     pub(crate) reached: Point,
     pub(crate) displaced: Vec<(EntityId, Point)>,
     pub(crate) stopped_by: Option<EntityId>,
+    /// Until when the walker waits, when the stride ended early for somebody else's sake (`ARC-427`).
+    pub(crate) waits_until: Option<WorldTime>,
     pub(crate) outcome: Outcome,
 }
 
@@ -143,7 +163,26 @@ impl Answer {
             reached,
             displaced: Vec::new(),
             stopped_by: None,
+            waits_until: None,
             outcome: Outcome::plain(route),
+        }
+    }
+
+    /// The walker stands at `start` until `until`, for `by` when somebody can be named; nobody moves.
+    pub(crate) const fn waiting(
+        start: Point,
+        by: Option<EntityId>,
+        until: WorldTime,
+        why: Waited,
+    ) -> Self {
+        let mut outcome = Outcome::plain(Route::Swept);
+        outcome.waited = why;
+        Self {
+            reached: start,
+            displaced: Vec::new(),
+            stopped_by: by,
+            waits_until: Some(until),
+            outcome,
         }
     }
 }
@@ -172,6 +211,19 @@ pub(crate) struct Here {
     /// Whether each person of `standing` is anchored (`anchoring.rs`), parallel to it; empty when no
     /// implementer is registered, which means nobody is.
     pub(crate) anchored: Vec<bool>,
+    /// The present second, for a stride of the stride clock; [`None`] for every other arrival, which waits
+    /// for nobody (`pace.rs`, `ARC-427`).
+    pub(crate) second: Option<Second>,
+}
+
+impl Here {
+    /// Where `person` is in [`Here::standing`].
+    pub(crate) fn index_of(&self, person: EntityId) -> usize {
+        self.standing
+            .iter()
+            .position(|(standing, _)| *standing == person)
+            .expect("a walker with a position in the place stands in it")
+    }
 }
 
 impl ArrivalResolver for BodiesSystem {
@@ -205,6 +257,9 @@ impl ArrivalResolver for BodiesSystem {
         let mut resolution = so_far;
         if reached != to {
             resolution = resolution.stopped_at(reached, answer.stopped_by);
+            if let Some(until) = answer.waits_until {
+                resolution = resolution.waiting(until);
+            }
         }
         for (other, at) in answer.displaced {
             let now = world
@@ -261,6 +316,7 @@ fn answer(
     let here = Here {
         room: shape.room(),
         anchored: anchored_in(world, &standing),
+        second: Second::of(world, place, person.entity_id(), &standing),
         standing,
         walking,
         doors: doors(world, place),
