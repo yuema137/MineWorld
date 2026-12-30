@@ -4,6 +4,7 @@
 object or anybody else, and people can push, kick, throw and shove.
 
 ```text
+configure   make_room_wait_s  how long a walker waits for room (`configure/bodies.yaml`)
 section     body              a place file's floor and solids, or an item file's one loose object
 owns        PlaceShape        a place's walls and furniture
             BodyShape         a loose object's box or ball
@@ -14,7 +15,9 @@ emits       place-shaped, body-formed, object-placed, object-moved, person-shove
             and presence's arrived and stopped-short (for shove only)
 resolves    arrivals          into a shaped place: walls stop, people are nudged, objects pushed
             doorways          walks end clear of them; idle people give way to walkers (ARC-330)
-            walkers           a later walk gives way to an earlier one; waiting is not stalling (ARC-333)
+            walkers           a later walk gives way to an earlier one; waiting is not stalling (ARC-333);
+                              whoever asks for room waits for it, and nobody walks through a way
+                              somebody has just gone (ARC-427)
 words       object-moved and person-shoved, for each person who perceives them (ARC-396)
 depends on  presence          (and reads mineworld_item::is_declared, nothing else)
 ```

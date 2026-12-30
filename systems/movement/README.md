@@ -28,7 +28,8 @@ A walk (`walk-to`) takes world time: from the next second the world strides ever
 second at their walking speed — **1.34 m/s** unless `configure/movement.yaml` or a person's `gait:`
 says otherwise — in the order their walks started (`DECISIONS.md` `ARC-391`, `ARC-333`). Nobody asks
 for a stride. A stride stopped short by a walker whose walk started earlier waits rather than stalls,
-for up to 20 seconds (`WAITS_MAX`).
+for up to 20 seconds unless `waits_max` in `configure/movement.yaml` says otherwise. So does one held
+while somebody makes room (`ARC-427`).
 
 A place may refuse an entry — a full shop, say. A `move` into it is refused with the refusing pack's own
 code (`place-full`), and a walk whose next stride enters it ends `turned-away` at the door, nobody moved;
