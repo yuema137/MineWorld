@@ -1,4 +1,4 @@
-"""What the observer is told of their own state, in the words of the packs that own it (`ARC-419`).
+"""What the observer is told of their own state, in the words of the packs that own it (`ARC-421`).
 
 Presence joins it from what the packs say and discloses it to a person about themself: `With me: Bread, Soup.` A sentence
 may be about people the person perceives (`about`). This module only reads the record; it knows no pack and no sentence.

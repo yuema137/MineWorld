@@ -1,4 +1,4 @@
-//! What people are told of their own state (`own-state`, `ARC-419`), in worlds loaded off the disk with the packs a
+//! What people are told of their own state (`own-state`, `ARC-421`), in worlds loaded off the disk with the packs a
 //! server runs: Market Town, and a harbour of two people with other things and other money.
 
 use std::path::{Path, PathBuf};

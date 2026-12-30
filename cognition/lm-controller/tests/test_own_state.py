@@ -1,4 +1,4 @@
-"""What the page tells a person of their own state (`ARC-419`).
+"""What the page tells a person of their own state (`ARC-421`).
 
 The sentences here are of packs that exist only in this file, about a shipyard: whatever a pack says is shown alike. The
 observations are the repository's recordings, made before any pack said anything of this kind.
@@ -13,11 +13,13 @@ from typing import Any
 import pytest
 from memory_fixtures import open_view
 from mineworld_sdk.wire.contract import Observation
-from mineworld_sdk.wire.ids import EntityKey, EventId
+from mineworld_sdk.wire.ids import EntityId, EntityKey, EventId
 
+from mineworld_cognition.controller.choice import SocialChoice
 from mineworld_cognition.controller.persona import Persona
 from mineworld_cognition.controller.prompt import Trigger, build_request
-from mineworld_cognition.controller.situation import OpenedFood, Situation
+from mineworld_cognition.controller.situation import OpenedFood, Person, Situation
+from mineworld_cognition.controller.validate import End, Say, validate
 from mineworld_cognition.memory.names import NameBook
 from mineworld_cognition.memory.retrieve import MemorySection
 
@@ -136,3 +138,73 @@ def test_an_old_row_with_started_foods_still_reads() -> None:
     old = Situation.model_validate_json(json.dumps(logged))
     assert old.opened == (OpenedFood(name="Apple", left=2, of=3),)
     assert old.model_dump(mode="json") == logged
+
+
+WAKES = "Talking to somebody asleep wakes them."
+
+
+def _room(*sleepers: str, in_reach: bool = True) -> dict[str, Any]:
+    """Bob and Eve beside me in the recording, those named asleep, and told of them what a world with the rule says."""
+    raw = _recorded()
+    for person in (BOB, EVE):
+        raw = _with(raw, person, in_reach=in_reach)
+        if person in sleepers:
+            record = {"component_type": "asleep", "entity": person, "schema_version": 1}
+            asleep = record | {"payload": {"asleep": True, "since": 3600}}
+            raw["entities"][-1]["components"].append(asleep)
+    return _told(raw, _line(WAKES, about=list(sleepers))) if sleepers else raw
+
+
+def test_that_talk_wakes_is_said_once_however_many_sleep_and_only_of_those_i_can_talk_to() -> None:
+    assert _page(_room(BOB, EVE)).splitlines().count(WAKES) == 1
+    for page in (_page(_room()), _page(_room(BOB, in_reach=False))):
+        assert WAKES not in page
+
+
+def test_a_sleeper_is_marked_wherever_the_page_lists_whom_i_can_talk_to() -> None:
+    raw = _room(BOB)
+    names = {person.entity: person.label for person in _situation(raw).present}
+    bob, eve = names[EntityId(BOB)], names[EntityId(EVE)]
+    lines = _page(raw).splitlines()
+    talk = next(line for line in lines if line.startswith("I can talk to: "))
+    assert f"{bob} (asleep)" in talk and eve in talk and f"{eve} (asleep)" not in talk
+
+    after = _situation(raw).model_copy(update={"talk_to": (), "talk_after": (bob, eve)})
+    trigger = Trigger(event=EventId("9"), kind="arrived", speaker=None, words="")
+    request = build_request(
+        EntityKey("seat"), Persona(), after, MemorySection(lines=()), trigger, ()
+    )
+    assert (
+        f"When that line ends I can talk to: {bob} (asleep), {eve}"
+        in request.messages[1].text.splitlines()
+    )
+
+
+@pytest.mark.parametrize("act", ["say", "end"])
+def test_a_sleeper_is_addressed_by_the_name_alone_or_as_the_page_marks_it(act: str) -> None:
+    situation = _situation(_room(BOB))
+    names = {person.entity: person.label for person in situation.present}
+    bob, eve = names[EntityId(BOB)], names[EntityId(EVE)]
+    situation = situation.model_copy(update={"end_with": (bob, eve)})
+
+    def addressed(to: str) -> str | None:
+        answer = SocialChoice.model_validate(
+            {"act": act, "to": to, "words": "Wake up.", "offer": None, "recalls": []}
+        )
+        proposal = validate(answer, situation, MemorySection(lines=()))
+        return str(proposal.to) if isinstance(proposal, Say | End) else None
+
+    assert addressed(bob) == addressed(f"{bob} (asleep)") == BOB
+    assert addressed(eve) == EVE
+    assert addressed(f"{eve} (asleep)") is None, "nobody is shown by that name"
+
+
+def test_somebody_who_bears_the_whole_marked_name_is_the_one_who_is_meant() -> None:
+    vera = Person(label="Vera", entity=EntityId(BOB), asleep=True)
+    other = Person(label="Vera (asleep)", entity=EntityId(EVE))
+    for present in ((vera, other), (other, vera)):
+        situation = _situation(_recorded()).model_copy(update={"present": present})
+        assert situation.person_called("Vera (asleep)") == "Vera (asleep)"
+        assert situation.person_called("Vera") == "Vera"
+        assert situation.person_called("Nobody") == "Nobody"
+        assert situation.person_called(None) is None

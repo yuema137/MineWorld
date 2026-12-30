@@ -1,4 +1,4 @@
-//! `own-state` (`DECISIONS.md` `ARC-419`): what a person is told about their own state, from packs that perception
+//! `own-state` (`DECISIONS.md` `ARC-421`): what a person is told about their own state, from packs that perception
 //! has never heard of, and told to that person alone.
 //!
 //! ```text

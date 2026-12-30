@@ -6,6 +6,8 @@ shows it.
   as it stands and quotes the line; Bob says a dollar more and quotes nothing.
 - In an even hour Alice tells the newest price of something she bought herself, when the section has one. So the day
   holds tellings of her own acts and of what she saw, whatever the town happens to do.
+- With no purchase of hers in the section, Alice buys where food is sold, hungry or not: the daily model buys only when
+  hungry, and whether she comes to the café hungry hangs on when she last ate at home.
 - Everything else is the daily model's: it eats, buys, works and sleeps, so the rows are of its own life.
 """
 
@@ -15,7 +17,15 @@ import json
 import re
 import sys
 
-from lockstep_daily import NOW, daily
+from lockstep_daily import (
+    FOOD_PLACES,
+    NOW,
+    PLACE,
+    _choice,  # pyright: ignore[reportPrivateUsage]
+    _first,  # pyright: ignore[reportPrivateUsage]
+    _offers,  # pyright: ignore[reportPrivateUsage]
+    daily,
+)
 from lockstep_polite import ME
 from milestone_d_cognition import talk_to
 
@@ -34,17 +44,29 @@ def told(whole: str, cents: str, what: str) -> str:
     return f"The {what} costs ${whole}.{cents}."
 
 
+def buys(user: str) -> Completion | None:
+    """The first purchase offered at a place that sells food."""
+    place = PLACE.search(user)
+    number = _first(_offers(user), "buy")
+    if number is None or place is None or place.group(1) not in FOOD_PLACES:
+        return None
+    return _choice("attempt", offer=number)
+
+
 def teller(request: CompletionRequest) -> Completion:
     found = ME.search(request.messages[0].text)
     user = request.messages[1].text if len(request.messages) > 1 else ""
     section = user.split(SECTION, 1)[1].split("\n\n", 1)[0] if SECTION in user else ""
     prices = [(line, match) for line in section.splitlines() if (match := PRICE.match(line))]
+    asleep = "I am asleep since" in user
+    alice = found is not None and found.group(1) == ALICE
+    if alice and not asleep and ": I bought " not in section and (offer := buys(user)):
+        return offer
     listener = next(
         (who for who in talk_to(request) if f"end-conversation with {who}" not in user), None
     )
-    if listener is None or not prices or found is None or "I am asleep since" in user:
+    if listener is None or not prices or found is None or asleep:
         return daily(request)
-    alice = found.group(1) == ALICE
     now = NOW.search(user)
     if alice and now is not None and int(now.group(1)) % 2 == 0:
         prices = [each for each in prices if ": I bought " in each[0]] or prices

@@ -158,7 +158,7 @@ def test_a_felt_hunger_record_is_told_in_the_feeling_s_word() -> None:
 
 
 def test_a_started_food_is_not_named_by_the_controller() -> None:
-    """Its pack says it, among what I have with me (`ARC-419`, `test_own_state.py`)."""
+    """Its pack says it, among what I have with me (`ARC-421`, `test_own_state.py`)."""
     raw = recorded("market-town-night")
     told: dict[str, Any] = json.loads(json.dumps(raw))
     me = next(e for e in told["entities"] if e["id"] == told["observer"])

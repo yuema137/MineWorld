@@ -78,6 +78,14 @@ class Person(CognitionModel):
     """Who I see (S30-f §5.6): the person's `observed` attributes, composed from their own entity record; empty
     when none are disclosed, and then left out of the log so an older log reads the same."""
 
+    def marked(self, name: str) -> str:
+        """`name`, which is mine, as a list of people shows it: with a sleeper marked."""
+        return f"{name} (asleep)" if self.asleep else name
+
+    @property
+    def listed(self) -> str:
+        return self.marked(self.label)
+
 
 class Feeling(CognitionModel):
     """One need of mine and the pack's word for it now (`needs`' `words` map, in the record's order)."""
@@ -202,7 +210,7 @@ class Situation(CognitionModel):
     opened: tuple[OpenedFood, ...] = Field(default=(), exclude_if=lambda value: not value)
     """Only in rows from before `own_state`, which says it now: the foods I have started eating (ARC-375)."""
     own_state: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
-    """What I know about my own state, in the packs' words (`own_state`, ARC-419); empty, and left out of the log, when
+    """What I know about my own state, in the packs' words (`own_state`, ARC-421); empty, and left out of the log, when
     no pack says anything."""
     asleep_since: int | None = None
     """When I fell asleep, in world seconds, while sleep discloses me as asleep; `None` when I am awake."""
@@ -231,6 +239,17 @@ class Situation(CognitionModel):
     out of the log, without the record."""
     now_part: CurrentPart | None = Field(default=None, exclude_if=lambda value: value is None)
     """The part of my day in force now (D-LDL-2); `None`, and left out of the log, without an agenda."""
+
+    def listed(self, label: str) -> str:
+        """`label` as a list of people shows it."""
+        return next((person.listed for person in self.present if person.label == label), label)
+
+    def person_called(self, answer: str | None) -> str | None:
+        """The label of the person an answer names, by it or as the lists show it; any other answer as it came. The
+        label first: it may look like somebody else's with the mark."""
+        if any(person.label == answer for person in self.present):
+            return answer
+        return next((person.label for person in self.present if person.listed == answer), answer)
 
     def place_called(self, answer: str | None) -> Place | None:
         """The listed place an answer names: by its label, as the list shows it, or by its name with everything in brackets

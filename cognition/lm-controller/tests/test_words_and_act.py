@@ -761,6 +761,16 @@ def test_what_did_not_happen_is_kept_for_the_next_prompt(
     assert unmet_after(("Old.",), world.decide()) == said
 
 
+def test_words_to_a_sleeper_named_as_marked_are_told_by_the_name() -> None:
+    bob = Person(label="Bob", entity=BOB, asleep=True)
+    asleep = _situation().model_copy(update={"present": (bob,)})
+    world = World([answer(HELLO | {"to": "Bob (asleep)"}, NOTHING)], current=[False])
+    record = world.decide(replace(_two_part(), situation=asleep))
+    assert unmet_after((), record) == (
+        "Day 1 01:08: What I wanted to say to Bob was not said: they had said something else by then.",
+    )
+
+
 def test_what_did_not_happen_waits_for_a_prompt_that_a_model_answers() -> None:
     record = World([lambda: Refused(OVER)]).decide()
     assert unmet_after(("Old.",), record) == ("Old.",)

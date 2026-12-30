@@ -679,7 +679,7 @@ fn deduct(world: &WorldRead<'_>, due: &WageDeductionDue) -> Emission {
 }
 
 impl PerceptionProvider for EconomySystem {
-    /// What money a person has, as they are told it themself (`ARC-419`): theirs alone, whatever a shop, an
+    /// What money a person has, as they are told it themself (`ARC-421`): theirs alone, whatever a shop, an
     /// employer or a household has. Nothing for whoever has no [`Wallet`].
     fn own_state(&self, world: &WorldRead<'_>, person: EntityId) -> Vec<OwnLine> {
         let is_person = world

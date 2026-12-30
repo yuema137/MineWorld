@@ -1,4 +1,4 @@
-//! What a person knows about their own state, in the words of the packs that own it (`DECISIONS.md` `ARC-419`):
+//! What a person knows about their own state, in the words of the packs that own it (`DECISIONS.md` `ARC-421`):
 //! `With me: Bread, Soup.`, `My money: {0}.`
 //!
 //! ```text
@@ -69,7 +69,7 @@ impl OwnLine {
 }
 
 /// `own-state`: the [`OwnLine`]s of a person, disclosed to that person about themself and never stored
-/// (`ARC-419`), in the order a world composed the packs, at most [`OWN_LINES`].
+/// (`ARC-421`), in the order a world composed the packs, at most [`OWN_LINES`].
 ///
 /// Presence does not declare it, for the reason [`PlaceUses`](crate::PlaceUses) gives: a declaration would refuse
 /// every save made before it.
