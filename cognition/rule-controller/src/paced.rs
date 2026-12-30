@@ -280,6 +280,14 @@ impl PacedRuleController {
         self.commute?.due(observation, self.pace)
     }
 
+    /// The agenda's place, unless, where `needs` is disclosed, a walk there would no longer fit before a
+    /// punctual next part elsewhere: then that part's place (S35 N-i §2.1 rule 1).
+    fn agenda_or_obligation(&self, observation: &Observation<Value>, place: PlaceId) -> PlaceId {
+        self.commute.map_or(place, |commute| {
+            crate::commute::agenda_walk(observation, &commute, self.pace, place)
+        })
+    }
+
     /// The precedence of a due commute among the hard rungs.
     fn precedence(&self) -> Precedence {
         self.commute
@@ -435,7 +443,10 @@ impl PacedRuleController {
         // through somebody else's door. With no agenda, the seeded door, as before.
         let leave = |observation| match &mine {
             _ if member || at_agenda => None,
-            Some(agenda) => head_for(observation, agenda.place()),
+            Some(agenda) => head_for(
+                observation,
+                self.agenda_or_obligation(observation, agenda.place()),
+            ),
             None => self.leave(observation),
         };
         let passing_through = observation
@@ -448,7 +459,12 @@ impl PacedRuleController {
         let agenda = mine
             .as_ref()
             .filter(|_| !at_agenda)
-            .and_then(|agenda| head_for(observation, agenda.place()))
+            .and_then(|agenda| {
+                head_for(
+                    observation,
+                    self.agenda_or_obligation(observation, agenda.place()),
+                )
+            })
             .map(Walked::request);
         let social = if member {
             vec![Band::request(

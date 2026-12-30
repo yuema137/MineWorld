@@ -40,16 +40,30 @@
 //! give          that kind, to the person present the server lets me give it to, lowest id
 //! ```
 //!
+//! A shop further away than one doorway is not this band's: `rule` has no meal hours, so it would eat as soon as
+//! it is hungry (`pr-s35-ni-food-errand.md` r5). [`nearest_food`] finds it for `motivated`'s errand: among the
+//! shops `shop-stock` lists, not the place I stand in, that stock a kind worth having for me and that movement discloses a
+//! way to (`ways`, at most `DISCLOSED_WAYS` places), the one with the fewest doorways, then the shortest
+//! way, then the lowest `PlaceId`. Without `needs`, `shop-stock` or `ways` it finds nothing, so such a
+//! world decides exactly as before (I-Nc-1); a shop beyond the disclosed ways is invisible, which is the
+//! disclosure's bound, not worked around.
+//!
 //! No draw, no state: a pure function of the observation and the policy (`ARC-27`).
 
 use mineworld_contracts::{ActionRequest, Affordance, ItemId, Observation, PlaceId, Rejection};
+use mineworld_movement::{Way, Ways};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::act::head_for;
 use crate::needs::{Felt, FeltModel, NeedsPolicy, fed_item, own};
-use crate::read::{destination_tags, doorways};
+use crate::read::{destination_tags, disclosed, doorways};
+
+/// The hunger at which a person goes for food when nothing nourishing is held: the default of `rule`'s
+/// `fetch_from` and of `motivated`'s own `fetch_from` (S35 N-i §2.1 rule 5). Each controller's line is its
+/// own decision-list parameter; this is only the shared default.
+pub const FETCH_LINE: u16 = 600;
 
 /// One way to free a hand, as a world writes it in `free_hand`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -380,6 +394,34 @@ impl NeedsPolicy {
         }
         None
     }
+}
+
+/// The nearest shop that has food for me (`motivated`'s errand, S35 N-i): among the shops
+/// `shop-stock` lists, not the place I stand in, stocking a kind worth having for me (`needs`' `kinds`),
+/// to which movement discloses a way, the least by (doors, length, `PlaceId`).
+///
+/// ```text
+/// candidates  shop-stock shops ≠ here, stocking a kind that nourishes me
+/// reachable   the shop's place has an entry in my disclosed `ways`
+/// order       (doors, length, PlaceId) ascending
+/// ```
+///
+/// Nothing when `needs`, `shop-stock` or `ways` is not disclosed to me. It reads disclosures only, names
+/// no place, item or person, takes no draw and keeps no state (`ARC-27`).
+pub fn nearest_food(observation: &Observation<Value>) -> Option<Way> {
+    let felt = own(observation)?;
+    let food = Food { felt: &felt };
+    let held = held(observation);
+    let stock = mine::<DisclosedStock>(observation, SHOP_STOCK)?;
+    let Ways(ways) = disclosed::<Ways>(observation.entity(observation.observer())?)?;
+    let here = observation.self_location().map(|location| location.place());
+    stock
+        .shops
+        .iter()
+        .filter(|shop| Some(shop.place) != here)
+        .filter(|shop| shop.stocked.iter().any(|item| food.worth(*item, &held)))
+        .filter_map(|shop| ways.iter().find(|way| way.place == shop.place).cloned())
+        .min_by_key(|way| (way.doors, way.length, way.place))
 }
 
 /// This band's payload encoding for an offered affordance: JSON bytes.

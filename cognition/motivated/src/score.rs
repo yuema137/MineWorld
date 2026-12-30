@@ -46,7 +46,39 @@ pub struct Scored {
 }
 
 /// Every choice the observation offers, scored.
+///
+/// A need that comes first keeps the agenda out while food could be chosen over staying put, and no longer: a
+/// person who would not eat at this hour has no reason to wait beside the food, and goes about their day or home
+/// to bed (S35 N-i §2.1 rules 2 to 4, F-Ni-5).
 pub fn score_all(context: &Context<'_>, settings: &Settings) -> Vec<Scored> {
+    let mut scored = each_scored(context, settings);
+    if context.needs_first && food_is_worth_staying_for(&scored, settings.top_band) {
+        scored.retain(|entry| entry.choice != Choice::Agenda);
+    }
+    scored
+}
+
+/// Whether eating here, or the walk to food, is within `top_band` per mille of [`Choice::Stay`]'s score: the band
+/// [`select`] draws from, so "it could be chosen instead of staying" is one measure for both.
+fn food_is_worth_staying_for(scored: &[Scored], top_band: u32) -> bool {
+    let best = |wanted: fn(&Choice) -> bool| {
+        scored
+            .iter()
+            .filter(|entry| wanted(&entry.choice))
+            .map(|entry| entry.score)
+            .max()
+            .unwrap_or(0)
+    };
+    let food = best(|choice| matches!(choice, Choice::Eat(_) | Choice::Errand(_)));
+    food > 0 && u64::from(food) >= band_floor(best(|choice| *choice == Choice::Stay), top_band)
+}
+
+/// The lowest score that is within `top_band` per mille of `best`.
+fn band_floor(best: u32, top_band: u32) -> u64 {
+    u64::from(best) * (SCALE - u64::from(top_band)) / SCALE
+}
+
+fn each_scored(context: &Context<'_>, settings: &Settings) -> Vec<Scored> {
     options::choices(context)
         .into_iter()
         .map(|choice| {
@@ -73,11 +105,11 @@ pub fn select<'a>(
     draw: &Draw,
     door_key: u64,
 ) -> Option<&'a Choice> {
-    let best = u64::from(scored.iter().map(|entry| entry.score).max()?);
+    let best = scored.iter().map(|entry| entry.score).max()?;
     if best == 0 {
         return None;
     }
-    let threshold = best * (SCALE - u64::from(top_band)) / SCALE;
+    let threshold = band_floor(best, top_band);
     let band: Vec<&Scored> = scored
         .iter()
         .filter(|entry| entry.score > 0 && u64::from(entry.score) >= threshold)

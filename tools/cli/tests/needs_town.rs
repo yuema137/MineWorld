@@ -528,6 +528,12 @@ fn the_towns_sleep_at_night_and_eat_at_meal_times() {
                 (7.0..=9.5).contains(&numbers.sleep_hours),
                 &format!("{:.2} h", numbers.sleep_hours),
             );
+            let lost = nights_without_sleep(&run, &measured);
+            holds &= verdict(
+                &format!("{what}: no night without sleep"),
+                lost.is_empty(),
+                &format!("(person, night) {lost:?}"),
+            );
             holds &= verdict(
                 &format!("{what}: TV(food by hour, ATUS eating) ≤ 350 ‰"),
                 numbers.tv <= 350,
@@ -691,8 +697,30 @@ fn consolidated_nights(run: &Run, measured: &Measured) -> (usize, usize) {
     counted
 }
 
+/// Every night (18:00 to 12:00 the next day, whole inside the run, genesis' own day excepted) in which a seated
+/// person did not sleep at all (S35 N-i, F-Ni-5).
+fn nights_without_sleep(run: &Run, measured: &Measured) -> Vec<(u64, i64)> {
+    let midnight = run.genesis - run.genesis.rem_euclid(DAY);
+    let none = Vec::new();
+    let mut lost = Vec::new();
+    for person in &measured.seated {
+        let sleeps = measured.sleeps.get(person).unwrap_or(&none);
+        for night in 1..run.days - 1 {
+            let from = midnight + night * DAY + 18 * HOUR;
+            let to = midnight + (night + 1) * DAY + 12 * HOUR;
+            if !sleeps
+                .iter()
+                .any(|(slept, woke)| *slept < to && from < *woke)
+            {
+                lost.push((*person, night));
+            }
+        }
+    }
+    lost
+}
+
 #[test]
-#[ignore = "acceptance at the milestone (SPEED FIRST): AC-Nc3-1 … -3, all motivated, 30 days × seeds 1, 7, 42 in two towns"]
+#[ignore = "acceptance at the milestone (SPEED FIRST): AC-Nc3-1 … -3 and AC-Ni-1, all motivated, 30 days × seeds 1, 7, 42 in two towns"]
 fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
     let mut holds = true;
     for (world, seats) in WORLDS {
@@ -749,6 +777,12 @@ fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
                 whole * 100 >= nights * 95,
                 &format!("{whole} of {nights}"),
             );
+            let lost = nights_without_sleep(&run, &measured);
+            holds &= verdict(
+                &format!("{what}: F-Ni-5 no night without sleep"),
+                lost.is_empty(),
+                &format!("(person, night) {lost:?}"),
+            );
             holds &= verdict(
                 &format!("{what}: AC-Nc3-3 nobody famished (≥ 900) for more than 24 h"),
                 numbers.longest_famished_h <= 24.0,
@@ -757,9 +791,40 @@ fn motivated_towns_sleep_by_the_two_process_model_and_go_for_food() {
                     numbers.longest_famished_h, numbers.meals_per_day
                 ),
             );
+            // AC-Ni-1 (S35 N-i, F-600-1): in Market Town a resident whose day never passes a shop with food
+            // walks to the nearest one, so every seated person eats on at least 25 of the 30 days. Commute
+            // Town's numbers are printed, not gated (AC-Ni-3: its AC-Nc3 verdicts above must not regress).
+            let fed_days = days_eaten(&run, &measured);
+            if world == MARKET {
+                holds &= verdict(
+                    &format!("{what}: AC-Ni-1 every seated person eats on ≥ 25 of 30 days"),
+                    fed_days.values().all(|days| *days >= 25),
+                    &format!("days eaten per person {fed_days:?}"),
+                );
+            } else {
+                println!("  days eaten per person {fed_days:?}");
+            }
         }
     }
-    assert!(holds, "AC-Nc3-1 … -3: see the FAIL lines above");
+    assert!(holds, "AC-Nc3-1 … -3, AC-Ni-1: see the FAIL lines above");
+}
+
+/// Per seated person, on how many of the run's whole days since genesis they ate something nourishing.
+fn days_eaten(run: &Run, measured: &Measured) -> BTreeMap<u64, i64> {
+    measured
+        .seated
+        .iter()
+        .map(|person| {
+            let meals = measured.meals.get(person).map_or(&[][..], Vec::as_slice);
+            let days = (0..run.days)
+                .filter(|day| {
+                    let from = run.genesis + day * DAY;
+                    meals.iter().any(|(at, ..)| (from..from + DAY).contains(at))
+                })
+                .count();
+            (*person, i64::try_from(days).expect("fits"))
+        })
+        .collect()
 }
 
 // ── #600, F-Nc3-1: hungry `motivated` residents buy food at mealtimes ────────────────────────────────

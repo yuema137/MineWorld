@@ -36,6 +36,7 @@ const KEYS: &[&str] = &[
     "commute",
     "attributes",
     "homeward",
+    "fetch_from",
     "pricing",
     "governance",
 ];
@@ -153,6 +154,9 @@ pub struct MotivatedParameters {
     /// The tiredness a door home adds before it reads `pressure`, 0 … 600 (`pr-s35-nc3` SD-Nc3-2).
     #[schemars(range(min = 0, max = 600))]
     pub homeward: u16,
+    /// The hunger at which a person goes for food holding none, 1 … 1 000 (S35 N-i §2.1 rule 5).
+    #[schemars(range(min = 1, max = 1_000))]
+    pub fetch_from: u16,
     /// How a seat prices what it sells and chooses what it buys: `rule`'s block (`ARC-117`).
     pub pricing: Pricing,
     /// How the seat votes: `rule`'s `governance` block, a stance per provision (`ARC-380`).
@@ -192,6 +196,7 @@ impl Default for MotivatedParameters {
             commute: settings.commute,
             attributes: Vec::new(),
             homeward: settings.homeward,
+            fetch_from: settings.fetch_from,
             pricing: settings.pricing.clone(),
             governance: settings.governance.clone(),
             settings,
@@ -310,6 +315,10 @@ impl<'de> Visitor<'de> for Fields {
                 }
                 "homeward" => {
                     parameters.homeward = within::<u16, A::Error>(&key, map.next_value()?, 0, 600)?;
+                }
+                "fetch_from" => {
+                    parameters.fetch_from =
+                        within::<u16, A::Error>(&key, map.next_value()?, 1, 1_000)?;
                 }
                 "pricing" => parameters.pricing = map.next_value()?,
                 "governance" => parameters.governance = map.next_value()?,
@@ -444,6 +453,7 @@ fn finish<E: DeError>(mut parameters: MotivatedParameters) -> Result<MotivatedPa
     settings.commute = parameters.commute;
     settings.attributes = parameters.attributes.clone();
     settings.homeward = parameters.homeward;
+    settings.fetch_from = parameters.fetch_from;
     settings.pricing = parameters.pricing.clone();
     settings.governance = parameters.governance.clone();
     for (name, points) in &parameters.curve {
