@@ -1,0 +1,2988 @@
+diff --git a/systems/bodies/README.md b/systems/bodies/README.md
+index 782bf62c1..fce14f7b9 100644
+--- a/systems/bodies/README.md
++++ b/systems/bodies/README.md
+@@ -4,6 +4,7 @@
+ object or anybody else, and people can push, kick, throw and shove.
+ 
+ ```text
++configure   make_room_wait_s  how long a walker waits for room (`configure/bodies.yaml`)
+ section     body              a place file's floor and solids, or an item file's one loose object
+ owns        PlaceShape        a place's walls and furniture
+             BodyShape         a loose object's box or ball
+@@ -14,7 +15,9 @@ emits       place-shaped, body-formed, object-placed, object-moved, person-shove
+             and presence's arrived and stopped-short (for shove only)
+ resolves    arrivals          into a shaped place: walls stop, people are nudged, objects pushed
+             doorways          walks end clear of them; idle people give way to walkers (ARC-330)
+-            walkers           a later walk gives way to an earlier one; waiting is not stalling (ARC-333)
++            walkers           a later walk gives way to an earlier one; waiting is not stalling (ARC-333);
++                              whoever asks for room waits for it, and nobody walks through a way
++                              somebody has just gone (ARC-427)
+ words       object-moved and person-shoved, for each person who perceives them (ARC-396)
+ depends on  presence          (and reads mineworld_item::is_declared, nothing else)
+ ```
+diff --git a/systems/bodies/src/doorway.rs b/systems/bodies/src/doorway.rs
+index 779ae1c9f..4bc405cf4 100644
+--- a/systems/bodies/src/doorway.rs
++++ b/systems/bodies/src/doorway.rs
+@@ -30,6 +30,7 @@ use crate::footprint::{Footprint, Placed};
+ use crate::geometry::{
+     GAP, LATTICE, NUDGED_MAX, PERSON_RADIUS, Point, Room, TOLERANCE, distance2, segment_clear_of,
+ };
++use crate::pace::{Second, Way};
+ use crate::resolve::Here;
+ use crate::route::Starts;
+ 
+@@ -93,14 +94,67 @@ const MAKE_ROOM_MAX: usize = 2;
+ /// corridor full of other sleepers), [`Aside::make_room`] lets the person take the nearest point that
+ /// only up to [`MAKE_ROOM_MAX`] idle neighbours stand too near, each of whom then steps aside by the
+ /// same rule, with the person already there.
++///
++/// For a walker who waits for the room (`ARC-427`), a way aside that keeps clear of where they wait and of the
++/// ways already gone in this second is preferred, and a point in the stride another walker is waiting to take
++/// is no point at all: when only that stands against it, the answer is [`GiveWay::KeptOff`].
+ pub(crate) fn give_way(
+     here: &Here,
++    me: usize,
++    others: &[Point],
++    yields: &[bool],
++    objects: &[Footprint],
++    target: Point,
++) -> GiveWay {
++    let start = here.standing[me].1;
++    let second = here.second.as_ref().filter(|second| second.wait > 0);
++    if let Some(steps) = steps_aside(here, me, second, others, yields, objects, target) {
++        return GiveWay::Steps(steps);
++    }
++    let unkept = second
++        .filter(|second| !second.kept.is_empty())
++        .map(|second| Second {
++            kept: Vec::new(),
++            ..second.clone()
++        });
++    let possible = unkept.is_some_and(|second| {
++        steps_aside(here, me, Some(&second), others, yields, objects, target).is_some()
++    });
++    match in_the_way(start, target, others) {
++        Some(index) if possible => GiveWay::KeptOff(index),
++        _ => GiveWay::No,
++    }
++}
++
++/// What [`give_way`] answers.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub(crate) enum GiveWay {
++    /// These people step aside, to these points.
++    Steps(Vec<(usize, Point)>),
++    /// They could, but only into the stride another walker is waiting to take; this one is the nearest.
++    KeptOff(usize),
++    /// They cannot.
++    No,
++}
++
++/// Who of `positions` is in the way of a stride: the nearest to the walker, then the lowest index.
++fn in_the_way(start: Point, target: Point, positions: &[Point]) -> Option<usize> {
++    (0..positions.len())
++        .filter(|index| !segment_clear_of(start, target, positions[*index], APART))
++        .min_by_key(|index| (along(start, target, positions[*index]), *index))
++}
++
++/// [`give_way`]'s people and their points, under the rules of `second` when the walker waits.
++fn steps_aside(
++    here: &Here,
++    me: usize,
++    second: Option<&Second>,
+     others: &[Point],
+     yields: &[bool],
+     objects: &[Footprint],
+-    start: Point,
+     target: Point,
+ ) -> Option<Vec<(usize, Point)>> {
++    let start = here.standing[me].1;
+     let placed: Vec<Placed> = here.objects.iter().map(|(_, placed)| *placed).collect();
+     let aside = Aside {
+         room: &here.room,
+@@ -109,14 +163,18 @@ pub(crate) fn give_way(
+         objects,
+         start,
+         target,
++        waits: second.map(|second| (second, second.ways[me])),
+     };
+     let mut now = others.to_vec();
++    // The others' ways of this second, in `others`' order: the walker is not one of them.
++    let mut ways: Vec<Way> = second.map_or_else(Vec::new, |second| {
++        let mut ways = second.ways.clone();
++        ways.remove(me);
++        ways
++    });
+     let mut moved: Vec<(usize, Point)> = Vec::new();
+     loop {
+-        let in_the_way = (0..now.len())
+-            .filter(|index| !segment_clear_of(start, target, now[*index], APART))
+-            .min_by_key(|index| (along(start, target, now[*index]), *index));
+-        let Some(index) = in_the_way else {
++        let Some(index) = in_the_way(start, target, &now) else {
+             return (!moved.is_empty() && here.room.passable(start, target, &now)).then_some(moved);
+         };
+         if moved.len() >= GIVE_WAY_PEOPLE
+@@ -125,22 +183,25 @@ pub(crate) fn give_way(
+         {
+             return None;
+         }
+-        let steps = match aside.spot(index, &now) {
++        let steps = match aside.spot(index, &now, &ways) {
+             Some(to) => vec![(index, to)],
+-            None => aside.make_room(index, &now, yields, &moved)?,
++            None => aside.make_room(index, &now, &ways, yields, &moved)?,
+         };
+         if moved.len() + steps.len() > GIVE_WAY_PEOPLE {
+             return None;
+         }
+         for (person, to) in steps {
+             now[person] = to;
++            if let Some(way) = ways.get_mut(person) {
++                way.to = to;
++            }
+             moved.push((person, to));
+         }
+     }
+ }
+ 
+ /// Two radii and a gap: how far apart two people stand, and how far a person keeps from a corridor.
+-const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
++pub(crate) const APART: i32 = 2 * PERSON_RADIUS.value() + GAP.value();
+ 
+ /// One stride's give-way rule: where a person may step aside to, out of the corridor from `start` to
+ /// `target`.
+@@ -151,9 +212,26 @@ struct Aside<'a> {
+     objects: &'a [Footprint],
+     start: Point,
+     target: Point,
++    /// The second in which the walker waits for the room, and where they stand in it; [`None`] when they go in
++    /// the same second.
++    waits: Option<(&'a Second, Way)>,
+ }
+ 
+ impl Aside<'_> {
++    /// Whether person `who`, going to `p`, keeps clear of the waiting walker and of every way already gone in
++    /// this second. Always, when the walker does not wait.
++    fn clear_way(&self, who: usize, p: Point, ways: &[Way]) -> bool {
++        self.waits.is_none_or(|(_, walker)| {
++            let mine = Way { to: p, ..ways[who] };
++            mine.clear_of(&walker)
++                && ways
++                    .iter()
++                    .enumerate()
++                    .filter(|(other, way)| *other != who && way.moves())
++                    .all(|(_, way)| mine.clear_of(way))
++        })
++    }
++
+     /// Whether a person standing at `from` may step aside to `p`, everybody else aside: within
+     /// [`GIVE_WAY_MAX`], a radius inside the floor and from every solid, out of the corridor, a radius
+     /// clear of every object, reached by a segment that meets no solid, and a point the moved person can
+@@ -163,6 +241,7 @@ impl Aside<'_> {
+         distance2(p, from) <= reach * reach
+             && self.room.free_at(p, &[self.start])
+             && segment_clear_of(self.start, self.target, p, APART)
++            && self.waits.is_none_or(|(second, _)| second.keeps_off(p))
+             && self
+                 .objects
+                 .iter()
+@@ -173,8 +252,10 @@ impl Aside<'_> {
+ 
+     /// R2's point for person `who` of `positions`: the nearest point [`Aside::allows`] that is also
+     /// two radii and a gap from everyone else in `positions` — [`THRESHOLD_CLEAR`] from every doorway
+-    /// when such a point exists — or [`None`].
+-    fn spot(&self, who: usize, positions: &[Point]) -> Option<Point> {
++    /// when such a point exists — or [`None`]. Of each kind, one with a clear way there first
++    /// ([`Aside::clear_way`]): off every doorway comes before a clear way, so nobody ends up in a doorway to
++    /// spare a walker one second.
++    fn spot(&self, who: usize, positions: &[Point], ways: &[Way]) -> Option<Point> {
+         let from = positions[who];
+         let reach = i64::from(GIVE_WAY_MAX.value());
+         let everyone: Vec<Point> = positions
+@@ -184,10 +265,18 @@ impl Aside<'_> {
+             .map(|(_, at)| *at)
+             .collect();
+         let free = |p: Point| self.allows(from, p) && self.room.free_at(p, &everyone);
+-        nearest_free_within(self.room, from, reach, &|p| {
+-            free(p) && off_the_threshold(p, self.doors)
+-        })
+-        .or_else(|| nearest_free_within(self.room, from, reach, &free))
++        let nearest = |off: bool, clear: bool| {
++            nearest_free_within(self.room, from, reach, &|p| {
++                (!off || off_the_threshold(p, self.doors))
++                    && (!clear || self.clear_way(who, p, ways))
++                    && free(p)
++            })
++        };
++        let kinds = [(true, true), (true, false), (false, true), (false, false)];
++        kinds
++            .into_iter()
++            .filter(|(_, clear)| !clear || self.waits.is_some())
++            .find_map(|(off, clear)| nearest(off, clear))
+     }
+ 
+     /// F-Ni-4: room for person `who`, who has no [`Aside::spot`]. The nearest point (E3 order from where
+@@ -200,19 +289,39 @@ impl Aside<'_> {
+     /// Terminates without cycles: a neighbour steps aside only by [`Aside::spot`], never by making room
+     /// in turn (one generation), and a person already moved in this give-way is never a neighbour, so
+     /// nobody moves twice in one resolution.
++    ///
++    /// A point with a clear way there comes first ([`Aside::clear_way`]).
+     fn make_room(
+         &self,
+         who: usize,
+         positions: &[Point],
++        ways: &[Way],
++        yields: &[bool],
++        moved: &[(usize, Point)],
++    ) -> Option<Vec<(usize, Point)>> {
++        self.waits
++            .is_some()
++            .then(|| self.room_from_neighbours(who, positions, ways, yields, moved, true))
++            .flatten()
++            .or_else(|| self.room_from_neighbours(who, positions, ways, yields, moved, false))
++    }
++
++    /// [`Aside::make_room`], among the points with a clear way there only when `clear`.
++    fn room_from_neighbours(
++        &self,
++        who: usize,
++        positions: &[Point],
++        ways: &[Way],
+         yields: &[bool],
+         moved: &[(usize, Point)],
++        clear: bool,
+     ) -> Option<Vec<(usize, Point)>> {
+         let from = positions[who];
+         let reach = i64::from(GIVE_WAY_MAX.value());
+         let apart2 = i64::from(APART) * i64::from(APART);
+         let found = std::cell::RefCell::new(None);
+         nearest_free_within(self.room, from, reach, &|p| {
+-            if !self.allows(from, p) {
++            if clear && !self.clear_way(who, p, ways) || !self.allows(from, p) {
+                 return false;
+             }
+             let near: Vec<usize> = (0..positions.len())
+@@ -227,12 +336,19 @@ impl Aside<'_> {
+             }
+             let mut after = positions.to_vec();
+             after[who] = p;
++            let mut gone = ways.to_vec();
++            if let Some(way) = gone.get_mut(who) {
++                way.to = p;
++            }
+             let mut steps = vec![(who, p)];
+             for n in near {
+-                let Some(to) = self.spot(n, &after) else {
++                let Some(to) = self.spot(n, &after, &gone) else {
+                     return false;
+                 };
+                 after[n] = to;
++                if let Some(way) = gone.get_mut(n) {
++                    way.to = to;
++                }
+                 steps.push((n, to));
+             }
+             *found.borrow_mut() = Some(steps);
+diff --git a/systems/bodies/src/doorway/tests.rs b/systems/bodies/src/doorway/tests.rs
+index c209d8b76..40b87fa62 100644
+--- a/systems/bodies/src/doorway/tests.rs
++++ b/systems/bodies/src/doorway/tests.rs
+@@ -1,6 +1,8 @@
+ //! R2's make-room step (`ARC-330` F-Ni-4 note), on hand-built scenes: a walker striding east along a
+ //! room's south wall, one idle person in its corridor, and idle people filling the band beside it.
+ 
++use mineworld_contracts::EntityId;
++
+ use super::*;
+ use crate::geometry::Area;
+ 
+@@ -14,11 +16,13 @@ fn here(width: i32, people: usize) -> Here {
+             },
+             solids: Vec::new(),
+         },
+-        standing: Vec::new(),
++        // The walker alone: the rule is handed the others.
++        standing: vec![(EntityId::from_raw(1), START)],
+         objects: Vec::new(),
+         walking: vec![None; people],
+         doors: Vec::new(),
+         anchored: vec![false; people],
++        second: None,
+     }
+ }
+ 
+@@ -27,14 +31,20 @@ const TARGET: Point = Point::new(2_300, 350);
+ 
+ /// `others[0]` is the person in the corridor; the rest are idle and yield.
+ fn give(width: i32, others: &[Point]) -> Option<Vec<(usize, Point)>> {
+-    give_way(
+-        &here(width, others.len()),
+-        others,
+-        &vec![true; others.len()],
+-        &[],
+-        START,
+-        TARGET,
+-    )
++    give_among(width, others, &vec![true; others.len()], TARGET)
++}
++
++/// [`give_way`]'s steps, with those of `yields` yielding, toward `target`.
++fn give_among(
++    width: i32,
++    others: &[Point],
++    yields: &[bool],
++    target: Point,
++) -> Option<Vec<(usize, Point)>> {
++    match give_way(&here(width, others.len()), 0, others, yields, &[], target) {
++        GiveWay::Steps(steps) => Some(steps),
++        _ => None,
++    }
+ }
+ 
+ fn p(x: i32, y: i32) -> Point {
+@@ -104,14 +114,7 @@ fn a_neighbour_who_does_not_yield_is_never_moved_to_make_room() {
+     let mut yields = vec![true; scene.len()];
+     yields[2] = false;
+     assert_eq!(
+-        give_way(
+-            &here(width, scene.len()),
+-            &scene,
+-            &yields,
+-            &[],
+-            START,
+-            TARGET
+-        ),
++        give_among(width, &scene, &yields, TARGET),
+         Some(vec![(0, p(1_250, 900)), (3, p(1_100, 2_150))])
+     );
+ }
+@@ -151,17 +154,7 @@ fn a_give_way_that_would_move_more_than_eight_people_is_refused() {
+         scene.extend(row(y, 3_900));
+     }
+     let yields = vec![true; scene.len()];
+-    assert_eq!(
+-        give_way(
+-            &here(4_000, scene.len()),
+-            &scene,
+-            &yields,
+-            &[],
+-            START,
+-            p(3_700, 350)
+-        ),
+-        None
+-    );
++    assert_eq!(give_among(4_000, &scene, &yields, p(3_700, 350)), None);
+ }
+ 
+ fn scene(name: &str) -> (&'static str, i32, Vec<Point>) {
+diff --git a/systems/bodies/src/entry.rs b/systems/bodies/src/entry.rs
+index 0f545d152..18f88bd34 100644
+--- a/systems/bodies/src/entry.rs
++++ b/systems/bodies/src/entry.rs
+@@ -77,6 +77,7 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
+                         .map(|(index, at)| (standing[*index].0, *at))
+                         .collect(),
+                     stopped_by: None,
++                    waits_until: None,
+                     outcome: outcome(
+                         Route::EnteredNudging,
+                         nudged.generations,
+@@ -107,6 +108,7 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
+         reached,
+         displaced: Vec::new(),
+         stopped_by: in_the_way(here, &objects, target),
++        waits_until: None,
+         outcome: outcome(Route::Placed, 0, 0),
+     }
+ }
+diff --git a/systems/bodies/src/geometry.rs b/systems/bodies/src/geometry.rs
+index f93daa192..5e23f3c60 100644
+--- a/systems/bodies/src/geometry.rs
++++ b/systems/bodies/src/geometry.rs
+@@ -44,6 +44,10 @@ pub const NUDGED_MAX: usize = 4;
+ /// Verify, then degrade: how often the blocked advance is halved before the walker stays.
+ pub const HALVINGS: u32 = 8;
+ 
++/// How often a stride that would come too near a way already gone in the same second is halved before the walker
++/// stands: a half, a quarter, an eighth (`ARC-427`).
++pub const YIELD_HALVINGS: u32 = 3;
++
+ /// The head-on bias (step-11 QB-16, SD-B10): a person first met within this distance of the walker's
+ /// line counts as head-on. A third of the shoulder breadth 2R, ⌊2 · `PERSON_RADIUS` / 3⌋ — the ratio
+ /// 12b chose, kept as the body's size changes (step-11 §21.6, SD-N11, TD-D8): 166 mm at today's radius
+diff --git a/systems/bodies/src/lib.rs b/systems/bodies/src/lib.rs
+index a4ebe00e2..75632919b 100644
+--- a/systems/bodies/src/lib.rs
++++ b/systems/bodies/src/lib.rs
+@@ -25,6 +25,8 @@
+ //! provides    kick, throw    target-less, the object in the payload; shove, a person
+ //! discloses   PlaceShape     and a listing of the place's objects (each one's shape, position and
+ //!                            tags: what a client calls it), to whoever perceives the place
++//!             LastWay        `last-way`, on the Person: the way they went in the present second (ARC-427)
++//! configures  make_room_wait_s   configure/bodies.yaml (settings.rs)
+ //! resolves    arrivals       into a shaped place (presence's ArrivalResolver)
+ //! plans       routes         through a shaped place (movement's Wayfinder; route.rs, DEP-34)
+ //! asks        anchorings     who is held where they stand, and which points must fit (anchoring.rs)
+@@ -52,10 +54,12 @@ mod launch;
+ mod objects;
+ mod occupancy;
+ mod offer;
++mod pace;
+ mod push;
+ mod rapier;
+ mod route;
+ mod section;
++mod settings;
+ mod shove;
+ mod stride;
+ mod wording;
+@@ -94,7 +98,9 @@ pub use geometry::{
+     THROW_REACH, THROW_STEPS, TOLERANCE,
+ };
+ pub use occupancy::{AuthoredOccupancy, Basis, OCCUPANCY_MAX, Occupancy, Use};
+-pub use resolve::{Degraded, Objects, Outcome, Route, explain};
++pub use pace::LastWay;
++pub use resolve::{Degraded, Objects, Outcome, Route, Waited, explain};
+ pub use route::{PLAN_MARGIN, WAYPOINTS_MAX, route_in};
+ pub use section::{Body, Lies};
++pub use settings::{BodiesConfiguration, BodiesConfigured, MakeRoomWait, SettingsProcess};
+ pub use system::BodiesSystem;
+diff --git a/systems/bodies/src/pace.rs b/systems/bodies/src/pace.rs
+new file mode 100644
+index 000000000..5769b9a64
+--- /dev/null
++++ b/systems/bodies/src/pace.rs
+@@ -0,0 +1,346 @@
++//! Whoever asks for room waits for it, and nobody walks through the way somebody has just gone
++//! (`DECISIONS.md` `ARC-427`).
++//!
++//! ```text
++//! held       a walker for whom room is being made stands until the world's `make_room_wait_s` has passed
++//! asks       a stride that moves somebody aside: they step aside, the walker stands, and asks again
++//! kept off   nobody is moved into the stride another walker is waiting to take: whoever wants that waits
++//! yields     a stride that would pass too near a way already gone in this second: turned right when the
++//!            two meet head-on, else a half, a quarter, an eighth of it, else none
++//! ```
++//!
++//! What is tested is what is drawn: in one second a person goes straight from where they began it to where they
++//! end it, at their own speed, and then stands. So between two people there are at most two straight pieces of
++//! relative motion, tested exactly on integers.
++//!
++//! Only the stride clock's own strides are paced. A `move` and a `shove` are not: they steer step by step, and
++//! their ways count for the strides after them. Coming in through a door is not a stride (`entry.rs`).
++
++use mineworld_contracts::{EntityId, PlaceId, WorldTime};
++use mineworld_kernel::{KernelError, WorldRead, WorldView, owned_component};
++use mineworld_movement::{Walking, walking_speed};
++use mineworld_presence::{Arrived, StoppedShort};
++use serde::{Deserialize, Serialize};
++
++use crate::doorway::APART;
++use crate::geometry::{
++    Point, SNAP, YIELD_HALVINGS, cross, distance2, head_on, scaled_down, segment_clear_of,
++    turned_right,
++};
++use crate::resolve::{Answer, Here, Outcome, Policy, Waited};
++use crate::settings::make_room_wait;
++use crate::system::BodiesSystem;
++
++/// Where a person last went within a place, as this pack heard it: the way of the second `at`, and, for a
++/// walker who was asked to wait, until when and for which stride. Written only from presence's `arrived` and
++/// `stopped-short`; a way of an earlier second is over and says only where the person stands.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct LastWay {
++    place: PlaceId,
++    at: WorldTime,
++    from: (i32, i32),
++    to: (i32, i32),
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    waits: Option<Waits>,
++}
++
++/// A walker who waits: until when, and to where the stride goes that they wait for.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Waits {
++    until: WorldTime,
++    wants: (i32, i32),
++}
++
++owned_component! {
++    component = LastWay,
++    owner = BodiesSystem,
++    component_type = "last-way",
++    schema_version = 1,
++}
++
++const fn point((x, y): (i32, i32)) -> Point {
++    Point::new(x, y)
++}
++
++fn ground(location: &mineworld_contracts::Location) -> Option<(i32, i32)> {
++    location
++        .local()
++        .map(|local| (local.x().value(), local.y().value()))
++}
++
++/// Presence recorded an arrival: the person's way of this second goes on to where they are now. Coming from
++/// another place, or without a position before, there is no way: they are there.
++pub(crate) fn heard_arrived(
++    world: &mut WorldView<'_, BodiesSystem>,
++    arrived: &Arrived,
++) -> Result<(), KernelError> {
++    let person = arrived.person().entity_id();
++    let place = arrived.location().place();
++    let before = world.read().component::<LastWay>(person).copied();
++    let Some(to) = ground(&arrived.location()) else {
++        if before.is_some() {
++            world.remove::<LastWay>(person)?;
++        }
++        return Ok(());
++    };
++    let now = world.at();
++    let before = before.filter(|way| way.place == place);
++    let from = match before {
++        Some(way) if way.at == now => way.from,
++        Some(way) => way.to,
++        None => to,
++    };
++    world.insert(
++        person,
++        LastWay {
++            place,
++            at: now,
++            from,
++            to,
++            waits: before.and_then(|way| way.waits),
++        },
++    )?;
++    Ok(())
++}
++
++/// Presence recorded that a stride stopped short because the walker waits: until when, and for which stride.
++pub(crate) fn heard_stopped_short(
++    world: &mut WorldView<'_, BodiesSystem>,
++    stopped: &StoppedShort,
++) -> Result<(), KernelError> {
++    let (Some(until), Some(wants)) = (stopped.waits_until(), ground(&stopped.wanted())) else {
++        return Ok(());
++    };
++    let person = stopped.person().entity_id();
++    let Some(way) = world.read().component::<LastWay>(person).copied() else {
++        return Ok(());
++    };
++    world.insert(
++        person,
++        LastWay {
++            waits: Some(Waits { until, wants }),
++            ..way
++        },
++    )?;
++    Ok(())
++}
++
++/// One person's way in the present second: straight from `from` to `to` at `speed` mm per second, then
++/// standing. Whoever has not moved in it stands: `from` is `to`.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub(crate) struct Way {
++    pub(crate) from: Point,
++    pub(crate) to: Point,
++    pub(crate) speed: u32,
++}
++
++impl Way {
++    pub(crate) fn moves(&self) -> bool {
++        self.from != self.to
++    }
++
++    /// Whether two people never come nearer than two radii and a gap while both go their ways — or than they
++    /// already are at the start of the second, if that is less. One straight piece while both go, one while
++    /// the slower still goes. The place of the one at the instant the other arrives is rounded to a
++    /// millimetre, and [`SNAP`] allows for it.
++    pub(crate) fn clear_of(&self, other: &Self) -> bool {
++        let time = |a: &Self, b: &Self| a.to.minus(a.from).length() * i64::from(b.speed);
++        let (first, last) = if time(self, other) <= time(other, self) {
++            (self, other)
++        } else {
++            (other, self)
++        };
++        let reached = match time(last, first) {
++            0 => last.from,
++            whole => last.from.plus(scaled_down(
++                last.to.minus(last.from),
++                time(first, last),
++                whole,
++            )),
++        };
++        let apart = distance2(first.from, last.from)
++            .isqrt()
++            .min(i64::from(APART));
++        let radius = i32::try_from(apart).expect("at most APART") - SNAP.value();
++        let middle = Point::new(0, 0);
++        let (start, met, end) = (
++            first.from.minus(last.from),
++            first.to.minus(reached),
++            first.to.minus(last.to),
++        );
++        segment_clear_of(start, met, middle, radius) && segment_clear_of(met, end, middle, radius)
++    }
++}
++
++/// The second as a paced stride sees it: what everybody in the place has done in it, and who waits.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub(crate) struct Second {
++    pub(crate) now: WorldTime,
++    /// The world's `make_room_wait_s`.
++    pub(crate) wait: u32,
++    /// The walker's own hold, when they still wait for room.
++    pub(crate) held: Option<WorldTime>,
++    /// Everybody's way so far, parallel to [`Here::standing`].
++    pub(crate) ways: Vec<Way>,
++    /// The strides other walkers are waiting to take; none in a world whose wait is 0.
++    pub(crate) kept: Vec<(Point, Point)>,
++}
++
++impl Second {
++    /// The present second for `walker`'s stride among `standing` in `place`, or [`None`] when the arrival is
++    /// not a stride of the stride clock: nobody without a walk is paced, nor a walker who has already strided
++    /// at this instant — then it is a `shove` that moves them.
++    pub(crate) fn of(
++        world: &WorldRead<'_>,
++        place: PlaceId,
++        walker: EntityId,
++        standing: &[(EntityId, Point)],
++    ) -> Option<Self> {
++        let now = world.at();
++        let walk = world.component::<Walking>(walker)?;
++        if walk.strode() >= now {
++            return None;
++        }
++        let last = |person: EntityId| {
++            world
++                .component::<LastWay>(person)
++                .filter(|way| way.place == place)
++        };
++        let waits = |person: EntityId| {
++            last(person)
++                .and_then(|way| way.waits)
++                .filter(|waits| waits.until > now)
++        };
++        let wait = make_room_wait(world).seconds();
++        Some(Self {
++            now,
++            wait,
++            // A walk begun since the walker was last held is another walk: it waits for nobody yet.
++            held: waits(walker)
++                .filter(|_| last(walker).is_some_and(|way| walk.started() < way.at))
++                .map(|waits| waits.until),
++            ways: standing
++                .iter()
++                .map(|(person, at)| Way {
++                    from: last(*person)
++                        .filter(|way| way.at == now)
++                        .map_or(*at, |way| point(way.from)),
++                    to: *at,
++                    speed: walking_speed(world, *person).mm_per_second(),
++                })
++                .collect(),
++            kept: standing
++                .iter()
++                .filter(|(person, _)| wait > 0 && *person != walker)
++                .filter(|(person, _)| world.component::<Walking>(*person).is_some())
++                .filter_map(|(person, at)| waits(*person).map(|w| (*at, point(w.wants))))
++                .collect(),
++        })
++    }
++
++    /// The next second.
++    pub(crate) fn next(&self) -> WorldTime {
++        WorldTime::from_seconds(self.now.seconds() + 1)
++    }
++
++    /// Until when a walker stands who asks for room now.
++    pub(crate) fn room_made(&self) -> WorldTime {
++        WorldTime::from_seconds(self.now.seconds() + i64::from(self.wait))
++    }
++
++    /// The first other person whose way in this second the walker at index `me` would come too near on their way
++    /// to `to`; the people at the indexes `spared` do not count.
++    fn met(&self, me: usize, to: Point, spared: &[usize]) -> Option<usize> {
++        let mine = Way {
++            to,
++            ..self.ways[me]
++        };
++        (0..self.ways.len())
++            .filter(|index| *index != me && !spared.contains(index))
++            .filter(|index| self.ways[*index].moves())
++            .find(|index| !mine.clear_of(&self.ways[*index]))
++    }
++
++    /// Whether somebody who stands at `p` leaves every stride free that a walker is waiting to take.
++    pub(crate) fn keeps_off(&self, p: Point) -> bool {
++        self.kept
++            .iter()
++            .all(|(from, to)| segment_clear_of(*from, *to, p, APART))
++    }
++}
++
++/// A stride in `here`: [`crate::stride::stride`]'s answer, and for a paced one held while room is still being
++/// made, or cut short of the ways others have gone in this second.
++pub(crate) fn stride(
++    here: &Here,
++    walker: EntityId,
++    start: Point,
++    target: Point,
++    policy: Policy,
++) -> Answer {
++    let resolved = |aim: Point| crate::stride::stride(here, walker, start, aim, policy);
++    let Some(second) = here.second.as_ref().filter(|_| start != target) else {
++        return resolved(target);
++    };
++    if let Some(until) = second.held {
++        return Answer::waiting(start, None, until, Waited::StillForRoom);
++    }
++    let answer = resolved(target);
++    if answer.waits_until.is_some() || answer.reached == start {
++        return answer;
++    }
++    let me = here.index_of(walker);
++    // Whoever was moved for this very stride (a wait of 0) has left its corridor: only the others' ways count.
++    let spared: Vec<usize> = answer
++        .displaced
++        .iter()
++        .map(|(person, _)| here.index_of(*person))
++        .collect();
++    let Some(other) = second.met(me, answer.reached, &spared) else {
++        return answer;
++    };
++    let asked = answer.reached.minus(start);
++    let turned = (policy.bias && meets_head_on(asked, start, &second.ways[other]))
++        .then(|| start.plus(turned_right(asked)));
++    let shorter = (1..=YIELD_HALVINGS)
++        .map(|k| start.plus(Point::new(asked.x / (1 << k), asked.y / (1 << k))));
++    let by = Some(here.standing[other].0);
++    turned
++        .into_iter()
++        .chain(shorter)
++        .filter(|aim| *aim != start)
++        // Resolved again: a piece of a clear stride is clear of the room, a piece of a swept one is swept.
++        .map(resolved)
++        .find(|piece| {
++            piece.displaced.is_empty()
++                && piece.waits_until.is_none()
++                && piece.reached != start
++                && second.met(me, piece.reached, &[]).is_none()
++        })
++        .map_or_else(
++            || Answer::waiting(start, by, second.next(), Waited::ForAWay),
++            |piece| Answer {
++                stopped_by: by,
++                waits_until: Some(second.next()),
++                outcome: Outcome {
++                    waited: Waited::ForAWay,
++                    ..piece.outcome
++                },
++                ..piece
++            },
++        )
++}
++
++/// Whether a stride of `asked` from `start` meets `other` head-on (step-11 SD-B10): they go against each other, and
++/// the other began within the band of the stride's line.
++fn meets_head_on(asked: Point, start: Point, other: &Way) -> bool {
++    let theirs = other.to.minus(other.from);
++    let along = i64::from(asked.x) * i64::from(theirs.x) + i64::from(asked.y) * i64::from(theirs.y);
++    let off = cross(start, start.plus(asked), other.from);
++    along < 0 && head_on(asked, off * off)
++}
++
++#[cfg(test)]
++mod tests;
+diff --git a/systems/bodies/src/pace/tests.rs b/systems/bodies/src/pace/tests.rs
+new file mode 100644
+index 000000000..fe02b2ed6
+--- /dev/null
++++ b/systems/bodies/src/pace/tests.rs
+@@ -0,0 +1,85 @@
++//! Two ways in one second, on hand-computed cases. The radius is two radii and a gap, 510 mm.
++
++use super::*;
++
++const SPEED: u32 = 1_340;
++
++fn way(from: (i32, i32), to: (i32, i32), speed: u32) -> Way {
++    Way {
++        from: point(from),
++        to: point(to),
++        speed,
++    }
++}
++
++fn both(a: Way, b: Way) -> bool {
++    assert_eq!(a.clear_of(&b), b.clear_of(&a), "the rule has no order");
++    a.clear_of(&b)
++}
++
++/// East along y = 0 and north along x = 670 at one speed: both are at (670, 0) after half a second. Where each
++/// ends is 670 mm and more from the other's end and start, so only the ways show it.
++#[test]
++fn two_who_cross_in_the_same_second_are_not_clear() {
++    let east = way((0, 0), (1_340, 0), SPEED);
++    assert!(!both(east, way((670, -670), (670, 670), SPEED)));
++    // 1 330 mm later at the crossing: never nearer than 1 330 / √2 = 940 mm.
++    assert!(both(east, way((670, -2_000), (670, -660), SPEED)));
++}
++
++/// The same two lines, but the one going north is slow: at 300 mm/s they reach the crossing after 2.3 s, when
++/// the other has long passed and stands 670 mm east of it.
++#[test]
++fn how_fast_each_goes_decides() {
++    let east = way((0, 0), (1_340, 0), SPEED);
++    assert!(both(east, way((670, -700), (670, 0), 300)));
++    assert!(!both(east, way((670, -700), (670, 0), SPEED)));
++}
++
++/// One goes 100 mm and stands; the other goes on, past where the first now stands. Only the second piece of the
++/// motion shows it: when the first arrives the two are still 640 mm apart.
++#[test]
++fn whoever_arrives_first_stands_for_the_rest() {
++    let short = way((0, 0), (100, 0), SPEED);
++    assert!(!both(short, way((840, 0), (-840, 0), SPEED)));
++    assert!(both(short, way((840, 520), (-840, 520), SPEED)));
++}
++
++/// 510 mm is far enough, 508 mm is not; one millimetre is the rounding the rule allows.
++#[test]
++fn two_radii_and_a_gap_are_the_limit() {
++    let still = way((0, 0), (0, 0), SPEED);
++    assert!(both(still, way((-900, 510), (900, 510), SPEED)));
++    assert!(!both(still, way((-900, 508), (900, 508), SPEED)));
++}
++
++/// Two who begin the second 500 mm apart may walk side by side, or apart, but not nearer.
++#[test]
++fn whoever_is_already_nearer_may_not_come_nearer_still() {
++    let one = way((0, 0), (0, 1_340), SPEED);
++    assert!(both(one, way((500, 0), (500, 1_340), SPEED)));
++    assert!(both(one, way((500, 0), (1_200, 1_000), SPEED)));
++    assert!(!both(one, way((500, 0), (450, 1_340), SPEED)));
++}
++
++/// Head-on is against each other and on one line, within a third of a person's breadth (166 mm).
++#[test]
++fn meeting_head_on_is_against_each_other_on_one_line() {
++    let (asked, start) = (point((1_340, 0)), point((0, 0)));
++    let theirs = |from, to| way(from, to, SPEED);
++    assert!(meets_head_on(
++        asked,
++        start,
++        &theirs((2_000, 100), (900, 100))
++    ));
++    assert!(!meets_head_on(
++        asked,
++        start,
++        &theirs((2_000, 300), (900, 300))
++    ));
++    assert!(!meets_head_on(
++        asked,
++        start,
++        &theirs((900, 100), (2_000, 100))
++    ));
++}
+diff --git a/systems/bodies/src/resolve.rs b/systems/bodies/src/resolve.rs
+index c4c279ef5..b2022684e 100644
+--- a/systems/bodies/src/resolve.rs
++++ b/systems/bodies/src/resolve.rs
+@@ -29,7 +29,7 @@ use crate::entry::entry;
+ use crate::footprint::{Footprint, Placed, flaw};
+ use crate::geometry::{CLEARANCE, PERSON_RADIUS, Point, Room, TOLERANCE, closest_pair};
+ use crate::objects::lying_in;
+-use crate::stride::stride;
++use crate::pace::{Second, stride};
+ use crate::system::{BodiesSystem, name, standing_in};
+ 
+ /// Which steps a resolution runs. Production runs every step; a unit test may turn one off to show
+@@ -93,6 +93,21 @@ pub enum Objects {
+     Solid,
+ }
+ 
++/// Why a stride of the stride clock was made to wait (`ARC-427`).
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Waited {
++    /// It was not.
++    No,
++    /// Somebody steps aside for it now.
++    ForRoom,
++    /// Somebody stepped aside for it, and the world's `make_room_wait_s` has not passed.
++    StillForRoom,
++    /// Whoever is in its way could only go into a stride another walker is waiting to take.
++    KeptOff,
++    /// It would come too near a way already gone in this second: turned, shortened, or not taken.
++    ForAWay,
++}
++
+ /// How an arrival into a shaped place was resolved — reported for tests and tools; the facts presence
+ /// records are what the world holds.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+@@ -111,6 +126,8 @@ pub struct Outcome {
+     pub biased: bool,
+     /// How the objects were treated.
+     pub objects: Objects,
++    /// Whether, and why, the walker was made to wait.
++    pub waited: Waited,
+ }
+ 
+ impl Outcome {
+@@ -124,6 +141,7 @@ impl Outcome {
+             degraded: Degraded::No,
+             biased: false,
+             objects: Objects::Untouched,
++            waited: Waited::No,
+         }
+     }
+ }
+@@ -133,6 +151,8 @@ pub(crate) struct Answer {
+     pub(crate) reached: Point,
+     pub(crate) displaced: Vec<(EntityId, Point)>,
+     pub(crate) stopped_by: Option<EntityId>,
++    /// Until when the walker waits, when the stride ended early for somebody else's sake (`ARC-427`).
++    pub(crate) waits_until: Option<WorldTime>,
+     pub(crate) outcome: Outcome,
+ }
+ 
+@@ -143,9 +163,28 @@ impl Answer {
+             reached,
+             displaced: Vec::new(),
+             stopped_by: None,
++            waits_until: None,
+             outcome: Outcome::plain(route),
+         }
+     }
++
++    /// The walker stands at `start` until `until`, for `by` when somebody can be named; nobody moves.
++    pub(crate) const fn waiting(
++        start: Point,
++        by: Option<EntityId>,
++        until: WorldTime,
++        why: Waited,
++    ) -> Self {
++        let mut outcome = Outcome::plain(Route::Swept);
++        outcome.waited = why;
++        Self {
++            reached: start,
++            displaced: Vec::new(),
++            stopped_by: by,
++            waits_until: Some(until),
++            outcome,
++        }
++    }
+ }
+ 
+ /// How a walk in progress ranks against another (`ARC-333` R1, PIBT's priority): the walk that
+@@ -172,6 +211,19 @@ pub(crate) struct Here {
+     /// Whether each person of `standing` is anchored (`anchoring.rs`), parallel to it; empty when no
+     /// implementer is registered, which means nobody is.
+     pub(crate) anchored: Vec<bool>,
++    /// The present second, for a stride of the stride clock; [`None`] for every other arrival, which waits
++    /// for nobody (`pace.rs`, `ARC-427`).
++    pub(crate) second: Option<Second>,
++}
++
++impl Here {
++    /// Where `person` is in [`Here::standing`].
++    pub(crate) fn index_of(&self, person: EntityId) -> usize {
++        self.standing
++            .iter()
++            .position(|(standing, _)| *standing == person)
++            .expect("a walker with a position in the place stands in it")
++    }
+ }
+ 
+ impl ArrivalResolver for BodiesSystem {
+@@ -205,6 +257,9 @@ impl ArrivalResolver for BodiesSystem {
+         let mut resolution = so_far;
+         if reached != to {
+             resolution = resolution.stopped_at(reached, answer.stopped_by);
++            if let Some(until) = answer.waits_until {
++                resolution = resolution.waiting(until);
++            }
+         }
+         for (other, at) in answer.displaced {
+             let now = world
+@@ -261,6 +316,7 @@ fn answer(
+     let here = Here {
+         room: shape.room(),
+         anchored: anchored_in(world, &standing),
++        second: Second::of(world, place, person.entity_id(), &standing),
+         standing,
+         walking,
+         doors: doors(world, place),
+diff --git a/systems/bodies/src/settings.rs b/systems/bodies/src/settings.rs
+new file mode 100644
+index 000000000..b60114df1
+--- /dev/null
++++ b/systems/bodies/src/settings.rs
+@@ -0,0 +1,182 @@
++//! What a world may state about people in each other's way: `configure/bodies.yaml` (`ARC-61`), one genesis
++//! fact, and the settings Process that keeps the value the world began with.
++//!
++//! ```text
++//! make_room_wait_s   how long a walker stands while somebody makes room for them (`pace.rs`)
++//! ```
++
++use mineworld_authoring::{ConfigurationContext, PackConfiguration, Seeding};
++use mineworld_contracts::{
++    Event, EventSchemaVersion, EventTypeId, ProcessTypeId, Rejection, SystemId, Visibility,
++};
++use mineworld_kernel::{Emission, Process, ProcessKind, SystemIdentity, WorldRead};
++use serde::{Deserialize, Serialize};
++
++use crate::codec;
++use crate::system::BodiesSystem;
++
++/// How many world seconds a walker stands while somebody makes room for them. Deserializing is validating: a
++/// value over [`MakeRoomWait::LONGEST`] is refused, naming the bounds.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
++#[serde(try_from = "u32", into = "u32")]
++pub struct MakeRoomWait(u32);
++
++impl MakeRoomWait {
++    /// The longest a world may state: 5 s, less than the fewest waits a walk may be allowed
++    /// (movement's `WaitsMax::FEWEST`; held by a test), so that no such wait ends a walk by itself.
++    pub const LONGEST: u32 = 5;
++
++    /// What a world that states nothing has: one second. Somebody makes room by going at most
++    /// [`GIVE_WAY_MAX`](crate::GIVE_WAY_MAX), 1 200 mm; at the default walking speed of 1 340 mm/s (Weidmann
++    /// 1993, `ARC-391`) that takes 0.9 s, and strides are whole seconds.
++    pub const DEFAULT: Self = Self(1);
++
++    /// A wait, if it is at most [`Self::LONGEST`]. With 0 the walker goes in the same second.
++    pub const fn new(seconds: u32) -> Option<Self> {
++        if seconds <= Self::LONGEST {
++            Some(Self(seconds))
++        } else {
++            None
++        }
++    }
++
++    /// World seconds.
++    pub const fn seconds(self) -> u32 {
++        self.0
++    }
++}
++
++impl TryFrom<u32> for MakeRoomWait {
++    type Error = String;
++
++    fn try_from(value: u32) -> Result<Self, Self::Error> {
++        Self::new(value).ok_or_else(|| {
++            format!(
++                "a walker waits 0 … {} seconds for room, not {value}",
++                Self::LONGEST
++            )
++        })
++    }
++}
++
++impl From<MakeRoomWait> for u32 {
++    fn from(wait: MakeRoomWait) -> Self {
++        wait.0
++    }
++}
++
++impl schemars::JsonSchema for MakeRoomWait {
++    fn schema_name() -> std::borrow::Cow<'static, str> {
++        "MakeRoomWait".into()
++    }
++
++    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
++        schemars::json_schema!({
++            "type": "integer",
++            "minimum": 0,
++            "maximum": Self::LONGEST,
++            "description": "World seconds."
++        })
++    }
++}
++
++/// `configure/bodies.yaml` (`ARC-61`): how people get out of each other's way. Every key is optional.
++///
++/// ```yaml
++/// make_room_wait_s: 1   # 0 … 5
++/// ```
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
++#[serde(deny_unknown_fields)]
++#[schemars(example = serde_json::json!({ "make_room_wait_s": 1 }))]
++pub struct BodiesConfiguration {
++    /// How long a walker stands while somebody makes room for them, in world seconds, 0 … 5. With 0 the
++    /// walker goes in the same second. A world whose people walk slowly may state more.
++    #[serde(default = "default_make_room_wait")]
++    make_room_wait_s: MakeRoomWait,
++}
++
++fn default_make_room_wait() -> MakeRoomWait {
++    MakeRoomWait::DEFAULT
++}
++
++/// How long the world's walkers wait for room, from its configuration (genesis; SystemInternal, about
++/// nobody — `ARC-61` item 8). Reduced into the settings Process.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++pub struct BodiesConfigured {
++    make_room_wait_s: MakeRoomWait,
++}
++
++impl Event for BodiesConfigured {
++    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("bodies-configured");
++    const OWNER: SystemId = BodiesSystem::ID;
++    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
++}
++
++impl BodiesConfigured {
++    /// Walkers stand for `wait` while somebody makes room.
++    pub const fn new(wait: MakeRoomWait) -> Self {
++        Self {
++            make_room_wait_s: wait,
++        }
++    }
++
++    /// As a fact ready to record: SystemInternal, about nobody (`ARC-61` item 8).
++    pub fn emission(&self) -> Emission {
++        Emission::new::<Self>(codec::encode(self), Visibility::SystemInternal)
++    }
++
++    /// What the settings Process holds for it.
++    pub(crate) const fn settings(&self) -> Settings {
++        Settings {
++            make_room_wait_s: self.make_room_wait_s,
++        }
++    }
++}
++
++/// The kind of the Process that holds the configured value: started by `bodies-configured`,
++/// uninterruptible, never woken.
++pub struct SettingsProcess;
++
++impl ProcessKind for SettingsProcess {
++    const PROCESS_TYPE: ProcessTypeId = ProcessTypeId::from_static("bodies-settings");
++    type Owner = BodiesSystem;
++}
++
++/// What the settings Process holds.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub(crate) struct Settings {
++    make_room_wait_s: MakeRoomWait,
++}
++
++/// The world's settings Process, if its configuration started one.
++pub(crate) fn process<'a>(world: &WorldRead<'a>) -> Option<&'a Process> {
++    world.processes().find(|process| {
++        *process.owner() == BodiesSystem::ID
++            && *process.process_type() == SettingsProcess::PROCESS_TYPE
++    })
++}
++
++/// How long a walker of this world waits for room.
++pub(crate) fn make_room_wait(world: &WorldRead<'_>) -> MakeRoomWait {
++    process(world)
++        .and_then(|process| process.state_for::<SettingsProcess>().ok())
++        .and_then(|bytes| serde_json::from_slice::<Settings>(bytes).ok())
++        .map_or(MakeRoomWait::DEFAULT, |settings| settings.make_room_wait_s)
++}
++
++impl PackConfiguration for BodiesSystem {
++    type Configuration = BodiesConfiguration;
++    const FACTS: &'static [EventTypeId] = &[BodiesConfigured::EVENT_TYPE];
++
++    /// One `bodies-configured`, SystemInternal, about nobody (`ARC-61` item 8).
++    fn seed(
++        _: &Seeding<'_, '_>,
++        configuration: &BodiesConfiguration,
++        _: &ConfigurationContext<'_>,
++    ) -> Result<Vec<Emission>, Rejection> {
++        Ok(vec![
++            BodiesConfigured::new(configuration.make_room_wait_s).emission(),
++        ])
++    }
++}
+diff --git a/systems/bodies/src/stride.rs b/systems/bodies/src/stride.rs
+index 47ec5c5c8..b6ba29f04 100644
+--- a/systems/bodies/src/stride.rs
++++ b/systems/bodies/src/stride.rs
+@@ -12,16 +12,17 @@
+ 
+ use mineworld_contracts::EntityId;
+ 
+-use crate::doorway::give_way;
++use crate::doorway::{GiveWay, give_way};
+ use crate::footprint::{Footprint, Placed};
+ use crate::geometry::{
+     CHAIN_MAX, CLEARANCE, GAP, HALVINGS, NUDGE_MAX, NUDGED_MAX, PERSON_RADIUS, Point, Room, SNAP,
+     TOLERANCE, at_least, closest_pair, distance2, first_met, head_on, no_longer_than, scaled_down,
+     turned_right,
+ };
++use crate::pace::Second;
+ use crate::push::Lay;
+ use crate::rapier::{Against, Scene, Touch};
+-use crate::resolve::{Answer, Degraded, Here, Objects, Outcome, Policy, Route};
++use crate::resolve::{Answer, Degraded, Here, Objects, Outcome, Policy, Route, Waited};
+ use crate::route::Starts;
+ 
+ /// Everybody's position in one candidate result: the walker's and each displaced person's.
+@@ -76,10 +77,7 @@ pub(crate) fn stride(
+     policy: Policy,
+ ) -> Answer {
+     let (room, standing) = (&here.room, &here.standing);
+-    let me = standing
+-        .iter()
+-        .position(|(person, _)| *person == walker)
+-        .expect("a walker with a position in the place stands in it");
++    let me = here.index_of(walker);
+     let others: Vec<(EntityId, Point)> = standing
+         .iter()
+         .copied()
+@@ -209,7 +207,7 @@ pub(crate) fn stride(
+         ),
+     };
+ 
+-    let (result, degraded, objects) =
++    let (mut result, mut degraded, mut objects) =
+         if !policy.verify || verifies(room, &others, &tried.candidate, &after) {
+             (tried.candidate.clone(), Degraded::No, objects)
+         } else {
+@@ -220,26 +218,40 @@ pub(crate) fn stride(
+     // rank stand in its corridor — people with no walk in progress, and walkers whose walk started
+     // later (or at the same instant, with a higher id) — asks them to give way before it settles for
+     // less. Only a walker (a walk in progress) outranks anybody; a direct `move` does not.
++    let room_made = here
++        .second
++        .as_ref()
++        .filter(|second| second.wait > 0)
++        .map(Second::room_made);
++    let stands = room_made.is_some();
++    let waited = if stands { Waited::ForRoom } else { Waited::No };
+     if here.walking[me].is_some() && result.walker != target {
+-        let moved = give_way(here, &other_points, &yields, &laid, start, target);
+-        if let Some(moved) = moved
+-            && laid
+-                .iter()
+-                .all(|footprint| footprint.clear_of_segment(start, target, margin))
+-        {
++        let asides = laid
++            .iter()
++            .all(|footprint| footprint.clear_of_segment(start, target, margin))
++            .then(|| give_way(here, me, &other_points, &yields, &laid, target));
++        if let Some(GiveWay::KeptOff(index)) = asides {
++            return kept_off(here, start, others[index].0);
++        }
++        if let Some(GiveWay::Steps(moved)) = asides {
+             let candidate = Candidate {
+-                walker: target,
++                walker: if stands { start } else { target },
+                 displaced: moved,
+             };
+             if verifies(room, &others, &candidate, &laid) {
+                 return Answer {
+-                    reached: target,
++                    reached: candidate.walker,
++                    waits_until: room_made,
+                     displaced: candidate
+                         .displaced
+                         .iter()
+                         .map(|(index, at)| (others[*index].0, *at))
+                         .collect(),
+-                    stopped_by: None,
++                    stopped_by: candidate
++                        .displaced
++                        .first()
++                        .filter(|_| stands)
++                        .map(|(index, _)| others[*index].0),
+                     outcome: Outcome {
+                         route: Route::GaveWay,
+                         generations: 1,
+@@ -248,11 +260,40 @@ pub(crate) fn stride(
+                         degraded: Degraded::No,
+                         biased: met.is_some(),
+                         objects: Objects::Untouched,
++                        waited,
+                     },
+                 };
+             }
+         }
+     }
++    // ARC-427: whoever nudges somebody aside asks for room as well, and stands while they go.
++    let nudged = result.displaced.first().map(|(index, _)| others[*index].0);
++    if let (Some(second), Some(first)) = (here.second.as_ref().filter(|_| stands), nudged) {
++        if !result.displaced.iter().all(|(_, at)| second.keeps_off(*at)) {
++            return kept_off(here, start, first);
++        }
++        if let Some((standing_by, touched)) = beside(room, &others, &lay, start, &result) {
++            let moved = standing_by.displaced.iter();
++            return Answer {
++                reached: start,
++                displaced: moved.map(|(i, at)| (others[*i].0, *at)).collect(),
++                stopped_by: Some(first),
++                waits_until: room_made,
++                outcome: Outcome {
++                    route: Route::Swept,
++                    generations: tried.generations,
++                    nudged: result.displaced.len(),
++                    nudge_failed: false,
++                    degraded,
++                    biased: met.is_some(),
++                    objects: touched,
++                    waited,
++                },
++            };
++        }
++        (result, degraded) = degrade(room, &others, start, tried.reach.blocked, &laid);
++        objects = Objects::Untouched;
++    }
+     let generations = if result.displaced.is_empty() {
+         0
+     } else {
+@@ -282,6 +323,7 @@ pub(crate) fn stride(
+             .map(|(index, at)| (others[*index].0, *at))
+             .collect(),
+         stopped_by,
++        waits_until: None,
+         outcome: Outcome {
+             route: Route::Swept,
+             generations,
+@@ -290,10 +332,41 @@ pub(crate) fn stride(
+             degraded,
+             biased: met.is_some(),
+             objects,
++            waited: Waited::No,
+         },
+     }
+ }
+ 
++/// The walker stands because `by`, who is in the way, could only go where another walker waits to stride.
++fn kept_off(here: &Here, start: Point, by: EntityId) -> Answer {
++    let second = here
++        .second
++        .as_ref()
++        .expect("only a paced stride is kept off");
++    Answer::waiting(start, Some(by), second.next(), Waited::KeptOff)
++}
++
++/// `nudged` with the walker still at `start`: the people go where the nudges put them, and the pushes they make on
++/// their own are predicted anew — or [`None`] when that is no valid state.
++fn beside(
++    room: &Room,
++    others: &[(EntityId, Point)],
++    lay: &Lay<'_>,
++    start: Point,
++    nudged: &Candidate,
++) -> Option<(Candidate, Objects)> {
++    let candidate = Candidate {
++        walker: start,
++        displaced: nudged.displaced.clone(),
++    };
++    let predicted = lay.predict(&candidate.arrivals(), &candidate.everyone(others))?;
++    let objects = match predicted.pushes.len() {
++        0 => Objects::Untouched,
++        count => Objects::Pushed(count),
++    };
++    verifies(room, others, &candidate, &predicted.after).then_some((candidate, objects))
++}
++
+ /// What the two sweeps of a stride say: where the walker would end before anybody is nudged, where it
+ /// stops if blocked, and what it touched.
+ struct Reach {
+diff --git a/systems/bodies/src/system.rs b/systems/bodies/src/system.rs
+index ea3e33e4b..cef4ad87f 100644
+--- a/systems/bodies/src/system.rs
++++ b/systems/bodies/src/system.rs
+@@ -6,8 +6,8 @@ use mineworld_contracts::{
+     LocalPosition, Millimetres, PlaceId, Rejection, RejectionCode, SystemId,
+ };
+ use mineworld_kernel::{
+-    Declarations, Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion,
+-    WorldRead, WorldView,
++    Declarations, Emission, KernelError, ProcessStart, System, SystemDeclaration, SystemIdentity,
++    SystemVersion, WorldRead, WorldView,
+ };
+ use mineworld_presence::{
+     Arrived, PerceptionProvider, Presence, PresenceSystem, StoppedShort, require_registered,
+@@ -23,7 +23,9 @@ use crate::event::{
+     PlaceShaped, gave_way, object_moved, occupancy_checked,
+ };
+ use crate::geometry::Point;
++use crate::pace::{self, LastWay};
+ use crate::push::Lay;
++use crate::settings::{self, BodiesConfigured, SettingsProcess};
+ use crate::{anchoring, genesis, launch, objects, offer, shove};
+ 
+ /// Bodies: places with walls and furniture, loose objects lying in them, and people who neither pass
+@@ -41,10 +43,11 @@ impl SystemIdentity for BodiesSystem {
+ 
+ /// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): the
+ /// `body:` section of a place or an item file, which its `AuthoredSection` impl (`src/section.rs`)
+-/// describes. No biographical fact (step-11 QO-17).
++/// describes, and `configure/bodies.yaml` (`src/settings.rs`). No biographical fact (step-11 QO-17).
+ impl SystemPack for BodiesSystem {
+     const PACKAGE: mineworld_sdk::Package = mineworld_sdk::package!();
+     mineworld_sdk::owns_section!();
++    mineworld_sdk::configures!();
+ 
+     /// A thing pushed, kicked or thrown and a shove, worded for each observer (`ARC-396`, `src/wording.rs`).
+     fn word_fact(
+@@ -98,10 +101,12 @@ impl System for BodiesSystem {
+     /// residents)` (`ARC-394`), which changes vocabulary and results, so a version-12 save is refused
+     /// too. Version 14: a route goes round a person as a round body, as close as the resolver
+     /// allows (`ARC-75` amendment 3), which changes results, so a
+-    /// version-13 save is refused too. A Rapier upgrade also
++    /// version-13 save is refused too. Version 15: whoever asks for room waits for it, and yields to the ways
++    /// already gone in the same second (`ARC-427`), which changes vocabulary and results, so a
++    /// version-14 save is refused too. A Rapier upgrade also
+     /// changes results, so it bumps this version with it (`DEP-13`; `tests/rapier_pin.rs` holds the
+     /// two together).
+-    const VERSION: SystemVersion = SystemVersion::new(14);
++    const VERSION: SystemVersion = SystemVersion::new(15);
+ 
+     /// Depends on presence (where people are, and the seam this pack resolves through); owns the
+     /// shapes of places and objects and where the objects lie; provides `kick`, `throw` and `shove`;
+@@ -114,6 +119,7 @@ impl System for BodiesSystem {
+             .owning::<PlaceShape>()
+             .owning::<BodyShape>()
+             .owning::<LooseObjects>()
++            .owning::<LastWay>()
+             .providing::<Kick>()
+             .providing::<Throw>()
+             .providing::<Shove>()
+@@ -130,19 +136,23 @@ impl System for BodiesSystem {
+             .subscribing_to::<ObjectPlaced>()
+             .subscribing_to::<ObjectMoved>()
+             .subscribing_to::<Arrived>()
++            .subscribing_to::<StoppedShort>()
++            .emitting_internal::<BodiesConfigured>()
++            .subscribing_to::<BodiesConfigured>()
+             .emitting_internal::<OccupancyChecked>()
+             .subscribing_to::<OccupancyChecked>()
+     }
+ 
+     /// Refuses to join a world whose host never registered this pack's resolver — before anything
+     /// else, as `ARC-39` item 7 requires — or its wayfinder (`ARC-75`, `ARC-39` note 5), and then
+-    /// declares its three tables.
++    /// declares its four tables.
+     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
+         require_registered(&Self::ID);
+         mineworld_movement::require_wayfinder(&Self::ID);
+         tables.component::<PlaceShape>()?;
+         tables.component::<BodyShape>()?;
+-        tables.component::<LooseObjects>()
++        tables.component::<LooseObjects>()?;
++        tables.component::<LastWay>()
+     }
+ 
+     /// Reduces this pack's facts — the only writes it makes — each after the owner's check:
+@@ -157,7 +167,9 @@ impl System for BodiesSystem {
+     ///                                   non-residents were authored into it than its limit, every home
+     ///                                   now known; nothing is written
+     /// arrived        (presence's)       → object-moved { pushed } for every object the person's
+-    ///                                   disc now overlaps (SD-O8); nothing is written
++    ///                                   disc now overlaps (SD-O8); → LastWay, their way of this second
++    /// stopped-short  (presence's)       → LastWay, of a walker who waits: until when, for which stride
++    /// bodies-configured                 → the settings Process, once
+     /// ```
+     ///
+     /// A refusal writes nothing and fails with [`KernelError::FactRefusedByOwner`], naming the
+@@ -205,10 +217,25 @@ impl System for BodiesSystem {
+                 .map_err(|reason| refused(OccupancyChecked::EVENT_TYPE, reason))?;
+         } else if *kind == Arrived::EVENT_TYPE {
+             let arrived: Arrived = codec::event_payload(event.payload())?;
++            pace::heard_arrived(world, &arrived)?;
+             let read = world.read();
+             let mut facts = gave_way_for(&read, &arrived, event);
+             facts.extend(pushed_by(&read, &arrived)?);
+             return Ok(facts);
++        } else if *kind == StoppedShort::EVENT_TYPE {
++            let stopped: StoppedShort = codec::event_payload(event.payload())?;
++            pace::heard_stopped_short(world, &stopped)?;
++        } else if *kind == BodiesConfigured::EVENT_TYPE {
++            let configured: BodiesConfigured = codec::event_payload(event.payload())?;
++            if settings::process(&world.read()).is_some() {
++                return Err(refused(
++                    BodiesConfigured::EVENT_TYPE,
++                    Rejection::PreconditionFailed,
++                ));
++            }
++            let settings = codec::encode(&configured.settings());
++            world
++                .start_process(ProcessStart::<SettingsProcess>::new(settings).uninterruptible())?;
+         }
+         Ok(Vec::new())
+     }
+diff --git a/systems/bodies/tests/isolation.rs b/systems/bodies/tests/isolation.rs
+index 891da71c1..a3cfdb615 100644
+--- a/systems/bodies/tests/isolation.rs
++++ b/systems/bodies/tests/isolation.rs
+@@ -300,12 +300,14 @@ fn the_search_crate_stays_in_route_rs_and_movement_names_no_bodies() {
+ 
+ /// What this pack uses of the movement crate (step-11 §19, SD-D5, QD-5; ARC-39 notes 5 and 7): the
+ /// Wayfinder seam it answers through, `Passages` — the doorway points the genesis check and the doorway
+-/// rules read (`genesis.rs`, `doorway.rs`; ARC-330) — and `Walking`, read by type to tell who has a walk in
+-/// progress (ARC-330 R2). Nothing else of movement: not its stride rule, its constants or its walk.
++/// rules read (`genesis.rs`, `doorway.rs`; ARC-330) — `Walking`, read by type to tell who has a walk in
++/// progress (ARC-330 R2), and `walking_speed`, how fast a person goes their way of a second (`pace.rs`; ARC-427).
++/// Nothing else of movement: not its stride rule, its constants or its walk.
+ #[test]
+ fn this_pack_uses_nothing_of_the_movement_crate_but_the_wayfinder_seam_and_passages() {
+     const CRATE: &str = "mineworld_movement::";
+-    const SEAM: [&str; 7] = [
++    const SEAM: [&str; 8] = [
++        "walking_speed",
+         "Walking",
+         "RouteAnswer",
+         "RouteAsk",
+diff --git a/systems/bodies/tests/making_room.rs b/systems/bodies/tests/making_room.rs
+new file mode 100644
+index 000000000..6379215f5
+--- /dev/null
++++ b/systems/bodies/tests/making_room.rs
+@@ -0,0 +1,499 @@
++//! Whoever asks for room waits for it, and nobody walks through a way somebody has just gone
++//! (`DECISIONS.md` `ARC-427`).
++//!
++//! ```text
++//! the witness   every second of every scene is drawn again here, in steps of 1/200 s: each person goes straight
++//!               from where they began it to where they ended it, at their own speed, and stands. Whoever strode
++//!               may come no nearer to anybody who also moved in it than 510 mm, or than the two began the
++//!               second. How somebody who only stands is passed is an older rule and not looked at here
++//! ```
++//!
++//! Walks started at one instant rank by entity id: the person listed first ranks higher.
++
++mod support;
++
++use std::collections::BTreeMap;
++
++use mineworld_bodies::Shove;
++use mineworld_contracts::{ActionRecord, EntityId, Location};
++use mineworld_movement::{Destination, Ended, Move, WalkEnded, WalkTo};
++use mineworld_presence::StoppedShort;
++use support::{CLEAR, Moved, Plan, Yard, distance2, encode, shape};
++
++type Xy = (i32, i32);
++
++/// What people walk at who have no gait of their own.
++const DEFAULT_SPEED: u32 = 1_340;
++
++/// One second of a scene.
++struct Second {
++    before: BTreeMap<&'static str, Xy>,
++    after: BTreeMap<&'static str, Xy>,
++    moved: Moved,
++    now: i64,
++}
++
++impl Second {
++    /// Until when, in seconds after this one, `person` was told to wait.
++    fn waits(&self, yard: &Yard, person: &str) -> Option<i64> {
++        self.stopped(yard, person)
++            .and_then(|stopped| stopped.waits_until())
++            .map(|until| until.seconds() - self.now)
++    }
++
++    fn stopped(&self, yard: &Yard, person: &str) -> Option<StoppedShort> {
++        self.moved
++            .events
++            .iter()
++            .filter_map(|event| event.payload().payload_for::<StoppedShort>().ok())
++            .map(|bytes| serde_json::from_slice::<StoppedShort>(bytes).expect("decodes"))
++            .find(|stopped| stopped.person().entity_id() == yard.people[person])
++    }
++
++    /// Who was moved aside in this second, and for whom.
++    fn moved_aside(&self, yard: &Yard) -> Vec<(&'static str, &'static str)> {
++        self.moved
++            .events
++            .iter()
++            .filter(|event| event.event_type().as_str() == "arrived")
++            .filter_map(|event| match event.participants() {
++                [who, mover] => Some((yard.key_of(*who), yard.key_of(*mover))),
++                _ => None,
++            })
++            .collect()
++    }
++
++    fn went(&self, person: &str) -> bool {
++        self.before.get(person) != self.after.get(person)
++    }
++
++    fn ended(&self, yard: &Yard, person: &str) -> Option<Ended> {
++        self.moved
++            .events
++            .iter()
++            .filter_map(|event| event.payload().payload_for::<WalkEnded>().ok())
++            .map(|bytes| serde_json::from_slice::<WalkEnded>(bytes).expect("decodes"))
++            .find(|ended| ended.person().entity_id() == yard.people[person])
++            .map(|ended| ended.outcome())
++    }
++}
++
++fn points(yard: &Yard, place: &str) -> BTreeMap<&'static str, Xy> {
++    yard.standing(place).into_iter().collect()
++}
++
++fn walk_to(yard: &mut Yard, person: &str, to: Location) {
++    let walk = ActionRecord::new::<WalkTo>(encode(&WalkTo::new(Destination::Place(to))));
++    let asked = yard.submit(person, walk);
++    assert!(asked.accepted(), "{person}: {:?}", asked.result);
++}
++
++/// How near two people come as they are drawn, in mm.
++fn drawn(a: (Xy, Xy, u32), b: (Xy, Xy, u32)) -> f64 {
++    let at = |(from, to, speed): (Xy, Xy, u32), t: f64| {
++        let (dx, dy) = (f64::from(to.0 - from.0), f64::from(to.1 - from.1));
++        let whole = dx.hypot(dy);
++        let share = if whole == 0.0 {
++            0.0
++        } else {
++            (f64::from(speed) * t / whole).min(1.0)
++        };
++        (
++            f64::from(from.0) + dx * share,
++            f64::from(from.1) + dy * share,
++        )
++    };
++    // Seven seconds: the longest way of one second is 2 000 mm, at 300 mm/s.
++    (0..=1_400)
++        .map(|step| f64::from(step) / 200.0)
++        .map(|t| {
++            let (p, q) = (at(a, t), at(b, t));
++            (p.0 - q.0).hypot(p.1 - q.1)
++        })
++        .fold(f64::INFINITY, f64::min)
++}
++
++/// One second of the world, looked at by the witness: `free` are the people it does not hold to the rule,
++/// because they moved by a `move` or a `shove` in it.
++fn second(yard: &mut Yard, place: &str, plan: &Plan, before: BTreeMap<&'static str, Xy>) -> Second {
++    let moved = yard.tick();
++    let after = points(yard, place);
++    let speed = |person: &str| {
++        plan.gaits
++            .iter()
++            .find(|(who, _)| *who == person)
++            .map_or(DEFAULT_SPEED, |(_, speed)| *speed)
++    };
++    let found = Second {
++        before,
++        after,
++        moved,
++        now: yard.world.now().seconds(),
++    };
++    let aside: Vec<&str> = found
++        .moved_aside(yard)
++        .into_iter()
++        .map(|(who, _)| who)
++        .collect();
++    for (person, from) in &found.before {
++        // Whoever strode by themselves in this second.
++        let Some(to) = found.after.get(person).filter(|to| *to != from) else {
++            continue;
++        };
++        if aside.contains(person) {
++            continue;
++        }
++        for (other, theirs) in &found.before {
++            let Some(end) = found.after.get(other).filter(|_| other != person) else {
++                continue;
++            };
++            if end == theirs {
++                continue;
++            }
++            let near = drawn((*from, *to, speed(person)), (*theirs, *end, speed(other)));
++            let began = f64::from(i32::try_from(distance2(*from, *theirs).isqrt()).expect("near"));
++            assert!(
++                near >= began.min(510.0) - 2.0,
++                "at {}: {person} {from:?} → {to:?} comes within {near:.0} mm of {other} {theirs:?} → {end:?}",
++                found.now
++            );
++        }
++    }
++    if let Some((a, b, closest)) = yard.closest(place) {
++        assert!(closest >= i64::from(CLEAR).pow(2), "{a} and {b} overlap");
++    }
++    found
++}
++
++/// Seconds until every one of `walkers` has ended their walk, at most `bound`; every walk must end `arrived`.
++fn until_arrived(
++    yard: &mut Yard,
++    plan: &Plan,
++    walkers: &[&'static str],
++    bound: usize,
++) -> Vec<Second> {
++    let mut seconds = Vec::new();
++    let mut open: Vec<&str> = walkers.to_vec();
++    for _ in 0..bound {
++        let before = points(yard, "room");
++        let found = second(yard, "room", plan, before);
++        println!(
++            "{}: {:?}; aside {:?}; waits {:?}",
++            found.now,
++            found.after,
++            found.moved_aside(yard),
++            walkers
++                .iter()
++                .map(|w| found.waits(yard, w))
++                .collect::<Vec<_>>()
++        );
++        open.retain(|walker| match found.ended(yard, walker) {
++            Some(ended) => {
++                assert_eq!(ended, Ended::Arrived, "{walker}");
++                false
++            }
++            None => true,
++        });
++        seconds.push(found);
++        if open.is_empty() {
++            return seconds;
++        }
++    }
++    panic!("still walking after {bound} seconds: {open:?}");
++}
++
++fn open_room(people: &[(&'static str, Xy)]) -> Plan {
++    Plan::room(shape((0, 0, 10_000, 6_000), &[]), people)
++}
++
++/// One walks past an idle person who stands in the way: in the second in which the idle one goes, the walker stands,
++/// for exactly as long as the world says, and then goes. No stall and no plan is used up: the walk arrives however
++/// often this happens.
++#[test]
++fn whoever_asks_for_room_stands_until_it_is_made() {
++    for (stated, expected) in [(None, 1), (Some(1), 1), (Some(3), 3), (Some(5), 5)] {
++        let mut plan = open_room(&[
++            ("walker", (1_000, 3_000)),
++            ("idle", (3_000, 3_000)),
++            ("idler", (6_000, 3_000)),
++        ]);
++        plan.make_room_wait = stated;
++        let mut yard = Yard::new(&plan);
++        let to = yard.at("room", (9_000, 3_000));
++        walk_to(&mut yard, "walker", to);
++        let seconds = until_arrived(&mut yard, &plan, &["walker"], 60);
++        let mut asked = 0;
++        for (index, found) in seconds.iter().enumerate() {
++            if found.moved_aside(&yard).is_empty() {
++                continue;
++            }
++            asked += 1;
++            assert_eq!(found.waits(&yard, "walker"), Some(expected), "{stated:?}");
++            for held in &seconds[index..index + usize::try_from(expected).expect("small")] {
++                assert!(!held.went("walker"), "{stated:?}: the walker stands");
++                assert!(held.stopped(&yard, "walker").is_some());
++            }
++            let then = &seconds[index + usize::try_from(expected).expect("small")];
++            assert!(then.went("walker"), "{stated:?}: and goes when it is over");
++        }
++        assert!(asked >= 2, "located: both idle people were asked: {asked}");
++    }
++}
++
++/// The longest wait for room is shorter than the fewest waits a walk may be allowed, so no world can state a wait that
++/// ends a walk by itself.
++#[test]
++fn no_wait_for_room_can_end_a_walk_by_itself() {
++    let longest = mineworld_bodies::MakeRoomWait::LONGEST;
++    let fewest = mineworld_movement::WaitsMax::FEWEST;
++    assert!(longest < fewest, "{longest} s of {fewest} waits");
++}
++
++/// In a world that states 0 the walker goes in the same second, as before `ARC-427`: whoever was moved for this
++/// very stride does not stop it.
++#[test]
++fn a_wait_of_nothing_goes_in_the_same_second() {
++    let mut plan = open_room(&[("walker", (1_000, 3_000)), ("idle", (3_000, 3_000))]);
++    plan.make_room_wait = Some(0);
++    let mut yard = Yard::new(&plan);
++    let to = yard.at("room", (9_000, 3_000));
++    walk_to(&mut yard, "walker", to);
++    let mut asked = 0;
++    for _ in 0..7 {
++        let before = points(&yard, "room");
++        let moved = yard.tick();
++        let found = Second {
++            before,
++            after: points(&yard, "room"),
++            moved,
++            now: yard.world.now().seconds(),
++        };
++        if !found.moved_aside(&yard).is_empty() {
++            asked += 1;
++            assert!(
++                found.went("walker"),
++                "in the same second: {:?}",
++                found.after
++            );
++            assert_eq!(found.waits(&yard, "walker"), None);
++        }
++    }
++    assert!(asked >= 1, "located: the idle person was asked");
++}
++
++/// And still yields to the way of a third person: "first" goes north through the crossing in the second in which
++/// "second" is to pass it.
++#[test]
++fn a_wait_of_nothing_still_yields_to_a_third() {
++    let mut plan = crossing();
++    plan.make_room_wait = Some(0);
++    let mut yard = Yard::new(&plan);
++    set_off_across(&mut yard);
++    let seconds = until_arrived(&mut yard, &plan, &["first", "second"], 30);
++    assert!(
++        seconds
++            .iter()
++            .any(|found| found.waits(&yard, "second") == Some(1))
++    );
++}
++
++/// "first" goes north along x = 5 000, "second" east along y = 3 000. In their second stride both are to pass
++/// (5 000, 3 000), and until then each stands clear of the other's stride.
++fn crossing() -> Plan {
++    open_room(&[("first", (5_000, 1_060)), ("second", (3_060, 3_000))])
++}
++
++fn set_off_across(yard: &mut Yard) {
++    let (north, east) = (
++        yard.at("room", (5_000, 5_500)),
++        yard.at("room", (9_000, 3_000)),
++    );
++    walk_to(yard, "first", north);
++    walk_to(yard, "second", east);
++}
++
++/// Two whose ways cross in the same second: the one who ranks lower yields, never the other, and both arrive without a
++/// stall. Before `ARC-427` the second walked through the first: each looked only at where the other stood.
++#[test]
++fn the_later_of_two_crossing_strides_yields() {
++    let plan = crossing();
++    let mut yard = Yard::new(&plan);
++    set_off_across(&mut yard);
++    let seconds = until_arrived(&mut yard, &plan, &["first", "second"], 30);
++    let yielded = |who: &str| {
++        seconds
++            .iter()
++            .filter(|s| s.waits(&yard, who).is_some())
++            .count()
++    };
++    assert!(yielded("second") >= 1, "located: the ways meet");
++    assert_eq!(yielded("first"), 0, "the earlier walk goes first");
++    let by = seconds
++        .iter()
++        .find_map(|s| s.stopped(&yard, "second"))
++        .and_then(|stopped| stopped.by());
++    assert_eq!(by, Some(yard.people["first"]), "and is told for whom");
++}
++
++/// "first" ends their walk in the very second in which they pass "second": they have no walk any more, and
++/// their way still counts.
++#[test]
++fn a_way_counts_although_the_walk_ended_with_it() {
++    let plan = crossing();
++    let mut yard = Yard::new(&plan);
++    // Two strides of 1 340 mm along x = 5 000 end exactly at the destination, past the crossing.
++    let (north, east) = (
++        yard.at("room", (5_000, 3_740)),
++        yard.at("room", (9_000, 3_000)),
++    );
++    walk_to(&mut yard, "first", north);
++    walk_to(&mut yard, "second", east);
++    let seconds = until_arrived(&mut yard, &plan, &["first", "second"], 30);
++    let ends = seconds
++        .iter()
++        .position(|s| s.ended(&yard, "first").is_some())
++        .expect("arrives");
++    assert!(
++        seconds[ends].waits(&yard, "second").is_some(),
++        "located: in that second the other yields"
++    );
++}
++
++/// Two who meet head-on in the open pass each other, whatever their distance when the second begins, and at
++/// unequal speeds.
++#[test]
++fn two_who_meet_head_on_pass() {
++    for (gap, slow) in [(4_000, 1_340), (4_300, 1_340), (4_700, 700), (5_100, 300)] {
++        let mut plan = open_room(&[("first", (2_000, 3_000)), ("second", (2_000 + gap, 3_050))]);
++        plan.gaits = vec![("second", slow)];
++        let mut yard = Yard::new(&plan);
++        let (east, west) = (
++            yard.at("room", (9_000, 3_000)),
++            yard.at("room", (1_000, 3_050)),
++        );
++        walk_to(&mut yard, "first", east);
++        walk_to(&mut yard, "second", west);
++        until_arrived(&mut yard, &plan, &["first", "second"], 60);
++    }
++}
++
++/// Whoever begins the second nearer than 510 mm to somebody — 500 mm, which a genesis placement may do — may walk beside
++/// them or away.
++#[test]
++fn whoever_begins_near_somebody_can_leave() {
++    let plan = open_room(&[("first", (2_000, 3_000)), ("second", (2_000, 3_500))]);
++    let mut yard = Yard::new(&plan);
++    let (a, b) = (
++        yard.at("room", (8_000, 3_000)),
++        yard.at("room", (8_000, 3_500)),
++    );
++    walk_to(&mut yard, "first", a);
++    walk_to(&mut yard, "second", b);
++    until_arrived(&mut yard, &plan, &["first", "second"], 12);
++}
++
++/// A wall with a doorway one metre wide, two walkers from both sides and an idle person in it: all pass.
++#[test]
++fn both_sides_of_a_door_with_somebody_idle_in_it() {
++    let hall = shape(
++        (0, 0, 4_000, 6_000),
++        &[
++            ((0, 2_500, 1_500, 3_500), 2_500),
++            ((2_500, 2_500, 4_000, 3_500), 2_500),
++        ],
++    );
++    let plan = Plan::room(
++        hall,
++        &[
++            ("first", (2_000, 5_000)),
++            ("second", (2_000, 1_000)),
++            ("idle", (2_000, 3_000)),
++        ],
++    );
++    let mut yard = Yard::new(&plan);
++    let (south, north) = (
++        yard.at("room", (3_000, 800)),
++        yard.at("room", (1_000, 5_200)),
++    );
++    walk_to(&mut yard, "first", south);
++    walk_to(&mut yard, "second", north);
++    until_arrived(&mut yard, &plan, &["first", "second"], 60);
++}
++
++/// "upper" asks "idle" aside and waits; in the same second "lower" wants the same idle person out of the way. They are
++/// not pushed back into the stride "upper" is waiting to take: once "upper" goes, nobody stands in it. ("lower" may
++/// walk into it by themselves, from 1 300 mm on; then "upper" asks again.)
++#[test]
++fn nobody_is_moved_into_the_stride_of_somebody_who_waits() {
++    for gap in [560, 700, 900, 1_100] {
++        let plan = open_room(&[
++            ("upper", (3_000, 3_000)),
++            ("lower", (4_000, 3_000 + gap)),
++            ("idle", (4_000, 3_000)),
++        ]);
++        let mut yard = Yard::new(&plan);
++        let (east, south) = (
++            yard.at("room", (9_000, 3_000)),
++            yard.at("room", (4_000, 500)),
++        );
++        walk_to(&mut yard, "upper", east);
++        walk_to(&mut yard, "lower", south);
++        let seconds = until_arrived(&mut yard, &plan, &["upper", "lower"], 40);
++        // Asked once, "upper" goes as soon as the second is over.
++        let asked = seconds
++            .iter()
++            .position(|s| s.moved_aside(&yard).contains(&("idle", "upper")))
++            .expect("located: the idle person was asked");
++        assert!(
++            seconds[asked + 1].went("upper"),
++            "gap {gap}: the room stayed free"
++        );
++    }
++}
++
++/// A player steers step by step: a `move` into the way of somebody idle pushes them in the same second and is not held,
++/// and so does a `shove`.
++#[test]
++fn a_direct_move_is_never_held() {
++    let plan = open_room(&[("player", (2_000, 3_000)), ("idle", (2_700, 3_000))]);
++    let mut yard = Yard::new(&plan);
++    let to = yard.at("room", (2_400, 3_000));
++    let moved = yard.submit("player", ActionRecord::new::<Move>(encode(&Move::new(to))));
++    assert!(moved.accepted());
++    // Turned a little to the right, as every stride that meets somebody head-on.
++    let (x, _) = yard.point("player").expect("placed");
++    assert!(x > 2_350, "the player goes: {x}");
++    assert_ne!(
++        yard.point("idle"),
++        Some((2_700, 3_000)),
++        "pushed in the same second"
++    );
++    let idle: EntityId = yard.people["idle"];
++    let at = yard.point("idle");
++    let shoved = yard.submit_at(
++        "player",
++        ActionRecord::new::<Shove>(encode(&Shove {})),
++        idle,
++    );
++    assert!(shoved.accepted(), "{:?}", shoved.result);
++    assert_ne!(yard.point("idle"), at);
++}
++
++/// A player's way counts for the strides after it in the same second: "walker" does not go through it.
++#[test]
++fn a_player_s_way_counts_for_those_who_stride_after() {
++    let plan = open_room(&[("walker", (1_000, 3_000)), ("player", (3_050, 2_000))]);
++    let mut yard = Yard::new(&plan);
++    let east = yard.at("room", (9_000, 3_000));
++    walk_to(&mut yard, "walker", east);
++    let before = points(&yard, "room");
++    second(&mut yard, "room", &plan, before);
++    assert_eq!(yard.point("walker"), Some((2_340, 3_000)));
++    // Between two strides the player crosses the walker's line; the stride that follows is another second's.
++    let to = yard.at("room", (3_050, 3_900));
++    let moved = yard.submit("player", ActionRecord::new::<Move>(encode(&Move::new(to))));
++    assert!(moved.accepted());
++    let before = points(&yard, "room");
++    let found = second(&mut yard, "room", &plan, before);
++    assert!(found.went("walker"), "a way of an earlier second is over");
++}
+diff --git a/systems/bodies/tests/rapier_pin.rs b/systems/bodies/tests/rapier_pin.rs
+index 37e5b209b..9ca3b39ff 100644
+--- a/systems/bodies/tests/rapier_pin.rs
++++ b/systems/bodies/tests/rapier_pin.rs
+@@ -113,7 +113,7 @@ fn rapier_is_pinned_with_exactly_the_chosen_features_and_moves_with_this_packs_v
+     // literals together, never one.
+     assert_eq!(
+         (BodiesSystem::VERSION, rapier[0].as_str()),
+-        (SystemVersion::new(14), "0.36.0"),
++        (SystemVersion::new(15), "0.36.0"),
+         "bodies' version and the locked Rapier move together"
+     );
+ }
+diff --git a/systems/bodies/tests/support/mod.rs b/systems/bodies/tests/support/mod.rs
+index ea6badf53..3432ee4c1 100644
+--- a/systems/bodies/tests/support/mod.rs
++++ b/systems/bodies/tests/support/mod.rs
+@@ -19,8 +19,8 @@
+ use std::collections::BTreeMap;
+ 
+ use mineworld_bodies::{
+-    BodiesSystem, BodyShape, LooseObjects, ObjectMoved, PersonShoved, PlaceShape, body_formed,
+-    place_shaped,
++    BodiesConfigured, BodiesSystem, BodyShape, LooseObjects, MakeRoomWait, ObjectMoved,
++    PersonShoved, PlaceShape, body_formed, place_shaped,
+ };
+ use mineworld_contracts::{
+     Action, ActionId, ActionIntent, ActionRecord, ActionRequest, ActionResult, ActionTypeId,
+@@ -32,7 +32,7 @@ use mineworld_kernel::{
+     Emission, KernelError, System, SystemDeclaration, SystemIdentity, SystemVersion, World,
+     WorldView,
+ };
+-use mineworld_movement::{Move, MovementSystem, passage};
++use mineworld_movement::{Gait, GaitDeclared, Move, MovementSystem, WalkingSpeed, passage};
+ use mineworld_presence::{
+     ArrivalResolver, Arrived, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem,
+     StoppedShort, arrival, register_resolvers,
+@@ -116,6 +116,10 @@ pub struct Plan {
+     /// Homes (`ARC-394`): (person, place). When any, the `home` pack is installed and each is stated
+     /// `housed` after every place's `place-shaped`, as the loader seeds people's sections after places'.
+     pub homes: Vec<(&'static str, &'static str)>,
++    /// `configure/bodies.yaml`'s `make_room_wait_s`, when the world states it.
++    pub make_room_wait: Option<u32>,
++    /// How fast some people walk, mm per second: their `gait:`.
++    pub gaits: Vec<(&'static str, u32)>,
+ }
+ 
+ /// A loose object in a plan: its key, its shape, the place's key and the floor point it lies on.
+@@ -246,6 +250,15 @@ impl Yard {
+                 }
+             }
+         }
++        if let Some(seconds) = plan.make_room_wait {
++            let wait = MakeRoomWait::new(seconds).expect("a wait in bounds");
++            facts.push(BodiesConfigured::new(wait).emission());
++        }
++        for (person, speed) in &plan.gaits {
++            let person = PersonId::new(people[person], EntityType::Person).expect("a person");
++            let gait = Gait::new(WalkingSpeed::new(*speed).expect("a speed in bounds"));
++            facts.push(GaitDeclared::new(person, gait).emission());
++        }
+         for (person, place) in &plan.homes {
+             let person = PersonId::new(people[person], EntityType::Person).expect("a person");
+             facts.push(mineworld_home::Housed::new(person, places[place]).emission());
+diff --git a/systems/bodies/tests/walkers.rs b/systems/bodies/tests/walkers.rs
+index 2aa496263..62ce44958 100644
+--- a/systems/bodies/tests/walkers.rs
++++ b/systems/bodies/tests/walkers.rs
+@@ -6,7 +6,7 @@
+ //! head-on door   two walkers meet in a 1 m doorway, one going in and one going out; both arrive, and
+ //!                the one whose walk ranks lower gives way (AC-Ng-2)
+ //! queue          a walker queued behind a walker of higher rank waits rather than stalls, walks on
+-//!                when the queue clears, and still ends `stalled` within WAITS_MAX when it never does
++//!                when the queue clears, and still ends `stalled` within `waits_max` when it never does
+ //!                (ARC-333 R2)
+ //! street leg     Market Town's street, as its place file states it: walks to the store's door from
+ //!                the pavement end with no stop by a solid (F-Ng-4, AC-Ng-3)
+@@ -290,8 +290,8 @@ fn the_street_leg_to_the_store_meets_no_solid() {
+ /// waiting, not stalled, so the back of the queue is still walking after more than STALLS_MAX seconds
+ /// stopped behind the people ahead, and every walk arrives. (Before RP-a this test also held a walker
+ /// whose sender stopped stepping, so that a queue never cleared and the walk behind it ended `stalled`
+-/// after WAITS_MAX waiting steps. With the stride clock every walk strides each second, so a higher
+-/// walker that stands still while walking no longer exists; WAITS_MAX ends only a jam whose head keeps
++/// after `waits_max` waiting steps. With the stride clock every walk strides each second, so a higher
++/// walker that stands still while walking no longer exists; `waits_max` ends only a jam whose head keeps
+ /// being stopped itself, which `pr-research-parity.md` a6 measures per 1 000 walks.)
+ #[test]
+ fn a_queue_at_a_single_file_door_waits_and_clears() {
+@@ -498,7 +498,7 @@ fn a_sleeper_hemmed_in_by_sleepers_still_gives_way() {
+     println!("alice: {ended:?}; erin now at {erin:?}");
+     assert_eq!(ended[0].map(|(_, outcome)| outcome), Some(Ended::Arrived));
+     assert!(
+-        ended[0].is_some_and(|(round, _)| round <= 4),
+-        "out in four strides: {ended:?}"
++        ended[0].is_some_and(|(round, _)| round <= 6),
++        "out in four strides, and two seconds standing while Erin makes room (ARC-427): {ended:?}"
+     );
+ }
+diff --git a/systems/movement/README.md b/systems/movement/README.md
+index 7036eafdf..b0ee90976 100644
+--- a/systems/movement/README.md
++++ b/systems/movement/README.md
+@@ -28,7 +28,8 @@ A walk (`walk-to`) takes world time: from the next second the world strides ever
+ second at their walking speed — **1.34 m/s** unless `configure/movement.yaml` or a person's `gait:`
+ says otherwise — in the order their walks started (`DECISIONS.md` `ARC-391`, `ARC-333`). Nobody asks
+ for a stride. A stride stopped short by a walker whose walk started earlier waits rather than stalls,
+-for up to 20 seconds (`WAITS_MAX`).
++for up to 20 seconds unless `waits_max` in `configure/movement.yaml` says otherwise. So does one held
++while somebody makes room (`ARC-427`).
+ 
+ A place may refuse an entry — a full shop, say. A `move` into it is refused with the refusing pack's own
+ code (`place-full`), and a walk whose next stride enters it ends `turned-away` at the door, nobody moved;
+diff --git a/systems/movement/src/action.rs b/systems/movement/src/action.rs
+index f88e2cc5f..295343086 100644
+--- a/systems/movement/src/action.rs
++++ b/systems/movement/src/action.rs
+@@ -104,15 +104,6 @@ pub const STALLS_MAX: u32 = 3;
+ /// What counts as progress for [`STALLS_MAX`]: 50 mm between one stride and the next.
+ pub const STALL_PROGRESS: Millimetres = Millimetres::new(50);
+ 
+-/// Consecutive strides a walk may spend **waiting** before it ends `stalled` (`DECISIONS.md`
+-/// `ARC-333` R2): strides stopped short by a walker whose walk ranks higher — started earlier, or at
+-/// the same instant with a lower id. Such a stride is not a stall and not a re-plan; it counts here
+-/// instead. 20 is about twenty strides of the walker ahead: long enough for a queue of four or five
+-/// people to clear a single-file door (a stride is about 1 340 mm, and a doorway passage one to two
+-/// strides a person), short enough that a true deadlock still ends the walk. A stride is one world
+-/// second (`ARC-391`), so that is twenty seconds of waiting.
+-pub const WAITS_MAX: u32 = 20;
+-
+ /// Re-plans one walk may make — after a stopped or displaced stride, or a person destination that moved
+ /// — before it ends `stalled`.
+ pub const REPLANS_MAX: u32 = 8;
+diff --git a/systems/movement/src/component.rs b/systems/movement/src/component.rs
+index 2e770cefc..2a7fe4b26 100644
+--- a/systems/movement/src/component.rs
++++ b/systems/movement/src/component.rs
+@@ -43,6 +43,10 @@ pub struct Walking {
+     pub(crate) replans: u32,
+     /// Consecutive steps spent waiting behind a walker of higher rank (`ARC-333` R2).
+     pub(crate) waits: u32,
++    /// Whether the last stride ended early because the walker waits for somebody (`ARC-427`): presence's
++    /// `stopped-short` said until when. Then it is neither a stall nor the start of a re-plan.
++    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
++    pub(crate) held: bool,
+     /// Who stopped the last stride short, when presence's `stopped-short` named somebody.
+     pub(crate) stopped_by: Option<EntityId>,
+     /// Who moved the walker aside since their last stride, when somebody did (`ARC-333`): the re-plan
+@@ -71,8 +75,8 @@ owned_component! {
+     component = Walking,
+     owner = MovementSystem,
+     component_type = "walking",
+-    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391).
+-    schema_version = 3,
++    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391). 4: `held` (ARC-427).
++    schema_version = 4,
+ }
+ 
+ impl Walking {
+@@ -87,6 +91,12 @@ impl Walking {
+         self.started
+     }
+ 
++    /// The instant of the walk's last stride, or of its start before the first. While the stride clock asks for
++    /// a stride this is still earlier than now; afterwards, and for whatever else moves the walker, it is not.
++    pub const fn strode(&self) -> WorldTime {
++        self.strode
++    }
++
+     /// The places still to enter, in order.
+     pub fn legs(&self) -> &[PlaceId] {
+         &self.legs
+diff --git a/systems/movement/src/gait.rs b/systems/movement/src/gait.rs
+index 6ee031217..c5017fac1 100644
+--- a/systems/movement/src/gait.rs
++++ b/systems/movement/src/gait.rs
+@@ -3,7 +3,7 @@
+ //!
+ //! ```text
+ //! default          1 340 mm per world second (Weidmann 1993), or configure/movement.yaml
+-//!                  `walking_speed_mm_s` → movement-configured → the movement-settings Process
++//!                  `walking_speed_mm_s` (`settings.rs`)
+ //! a person's own   the `gait:` section of a person file → gait-declared → Gait on the person
+ //! a walker's speed Gait, else the configured default, else WALKING_SPEED
+ //! ```
+@@ -11,20 +11,17 @@
+ //! A speed is a world rule: no host, client or controller holds one that changes where a person is
+ //! (`INV-RP-3`), and nothing here reads the time scale (`INV-RP-2`).
+ 
+-use mineworld_authoring::{
+-    AuthoredSection, ConfigurationContext, ContentKind, PackConfiguration, SectionName, Seeding,
+-};
++use mineworld_authoring::{AuthoredSection, ContentKind, SectionName, Seeding};
+ use mineworld_contracts::{
+     EntityId, EntityType, Event, EventSchemaVersion, EventTypeId, Millimetres, PersonId, Rejection,
+     SystemId, Visibility,
+ };
+-use mineworld_kernel::{
+-    Emission, Process, ProcessKind, SystemIdentity, WorldRead, owned_component,
+-};
++use mineworld_kernel::{Emission, SystemIdentity, WorldRead, owned_component};
+ use serde::{Deserialize, Serialize};
+ 
+ use crate::action::MAX_STRIDE;
+ use crate::codec;
++use crate::settings::settings;
+ use crate::system::MovementSystem;
+ 
+ /// The mean free walking speed of pedestrians, 1 340 mm per second: Weidmann (1993),
+@@ -101,19 +98,6 @@ impl schemars::JsonSchema for WalkingSpeed {
+     }
+ }
+ 
+-/// `configure/movement.yaml` (`ARC-61`): the world's default walking speed.
+-///
+-/// ```yaml
+-/// walking_speed_mm_s: 1340   # 300 … 2000
+-/// ```
+-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
+-#[serde(deny_unknown_fields)]
+-#[schemars(example = serde_json::json!({ "walking_speed_mm_s": 1340 }))]
+-pub struct MovementConfiguration {
+-    /// How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000.
+-    walking_speed_mm_s: WalkingSpeed,
+-}
+-
+ /// The `gait:` section of a person file: how fast this person walks.
+ ///
+ /// ```yaml
+@@ -146,38 +130,6 @@ owned_component! {
+     schema_version = 1,
+ }
+ 
+-/// The world's walking speed, from its configuration (genesis; SystemInternal, about nobody —
+-/// `ARC-61` item 8). Reduced into the movement-settings Process.
+-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+-pub struct MovementConfigured {
+-    walking_speed_mm_s: WalkingSpeed,
+-}
+-
+-impl Event for MovementConfigured {
+-    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("movement-configured");
+-    const OWNER: SystemId = MovementSystem::ID;
+-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+-}
+-
+-impl MovementConfigured {
+-    /// The world walks at `walking_speed`.
+-    pub const fn new(walking_speed: WalkingSpeed) -> Self {
+-        Self {
+-            walking_speed_mm_s: walking_speed,
+-        }
+-    }
+-
+-    /// As a fact ready to record: SystemInternal, about nobody (`ARC-61` item 8).
+-    pub fn emission(&self) -> Emission {
+-        Emission::new::<Self>(codec::encode(self), Visibility::SystemInternal)
+-    }
+-
+-    /// The configured default.
+-    pub const fn walking_speed(&self) -> WalkingSpeed {
+-        self.walking_speed_mm_s
+-    }
+-}
+-
+ /// A person's own walking speed, from their `gait:` section (genesis). Reduced into [`Gait`].
+ /// SystemInternal: a gait is seen in how a person walks, not read in a biography.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+@@ -215,37 +167,9 @@ impl GaitDeclared {
+     }
+ }
+ 
+-/// The kind of the Process that holds the configured walking speed: started by `movement-configured`,
+-/// uninterruptible, never woken.
+-pub struct SettingsProcess;
+-
+-impl ProcessKind for SettingsProcess {
+-    const PROCESS_TYPE: mineworld_contracts::ProcessTypeId =
+-        mineworld_contracts::ProcessTypeId::from_static("movement-settings");
+-    type Owner = MovementSystem;
+-}
+-
+-/// What the settings Process holds.
+-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+-#[serde(deny_unknown_fields)]
+-pub(crate) struct Settings {
+-    pub(crate) walking_speed_mm_s: WalkingSpeed,
+-}
+-
+-/// The world's settings Process, if its configuration started one.
+-pub(crate) fn settings<'a>(world: &WorldRead<'a>) -> Option<&'a Process> {
+-    world.processes().find(|process| {
+-        *process.owner() == MovementSystem::ID
+-            && *process.process_type() == SettingsProcess::PROCESS_TYPE
+-    })
+-}
+-
+ /// The speed of a person without a [`Gait`] in this world.
+ pub fn default_speed(world: &WorldRead<'_>) -> WalkingSpeed {
+-    settings(world)
+-        .and_then(|process| process.state_for::<SettingsProcess>().ok())
+-        .and_then(|bytes| serde_json::from_slice::<Settings>(bytes).ok())
+-        .map_or(WALKING_SPEED, |settings| settings.walking_speed_mm_s)
++    settings(world).walking_speed_mm_s
+ }
+ 
+ /// How fast `person` walks: their [`Gait`], or the world's default.
+@@ -255,22 +179,6 @@ pub fn walking_speed(world: &WorldRead<'_>, person: EntityId) -> WalkingSpeed {
+         .map_or_else(|| default_speed(world), Gait::speed)
+ }
+ 
+-impl PackConfiguration for MovementSystem {
+-    type Configuration = MovementConfiguration;
+-    const FACTS: &'static [EventTypeId] = &[MovementConfigured::EVENT_TYPE];
+-
+-    /// One `movement-configured`, SystemInternal, about nobody (`ARC-61` item 8).
+-    fn seed(
+-        _: &Seeding<'_, '_>,
+-        configuration: &MovementConfiguration,
+-        _: &ConfigurationContext<'_>,
+-    ) -> Result<Vec<Emission>, Rejection> {
+-        Ok(vec![
+-            MovementConfigured::new(configuration.walking_speed_mm_s).emission(),
+-        ])
+-    }
+-}
+-
+ impl AuthoredSection for MovementSystem {
+     /// `gait:` — how fast this person walks, carried by a person's file.
+     const SECTION: SectionName = SectionName::from_static("gait");
+diff --git a/systems/movement/src/lib.rs b/systems/movement/src/lib.rs
+index 9efe7dd8e..82ec72e69 100644
+--- a/systems/movement/src/lib.rs
++++ b/systems/movement/src/lib.rs
+@@ -77,22 +77,20 @@ pub mod action;
+ pub mod component;
+ pub mod event;
+ pub mod gait;
++mod settings;
+ pub mod system;
+ mod walk;
+ pub mod wayfinder;
+ 
+ pub use action::{
+     DOORWAY_REACH, Destination, MAX_STRIDE, Move, PERSON_APPROACH, PERSON_REACH, REPLANS_MAX,
+-    STALL_PROGRESS, STALLS_MAX, TARGET_MOVED, WAITS_MAX, WalkTo, move_offer_requirement,
+-    stride_requirement,
++    STALL_PROGRESS, STALLS_MAX, TARGET_MOVED, WalkTo, move_offer_requirement, stride_requirement,
+ };
+ pub use clock::StrideClock;
+ pub use component::{DISCLOSED_WAYS, Passage, Passages, Walking, Way, Ways};
+ pub use event::{Ended, PassageOpened, WalkEnded, WalkStarted, passage};
+-pub use gait::{
+-    Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WALKING_SPEED, WalkingSpeed,
+-    default_speed, walking_speed,
+-};
++pub use gait::{Gait, GaitDeclared, WALKING_SPEED, WalkingSpeed, default_speed, walking_speed};
++pub use settings::{MovementConfiguration, MovementConfigured, SettingsProcess, WaitsMax};
+ pub use system::{MovementSystem, is_walking};
+ pub use walk::NO_ROUTE;
+ pub use wayfinder::{
+diff --git a/systems/movement/src/settings.rs b/systems/movement/src/settings.rs
+new file mode 100644
+index 000000000..c9856a4fc
+--- /dev/null
++++ b/systems/movement/src/settings.rs
+@@ -0,0 +1,210 @@
++//! What a world may state about walking: `configure/movement.yaml` (`ARC-61`), one genesis fact, and the
++//! settings Process that keeps the values the world began with.
++//!
++//! ```text
++//! walking_speed_mm_s   how fast a person without a `gait:` walks (`gait.rs`, `ARC-391`)
++//! waits_max            how many strides in a row a walk may wait (`walk.rs`, `ARC-333` R2)
++//! ```
++
++use mineworld_authoring::{ConfigurationContext, PackConfiguration, Seeding};
++use mineworld_contracts::{
++    Event, EventSchemaVersion, EventTypeId, ProcessTypeId, Rejection, SystemId, Visibility,
++};
++use mineworld_kernel::{Emission, Process, ProcessKind, SystemIdentity, WorldRead};
++use serde::{Deserialize, Serialize};
++
++use crate::codec;
++use crate::gait::{WALKING_SPEED, WalkingSpeed};
++use crate::system::MovementSystem;
++
++/// How many strides in a row a walk may spend **waiting** before it ends `stalled` (`DECISIONS.md` `ARC-333`
++/// R2): strides stopped by a walker whose walk ranks higher, and strides held while somebody makes room.
++/// Such a stride is neither a stall nor a re-plan. A stride is one world second (`ARC-391`), so this
++/// is also seconds. Deserializing is validating: a value outside [`WaitsMax::FEWEST`] … [`WaitsMax::MOST`]
++/// is refused, naming the bounds.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
++#[serde(try_from = "u32", into = "u32")]
++pub struct WaitsMax(u32);
++
++impl WaitsMax {
++    /// The fewest a world may state: 10, more than any one wait for room can last, so that no such wait
++    /// ends a walk by itself.
++    pub const FEWEST: u32 = 10;
++
++    /// The most: 600, ten minutes.
++    pub const MOST: u32 = 600;
++
++    /// What a world that states nothing has: 20, long enough for a queue of four or five people to clear a
++    /// single-file door (a doorway passage takes one to two strides a person), short enough that a true
++    /// deadlock still ends the walk (`ARC-333` R2).
++    pub const DEFAULT: Self = Self(20);
++
++    /// A limit, if it lies in [`Self::FEWEST`] … [`Self::MOST`].
++    pub const fn new(strides: u32) -> Option<Self> {
++        if strides >= Self::FEWEST && strides <= Self::MOST {
++            Some(Self(strides))
++        } else {
++            None
++        }
++    }
++
++    /// The number of strides.
++    pub const fn strides(self) -> u32 {
++        self.0
++    }
++}
++
++impl TryFrom<u32> for WaitsMax {
++    type Error = String;
++
++    fn try_from(value: u32) -> Result<Self, Self::Error> {
++        Self::new(value).ok_or_else(|| {
++            format!(
++                "a walk may wait {} … {} strides in a row, not {value}",
++                Self::FEWEST,
++                Self::MOST
++            )
++        })
++    }
++}
++
++impl From<WaitsMax> for u32 {
++    fn from(waits: WaitsMax) -> Self {
++        waits.0
++    }
++}
++
++impl schemars::JsonSchema for WaitsMax {
++    fn schema_name() -> std::borrow::Cow<'static, str> {
++        "WaitsMax".into()
++    }
++
++    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
++        schemars::json_schema!({
++            "type": "integer",
++            "minimum": Self::FEWEST,
++            "maximum": Self::MOST,
++            "description": "Strides in a row; a stride is one world second."
++        })
++    }
++}
++
++/// `configure/movement.yaml` (`ARC-61`): how a world walks. Every key is optional.
++///
++/// ```yaml
++/// walking_speed_mm_s: 1340   # 300 … 2000
++/// waits_max: 20              # 10 … 600
++/// ```
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
++#[serde(deny_unknown_fields)]
++#[schemars(example = serde_json::json!({ "walking_speed_mm_s": 1340, "waits_max": 20 }))]
++pub struct MovementConfiguration {
++    /// How fast a person without a `gait:` walks, in millimetres per world second, 300 … 2000.
++    #[serde(default = "default_walking_speed")]
++    walking_speed_mm_s: WalkingSpeed,
++    /// How many strides in a row a walk may wait for others before it ends `stalled`, 10 … 600.
++    #[serde(default = "default_waits_max")]
++    waits_max: WaitsMax,
++}
++
++fn default_walking_speed() -> WalkingSpeed {
++    WALKING_SPEED
++}
++
++fn default_waits_max() -> WaitsMax {
++    WaitsMax::DEFAULT
++}
++
++/// How the world walks, from its configuration (genesis; SystemInternal, about nobody — `ARC-61` item 8):
++/// every value, stated or default. Reduced into the settings Process.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++pub struct MovementConfigured {
++    walking_speed_mm_s: WalkingSpeed,
++    waits_max: WaitsMax,
++}
++
++impl Event for MovementConfigured {
++    const EVENT_TYPE: EventTypeId = EventTypeId::from_static("movement-configured");
++    const OWNER: SystemId = MovementSystem::ID;
++    // 2: `waits_max` (item 55).
++    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
++}
++
++impl MovementConfigured {
++    /// The world walks at `walking_speed`, and a walk waits `waits_max` strides in a row at most.
++    pub const fn new(walking_speed: WalkingSpeed, waits_max: WaitsMax) -> Self {
++        Self {
++            walking_speed_mm_s: walking_speed,
++            waits_max,
++        }
++    }
++
++    /// As a fact ready to record: SystemInternal, about nobody (`ARC-61` item 8).
++    pub fn emission(&self) -> Emission {
++        Emission::new::<Self>(codec::encode(self), Visibility::SystemInternal)
++    }
++
++    /// What the settings Process holds for it.
++    pub(crate) const fn settings(&self) -> Settings {
++        Settings {
++            walking_speed_mm_s: self.walking_speed_mm_s,
++            waits_max: self.waits_max,
++        }
++    }
++}
++
++/// The kind of the Process that holds the configured values: started by `movement-configured`,
++/// uninterruptible, never woken.
++pub struct SettingsProcess;
++
++impl ProcessKind for SettingsProcess {
++    const PROCESS_TYPE: ProcessTypeId = ProcessTypeId::from_static("movement-settings");
++    type Owner = MovementSystem;
++}
++
++/// What the settings Process holds.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub(crate) struct Settings {
++    pub(crate) walking_speed_mm_s: WalkingSpeed,
++    pub(crate) waits_max: WaitsMax,
++}
++
++/// What a world that configures nothing has.
++const DEFAULTS: Settings = Settings {
++    walking_speed_mm_s: WALKING_SPEED,
++    waits_max: WaitsMax::DEFAULT,
++};
++
++/// The world's settings Process, if its configuration started one.
++pub(crate) fn process<'a>(world: &WorldRead<'a>) -> Option<&'a Process> {
++    world.processes().find(|process| {
++        *process.owner() == MovementSystem::ID
++            && *process.process_type() == SettingsProcess::PROCESS_TYPE
++    })
++}
++
++/// The world's settings: what it configured, or the defaults.
++pub(crate) fn settings(world: &WorldRead<'_>) -> Settings {
++    process(world)
++        .and_then(|process| process.state_for::<SettingsProcess>().ok())
++        .and_then(|bytes| serde_json::from_slice(bytes).ok())
++        .unwrap_or(DEFAULTS)
++}
++
++impl PackConfiguration for MovementSystem {
++    type Configuration = MovementConfiguration;
++    const FACTS: &'static [EventTypeId] = &[MovementConfigured::EVENT_TYPE];
++
++    /// One `movement-configured`, SystemInternal, about nobody (`ARC-61` item 8).
++    fn seed(
++        _: &Seeding<'_, '_>,
++        configuration: &MovementConfiguration,
++        _: &ConfigurationContext<'_>,
++    ) -> Result<Vec<Emission>, Rejection> {
++        Ok(vec![
++            MovementConfigured::new(configuration.walking_speed_mm_s, configuration.waits_max)
++                .emission(),
++        ])
++    }
++}
+diff --git a/systems/movement/src/system.rs b/systems/movement/src/system.rs
+index 310297e75..61c727a45 100644
+--- a/systems/movement/src/system.rs
++++ b/systems/movement/src/system.rs
+@@ -22,9 +22,8 @@ use crate::clock::{self, StrideClock};
+ use crate::codec;
+ use crate::component::{Passage, Passages, Walking, Ways};
+ use crate::event::{Ended, PassageOpened, WalkEnded, WalkStarted, walk_ended, walk_started};
+-use crate::gait::{
+-    Gait, GaitDeclared, MovementConfigured, Settings, SettingsProcess, settings, walking_speed,
+-};
++use crate::gait::{Gait, GaitDeclared, walking_speed};
++use crate::settings::{self, MovementConfigured, SettingsProcess};
+ use crate::walk;
+ 
+ /// Whether a person may walk where they ask — decided here, on the server, against where the world
+@@ -42,7 +41,7 @@ impl SystemIdentity for MovementSystem {
+ }
+ 
+ /// What the build needs to know about this pack beyond [`System`] (`DECISIONS.md` `ARC-33`): the
+-/// `gait:` section of a person file and `configure/movement.yaml` (`ARC-61`), both in `gait.rs`
++/// `gait:` section of a person file and `configure/movement.yaml` (`ARC-61`), in `gait.rs` and `settings.rs`
+ /// (`ARC-391`). It declares no biographical fact; a place's `passages` are a field of the World Pack
+ /// format, bound to this pack by the loader (`ARC-31`, point 5).
+ impl SystemPack for MovementSystem {
+@@ -65,7 +64,9 @@ impl System for MovementSystem {
+     /// `turned-away` (`ARC-394`; `walk-ended` schema 2).
+     /// Version 5: both at once — the stride clock asks the admission at a door crossing (`ARC-391`,
+     /// `ARC-394`; `pr-lt-a-occupancy.md` §10, DEV-a-6).
+-    const VERSION: SystemVersion = SystemVersion::new(5);
++    /// Version 6: a stride that waits for somebody is neither a stall nor a re-plan, and how long a walk may
++    /// wait is a setting (`ARC-427`; `walking` schema 4, `movement-configured` schema 2).
++    const VERSION: SystemVersion = SystemVersion::new(6);
+ 
+     fn declaration(&self) -> SystemDeclaration {
+         SystemDeclaration::of::<Self>()
+@@ -260,20 +261,19 @@ impl System for MovementSystem {
+             });
+             if let Some(mut walking) = read.component::<Walking>(person).cloned() {
+                 walking.stopped_by = by_person;
++                walking.held = stopped.waits_until().is_some();
+                 world.insert(person, walking)?;
+             }
+             return Ok(Vec::new());
+         }
+         if *kind == MovementConfigured::EVENT_TYPE {
+             let configured: MovementConfigured = codec::event_payload(event.payload())?;
+-            if settings(&world.read()).is_some() {
++            if settings::process(&world.read()).is_some() {
+                 return Err(refused(MovementConfigured::EVENT_TYPE));
+             }
+             world.start_process(
+-                ProcessStart::<SettingsProcess>::new(codec::encode(&Settings {
+-                    walking_speed_mm_s: configured.walking_speed(),
+-                }))
+-                .uninterruptible(),
++                ProcessStart::<SettingsProcess>::new(codec::encode(&configured.settings()))
++                    .uninterruptible(),
+             )?;
+             return Ok(Vec::new());
+         }
+diff --git a/systems/movement/src/walk.rs b/systems/movement/src/walk.rs
+index c9f7042db..c0ea78f2c 100644
+--- a/systems/movement/src/walk.rs
++++ b/systems/movement/src/walk.rs
+@@ -28,10 +28,11 @@ use mineworld_presence::Presence;
+ 
+ use crate::action::{
+     DOORWAY_REACH, Destination, PERSON_APPROACH, PERSON_REACH, REPLANS_MAX, STALL_PROGRESS,
+-    STALLS_MAX, TARGET_MOVED, WAITS_MAX,
++    STALLS_MAX, TARGET_MOVED,
+ };
+ use crate::component::{Asked, DISCLOSED_WAYS, Passages, Walking, Way};
+ use crate::event::Ended;
++use crate::settings::settings;
+ use crate::wayfinder::{self, RouteAnswer, RouteAsk};
+ 
+ /// Why a walk is refused when no way leads to its destination (step-11 note N-1): part of this pack's
+@@ -409,6 +410,7 @@ pub(crate) fn begin(
+         stalls: 0,
+         replans: 0,
+         waits: 0,
++        held: false,
+         stopped_by: None,
+         moved_by: None,
+         aimed_at: None,
+@@ -458,7 +460,17 @@ fn stepped(
+     let mut replan = false;
+     let mut waiting = false;
+     if let Some(last) = walking.progress {
+-        replan = *here != last.to;
++        // ARC-427: a held stride keeps its route while the walker stands; whoever was turned or cut short on the
++        // way plans again from where they are, and never round the person they yielded to.
++        let held = std::mem::take(&mut walking.held);
++        if held {
++            walking.stopped_by = None;
++        }
++        replan = if held {
++            *here != last.from
++        } else {
++            *here != last.to
++        };
+         let progressed = match (last.from.local(), here.local()) {
+             (Some(from), Some(now)) if last.from.place() == here.place() => {
+                 distance2(from, now) >= square(STALL_PROGRESS)
+@@ -466,14 +478,14 @@ fn stepped(
+             _ => true,
+         };
+         // ARC-333 R2: a stride stopped short by a walker whose walk ranks higher is waiting, not a
+-        // stall; it is bounded by WAITS_MAX instead.
+-        waiting = !progressed && replan && outranked_by_stopper(world, person, &walking);
++        // stall, and so is a held one (ARC-427); it is bounded by `waits_max` instead.
++        waiting = held || !progressed && replan && outranked_by_stopper(world, person, &walking);
+         if progressed {
+             walking.stalls = 0;
+             walking.waits = 0;
+         } else if waiting {
+             walking.waits += 1;
+-            if walking.waits >= WAITS_MAX {
++            if walking.waits >= settings(world).waits_max.strides() {
+                 return Step::End(Ended::Stalled);
+             }
+         } else {
+@@ -493,7 +505,7 @@ fn stepped(
+         Err(ended) => return Step::End(ended),
+     };
+     // 2b. Stopped short of a doorway, standing in it: step through (DOORWAY_REACH).
+-    if replan
++    if (replan || waiting)
+         && let (Some((next, there)), Some(door), Some(now)) =
+             (target.crossing, target.at, here.local())
+         && distance2(now, door) <= square(DOORWAY_REACH)
+diff --git a/systems/movement/tests/clock.rs b/systems/movement/tests/clock.rs
+index 3d1ad2f14..53822f3eb 100644
+--- a/systems/movement/tests/clock.rs
++++ b/systems/movement/tests/clock.rs
+@@ -14,8 +14,8 @@ use mineworld_contracts::{
+ };
+ use mineworld_kernel::World;
+ use mineworld_movement::{
+-    Destination, Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WalkEnded, WalkTo,
+-    WalkingSpeed,
++    Destination, Gait, GaitDeclared, MovementConfiguration, MovementConfigured, WaitsMax,
++    WalkEnded, WalkTo, WalkingSpeed,
+ };
+ use mineworld_persistence::{
+     Creation, Durability, PersistenceBackend, PersistentWorld, SqliteBackend, verify,
+@@ -134,7 +134,7 @@ fn a_gait_and_a_configured_default_set_the_speed() {
+         |town| at(town.cafe, 500, 5_000),
+         |town| {
+             vec![
+-                MovementConfigured::new(speed(2_000)).emission(),
++                MovementConfigured::new(speed(2_000), WaitsMax::DEFAULT).emission(),
+                 GaitDeclared::new(person(town.visitor), Gait::new(speed(1_000))).emission(),
+                 arrival(
+                     &town.world.read(),
+@@ -361,6 +361,22 @@ fn a_speed_outside_the_range_is_refused_when_read() {
+     }
+     let good = serde_saphyr::from_str::<MovementConfiguration>("walking_speed_mm_s: 1340\n");
+     assert!(good.is_ok(), "{good:?}");
++    for bad in ["9", "601", "-1", "2.5"] {
++        let refused =
++            serde_saphyr::from_str::<MovementConfiguration>(&format!("waits_max: {bad}\n"))
++                .expect_err("refused")
++                .to_string();
++        println!("{bad}: {refused}");
++        assert!(
++            refused.contains("waits_max") || refused.contains("10 … 600"),
++            "names the key or the bound: {refused}"
++        );
++    }
++    // Either key may stand alone.
++    for alone in ["waits_max: 10\n", "waits_max: 600\n", "{}\n"] {
++        let good = serde_saphyr::from_str::<MovementConfiguration>(alone);
++        assert!(good.is_ok(), "{alone}: {good:?}");
++    }
+     let unknown = serde_saphyr::from_str::<MovementConfiguration>("walking_speed: 1340\n");
+     assert!(unknown.is_err(), "an unknown key is refused");
+ }
+diff --git a/systems/presence/README.md b/systems/presence/README.md
+index c32f9ff17..23eed25cc 100644
+--- a/systems/presence/README.md
++++ b/systems/presence/README.md
+@@ -26,6 +26,7 @@ emits       arrived                somebody is now somewhere (genesis, or throug
+             person-entered-place   somebody is now in another place: an occupancy change
+ vocabulary  stopped-short          an arrival ended short of where it was asked to go; stated by
+                                    a system that moves people, through `arrivals`, never here
++                                   (`waits_until` when they were made to wait, `ARC-427`)
+ subscribes  arrived                so the state above is a projection of the event log
+ ```
+ 
+diff --git a/systems/presence/src/event.rs b/systems/presence/src/event.rs
+index a4f44a553..9991531cd 100644
+--- a/systems/presence/src/event.rs
++++ b/systems/presence/src/event.rs
+@@ -2,7 +2,7 @@
+ 
+ use mineworld_contracts::{
+     EntityId, EntityType, Event, EventSchemaVersion, EventTypeId, LifecycleState, Location,
+-    PersonId, PlaceId, Rejection, SystemId, Visibility,
++    PersonId, PlaceId, Rejection, SystemId, Visibility, WorldTime,
+ };
+ use mineworld_kernel::{Emission, SystemIdentity, WorldRead};
+ use serde::{Deserialize, Serialize};
+@@ -123,7 +123,7 @@ pub fn arrival(
+ ///      arrived { person, reached }
+ ///      arrived { other, location }               for each person moved, in the resolution's order;
+ ///                                                participants [other, person] (ARC-330 R4)
+-///      stopped-short { person, wanted: to, reached, by }        when reached ≠ to
++///      stopped-short { person, wanted: to, reached, by, waits_until }        when reached ≠ to
+ /// ```
+ ///
+ /// Every fact is stated by the calling system in one list, so each is caused by the same request
+@@ -156,6 +156,7 @@ pub fn arrivals(
+             wanted: to,
+             reached,
+             by: resolution.stopped_by(),
++            waits_until: resolution.waits_until(),
+         }));
+     }
+     Ok(facts)
+@@ -251,19 +252,23 @@ impl PersonEnteredPlace {
+ /// declare it — and this pack reduces it into nothing: the position is the [`Arrived`] beside it.
+ /// It exists for biographies, controllers and clients.
+ ///
+-/// `by` is what the person stopped at, when the resolver that stopped them could name it.
++/// `by` is what the person stopped at, when the resolver that stopped them could name it. `waits_until` is there
++/// when they stopped for somebody else's sake, and says until when they wait (`ARC-427`).
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ pub struct StoppedShort {
+     person: PersonId,
+     wanted: Location,
+     reached: Location,
+     by: Option<EntityId>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    waits_until: Option<WorldTime>,
+ }
+ 
+ impl Event for StoppedShort {
+     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("stopped-short");
+     const OWNER: SystemId = PresenceSystem::ID;
+-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
++    // 2: `waits_until` (ARC-427).
++    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
+ }
+ 
+ impl StoppedShort {
+@@ -286,6 +291,11 @@ impl StoppedShort {
+     pub const fn by(&self) -> Option<EntityId> {
+         self.by
+     }
++
++    /// Until when they wait, when they stopped for somebody else's sake.
++    pub const fn waits_until(&self) -> Option<WorldTime> {
++        self.waits_until
++    }
+ }
+ 
+ /// The [`StoppedShort`] fact: heard in the place reached, about the person, at that place.
+diff --git a/systems/presence/src/resolve.rs b/systems/presence/src/resolve.rs
+index 936b4bf97..2e8e5f127 100644
+--- a/systems/presence/src/resolve.rs
++++ b/systems/presence/src/resolve.rs
+@@ -10,7 +10,8 @@
+ //!
+ //! ```text
+ //! Arriving      one arrival as this pack knows it before recording: who, from where, to where
+-//! Resolution    what it achieves: where the person ends, who else is moved, what stopped them
++//! Resolution    what it achieves: where the person ends, who else is moved, what stopped them, and
++//!               until when they wait when they stopped for somebody else's sake
+ //! the catalog   the build's resolvers, registered once per process, asked in SystemId order
+ //! ```
+ //!
+@@ -39,6 +40,7 @@ use std::sync::OnceLock;
+ 
+ use mineworld_contracts::{
+     EntityId, EntityType, LifecycleState, Location, PersonId, Rejection, RejectionCode, SystemId,
++    WorldTime,
+ };
+ use mineworld_kernel::WorldRead;
+ 
+@@ -87,13 +89,14 @@ impl Arriving {
+ /// What an arrival achieves: where the person ends, who else is moved, and what stopped them short.
+ ///
+ /// The fields are private. A resolver starts from the resolution it is handed and changes it only
+-/// through [`Resolution::stopped_at`] and [`Resolution::displacing`]; this pack checks every answer
++/// through [`Resolution::stopped_at`], [`Resolution::waiting`] and [`Resolution::displacing`]; this pack checks every answer
+ /// before it builds a fact (`ARC-39` item 3).
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct Resolution {
+     reached: Location,
+     displaced: Vec<(PersonId, Location)>,
+     stopped_by: Option<EntityId>,
++    waits_until: Option<WorldTime>,
+ }
+ 
+ impl Resolution {
+@@ -103,6 +106,7 @@ impl Resolution {
+             reached: arriving.to,
+             displaced: Vec::new(),
+             stopped_by: None,
++            waits_until: None,
+         }
+     }
+ 
+@@ -115,6 +119,14 @@ impl Resolution {
+         self
+     }
+ 
++    /// The person stopped for somebody else's sake and waits until `until` (`ARC-427`): whoever moves them is to
++    /// ask again, not to look for another way.
++    #[must_use]
++    pub const fn waiting(mut self, until: WorldTime) -> Self {
++        self.waits_until = Some(until);
++        self
++    }
++
+     /// Another person is moved to `to` by this arrival, recorded after the ones already listed.
+     #[must_use]
+     pub fn displacing(mut self, person: PersonId, to: Location) -> Self {
+@@ -136,6 +148,11 @@ impl Resolution {
+     pub const fn stopped_by(&self) -> Option<EntityId> {
+         self.stopped_by
+     }
++
++    /// Until when the person waits, when they stopped for somebody else's sake.
++    pub const fn waits_until(&self) -> Option<WorldTime> {
++        self.waits_until
++    }
+ }
+ 
+ /// A pack's answer to "what does this arrival actually achieve" (`DECISIONS.md` `ARC-39`).
+@@ -369,6 +386,14 @@ fn check(
+         return Err("ended the arrival where presence refuses it");
+     }
+     check_displaced(world, arriving, resolution)?;
++    if let Some(until) = resolution.waits_until() {
++        if reached == to {
++            return Err("made a person wait who was not stopped");
++        }
++        if until <= world.at() {
++            return Err("made a person wait until a time already past");
++        }
++    }
+     match resolution.stopped_by() {
+         Some(_) if reached == to => Err("named what stopped a person who was not stopped"),
+         Some(by) if world.entity(by).is_none() => Err("named a stopper that is not in this world"),
+diff --git a/systems/presence/src/system.rs b/systems/presence/src/system.rs
+index 0a2244768..7ec7a7012 100644
+--- a/systems/presence/src/system.rs
++++ b/systems/presence/src/system.rs
+@@ -84,8 +84,9 @@ impl System for PresenceSystem {
+     /// [`StoppedShort`](crate::StoppedShort) (`ARC-39`). Version 2 no longer provided `arrive` and
+     /// stated [`PersonEnteredPlace`] (`ARC-26`). A save written by an older version is refused by name
+     /// rather than resumed into a world that answers differently (`ARC-25`). The declaration below is
+-    /// unchanged by version 3: this pack never states `stopped-short` itself.
+-    const VERSION: SystemVersion = SystemVersion::new(3);
++    /// unchanged by version 3: this pack never states `stopped-short` itself. Version 4: a resolver may say
++    /// until when it lets a person wait, and `stopped-short` (schema 2) passes it on (`ARC-427`).
++    const VERSION: SystemVersion = SystemVersion::new(4);
+ 
+     /// Owns where people are, and provides **no action**: who may move a person is another system's
+     /// decision (`DECISIONS.md` `ARC-26`). A world places its people by genesis (`ARC-15`) and lets

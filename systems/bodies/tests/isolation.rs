@@ -300,12 +300,14 @@ fn the_search_crate_stays_in_route_rs_and_movement_names_no_bodies() {
 
 /// What this pack uses of the movement crate (step-11 §19, SD-D5, QD-5; ARC-39 notes 5 and 7): the
 /// Wayfinder seam it answers through, `Passages` — the doorway points the genesis check and the doorway
-/// rules read (`genesis.rs`, `doorway.rs`; ARC-330) — and `Walking`, read by type to tell who has a walk in
-/// progress (ARC-330 R2). Nothing else of movement: not its stride rule, its constants or its walk.
+/// rules read (`genesis.rs`, `doorway.rs`; ARC-330) — `Walking`, read by type to tell who has a walk in
+/// progress (ARC-330 R2), and `walking_speed`, how fast a person goes their way of a second (`pace.rs`; ARC-427).
+/// Nothing else of movement: not its stride rule, its constants or its walk.
 #[test]
 fn this_pack_uses_nothing_of_the_movement_crate_but_the_wayfinder_seam_and_passages() {
     const CRATE: &str = "mineworld_movement::";
-    const SEAM: [&str; 7] = [
+    const SEAM: [&str; 8] = [
+        "walking_speed",
         "Walking",
         "RouteAnswer",
         "RouteAsk",

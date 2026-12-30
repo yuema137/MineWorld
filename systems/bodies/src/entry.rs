@@ -77,6 +77,7 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
                         .map(|(index, at)| (standing[*index].0, *at))
                         .collect(),
                     stopped_by: None,
+                    waits_until: None,
                     outcome: outcome(
                         Route::EnteredNudging,
                         nudged.generations,
@@ -107,6 +108,7 @@ pub(crate) fn entry(here: &Here, target: Point) -> Answer {
         reached,
         displaced: Vec::new(),
         stopped_by: in_the_way(here, &objects, target),
+        waits_until: None,
         outcome: outcome(Route::Placed, 0, 0),
     }
 }

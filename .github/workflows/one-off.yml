@@ -1,0 +1,20 @@
+name: timing
+on:
+  push:
+    branches: ["room-measure/**"]
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          rustup toolchain install
+          for side in new base; do
+            if [ $side = base ]; then git apply -R measure/new.patch; fi
+            cp measure/timing_probe.rs systems/bodies/tests/timing_probe.rs
+            for k in 1 2 3; do cargo test --release --locked -p mineworld-bodies --test timing_probe -- --ignored --nocapture | grep TIMING | sed "s/^/$side /"; done
+          done

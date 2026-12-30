@@ -26,6 +26,7 @@ emits       arrived                somebody is now somewhere (genesis, or throug
             person-entered-place   somebody is now in another place: an occupancy change
 vocabulary  stopped-short          an arrival ended short of where it was asked to go; stated by
                                    a system that moves people, through `arrivals`, never here
+                                   (`waits_until` when they were made to wait, `ARC-427`)
 subscribes  arrived                so the state above is a projection of the event log
 ```
 
