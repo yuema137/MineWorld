@@ -421,6 +421,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 	if place == "":
 		return
 	var misses_before := layout.misses.size()
+	var askew_before := layout.askew.size()
 	layout.learn(obs)
 	shells.observe(obs, layout, world_root)
 	shell_doors.observe(layout, shells, world_root)
@@ -433,7 +434,14 @@ func _on_observed(obs: MineWorldObservation) -> void:
 			var m: Dictionary = layout.misses[p]
 			print("[link] the doorway to place %s binds nothing: %s; nearest drawn door %s at %.2f m"
 				% [p, m["why"], m["nearest"], m["distance"]])
+	if layout.askew.size() != askew_before:
+		for ways in layout.askew:
+			var a: Dictionary = layout.askew[ways]
+			print("[link] the doorway from place %s to place %s is %.2f m out of line: %s" % [a["from"], a["to"], a["distance"], a["why"]])
 	if place != here:
+		# through a doorway whose two sides do not lie opposite each other, nobody can be drawn walking
+		for g in layout.gaps(here):
+			_reconcile = _reconcile or (g.to == place and not layout.in_line(here, g))
 		if here != "":
 			place_changes.append([here, place])
 			# the old place's people are no longer perceived, and not by a door
@@ -445,8 +453,8 @@ func _on_observed(obs: MineWorldObservation) -> void:
 		var where := "in the %s%s" % [display_label(place), "" if drawn else " (not drawn by this slice)"]
 		_say(where, "link.in_place" if drawn else "link.in_place_undrawn",
 			{"place": shown_label(place)}, false, "place %s" % place)
+		doorway.moved_to(place, player, here)
 		here = place
-		doorway.moved_to(place, player)
 	_hear(obs)
 	_wear(obs)
 	# Nothing can be drawn in a place the layout has not bound to the scene.
@@ -472,7 +480,7 @@ func _on_observed(obs: MineWorldObservation) -> void:
 				"%s %s" % [place, JSON.stringify(me)])
 	elif typeof(me) == TYPE_DICTIONARY and player != null and not player_seat.holds():
 		# seated (or rising) the drawn pelvis and the server's `at` differ on purpose: no correction (SD-34f-5)
-		var drawn := _mm(to_world(place, player.global_position))
+		var drawn := _mm(_body_at(place))
 		var to := correction.observe(place, _mm(me), drawn, obs.acted_through())
 		if to != Vector2.INF:
 			var c: Dictionary = correction.history[correction.history.size() - 1]
@@ -679,6 +687,11 @@ func to_world(place: String, p: Vector3) -> Dictionary:
 	return layout.to_world(place, p)
 
 
+## Where the body is reported in `place`, mm: where it is drawn, except in the strip between two floors.
+func _body_at(place: String) -> Dictionary:
+	return DoorwayHold.reported(layout, here, place, player.global_position)
+
+
 func _physics_process(delta: float) -> void:
 	if client == null or not client.is_seated() or here == "" or player == null \
 			or _reconcile or not layout.is_drawn(here):
@@ -695,7 +708,11 @@ func _physics_process(delta: float) -> void:
 	# and there is nothing to report.
 	var volume := SliceShells.keep(world_root, SliceWorld.place_at(world_root, player.global_position),
 		layout.volumes.get(here, ""), player.global_position)
-	var at := layout.place_of_volume(volume)
+	var at := doorway.in_strip(layout, here, player.global_position)
+	if at == "":
+		at = layout.place_of_volume(volume)
+	if doorway.stays():
+		doorway.hold(player)
 	if (volume == "" or at != "") and doorway.waits(player, here, at):
 		# Across the threshold: report the body on the far side, now, and keep it on this side until the
 		# answer. Whether the door may be crossed is the movement system's answer, not this client's.
@@ -743,7 +760,7 @@ func _physics_process(delta: float) -> void:
 func _rests_unreported(place: String) -> bool:
 	if not Vector2(player.velocity.x, player.velocity.z).is_zero_approx() or player.press_dir != Vector3.ZERO:
 		return false
-	var at := _mm(to_world(place, player.global_position))
+	var at := _mm(_body_at(place))
 	return at != _mm(last_sent_local) and at != _prev_auth
 
 
@@ -764,7 +781,7 @@ func report_position(place := "") -> String:
 		print("[link] pressing into someone or something: reporting the wished stride, %.2f m past the body"
 			% Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length())
 	player.reported()
-	var local := to_world(place, p)
+	var local := DoorwayHold.reported(layout, here, place, p)
 	last_sent_local = local
 	var tok := client.submit(MOVE_ACTION, null, { "to": _location(place, local) },
 		_location(place, local))
@@ -777,7 +794,7 @@ func report_position(place := "") -> String:
 func _press_room(place: String) -> float:
 	if correction.baseline == Vector2.INF or correction.baseline_place != place:
 		return REPORT_DIST
-	var ahead := _mm(to_world(place, player.global_position)).distance_to(correction.baseline) / 1000.0
+	var ahead := _mm(_body_at(place)).distance_to(correction.baseline) / 1000.0
 	return maxf(0.0, REPORT_MOST - ahead)
 
 
@@ -926,7 +943,7 @@ func talk_to(target: String, utterance: String) -> String:
 		_say(logged, "link.talk_unavailable", {"who": shown_label(target), "reason": _shown_reason(reason)},
 			false, "target %s" % target)
 	return intents.talk(client, target, utterance,
-		_location(here, to_world(here, player.global_position)))
+		_location(here, _body_at(here)))
 
 
 ## A typed line is held while the world offers talking to `target` `busy` (PR CC-d; `SliceTalkLine`): the
@@ -1086,7 +1103,7 @@ func _tell_unanswered() -> void:
 ## The position the body reports with an interaction: where it stands now, in the place it is drawn
 ## in (`PROTOCOL.md` §6.1).
 func actor_location() -> Dictionary:
-	return _location(here, to_world(here, player.global_position))
+	return _location(here, _body_at(here))
 
 
 ## Tab with nobody under the reticle: said, not sent.
@@ -1213,7 +1230,7 @@ func offers(a: Dictionary) -> Array:
 
 
 func _here_location() -> Dictionary:
-	return _location(here, to_world(here, player.global_position))
+	return _location(here, _body_at(here))
 
 
 func _unhandled_input(event: InputEvent) -> void:
