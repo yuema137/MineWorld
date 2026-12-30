@@ -221,6 +221,14 @@ def test_a_refused_offer_that_says_why_is_one_line_about_the_place() -> None:
         refused("moor-until", {"wording": words}),
         refused("anchor"),
         refused("sell", {"wording": {"text": "sell one net", "refs": []}, "payload": {"net": 1}}),
+        refused(
+            "mend",
+            {
+                "wording": {"text": "mend the net", "refs": []},
+                "available": True,
+                "unavailable_reason": None,
+            },
+        ),
     ]
     after = user_text(raw).split("\n")
     added = [line for line in after if line not in before.split("\n")]

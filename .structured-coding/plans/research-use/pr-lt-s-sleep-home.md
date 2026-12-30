@@ -757,7 +757,18 @@ ended entry still named.
 | clippy `-D warnings`, all targets, on sleep, both controllers, installed-systems and the CLI | PASS |
 | Mutants | 19 of 19 caught: M-s1 to M-s12 (without M-s6b), M-s16, and four for §3.1 rule 4, R3-4 and R3-5; M-s6b see §11.2 |
 | Linux, Windows | NOT RUN locally |
-| M-s13, M-s14, M-s15 | NOT RUN: R3-1 was approved after this run (2026-12-29) |
+| M-s13, M-s14, M-s15 | not in this run: R3-1 was approved after it (2026-12-29); see the run of 2026-12-29 below |
+
+- 2026-12-29, R3-1 (branch `impl/lt-s-why-refused`), a hosted Linux runner, debug build:
+
+| Check | Result |
+| --- | --- |
+| clippy `-D warnings`, all targets, `mineworld-sleep` and the CLI | PASS |
+| `mineworld-sleep` | `stay.rs` FAIL in one test, which expected `not-my-home` in the street; the test was wrong (§12.1: only a home has the new code) and is corrected. Everything before it PASS. The corrected test: see the pull request |
+| `mineworld-installed-systems` (wording gate), `mineworld-rule-controller`, `mineworld-motivated` | PASS |
+| CLI `sleep_home`, `sleep_sections`, `sleep_until`, `overcome` | PASS |
+| M-s13, M-s14 | caught by `own_home.rs`; so are two more: a stranger's home still refused by `PermissionDenied`, and every refusal worded, which is M-s15 at its source |
+| M-s15 at the reader (`test_needs_prompt.py`) | caught: the prompt's line left out; an offer with a payload read as a refusal; an available offer read as a refusal (missed at first, so the test has such an offer now) |
 
 - 2026-12-26, after the red-team review of #977, same base, again with #974's repair applied locally:
 
