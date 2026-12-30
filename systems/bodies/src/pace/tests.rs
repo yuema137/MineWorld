@@ -87,16 +87,18 @@ fn meeting_head_on_is_against_each_other_on_one_line() {
 /// An open room, `standing` in it with ranks in their order, the first of them about to stride; `ways` are the ways of the
 /// others so far, `kept` the strides that somebody waits to take.
 fn paced(standing: &[(i32, i32)], ways: &[Way], kept: Vec<Kept>, target: (i32, i32)) -> Answer {
-    ranked(standing, ways, kept, target, 100)
+    ranked(standing, ways, kept, target, 100, 1)
 }
 
-/// [`paced`], where the first one's walk began in the second `began`; the others' began in the second 50.
+/// [`paced`], where the first one's walk began in the second `began` and the others' in the second 50, in a world that
+/// lets them wait `wait` seconds.
 fn ranked(
     standing: &[(i32, i32)],
     ways: &[Way],
     kept: Vec<Kept>,
     target: (i32, i32),
     began: i64,
+    wait: u32,
 ) -> Answer {
     use crate::geometry::{Area, Room};
     use crate::resolve::{PRODUCTION, Rank};
@@ -129,7 +131,7 @@ fn ranked(
         doors: Vec::new(),
         second: Some(Second {
             now: WorldTime::from_seconds(200),
-            wait: 1,
+            wait,
             held: None,
             ways: core::iter::once(me).chain(ways.iter().copied()).collect(),
             kept,
@@ -170,7 +172,18 @@ fn only_the_lower_rank_keeps_out_of_an_awaited_stride() {
         }]
     };
     let people = [(0, 0), (1_340, -1_300)];
-    let end = |began| ranked(&people, &[stands], kept(), (1_340, 0), began).reached;
+    let end = |began| ranked(&people, &[stands], kept(), (1_340, 0), began, 1).reached;
     assert_eq!(end(100), point((670, 0)), "the later walk");
     assert_eq!(end(20), point((1_340, 0)), "the earlier walk");
+}
+
+/// In a world whose wait is 0, somebody comes to stand in the way and is asked aside again in the same second. The walker
+/// goes: whoever was moved for this very stride does not stop it.
+#[test]
+fn with_no_wait_whoever_was_moved_for_the_stride_does_not_stop_it() {
+    let came = way((1_000, -900), (1_000, 100), SPEED);
+    let people = [(0, 0), (1_000, 100)];
+    let answer = ranked(&people, &[came], Vec::new(), (1_340, 0), 20, 0);
+    assert_eq!(answer.displaced.len(), 1, "located: asked aside");
+    assert_eq!(answer.reached, point((1_340, 0)));
 }
