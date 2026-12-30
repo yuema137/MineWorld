@@ -70,17 +70,19 @@ func _run() -> void:
 	var h := _person(stage)
 	for back: bool in [false, true]:
 		await _walk_case(h, back)
-	h.queue_free()
-	h = _person(stage, SMALL_M)
-	await _walk_case(h, false)
-	h.queue_free()
-	h = _person(stage)
 	await _put_case(stage)
 	for deg: float in RAMPS_DEG:
 		await _ramp_case(stage, h, deg)
 	stage.queue_free()
 	await process_frame
 	await _player_case()
+	# last, so that the cases before it keep the moments of the stride at which they are judged
+	stage = Node3D.new()
+	root.add_child(stage)
+	_build(stage)
+	await _walk_case(_person(stage, SMALL_M), false)
+	stage.queue_free()
+	await process_frame
 	print("step_walk_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -97,6 +99,7 @@ func _person(stage: Node3D, tall_m := Human.CANONICAL_HEIGHT) -> Human:
 ## A floor that goes up at every even edge and down at every odd one.
 func _build(stage: Node3D) -> void:
 	var z := 0.0
+	_edges.clear()
 	for k in STEPS * 2:
 		z += APART_M + EVERY_M * k * 0.5
 		_edges.append(z)

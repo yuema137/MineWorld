@@ -40,12 +40,12 @@
     "step_deep_m": {
       "value": 0.06,
       "reason": "A swinging foot deeper in the ground than this, beyond what the slope under it explains, is in a step and is raised out of it. Half the 0.12 m step that step_walk_check.gd walks; the slopes it walks (up to 14 degrees) stay under it (#1020).",
-      "status": "measured"
+      "status": "inconclusive"
     },
     "leap_m": {
       "value": 0.05,
       "reason": "A body that goes this much further in a frame than twice its own speed carries it was put there and did not walk. Above the rounding of a walk, below a step of a foot; step_walk_check.gd puts a body beside a step (#1020).",
-      "status": "measured"
+      "status": "inconclusive"
     },
     "max_planted_lower_m": {
       "value": 0.013,
