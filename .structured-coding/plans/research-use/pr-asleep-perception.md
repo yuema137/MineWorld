@@ -1,7 +1,13 @@
 # PR design: what a sleeping person perceives (G-29)
 
-**Lifecycle:** DRAFT. r5, 2026-12-29: brought up to date with `main`; the rule and the three questions of §8 are unchanged. Red-teamed at `78c14178a` and `47724d6b0`
-(all corrections taken in). Not approved. Nothing is implemented.
+**Lifecycle:** `DESIGN FROZEN (operator approved 2026-12-29, item 9)`, relayed by the coordinator. The operator's words, in this order:
+"全部同意" ("agree to all"), and, about the page that asks these questions with their recommendations, "方向基本都同意，但是要注意generic 不要hardcode"
+("I agree with practically all the directions, but take care that it is generic, do not hardcode"). Every question below is therefore answered as
+recommended, under one condition: no name of a person, place or world in the code, and every number that a world could want different is a named
+setting with a default, a unit and a source. Scope, invariants and acceptance are frozen; progress and evidence stay writable.
+**Earlier rulings changed:** none. The interim rule D-LDL-6 of `pr-lm-daily-life.md` ends here, as it said it would.
+**r6 (2026-12-29):** the trait of D3 is written at once in the wider form of #909, which was approved the same day (item 10); T14 proves the rule in a
+composition of its own. Before that: r5, red-teamed at `78c14178a` and `47724d6b0`, all corrections taken in.
 **Issue:** #904. **Audit row:** D-7 in `audit-emergence.md`. **Origin:** D-LDL-6 and §11 (G-29) of `pr-lm-daily-life.md`.
 **Audit base:** `origin/main @ c3ffca954`, read again at `3bec128b7`: `audience.rs` is unchanged. MA-2a (#912, `recollection`) and MT-2 (#871, `drive`)
 are merged since. Work on open branches is named where it is cited.
@@ -145,20 +151,27 @@ difference between sight and hearing, because a fact does not say how it is perc
 **D3. The seam**, in `systems/presence/src/audience.rs`:
 
 ```rust
-/// A pack that closes a person's senses for a while. Pure: its answers depend on the arguments alone.
-pub trait ClosesSenses: Send + Sync {
-    /// The pack that answers.
-    fn closed_by(&self) -> SystemId;
-    /// Whose senses the pack has closed in `world` now: the seed of a fold that starts in a running world.
-    fn closed_in(&self, world: &WorldRead<'_>) -> Vec<EntityId>;
-    /// What `fact` changes. Usually nothing.
-    fn change(&self, fact: &EventEnvelope) -> Option<SensesChange>;
+/// What a pack may close for a person for a while.
+pub enum Closed {
+    /// They learn only facts they take part in (this design).
+    Senses,
+    /// They do not take part in what goes on where they are (#909).
+    TakingPart,
 }
 
-pub enum SensesChange { Closed(EntityId), Opened(EntityId) }
+/// A pack that closes something for people. Pure: its answers depend on the arguments alone.
+pub trait ClosesPeople: Send + Sync {
+    /// The pack that answers.
+    fn closed_by(&self) -> SystemId;
+    /// What the pack has closed in `world` now, and why: the seed of a fold that starts in a running world.
+    fn closed_in(&self, world: &WorldRead<'_>) -> Vec<(EntityId, Closed, RejectionCode)>;
+    /// What `fact` closes or opens. Usually nothing.
+    fn change(&self, fact: &EventEnvelope) -> Vec<ClosedChange>;
+}
 ```
 
-- `Whereabouts` keeps the set of (pack, person) that are closed, beside each person's place. It asks the catalog in
+- The two further methods of #909 (`kinds` and `words`) have no reader before `employment` reads the catalog, and are added there. This PR reads `Senses` only.
+- `Whereabouts` keeps the set of (pack, person) whose `Senses` are closed, beside each person's place. It asks the catalog in
   `from_world` and in `apply`. `admits`, `perceived_by` and all their callers keep their signatures.
 - `senses_open(world, person)` answers the same question for a pack that addresses the surroundings to each person (§3.8, #1010).
 - Senses are open only when no pack closes them. Two packs that close the same person do not undo each other.
@@ -293,7 +306,9 @@ The clients read these public or place facts, and lose them while the player sle
      walking" would be false.
   3. **A line that says by itself when the thing happened.** `conversation-ended` is stated after a silence, so it can come after I fell asleep, but its line gives
      the first and the last words. It gets neither the prefix nor the fact's instant in front.
-- It is read from my own facts alone, so it needs no list of kinds and no new field. It is decided **when a page is written**, not when a fact is stored:
+- The two kinds that begin and end the time are named once, in that one function (`alarm-set` and `woke`, by their published types); the words stand with the
+  controller's other words.
+- It is read from my own facts alone, so it needs no list of the kinds that it words and no new field. It is decided **when a page is written**, not when a fact is stored:
   whether a fact shares the second of `woke` is known only later.
 - **Where:** one function that says when something was, for every place that writes a time of a perceived fact in front of what a person reads: `told.py`; the memory's lines
   (`memory/retrieve.py`, `memory/scopes/anchored.py`); the rows of `recollection` (`controller/recollection.py`); and the head of an episode
@@ -357,11 +372,11 @@ can then close the person's senses through the same catalog.
 | Area | Change |
 | --- | --- |
 | Log | `alarm-set` gains one field when senses are closed. Facts that are built from what a person perceived disappear for sleepers: `price-noted`, and later `recollection-dropped` (D12). No other fact is added or removed |
-| Saves | The resolved `sleep` section gains a field, so its schema and `sleep`'s version each rise by one **from the number this PR finds at its merge**. #977 raises both too (version 3 to 4), and #909 raises the version when `sleep` begins to restrain. One shared number would name two different layouts, and a separate one costs nothing in one sitting. A world with `sleep` that was saved before is refused by name, as in `ARC-370`. Old saves can still be read offline, and give the same perceived facts as before, because the field is absent |
+| Saves | The resolved `sleep` section gains a field, so its schema and `sleep`'s version each rise by one **from the number this PR finds at its merge**. #977 has raised them (`sleep` is at version 4 on `main`, 2026-12-29), and #909 raises the version when `sleep` begins to restrain. One shared number would name two different layouts, and a separate one costs nothing in one sitting. A world with `sleep` that was saved before is refused by name, as in `ARC-370`. Old saves can still be read offline, and give the same perceived facts as before, because the field is absent |
 | Committed saves | `visitor-in-flats/market-town` is made again, once, by the last PR of the save window. `pre-fe-save` and `pre-n2-market-town` exist to be refused and stay |
 | Goldens | Fingerprints of histories in which somebody sleeps change once, and those of worlds with `price-survey` also because sales are no longer noted asleep. A golden of `mineworld perceived` changes only where somebody slept. Every changed line is explained in the PR by a held-back fact or by the new field |
 | Person memory (`recollection`, `ARC-405`) | It asks `admits` for each fact, so it needs no edit. A sleeper gets no `price-at` row from a sale beside them, and no `ballot-result` or `provision-in-force` row from a ballot that closes in the night. Their Observation still shows the rule in force. Forgetting happens at the first *perceived* taught fact of a day, so for a sleeper it moves to after waking |
-| Order of work (coordinator) | MA-2a and #871 are on main, so it can be built once it is approved. **It lands in the one save window**, after the last paid run of the present comparison, together with the other changes that refuse older saves (#977, #909, #1063, #1010 and #957, as far as they are approved and built). Never between two arms. Rows are state computed from this rule, so a later change of the rule needs a new `sleep` version |
+| Order of work (coordinator) | MA-2a and #871 are on main, so it can be built once it is approved. **It lands in the one save window**, after the last paid run of the present comparison, together with the other changes that refuse older saves (#909, #1063, #1010, #957 and others, as far as they are approved and built). Never between two arms. Rows are state computed from this rule, so a later change of the rule needs a new `sleep` version |
 | Experiments | Sessions before and after cannot be compared on who knew what. Reports state the switch |
 | Specifications | `ARC-408`; `ARC-43` gets a pointer; `CORE_CONCEPTS.md` (Visibility): one sentence that senses can be closed; `MODULE_SPEC.md` §8.1 and `server/PROTOCOL.md` §5.8: the table of §3.1; the reference of `sleep.yaml` |
 | Audit | Row D-7 asked for "consults while asleep = 0". It becomes: "Consults while asleep of any kind other than `complaint`, `spoken_to` and `upcoming` = 0, with the drop removed. Those three are counted and reported by kind." The row closes on that measure and stays linked to the next step of D11 |
@@ -394,6 +409,7 @@ One PR, four commits, in the order of work of §4:
 | T10 | Removability: a world without `sleep` runs and gives today's bytes | |
 | T11 | A process that never registers the catalog refuses a world with `sleep`, and names the reason | the check removed |
 | T13 | An employee is asleep when their wage is paid at 03:10, and wakes at 07:00. Their page says "While I slept:" before it, and nowhere 03:10. A line at 04:00 that woke somebody is told with 04:00. A letter delivered in the night is no fact to its recipient, and the envelope is there on waking. The head of the episode does not say 03:10 either. "I set out walking", one second before `woke`, keeps its time. A talk that ended before the sleep, stated during it, shows the time of its last words and no prefix. A consult in mid-sleep reads the same words | the time kept; the time also taken from the line that woke them; each of the three exceptions removed; the head of the episode left out |
+| T14 | T1, T3 and T5 run in a composition of the test's own, no bundled world, with its own people and places, and with other values than the defaults: `perceives_while_asleep: true` for one class of place and `woken_by_talk: false` for one class of person. A test pack that is not `sleep` closes `Senses` of one person by a fact of its own: that person learns as D1 says, and presence was not edited for it | `sleep`'s kinds of fact written into presence; a scope ignored |
 | T12 | By hand, once in the 2D and once in the 3D client: sleep in a room where people talk, walk and move an object. The picture is as §3.5 says, and the line that wakes the player is shown | |
 
 **On the first session after the merge**, `mineworld perceived --person KEY --json` is exported for each person, and
@@ -420,7 +436,9 @@ readers known today are the `day-began` filler of D8 and the client readers list
 | Dormant and destroyed persons | §3.9 |
 | `sleep` disabled during a run while somebody sleeps | Disabling is not a fact, so a fold cannot see it. The person's senses would stay closed until the pack is enabled again and they wake. The implementation states this limit in the pack's documentation |
 
-## 8. Questions for the operator
+## 8. Questions for the operator, answered
+
+**Answered 2026-12-29 as recommended (items 9a, 9b and 9c of the page): Q1 on by default, and a world can switch it off; Q2 yes, for now; Q3 yes, that is enough.**
 
 | ID | Question | Recommendation | Cost of the recommendation |
 | --- | --- | --- | --- |
@@ -449,5 +467,6 @@ readers known today are the `day-began` filler of D8 and the client readers list
 | Red-team review at `78c14178a` | [x] L1 … L5 and three smaller points, all taken in. L3: the consults that remain are accepted by name (D11) |
 | Re-read at `47724d6b0` | [x] one correction (`upcoming`, D11), taken in; then ready for the operator's answers |
 | r4: `main` at `3bec128b7`, the newer session, D13 (what one knows in the morning), §3.8 (the neighbours), the save window | [x] red team: N1 to N4, all taken in (r5); no further look needed. #1010's shelves: decided by the coordinator, 2026-12-29 |
-| Operator rulings Q1 … Q3 | [ ] |
+| Operator rulings Q1 … Q3 | [x] 2026-12-29, as recommended |
+| r6: the trait in the form of #909, T14 for the condition "generic, not hardcoded" | [ ] red team |
 | Implementation (§5) | [ ] |
