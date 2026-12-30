@@ -15,9 +15,6 @@ extends SceneTree
 ##
 ## Prints `[FAIL] …` lines and `same_places_check: PASS|FAIL`; exits non-zero on a failure.
 
-const RECORDED_DIR := "../../tests/fixtures/observations/layout"
-## Whose far field a world is drawn with that has none of its own.
-const PLAIN_FAR_FIELD := "bodies-yard"
 const SAME_M := 0.001
 const GROUND_M := 0.03
 ## The highest doorstep drawn at a doorway: the café's, 0.15 m.
@@ -26,13 +23,13 @@ const STEP_M := 0.16
 const LOOK_M := 1.0
 
 
-## A made-up town: the street, a house whose door has the pavement's height, one up three steps, a station hall up one
+## A made-up town: the street, a house up three steps, one whose door has the pavement's height, a station hall up one
 ## step, and behind the hall a platform whose own door is higher again.
 class StepsTown extends SliceDepiction:
 	const PAVEMENT := 0.1
 	var _rows := [
-		[Vector3(0, PAVEMENT, -0.4), 0.0, "low house", "low", 0.2, 0.1],
 		[Vector3(10, 0.55, -0.4), 0.0, "high house", "high", 0.2, 0.0],
+		[Vector3(0, PAVEMENT, -0.4), 0.0, "low house", "low", 0.2, 0.1],
 		[Vector3(20, 0.25, -0.4), 0.0, "lobby", "lobby", 0.2, 0.05],
 		[Vector3(20, 0.45, -11.4), 0.0, "track", "track", 0.2, 0.0]]
 
@@ -42,8 +39,8 @@ class StepsTown extends SliceDepiction:
 	func depictions() -> Array[Dictionary]:
 		var road := PackedStringArray(["road"])
 		return [SliceDepiction.entry(road, "road", SliceLayout.STREET, -1, Vector3.ZERO),
-			SliceDepiction.entry(PackedStringArray(["low"]), "low", SliceLayout.ROOM, 0),
-			SliceDepiction.entry(PackedStringArray(["high"]), "high", SliceLayout.ROOM, 1),
+			SliceDepiction.entry(PackedStringArray(["low"]), "low", SliceLayout.ROOM, 1),
+			SliceDepiction.entry(PackedStringArray(["high"]), "high", SliceLayout.ROOM, 0),
 			SliceDepiction.entry(PackedStringArray(["lobby"]), "lobby", SliceLayout.ROOM, 2),
 			SliceDepiction.entry(PackedStringArray(["track"]), "track", SliceLayout.ROOM, 3)]
 
@@ -75,19 +72,16 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var worlds := 0
-	for file in DirAccess.get_files_at(ProjectSettings.globalize_path("res://").path_join(RECORDED_DIR).simplify_path()):
-		if file.get_extension() != "json":
-			continue
-		var w := RecordedWorld.draw(file.get_basename(), root, PLAIN_FAR_FIELD)
+	var worlds := RecordedWorld.all()
+	if worlds.is_empty():
+		_fail("no recorded world was found")
+	for world in worlds:
+		var w := RecordedWorld.draw(world, root, RecordedWorld.PLAIN_FAR_FIELD)
 		await physics_frame
 		await physics_frame
-		_world(file.get_basename(), w.depiction, w.seen, w)
-		worlds += 1
+		_world(world, w.depiction, w.seen, w)
 		w.stage.free()
 		await process_frame
-	if worlds == 0:
-		_fail("no recorded world was found")
 	var steps := _world("the town with steps", StepsTown.new(), StepsTown.seen())
 	if absf(steps.origins["road"].y - StepsTown.PAVEMENT) > SAME_M:
 		_fail("the town with steps: the street lies at %.3f m, its pavement at %.3f" % [steps.origins["road"].y,
