@@ -1,0 +1,45 @@
+name: words-run
+on:
+  push:
+    branches: ["words-run/**"]
+permissions:
+  contents: read
+jobs:
+  saves:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: rustup toolchain install && cargo fetch --locked
+      - run: |
+          set -x
+          pick() { find target/debug -maxdepth 1 -name 'mineworld*' -type f -perm -u+x | head -1; }
+          cargo build --locked -p mineworld-cli && cp "$(pick)" /tmp/new
+          git worktree add /tmp/main a003fc3d0
+          (cd /tmp/main && CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target cargo build --locked -p mineworld-cli) && cp "$(pick)" /tmp/old
+          cmp /tmp/new /tmp/old && exit 1
+          git diff --stat a003fc3d0 -- worlds | tail -3
+          set +x
+          set +e
+          say() { echo "SAVE $*"; }
+          for w in social-cafe lakeside market-town; do
+            P=""; [ $w = lakeside ] && P="--packs presentation/mineworld-default --packs entities"
+            W=worlds/$w
+            rm -rf /tmp/s /tmp/c /tmp/k
+            /tmp/old run $W $P --headless --seed 1 --days 2 --save /tmp/s > /tmp/a 2>&1; say "$w main to day 2: exit $?"
+            tail -3 /tmp/a | sed "s/^/  /"
+            cp -R /tmp/s /tmp/c
+            /tmp/new run $W $P --headless --seed 1 --days 4 --save /tmp/s > /tmp/b 2>&1; say "$w new program, same save to day 4: exit $?"
+            head -4 /tmp/b | sed "s/^/  /"; tail -3 /tmp/b | sed "s/^/  /"
+            /tmp/old run $W $P --headless --seed 1 --days 4 --save /tmp/c > /tmp/d 2>&1; say "$w main, same save to day 4 (control): exit $?"
+            tail -3 /tmp/d | sed "s/^/  /"
+            /tmp/new run $W $P --headless --seed 1 --days 5 --save /tmp/s > /tmp/e 2>&1; say "$w new program opens its own save, to day 5: exit $?"
+            # killed at any moment, also while people talk
+            for t in 2 5 9; do
+              rm -rf /tmp/k; timeout -s KILL $t /tmp/old run $W $P --headless --seed 1 --days 60 --save /tmp/k > /tmp/f 2>&1; r=$?
+              timeout -s KILL 60 /tmp/new run $W $P --headless --seed 1 --days 62 --save /tmp/k > /tmp/g 2>&1; s=$?
+              say "$w main killed after $t s ($r), new program goes on for up to 60 s: exit $s (137 = still running when stopped)"
+              head -3 /tmp/g | sed "s/^/  /"; tail -2 /tmp/g | cut -c1-300 | sed "s/^/  /"
+            done
+          done
