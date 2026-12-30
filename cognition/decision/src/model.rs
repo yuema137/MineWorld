@@ -10,6 +10,7 @@
 //! model type, only `SeatModel` (`pr-dl-a-decision-list.md` SD-DLa-1).
 
 use core::fmt;
+use std::sync::Arc;
 
 use mineworld_contracts::{
     ActionRequest, EntityId, EventEnvelope, Observation, SimDuration, SystemId, WorldTime,
@@ -160,6 +161,16 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
         0
     }
 
+    /// `parameters` for a world where a silence longer than `gap` ends a talk, or none for a model to which that says
+    /// nothing. The world's own number, so no decision list states a second one (`ARC-423`).
+    fn in_a_world(
+        &self,
+        _parameters: &Self::Parameters,
+        _gap: SimDuration,
+    ) -> Option<Self::Parameters> {
+        None
+    }
+
     /// What this model is consulted on. [`Occasions::Addressed`] unless the model says otherwise.
     fn occasions(&self, _parameters: &Self::Parameters) -> Occasions {
         Occasions::Addressed
@@ -189,6 +200,9 @@ pub trait SeatModel: Send + Sync {
 
     /// [`DecisionModel::lines_counted`] with this seat's parameters.
     fn lines_counted(&self) -> usize;
+
+    /// This seat's model in a world where a silence longer than `gap` ends a talk ([`DecisionModel::in_a_world`]).
+    fn in_a_world(&self, gap: SimDuration) -> Option<Arc<dyn SeatModel>>;
 
     /// [`DecisionModel::occasions`] with this seat's parameters.
     fn occasions(&self) -> Occasions;
@@ -254,6 +268,11 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
 
     fn lines_counted(&self) -> usize {
         self.model.lines_counted(&self.parameters)
+    }
+
+    fn in_a_world(&self, gap: SimDuration) -> Option<Arc<dyn SeatModel>> {
+        let parameters = self.model.in_a_world(&self.parameters, gap)?;
+        Some(Arc::new(Self::new(parameters)))
     }
 
     fn occasions(&self) -> Occasions {

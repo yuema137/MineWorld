@@ -8,6 +8,7 @@
 use core::fmt;
 use std::sync::Arc;
 
+use mineworld_contracts::SimDuration;
 use mineworld_sdk::Package;
 use serde::Deserializer;
 use serde_json::{Map, Value};
@@ -47,6 +48,16 @@ impl Decoded {
     /// The model, for a host to drive a seat with.
     pub fn model(&self) -> &Arc<dyn SeatModel> {
         &self.model
+    }
+
+    /// The same choice in a world where a silence longer than `gap` ends a talk. The list says nothing else, so the
+    /// canonical JSON stays.
+    #[must_use]
+    pub fn in_a_world(mut self, gap: SimDuration) -> Self {
+        if let Some(model) = self.model.in_a_world(gap) {
+            self.model = model;
+        }
+        self
     }
 
     /// The parameters' canonical JSON, for the digest.

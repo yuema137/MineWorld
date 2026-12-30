@@ -149,6 +149,10 @@ impl SeatModel for Restless {
         0
     }
 
+    fn in_a_world(&self, _: SimDuration) -> Option<Arc<dyn SeatModel>> {
+        None
+    }
+
     fn busiest_draw(&self) -> PerHour {
         PerHour::ZERO
     }
@@ -504,6 +508,10 @@ impl SeatModel for Talker {
 
     fn lines_counted(&self) -> usize {
         0
+    }
+
+    fn in_a_world(&self, _: SimDuration) -> Option<Arc<dyn SeatModel>> {
+        None
     }
 
     fn busiest_draw(&self) -> PerHour {

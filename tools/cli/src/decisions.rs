@@ -171,8 +171,7 @@ pub fn resolve(pack: &WorldPack, args: &DecisionArgs) -> Result<ResolvedDecision
     let resolved = list
         .resolve(&roster, origin, &args.seat_models)
         .map_err(|refusal| format!("[mineworld] {refusal}"))?;
-    remembering::check(pack, &resolved)?;
-    Ok(resolved)
+    remembering::in_its_world(pack, resolved)
 }
 
 /// What `mineworld decisions` was asked.

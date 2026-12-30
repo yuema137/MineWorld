@@ -12,7 +12,7 @@
 
 use core::fmt;
 
-use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope};
+use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, SimDuration};
 use mineworld_decision::{Consult, DecisionModel, ModelParameters, PerHour};
 use schemars::JsonSchema;
 use serde::de::{Error as DeError, MapAccess, Visitor};
@@ -137,6 +137,14 @@ impl DecisionModel for Rule {
         fact: &EventEnvelope,
     ) -> Option<mineworld_contracts::WorldTime> {
         crate::read::addresses(observer, fact)
+    }
+
+    fn in_a_world(&self, parameters: &RuleParameters, gap: SimDuration) -> Option<RuleParameters> {
+        let conversation = parameters.conversation.clone().in_a_world(gap);
+        Some(RuleParameters {
+            conversation,
+            ..parameters.clone()
+        })
     }
 
     fn lines_counted(&self, parameters: &RuleParameters) -> usize {

@@ -141,6 +141,9 @@ pub(crate) const PASSES_THROUGH: PerHour = PerHour::per_consult(60, 900);
 /// passing-through band before (85 − 80 in 100 per 900 s), read as a rate.
 pub(crate) const PASSING_WANDERS: PerHour = PerHour::per_consult(5, 900);
 
+/// The draw index of a greeting, whether I speak first or greet back.
+const GREETING_DRAW: u64 = 3;
+
 /// How long a person keeps heading for the same door, in simulated seconds: six hours. Which door is a
 /// draw over `(seed, observer, instant ÷ this)`, so it is still a pure function of the observation —
 /// and it keeps a person from changing their mind about where they are going at every consult.
@@ -515,10 +518,12 @@ impl PacedRuleController {
         if draw.below(100, 1) >= self.conversation.answers_percent() {
             return None;
         }
-        let said = self
-            .conversation
-            .words()
-            .answer(observation, &history, *speaker)?;
+        let said = self.conversation.words().answer(
+            observation,
+            &history,
+            *speaker,
+            (draw, GREETING_DRAW),
+        )?;
         Some(ActionRequest::new(me, record(&Talk::new(said))).with_target(*speaker))
     }
 
@@ -559,7 +564,7 @@ fn greet(
         .filter(|person| may_talk_to(observation, *person) && !sleeping(observation, *person))
         .collect();
     let target = *pick(&reachable, draw, 2)?;
-    let said = words.greeting(draw, 3)?;
+    let said = words.greeting(draw, GREETING_DRAW)?;
     Some(ActionRequest::new(me, record(&Talk::new(said))).with_target(target))
 }
 
