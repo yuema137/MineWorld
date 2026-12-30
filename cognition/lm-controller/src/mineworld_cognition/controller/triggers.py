@@ -102,7 +102,7 @@ def complaint_line(body: dict[str, JsonValue], me: EntityId, names: NameBook) ->
     )
     late_by, count = _int(body.get("late_by")), _int(body.get("count"))
     if body.get("absent") is True:
-        line = f"{who} did not come to {shift}"
+        line = f"{who} did not work {shift}"
     elif late_by is not None:
         line = f"{who} was {-(-late_by // 60)} minutes late for {shift}"
     else:

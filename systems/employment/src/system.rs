@@ -12,7 +12,8 @@ use mineworld_kernel::{
     SystemDeclaration, SystemIdentity, SystemVersion, WorldRead, WorldView,
 };
 use mineworld_presence::{
-    Offer, OwnPlace, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem, Use,
+    Offer, OwnPlace, PerceptionProvider, PersonEnteredPlace, Presence, PresenceSystem, TakesPart,
+    Use, closing_kinds, takes_part, takes_part_after, taking_part_changed_by,
 };
 use mineworld_schedule::{DAY, TimeOfDay};
 use mineworld_sdk::SystemPack;
@@ -24,13 +25,14 @@ use mineworld_attributes_model::{
     AttributeOwner, AttributeValue, Labels, QualifiedId, disclose_owned,
 };
 use mineworld_authoring::ProviderContexts;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use crate::action::Penalize;
 use crate::codec;
-use crate::component::{DisclosedEmployment, Employment, OnShift};
+use crate::component::{Attending, DisclosedEmployment, Employment, OnShift};
 use crate::event::{Hired, LateForShift, ShiftEnded, ShiftStarted, WageDeductionDue, WageDue};
-use crate::interactions::parameters;
+use crate::interactions::{Attendance, parameters};
 use crate::lateness;
 use crate::process::{ShiftProcess, ShiftState};
 use crate::provisions::{self, ProvisionApplied, ProvisionLifted};
@@ -178,8 +180,10 @@ impl System for EmploymentSystem {
     /// `wage-deduction-due`, `penalize`, and the lateness `Employment` keeps. 3 since PR GOV-a
     /// (`ARC-380`): `while:` entries, governance's facts heard, `provision-applied` and
     /// `provision-lifted`, and the `employment-provisions` Process. 4 since PR FR-1 (`ARC-396`): `wage-deduction-due`
-    /// schema 2 (`rule`, `late_by`), internal provision facts, and the posted terms.
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    /// schema 2 (`rule`, `late_by`), internal provision facts, and the posted terms. 5 since AA-1 (`ARC-413`): the kinds
+    /// that close somebody's taking part are heard, `shift-started` and `shift-ended` are schema 2, `Employment` keeps the
+    /// time that does not count, and the section has `attendance`.
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     /// Depends on inventory, whose `items-produced` it states (`ARC-26`), and on presence, whose
     /// positions it reads and whose `person-entered-place` it hears. Provides `penalize`, a manager's
@@ -211,7 +215,8 @@ impl System for EmploymentSystem {
                 .subscribing_to::<ProvisionEnacted>()
                 .subscribing_to::<ProvisionRepealed>()
                 .subscribing_to::<ProvisionApplied>()
-                .subscribing_to::<ProvisionLifted>(),
+                .subscribing_to::<ProvisionLifted>()
+                .subscribing_to_kinds(closing_kinds()),
         )
     }
 
@@ -264,9 +269,9 @@ impl System for EmploymentSystem {
 
     /// `hired` → Employment, the `employed-by` edge and the shift process (a second manager of one
     /// employer is refused by name); `shift-started` and `shift-ended` → the shift in progress, begun
-    /// and cleared; presence's `person-entered-place` for an employee on shift → arriving at the
-    /// workplace opens a present span, leaving it closes one, and a first arrival past the grace states
-    /// `late-for-shift`; `late-for-shift` → the lateness kept, and the deduction or the open lateness it
+    /// and cleared; presence's `person-entered-place` for an employee on shift, and any fact that closes or
+    /// opens their taking part → the time from then on counts as worked, as not worked, or not at all, and
+    /// being at work for the first time past the grace states `late-for-shift`; `late-for-shift` → the lateness kept, and the deduction or the open lateness it
     /// leaves; `wage-deduction-due` → that lateness closed. These are the only writes of [`Employment`].
     /// Governance's facts and this pack's answers to them are `src/provisions.rs`'s (`ARC-380`).
     fn react(
@@ -277,8 +282,11 @@ impl System for EmploymentSystem {
         let section = interactions::reduce(world, event)?;
         // Provisions (`src/provisions.rs`, `ARC-380`): the section's `while:` ids checked once
         // governance's are known, and governance's facts answered.
-        if let Some(answered) = provisions::react(world, event, section) {
-            return answered;
+        let answered = provisions::react(world, event, section);
+        let mut facts = took_part(world, event)?;
+        if let Some(answered) = answered {
+            facts.extend(answered?);
+            return Ok(facts);
         }
         let kind = event.event_type();
         if *kind == Hired::EVENT_TYPE {
@@ -288,7 +296,14 @@ impl System for EmploymentSystem {
             let started: ShiftStarted = codec::event_payload(event.payload())?;
             let employee = started.employee().entity_id();
             if let Some(employment) = employment_of(&world.read(), employee) {
-                let shift = OnShift::begun(event.at(), started.present());
+                let standing = if started.present() {
+                    Attending::Working
+                } else if started.why().is_empty() {
+                    Attending::Away
+                } else {
+                    Attending::Idle(started.why().to_vec())
+                };
+                let shift = OnShift::default().stands(event.at(), standing);
                 world.insert(employee, employment.with_shift(Some(shift)))?;
             }
         } else if *kind == ShiftEnded::EVENT_TYPE {
@@ -299,14 +314,14 @@ impl System for EmploymentSystem {
             }
         } else if *kind == PersonEnteredPlace::EVENT_TYPE {
             let entered: PersonEnteredPlace = codec::event_payload(event.payload())?;
-            return entered_place(world, &entered, event.at());
+            facts.extend(counts_on(world, entered.person().entity_id(), event)?);
         } else if *kind == LateForShift::EVENT_TYPE {
             let late: LateForShift = codec::event_payload(event.payload())?;
             let employee = late.employee().entity_id();
             if let Some(employment) = employment_of(&world.read(), employee) {
                 let (open, deduction) = lateness::consequences(&world.read(), &late, &employment)?;
                 world.insert(employee, employment.with_lateness(late.shift(), open))?;
-                return Ok(deduction.into_iter().collect());
+                facts.extend(deduction);
             }
         } else if *kind == WageDeductionDue::EVENT_TYPE {
             let due: WageDeductionDue = codec::event_payload(event.payload())?;
@@ -319,7 +334,7 @@ impl System for EmploymentSystem {
                 world.insert(employee, employment.closed())?;
             }
         }
-        Ok(Vec::new())
+        Ok(facts)
     }
 
     /// A shift's start or end, whichever is due. The process is rescheduled to the next one and never
@@ -340,19 +355,19 @@ impl System for EmploymentSystem {
         let job = employment.job();
         match employment.shift() {
             None => {
-                let present = world
-                    .read()
-                    .component::<Presence>(employee.entity_id())
-                    .is_some_and(|presence| presence.location().place() == job.workplace());
+                let read = world.read();
+                let who = employee.entity_id();
+                let standing = standing(&read, &employment, who, takes_part(&read, who))?;
                 world.reschedule_process::<ShiftProcess>(
                     process.id(),
                     Some(next(now, job.until())),
                 )?;
-                Ok(vec![started(employee, present)])
+                Ok(vec![started(employee, standing)])
             }
             Some(shift) => {
                 let worked = shift.worked_until(now);
-                let mut ended = ended(&world.read(), employee, &employment, worked)?;
+                let unpaid = shift.unpaid_until(now);
+                let mut ended = ended(&world.read(), employee, &employment, worked, unpaid)?;
                 if worked == 0 && shift.present_since().is_none() {
                     ended.push(lateness::complaint(
                         &world.read(),
@@ -406,63 +421,90 @@ fn hire(world: &mut WorldView<'_, EmploymentSystem>, hired: &Hired) -> Result<()
     Ok(())
 }
 
-/// Presence's `person-entered-place` for an employee on shift: arriving at the workplace opens a
-/// present span — the first arrival of a shift begun without them, past the grace, also states
-/// `late-for-shift` — and leaving it closes one.
-fn entered_place(
+/// A fact that closes or opens somebody's taking part, for everybody it is about.
+fn took_part(
     world: &mut WorldView<'_, EmploymentSystem>,
-    entered: &PersonEnteredPlace,
-    at: WorldTime,
+    event: &EventEnvelope,
 ) -> Result<Vec<Emission>, KernelError> {
-    let employee = entered.person();
-    let who = employee.entity_id();
-    let read = world.read();
-    let Some(employment) = employment_of(&read, who) else {
-        return Ok(Vec::new());
-    };
-    let Some(shift) = employment.shift() else {
-        return Ok(Vec::new());
-    };
-    let job = employment.job();
-    let workplace = job.workplace();
     let mut facts = Vec::new();
-    let next = if entered.place() == workplace {
-        let first = shift.present_since().is_none() && shift.worked_until(at) == 0;
-        let start = job.shift_start(at);
-        let due =
-            start.seconds() + i64::try_from(parameters(&read, who, job)?.grace()).unwrap_or(0);
-        if first && at.seconds() > due {
-            let late_by = u64::try_from(at.seconds() - due).unwrap_or(0);
-            facts.push(lateness::complaint(
-                &read,
-                employee,
-                &employment,
-                start,
-                late_by,
-                false,
-            )?);
-        }
-        shift.arrived(at)
-    } else if entered.from() == workplace {
-        shift.left(at)
-    } else {
-        return Ok(Vec::new());
-    };
-    world.insert(who, employment.with_shift(Some(next)))?;
+    for person in taking_part_changed_by(event) {
+        facts.extend(counts_on(world, person, event)?);
+    }
     Ok(facts)
 }
 
+/// Counts `who`'s shift in progress on from `event`, by where they are and whether they take part after it. Being at work
+/// for the first time in this shift, past the grace, also states `late-for-shift`.
+fn counts_on(
+    world: &mut WorldView<'_, EmploymentSystem>,
+    who: EntityId,
+    event: &EventEnvelope,
+) -> Result<Vec<Emission>, KernelError> {
+    let (read, at) = (world.read(), event.at());
+    let Some(employment) = employment_of(&read, who) else {
+        return Ok(Vec::new());
+    };
+    let Some(shift) = employment.shift().cloned() else {
+        return Ok(Vec::new());
+    };
+    let now = standing(&read, &employment, who, takes_part_after(&read, event, who))?;
+    let job = employment.job();
+    let first = shift.present_since().is_none() && shift.worked_until(at) == 0;
+    let start = job.shift_start(at);
+    let due = start.seconds() + i64::try_from(parameters(&read, who, job)?.grace()).unwrap_or(0);
+    let mut facts = Vec::new();
+    if now == Attending::Working && first && at.seconds() > due {
+        let employee = PersonId::new(who, EntityType::Person)?;
+        let late_by = u64::try_from(at.seconds() - due).unwrap_or(0);
+        facts.push(lateness::complaint(
+            &read,
+            employee,
+            &employment,
+            start,
+            late_by,
+            false,
+        )?);
+    }
+    world.insert(who, employment.with_shift(Some(shift.stands(at, now))))?;
+    Ok(facts)
+}
+
+/// Where `who` stands with their shift: at the workplace or not, as presence has them; and there, at work when they take
+/// part, or when the world's `attendance` asks for the place alone (`ARC-413`).
+fn standing(
+    world: &WorldRead<'_>,
+    employment: &Employment,
+    who: EntityId,
+    part: TakesPart,
+) -> Result<Attending, KernelError> {
+    let there = world
+        .component::<Presence>(who)
+        .is_some_and(|presence| presence.location().place() == employment.job().workplace());
+    Ok(match part {
+        _ if !there => Attending::Away,
+        Err(why) if parameters(world, who, employment.job())?.attendance == Attendance::Engaged => {
+            Attending::Idle(why)
+        }
+        _ => Attending::Working,
+    })
+}
+
 /// `shift-started`, visible to the employee.
-fn started(employee: PersonId, present: bool) -> Emission {
+fn started(employee: PersonId, standing: Attending) -> Emission {
+    let (present, why) = match standing {
+        Attending::Away => (false, Vec::new()),
+        Attending::Working => (true, Vec::new()),
+        Attending::Idle(why) => (false, why),
+    };
     Emission::new::<ShiftStarted>(
-        codec::encode(&ShiftStarted::new(employee, present)),
+        codec::encode(&ShiftStarted::new(employee, present, why)),
         Visibility::Entities([employee.entity_id()].into_iter().collect()),
     )
     .about(vec![employee.entity_id()])
     .with_participants(vec![employee.entity_id()])
 }
 
-/// What the end of a shift states, in order: `shift-ended`; then, if anything was worked, `wage-due`
+/// What the end of a shift states, in order: `shift-ended`, with the time at the workplace that did not count; then, if anything was worked, `wage-due`
 /// and one `items-produced` per kind whose prorated share, scaled by `produce_permille` (`ARC-386`;
 /// looked up with the employee and the workplace at this instant, `while:` included), is at least one.
 ///
@@ -474,20 +516,22 @@ fn ended(
     employee: PersonId,
     employment: &Employment,
     worked: u64,
+    (unpaid, why): (u64, BTreeSet<RejectionCode>),
 ) -> Result<Vec<Emission>, KernelError> {
     let job = employment.job();
+    let amount = job.wage_for(worked);
+    let lost = job.wage_for(worked + unpaid) - amount;
     let who = employee.entity_id();
     let employer = job.employer();
     let permille = u64::from(parameters(world, who, job)?.produce_permille);
     let mut out = vec![
         Emission::new::<ShiftEnded>(
-            codec::encode(&ShiftEnded::new(employee, worked)),
+            codec::encode(&ShiftEnded::new(employee, worked).unpaid_for(unpaid, lost, why)),
             Visibility::Entities([who].into_iter().collect()),
         )
         .about(vec![who])
         .with_participants(vec![who]),
     ];
-    let amount = job.wage_for(worked);
     if amount > 0 {
         out.push(
             Emission::new::<WageDue>(

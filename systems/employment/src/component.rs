@@ -1,6 +1,8 @@
 //! The state this pack owns: a person's job, and how the current shift is going.
 
-use mineworld_contracts::{ItemId, OrganizationId, PersonId, PlaceId, WorldTime};
+use std::collections::BTreeSet;
+
+use mineworld_contracts::{ItemId, OrganizationId, PersonId, PlaceId, RejectionCode, WorldTime};
 use mineworld_kernel::owned_component;
 use mineworld_schedule::TimeOfDay;
 use serde::{Deserialize, Serialize};
@@ -168,50 +170,105 @@ impl Job {
     }
 }
 
-/// How the shift in progress is going: since when the employee has been at the workplace, if they are
-/// there now, and how many seconds they were there before that.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Where an employee stands with their shift at one instant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Attending {
+    /// Not at the workplace.
+    Away,
+    /// At the workplace and at work.
+    Working,
+    /// At the workplace and not taking part in what goes on there, and why; never empty.
+    Idle(Vec<RejectionCode>),
+}
+
+/// A span at the workplace without taking part: since when, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Idle {
+    since: WorldTime,
+    why: Vec<RejectionCode>,
+}
+
+/// How the shift in progress is going: since when the employee has been at work, if they are now, and how many seconds
+/// they worked before that; and the same for the time at the workplace that does not count, with its reasons (`ARC-413`).
+/// At most one of the two spans is open. What does not count is serialized only when there is some.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OnShift {
     present_since: Option<WorldTime>,
     worked: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    idle: Option<Idle>,
+    /// Seconds of the closed idle spans.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    unpaid: u64,
+    /// The reasons of the closed idle spans, sorted, each once.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    why: BTreeSet<RejectionCode>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde passes the field by reference
+pub(crate) const fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+
+/// Seconds from `since` to `at`; none when it is not later.
+fn between(since: WorldTime, at: WorldTime) -> u64 {
+    u64::try_from(at.seconds() - since.seconds()).unwrap_or(0)
 }
 
 impl OnShift {
-    /// A shift begun at `at`, with the employee there or not.
-    pub(crate) fn begun(at: WorldTime, present: bool) -> Self {
+    /// The shift from `at` on, with the employee standing as `now` says: the open span is closed and counted, and the next
+    /// one begins. Standing as before changes nothing.
+    pub(crate) fn stands(self, at: WorldTime, now: Attending) -> Self {
+        let same = match &now {
+            Attending::Away => !self.at_workplace(),
+            Attending::Working => self.present_since.is_some(),
+            Attending::Idle(why) => self.idle.as_ref().is_some_and(|idle| idle.why == *why),
+        };
+        if same {
+            return self;
+        }
+        let (worked, (unpaid, why)) = (self.worked_until(at), self.unpaid_until(at));
+        let (present_since, idle) = match now {
+            Attending::Away => (None, None),
+            Attending::Working => (Some(at), None),
+            Attending::Idle(why) => (None, Some(Idle { since: at, why })),
+        };
         Self {
-            present_since: present.then_some(at),
-            worked: 0,
+            present_since,
+            worked,
+            idle,
+            unpaid,
+            why,
         }
     }
 
-    /// The employee arrived at the workplace at `at`. Arriving while already there changes nothing.
-    pub(crate) fn arrived(self, at: WorldTime) -> Self {
-        Self {
-            present_since: self.present_since.or(Some(at)),
-            ..self
-        }
-    }
-
-    /// The employee left the workplace at `at`: the span they were there is worked.
-    pub(crate) fn left(self, at: WorldTime) -> Self {
-        Self {
-            present_since: None,
-            worked: self.worked_until(at),
-        }
-    }
-
-    /// Since when the employee has been at the workplace, if they are there now.
+    /// Since when the employee has been at work, if they are now.
     pub const fn present_since(&self) -> Option<WorldTime> {
         self.present_since
     }
 
+    /// Whether the employee is at the workplace, at work or not.
+    pub const fn at_workplace(&self) -> bool {
+        self.present_since.is_some() || self.idle.is_some()
+    }
+
     /// Seconds worked by `at`: the closed spans, and the open one up to `at`.
     pub fn worked_until(&self, at: WorldTime) -> u64 {
-        let open = self.present_since.map_or(0, |since| {
-            u64::try_from(at.seconds() - since.seconds()).unwrap_or(0)
-        });
-        self.worked + open
+        self.worked + self.present_since.map_or(0, |since| between(since, at))
+    }
+
+    /// Seconds at the workplace that do not count as worked, by `at`, and every reason for them. A span that has not
+    /// lasted a second gives no reason.
+    pub fn unpaid_until(&self, at: WorldTime) -> (u64, BTreeSet<RejectionCode>) {
+        let (mut seconds, mut why) = (self.unpaid, self.why.clone());
+        if let Some(idle) = &self.idle {
+            let open = between(idle.since, at);
+            if open > 0 {
+                seconds += open;
+                why.extend(idle.why.iter().cloned());
+            }
+        }
+        (seconds, why)
     }
 }
 
@@ -285,8 +342,8 @@ pub enum Level {
 /// A person's job, the shift in progress if there is one, and their recent lateness.
 ///
 /// Written only by this pack's reductions of `hired`, `shift-started`, `shift-ended`,
-/// `late-for-shift`, `wage-deduction-due` and presence's `person-entered-place` (`ARC-28`: reacting
-/// into its own state). The lateness fields are serialized only when non-empty, so a world where
+/// `late-for-shift`, `wage-deduction-due`, presence's `person-entered-place` and the facts by which a pack closes
+/// or opens somebody's taking part (`ARC-28`: reacting into its own state; `ARC-413`). The lateness fields are serialized only when non-empty, so a world where
 /// nobody is late keeps its bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Employment {
@@ -342,8 +399,8 @@ impl Employment {
     }
 
     /// The shift in progress, between its start and its end; [`None`] off shift.
-    pub const fn shift(&self) -> Option<OnShift> {
-        self.shift
+    pub const fn shift(&self) -> Option<&OnShift> {
+        self.shift.as_ref()
     }
 
     /// The shift instants of recent latenesses, oldest first.

@@ -5,15 +5,18 @@
 //! answers it by moving money, or by recording that it could not (`ARC-28`, `CORE_CONCEPTS.md`
 //! §13.1). None has a public constructor: only this pack states them.
 
+use std::collections::BTreeSet;
+
 use mineworld_contracts::{
-    Event, EventSchemaVersion, EventTypeId, OrganizationId, PersonId, SystemId, WorldTime,
+    Event, EventSchemaVersion, EventTypeId, OrganizationId, PersonId, RejectionCode, SystemId,
+    WorldTime,
 };
 use mineworld_kernel::SystemIdentity;
 use serde::{Deserialize, Serialize};
 
 use mineworld_governance::ProvisionId;
 
-use crate::component::{Job, Level};
+use crate::component::{Job, Level, is_zero};
 use crate::system::EmploymentSystem;
 
 /// `employee` holds `job`: a genesis fact from the person's `job:` section. Biographical — once per
@@ -46,22 +49,31 @@ impl Hired {
     }
 }
 
-/// `employee`'s shift began; `present` says whether they were at the workplace when it did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// `employee`'s shift began; `present` says whether they were at work when it did.
+///
+/// Schema 2 (`ARC-413`): `present` takes being at the workplace **and** taking part; `why` says what kept somebody who was
+/// there from taking part, and is left out of the encoding when nothing did, so a schema-1 payload decodes as it was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShiftStarted {
     employee: PersonId,
     present: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    why: Vec<RejectionCode>,
 }
 
 impl Event for ShiftStarted {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("shift-started");
     const OWNER: SystemId = EmploymentSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl ShiftStarted {
-    pub(crate) const fn new(employee: PersonId, present: bool) -> Self {
-        Self { employee, present }
+    pub(crate) const fn new(employee: PersonId, present: bool, why: Vec<RejectionCode>) -> Self {
+        Self {
+            employee,
+            present,
+            why,
+        }
     }
 
     /// Whose shift.
@@ -69,28 +81,61 @@ impl ShiftStarted {
         self.employee
     }
 
-    /// Whether they were at the workplace when it began.
+    /// Whether they were at work when it began.
     pub const fn present(&self) -> bool {
         self.present
     }
+
+    /// Why they were at the workplace and not at work; empty when they were at work, or not there.
+    pub fn why(&self) -> &[RejectionCode] {
+        &self.why
+    }
 }
 
-/// `employee`'s shift ended, `worked` seconds of it at the workplace.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// `employee`'s shift ended, `worked` seconds of it at work.
+///
+/// Schema 2 (`ARC-413`): `unpaid` is the seconds at the workplace that did not count, `why` every reason for them, and
+/// `unpaid_amount` the money they would have earned, so that it and `wage-due` add up to the wage of the whole time. Each
+/// is left out of the encoding when there is none, so a schema-1 payload decodes as it was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShiftEnded {
     employee: PersonId,
     worked: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    unpaid: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    unpaid_amount: u64,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    why: BTreeSet<RejectionCode>,
 }
 
 impl Event for ShiftEnded {
     const EVENT_TYPE: EventTypeId = EventTypeId::from_static("shift-ended");
     const OWNER: SystemId = EmploymentSystem::ID;
-    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(1);
+    const SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(2);
 }
 
 impl ShiftEnded {
     pub(crate) const fn new(employee: PersonId, worked: u64) -> Self {
-        Self { employee, worked }
+        Self {
+            employee,
+            worked,
+            unpaid: 0,
+            unpaid_amount: 0,
+            why: BTreeSet::new(),
+        }
+    }
+
+    /// The same, with `unpaid` seconds at the workplace that did not count, for `why`, worth `amount` minor units.
+    #[must_use]
+    pub(crate) fn unpaid_for(
+        mut self,
+        unpaid: u64,
+        amount: u64,
+        why: BTreeSet<RejectionCode>,
+    ) -> Self {
+        (self.unpaid, self.unpaid_amount, self.why) = (unpaid, amount, why);
+        self
     }
 
     /// Whose shift.
@@ -98,9 +143,24 @@ impl ShiftEnded {
         self.employee
     }
 
-    /// Seconds spent at the workplace during it.
+    /// Seconds worked during it.
     pub const fn worked(&self) -> u64 {
         self.worked
+    }
+
+    /// Seconds at the workplace during it that did not count as worked.
+    pub const fn unpaid(&self) -> u64 {
+        self.unpaid
+    }
+
+    /// What [`unpaid`](Self::unpaid) would have earned, in minor units; 0 for a job without a wage.
+    pub const fn unpaid_amount(&self) -> u64 {
+        self.unpaid_amount
+    }
+
+    /// Why that time did not count.
+    pub const fn why(&self) -> &BTreeSet<RejectionCode> {
+        &self.why
     }
 }
 
@@ -151,8 +211,8 @@ impl WageDue {
 /// to the employer's manager, if there is one. Biographical — a few a month at most, a life event a
 /// person remembers.
 ///
-/// `late_by` is the seconds after the shift's start plus the grace at which the employee first entered
-/// the workplace; for `absent`, the shift's length. `count` is the latenesses of this job within the
+/// `late_by` is the seconds after the shift's start plus the grace at which the employee first was
+/// at work; for `absent`, the shift's length. `count` is the latenesses of this job within the
 /// window, this one included, and `level` how serious that makes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LateForShift {

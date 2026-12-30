@@ -4,10 +4,13 @@
 //! ```text
 //! hired               I was hired to work at {0}.                              {0} was hired to work at {1}.
 //! shift-started       My shift at {0} began; I was there. / I was not there.    {0}'s shift at {1} began.
+//!                     … began; I was there but did not work: [why].
 //! shift-ended         My shift at {0} ended; I was there for {1} of it.         {0}'s shift at {1} ended.
+//!                     … ended; I worked {1} of it. I was there for another {2}, which is not paid, {3} less: [why].
+//!                     … ended; I did not work any of it. I was there for {1}, which is not paid, {2} less: [why].
 //! wage-due            My employer owes me {0} for my shift.                     {0} is owed {1} for a shift.
 //! late-for-shift      I was {0} late for my shift at {1}.                       {0} was {1} late for their shift at {2}.
-//!                     I did not come to my shift at {1} on {0}.                 {0} did not come to their shift at {1} on {2}.
+//!                     I did not work my shift at {1} on {0}.                    {0} did not work their shift at {1} on {2}.
 //! wage-deduction-due  My employer deducted {0} from my pay for being {1} late for my shift on {2}.   [rule]
 //!                     {0}'s pay was docked {1} for being {2} late for a shift on {3}.               [rule]
 //! penalize (offer)    fine {0} for being late for their shift on {1}
@@ -16,14 +19,17 @@
 //!
 //! "My employer" is this pack's perspective — it knows whom the observer works for — not a name, so it is written
 //! into the text; everybody and every place else is a reference the reader names from what the observer learned
-//! (I-FR-5). A level above a notice adds that it is a warning or a final warning; a deduction names the provision that
+//! (I-FR-5). [why] is in the words of the pack that kept the person from taking part (`mineworld_presence::closing_words`,
+//! `ARC-413`): this pack does not know what it was. A shift nobody worked is worded without saying why, because a manager
+//! is told of it too and may not have seen. A level above a notice adds that it is a warning or a final warning; a deduction names the provision that
 //! made lateness cost money (`WageDeductionDue::rule`). Facts only (I-FR-8).
 
 use mineworld_contracts::{
-    Affordance, EntityId, EntityRole, EventEnvelope, EventRecord, Rejection, Wording, WordingRef,
-    WordingRule,
+    Affordance, EntityId, EntityRole, EventEnvelope, EventRecord, Rejection, RejectionCode,
+    Wording, WordingRef, WordingRule,
 };
 use mineworld_kernel::WorldRead;
+use mineworld_presence::closing_words;
 use mineworld_sdk::wording::{RefusedRequest, words};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -37,8 +43,28 @@ use crate::lateness::{self, PENALTY_OUT_OF_BOUNDS};
 /// (`ARC-396`). Employment's wages and deductions are that money's minor units (`ARC-28`).
 pub const MONEY: &str = "money";
 
+/// Reads `record` as `E`, also one an earlier version of this pack wrote: every later schema of these facts only added
+/// fields that have a default. A reader of an old save words them; the running system decodes the present schema alone.
 fn decode<E: mineworld_contracts::Event + DeserializeOwned>(record: &EventRecord) -> Option<E> {
-    serde_json::from_slice(record.payload_for::<E>().ok()?).ok()
+    (*record.event_type() == E::EVENT_TYPE && record.schema_version() <= E::SCHEMA_VERSION)
+        .then(|| serde_json::from_slice(record.payload()).ok())?
+}
+
+/// Why somebody at the workplace did not work, as the end of a sentence: ": I was asleep.". A reason no installed pack
+/// can word is "for another reason".
+fn because<'a>(why: impl IntoIterator<Item = &'a RejectionCode>) -> String {
+    let (mut known, mut other) = (Vec::new(), false);
+    for reason in why {
+        match closing_words(reason) {
+            Some(words) => known.push(words),
+            None => other = true,
+        }
+    }
+    match (known.is_empty(), other) {
+        (true, _) => ", for another reason.".to_owned(),
+        (false, true) => format!(": {}, and for another reason.", known.join(" and ")),
+        (false, false) => format!(": {}.", known.join(" and ")),
+    }
 }
 
 fn person(id: EntityId) -> WordingRef {
@@ -108,11 +134,14 @@ pub(crate) fn fact(
             if employee == observer {
                 said.say("My shift");
                 said.at(place(world, employee));
-                said.say(if started.present() {
-                    " began; I was there."
+                if started.present() {
+                    said.say(" began; I was there.");
+                } else if started.why().is_empty() {
+                    said.say(" began; I was not there.");
                 } else {
-                    " began; I was not there."
-                });
+                    said.say(" began; I was there but did not work");
+                    said.say(&because(started.why()));
+                }
             } else {
                 said.of(person(employee));
                 said.say("'s shift");
@@ -128,12 +157,23 @@ pub(crate) fn fact(
             if employee == observer {
                 said.say("My shift");
                 said.at(place(world, employee));
-                if ended.worked() == 0 {
-                    said.say(" ended; I was not there.");
-                } else {
-                    said.say(" ended; I was there for ");
-                    said.of(WordingRef::Duration(ended.worked()));
-                    said.say(" of it.");
+                match (ended.worked(), ended.unpaid()) {
+                    (0, 0) => said.say(" ended; I was not there."),
+                    (worked, 0) => {
+                        said.say(" ended; I was there for ");
+                        said.of(WordingRef::Duration(worked));
+                        said.say(" of it.");
+                    }
+                    (0, unpaid) => {
+                        said.say(" ended; I did not work any of it. I was there for ");
+                        said.unpaid(unpaid, &ended);
+                    }
+                    (worked, unpaid) => {
+                        said.say(" ended; I worked ");
+                        said.of(WordingRef::Duration(worked));
+                        said.say(" of it. I was there for another ");
+                        said.unpaid(unpaid, &ended);
+                    }
                 }
             } else {
                 said.of(person(employee));
@@ -197,9 +237,9 @@ fn late(late: &LateForShift, observer: EntityId, world: &WorldRead<'_>) -> Optio
     }
     if late.absent() {
         said.say(if mine {
-            " did not come to my shift"
+            " did not work my shift"
         } else {
-            " did not come to their shift"
+            " did not work their shift"
         });
         said.at(at);
         said.say(" on ");
@@ -242,6 +282,18 @@ impl Sentence {
             self.say(" at ");
             self.of(place);
         }
+    }
+
+    /// `{n}, which is not paid, {m} less: why.`; without a wage no money is worded.
+    fn unpaid(&mut self, seconds: u64, ended: &ShiftEnded) {
+        self.of(WordingRef::Duration(seconds));
+        self.say(", which is not paid");
+        if ended.unpaid_amount() > 0 {
+            self.say(", ");
+            self.of(money(ended.unpaid_amount()));
+            self.say(" less");
+        }
+        self.say(&because(ended.why()));
     }
 
     fn done(self) -> Option<Wording> {
@@ -336,7 +388,7 @@ pub(crate) fn samples() -> Vec<mineworld_sdk::wording::WordingSample> {
     };
     vec![
         sample(|ada, employer, hall| Hired::new(ada, job(employer, hall))),
-        sample(|ada, _, _| ShiftStarted::new(ada, false)),
+        sample(|ada, _, _| ShiftStarted::new(ada, false, Vec::new())),
         sample(|ada, _, _| ShiftEnded::new(ada, 3_600)),
         sample(|ada, employer, _| WageDue::new(ada, employer, 1_200)),
         sample(|ada, employer, _| {

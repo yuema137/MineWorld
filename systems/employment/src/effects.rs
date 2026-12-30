@@ -5,7 +5,7 @@
 //! a group      staff of one employer at one workplace whose clauses, now and after, are the same: two lines, "If it
 //!              passes, …" then "Now, …", also for a repeal
 //! no change    judged on the clauses, not on raw parameters: a new amount for a fine that is off changes nothing
-//! undescribed  what changes and no clause says: the warning thresholds and the window; the grace where lateness costs
+//! undescribed  what changes and no clause says: what counts as being at work; the warning thresholds and the window; the grace where lateness costs
 //!              nothing before or after, since it still decides who is recorded as late; how much a shift makes
 //! ```
 
@@ -117,6 +117,7 @@ fn undescribed(bound: &Bound) -> bool {
         window_days,
         warning_at,
         final_at,
+        attendance,
         // Said by the clauses.
         deduction_enabled: _,
         per_late_minute: _,
@@ -130,13 +131,17 @@ fn undescribed(bound: &Bound) -> bool {
     let grace_told =
         !bound.manages && Terms::of(&bound.without).cost_money() && Terms::of(with).cost_money();
     // `final_at` is read as at least `warning_at` (`EmploymentParameters::level`), so it is compared as it is read.
-    (*window_days, *warning_at, (*final_at).max(*warning_at))
-        != (
-            with.window_days,
-            with.warning_at,
-            with.final_at.max(with.warning_at),
-        )
-        || (*grace_minutes != with.grace_minutes && !grace_told)
+    (
+        *attendance,
+        *window_days,
+        *warning_at,
+        (*final_at).max(*warning_at),
+    ) != (
+        with.attendance,
+        with.window_days,
+        with.warning_at,
+        with.final_at.max(with.warning_at),
+    ) || (*grace_minutes != with.grace_minutes && !grace_told)
         || bound.output_changes()
 }
 

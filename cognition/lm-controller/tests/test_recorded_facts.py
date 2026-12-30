@@ -187,7 +187,7 @@ def test_an_absence_is_told_to_the_employee_and_to_the_manager() -> None:
         manager = EntityId(body["manager"]["entity"])
         told = [complaint_line(body, me, names) for me in (_me(name), manager)]
     rest = "shift at Station News — the second time. It is a warning."
-    assert told == [f"I did not come to my {rest}", f"Bob did not come to the {rest}"]
+    assert told == [f"I did not work my {rest}", f"Bob did not work the {rest}"]
 
 
 def test_an_item_that_is_handed_over_keeps_an_offer() -> None:

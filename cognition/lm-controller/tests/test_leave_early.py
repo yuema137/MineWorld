@@ -352,7 +352,7 @@ def test_the_complaint_line_in_the_manager_s_and_the_employee_s_words() -> None:
     )
     assert (
         complaint_line(_late(absent=True, level="warning", count=2), ALICE, names)
-        == "I did not come to my shift at the Café — the second time. It is a warning."
+        == "I did not work my shift at the Café — the second time. It is a warning."
     )
     assert complaint_line(_late(), EntityId("7000000099"), names) is None, "not my fact"
     _, user = _prompt(_situation(_observation(FROM)), "complaint", "I was late.")
