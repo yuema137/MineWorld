@@ -198,11 +198,16 @@ fn nowhere_to_turn_is_said_of_nobody_who_has_somewhere() {
     let nowhere = |scene: &Scene| {
         let seen = scene.build();
         let choice = DriveParameters::default().choice;
-        outlook(&choice, support::SEED, seen.observer(), &View::of(&seen))
-            .into_iter()
-            .find(|(motive, _)| *motive == Motive::Food)
-            .expect("food is bought by default")
-            .1
+        outlook(
+            &choice,
+            support::SEED,
+            seen.observer(),
+            &View::of(&seen, choice.takes_company_from),
+        )
+        .into_iter()
+        .find(|(motive, _)| *motive == Motive::Food)
+        .expect("food is bought by default")
+        .1
     };
     let one = hungry().looked(SMOKERY, AFTER_GOODS, 9, 0, &[]);
     let both = one.clone().looked(KIOSK, day(0, 1, 0), 3, 0, &[]);

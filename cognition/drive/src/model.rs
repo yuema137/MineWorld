@@ -56,7 +56,7 @@ impl DecisionModel for Drive {
             &parameters.choice,
             consult.seed,
             seen.observer(),
-            &View::of(seen),
+            &View::of(seen, parameters.choice.takes_company_from),
         )
         .into_iter()
         .map(|(motive, nowhere)| Outlook {

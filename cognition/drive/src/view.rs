@@ -245,7 +245,7 @@ impl View {
             shops,
             shops_have_signs: !signs.is_empty(),
             nothing_for_me: shelf::nothing_for_me(observation, &signs, |kind| {
-                nourishing.contains(&kind)
+                nourishing.contains_key(&kind)
             }),
             sleeping: observation
                 .entities()

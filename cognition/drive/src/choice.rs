@@ -175,7 +175,10 @@ pub fn outlook(
 ) -> Vec<(Motive, Option<bool>)> {
     let acting = candidates(choice, view);
     // Whoever eats is offered no second bite meanwhile.
-    let holding = view.held.keys().any(|item| view.nourishing.contains(item));
+    let holding = view
+        .held
+        .keys()
+        .any(|item| view.nourishing.contains_key(item));
     Motive::ALL
         .into_iter()
         .filter(|motive| choice.serves.of(*motive).contains(&Entry::Buy))

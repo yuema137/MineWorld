@@ -21,7 +21,7 @@ use mineworld_contracts::{
     ActionRequest, EntityId, EntityKey, EntityType, EventEnvelope, ItemId, Observation, WorldTime,
 };
 use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel};
-use mineworld_drive::View;
+use mineworld_drive::{TakesCompany, View};
 use mineworld_economy::action::{SetPrice, ShopSide};
 use mineworld_rule_controller::act::request;
 use mineworld_test_support::Scratch;
@@ -50,6 +50,11 @@ const QUAY: Plan = Plan {
     nia_at: "loft",
     ole_keeps: false,
 };
+
+/// From which strength on she takes company is nothing these tests read.
+fn view_of(seen: &Observation<Value>) -> View {
+    View::of(seen, TakesCompany::AsSought)
+}
 
 fn town(name: &str, plan: &Plan) -> Scratch {
     let at = scratch(&format!("{name}-town"));
@@ -303,7 +308,7 @@ fn without_the_switch_she_walks_from_shop_to_shop() {
     );
     assert!(stated(&facts(&log), "goods-seen").is_empty());
     let asked = watch.asked.lock().expect("lives");
-    let views = asked.iter().map(|it| View::of(&seen_by(it)));
+    let views = asked.iter().map(|it| view_of(&seen_by(it)));
     assert!(
         views
             .into_iter()
@@ -322,7 +327,7 @@ fn what_she_remembers_of_the_shop_she_is_in_is_what_it_offers_her() {
     let asked = watch.asked.lock().expect("lives");
     let (mut nothing, mut something) = (0, 0);
     for each in asked.iter() {
-        let view = View::of(&seen_by(each));
+        let view = view_of(&seen_by(each));
         let Some(here) = view.here.filter(|here| view.shops.get(here) == Some(&true)) else {
             continue;
         };
@@ -333,7 +338,7 @@ fn what_she_remembers_of_the_shop_she_is_in_is_what_it_offers_her() {
             offer.act == "buy"
                 && offer
                     .item
-                    .is_some_and(|item| view.nourishing.contains(&item))
+                    .is_some_and(|item| view.nourishing.contains_key(&item))
         };
         let sold = view.offers.iter().any(|offer| feeds(&offer));
         assert_eq!(view.nothing_for_me.contains(&here), !sold, "at {}", each.at);
