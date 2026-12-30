@@ -116,6 +116,10 @@ print('%s.gltf\t%s' % (sys.argv[1], d['url']))
   echo "model $s"
 done
 
+# --- models from sources that give one .glb -------------------------------------
+# Named with their SHA-256 in assets/models/glb_sources.json.
+uv run --script "$here/fetch_glb_models.py" || failed+=("glb models")
+
 # --- alpha for card foliage ----------------------------------------------------
 # Poly Haven's glTF ships JPG base colour, which has no alpha channel, so a
 # material declared alphaMode MASK cuts nothing: shrub_02's leaf cards rendered

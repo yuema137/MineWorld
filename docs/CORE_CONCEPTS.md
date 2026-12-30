@@ -672,7 +672,7 @@ Solid.furnishing   optional key: the furnishing this solid belongs to
   names its key — are what a body meets; the server resolves against them as against any solid. Its
   look belongs to a Presentation Pack, which binds a `kind` to a model or a sprite. Example: the café
   lists `{ key: table.east, kind: table.round, at: (4 860, 3 160) }`, one solid names `table.east`, and
-  the 3D pack draws `round_wooden_table_02` there. A world whose table stands a metre further west is
+  the 3D pack draws `round_pedestal_table_01` there. A world whose table stands a metre further west is
   drawn a metre further west, with no client change.
 - **The link is total.** Every furnishing is named by at least one solid, and every solid's
   `furnishing` names a furnishing of its place, so a piece with nothing a body can meet cannot be

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "about": "Props that come from their source as one .glb file. tools/fetch_glb_models.py downloads each, refuses it unless its SHA-256 is the one here, and writes assets/models/<slug>/<slug>.gltf with its .bin and its maps, reduced to max_px on the longer side. maps: which image of the file, by its place in it, is which map. copyright goes into the .gltf's own asset.copyright field.",
+  "models": {
+    "round_pedestal_table_01": {
+      "url": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/P/B07QFB1TMP.glb",
+      "sha256": "5a97acd5fd06e98d2317a3163fbe785209791aa1c5b6dc620b1df019936cbe1b",
+      "maps": ["nor_gl", "arm", "diff"],
+      "max_px": 1024,
+      "licence": "CC-BY-4.0",
+      "copyright": "Amazon Berkeley Objects (c) Amazon.com, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; model B07QFB1TMP, maps reduced and file repacked by MineWorld"
+    }
+  }
+}
