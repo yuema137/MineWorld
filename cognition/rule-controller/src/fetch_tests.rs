@@ -583,6 +583,15 @@ fn far_shops() -> Scene {
     }
 }
 
+/// The same street with a shop through one of its doorways, the only kind `rule` walks to.
+fn next_door_shop() -> Scene {
+    let far = far_shops();
+    Scene {
+        doors: vec![(HOME, vec!["residential"]), (DELI, vec!["shop"])],
+        ..far
+    }
+}
+
 /// The ranking is (doors, length, `PlaceId`), whatever order `ways` and `shop-stock` list them in. `rule`
 /// itself walks to a shop behind a doorway here and to no other: further away it stays on its day.
 #[test]
@@ -751,7 +760,7 @@ fn late_and_hungry_a_rule_seat_walks_to_no_shop_but_still_buys_here() {
     };
     let late = Scene {
         job: Some((STORE, "05:00", "13:00")),
-        ..far_shops()
+        ..next_door_shop()
     };
     assert_eq!(
         decide(&late),
@@ -763,7 +772,7 @@ fn late_and_hungry_a_rule_seat_walks_to_no_shop_but_still_buys_here() {
     assert_eq!(what(&bought), ("buy".to_owned(), json!(BREAD.to_string())));
     let off_shift = Scene {
         job: Some((STORE, "13:00", "21:00")),
-        ..far_shops()
+        ..next_door_shop()
     };
     let walk = decide(&off_shift).expect("walks");
     assert_eq!(what(&walk), ("walk-to".to_owned(), walked(DELI)));
@@ -842,7 +851,7 @@ fn a_night_shift_across_midnight_is_in_force_and_its_start_is_fitted() {
         let scene = Scene {
             job: Some((STORE, "22:00", "06:00")),
             now,
-            ..far_shops()
+            ..next_door_shop()
         };
         let observation = scene.build();
         policy
