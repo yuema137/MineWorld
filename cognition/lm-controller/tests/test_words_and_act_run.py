@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ import pytest
 from lockstep_two_part import WHY, WHY_GIVEN
 from mineworld_sdk.wire.contract import PerceivedEvent
 from mineworld_sdk.wire.ids import EntityId
-from test_lockstep_closings import Lane
+from test_lockstep_closings import REPOSITORY, Lane
 
 from mineworld_cognition.controller.received import Received
 
@@ -132,8 +133,14 @@ def _each_item_is_told_once(lane: Lane) -> None:
 @pytest.mark.real_binary
 def test_two_people_say_good_night_and_both_lie_down(tmp_path: Path) -> None:
     """`held_act` (`ARC-420`): the world refuses a sleep while its sleeper is still speaking. Each asks once, is refused,
-    and lies down when the line is over, without another question to the model."""
-    lane = Lane(tmp_path, script="lockstep_good_night.py")
+    and lies down when the line is over, without another question to the model. In this town one may sleep anywhere, so
+    that it does not depend on who meets whom at home."""
+    town = tmp_path / "market-town"  # a World Pack's id is its directory's name
+    shutil.copytree(REPOSITORY / "worlds" / "market-town", town)
+    sleep = town / "configure" / "sleep.yaml"
+    anywhere = "rules:\n  - { action: sleep, place: place, effect: permit }\n"
+    sleep.write_text(sleep.read_text(encoding="utf-8") + anywhere, encoding="utf-8")
+    lane = Lane(tmp_path, script="lockstep_good_night.py", world=town)
     config = lane.config()
     config.write_text(config.read_text(encoding="utf-8") + "words_with_act = true\n", "utf-8")
     lane.run(1, config)
