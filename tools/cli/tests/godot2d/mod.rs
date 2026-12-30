@@ -453,6 +453,8 @@ pub struct StubScript {
     /// World seconds per wall second, told in the welcome (`time_scale`, `ARC-69`); 0 means 1. A
     /// stride then comes every 1 000 / scale wall milliseconds.
     pub time_scale: u32,
+    /// What to answer the `n`-th request with instead, if anything: a frame without its token.
+    pub answer: Option<fn(usize) -> Option<Value>>,
 }
 
 impl StubScript {
@@ -588,6 +590,13 @@ pub async fn stub(script: StubScript) -> (SocketAddr, Arc<Mutex<StubLog>>) {
                         }
                         Some("submit") => {
                             let request = frame["request"].clone();
+                            let next = shared.lock().expect("log").submitted.len() + 1;
+                            if let Some(mut said) = script.answer.and_then(|answer| answer(next)) {
+                                shared.lock().expect("log").submitted.push((Instant::now(), request));
+                                said["token"] = frame["token"].clone();
+                                let _ = socket.send(Message::Text(said.to_string().into())).await;
+                                continue;
+                            }
                             let (n, result) = {
                                 let mut log = shared.lock().expect("log");
                                 log.submitted.push((Instant::now(), request.clone()));
