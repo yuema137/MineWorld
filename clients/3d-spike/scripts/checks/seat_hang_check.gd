@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Nobody hangs over a seat (#1169).
 ##
-##   godot --headless --path clients/3d-spike --script res://scripts/checks/seat_hang_check.gd
+##   godot --headless --fixed-fps 60 --path clients/3d-spike --script res://scripts/checks/seat_hang_check.gd
 ##
 ## On the Social Café's stools, which are higher than any body's legs reach, people were drawn half standing, up to 13 cm
 ## over the seat. The seat gate passed: it asks for the body's lowest seat vertex, and that was far down the sloping
@@ -107,6 +107,10 @@ func _seat(h: Human, what: String, height: float, bound: float) -> void:
 		if sole < height - HumanSeat.CHAIR_SEAT_M - STANDING_M:
 			_fail("%s: the hanging feet are stretched to %.3f m over the floor" % [what, sole])
 	h.stand()
+	for i in 600:
+		if not h.is_sitting():
+			break
+		await process_frame
 	for i in 40:
 		await process_frame
 	sole = await _sole(h)
