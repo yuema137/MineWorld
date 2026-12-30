@@ -299,6 +299,12 @@
           "title": "Feeling",
           "type": "boolean"
         },
+        "feeling_change": {
+          "default": false,
+          "description": "Whether the line that tells a changed feeling also says what it was before (`ARC-401`), as in `Hunger: hungry (before: famished)`: the word at the seat's previous observation. A feeling that was not shown then has none. `false`, the default, tells the new word alone and keeps the request byte for byte.",
+          "title": "Feeling Change",
+          "type": "boolean"
+        },
         "greet_cooldown_s": {
           "default": 1800,
           "description": "World seconds before the same person may trigger a greeting again, from 0 to 86400.",
@@ -484,6 +490,19 @@
           "default": null,
           "description": "Overrides `[controller]` decision_log_mib for this seat.",
           "title": "Decision Log Mib"
+        },
+        "feeling_change": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Overrides `[controller]` feeling_change for this seat.",
+          "title": "Feeling Change"
         },
         "greet_cooldown_s": {
           "anyOf": [

@@ -473,6 +473,14 @@ class ControllerConfig(ConfigModel):
             " `false`, the default, asks for no reason and keeps the request byte for byte."
         ),
     )
+    feeling_change: bool = Field(
+        default=False,
+        description=(
+            "Whether the line that tells a changed feeling also says what it was before (`ARC-401`), as in `Hunger: hungry"
+            " (before: famished)`: the word at the seat's previous observation. A feeling that was not shown then has none."
+            " `false`, the default, tells the new word alone and keeps the request byte for byte."
+        ),
+    )
     notice_told: bool = Field(
         default=False,
         description=(
@@ -632,6 +640,9 @@ class ControllerOverrides(ConfigModel):
     )
     keep_reasons: bool | None = Field(
         default=None, description="Overrides `[controller]` keep_reasons for this seat."
+    )
+    feeling_change: bool | None = Field(
+        default=None, description="Overrides `[controller]` feeling_change for this seat."
     )
     notice_told: bool | None = Field(
         default=None, description="Overrides `[controller]` notice_told for this seat."
