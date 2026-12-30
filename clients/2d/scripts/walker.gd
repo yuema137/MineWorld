@@ -329,9 +329,12 @@ func _refused_stride(step: Dictionary) -> void:
 		_refused.refused(step["place"], step["door"], [body_plan, accepted_plan], Time.get_ticks_msec())
 
 
+## The walk in flight was refused. When the player has asked for another one meanwhile, that one is still to be walked:
+## nothing they wait for has ended.
 func _refused_walk() -> void:
 	_reconcile_next = true
-	_end_walk(false)
+	if _wanted.is_empty():
+		_end_walk(false)
 
 
 func _end_walk(completed: bool) -> void:

@@ -4,8 +4,12 @@
 ## `Human.sit(seat_y)` puts the `Hips` joint at `seat_y`; how far the buttocks and the thighs' undersides
 ## hang below that joint depends on the body (its build, its clothes). This measures it, from the posed
 ## skeleton, skinning each seat vertex on the CPU exactly as the GPU does (Σ w · pose(bone) · bind), so a
-## body is seated with its own lowest seat vertex on the seat -- one placement rule for every body,
+## body is seated with the skin under its own hips on the seat -- one placement rule for every body,
 ## nothing per person (the charter's "tools first, no hand-tuning").
+##
+## The skin under the hips, and not the lowest vertex of the thighs: a body is one fused surface, its clothes included, and
+## nothing in it says which vertices are cloth. The hem of a skirt or an apron follows the thighs and hangs below them, in
+## front of the hips. Taken for the skin a body sits on, it held `hana-sato` 7 cm over every chair (#1186).
 ##
 ## The seat vertices: those whose strongest bone is the hips or an upper leg, from BEHIND_M behind the
 ## hips joint forward (a fused pack or a coat's tail hangs further back, against a backrest, and is not a
@@ -16,11 +20,14 @@ extends RefCounted
 const SEAT_BONES := ["Hips", "LeftUpperLeg", "RightUpperLeg"]
 const BEHIND_M := 0.10
 const AROUND_M := 0.45
+## How far in front of the hips joint the skin still counts as under it: half a thigh's thickness, no thigh's length.
+const UNDER_M := 0.05
 
 
 ## The lowest seat vertex of `h`'s current pose, in world space, or INF when the body has no skinned
-## seat vertex (a stand-in figure) or its skin did not read back whole (`SkinArrays`).
-static func lowest(h: Human) -> float:
+## seat vertex (a stand-in figure) or its skin did not read back whole (`SkinArrays`). `front_m`: only as far in front
+## of the hips joint as that: [constant UNDER_M] for what lies on the seat, [constant AROUND_M] for the whole thighs.
+static func lowest(h: Human, front_m := UNDER_M) -> float:
 	var sk := h.skeleton
 	if sk == null:
 		return INF
@@ -70,7 +77,7 @@ static func lowest(h: Human) -> float:
 						p += (mats[bi[i * per + k]] * v[i]) * w
 				var d := p - hip
 				var along := d.dot(fwd)
-				if along < -BEHIND_M or along > AROUND_M or absf(d.dot(side)) > AROUND_M:
+				if along < -BEHIND_M or along > front_m or absf(d.dot(side)) > AROUND_M:
 					continue
 				low = minf(low, p.y)
 	return low
