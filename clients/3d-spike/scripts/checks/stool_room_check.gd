@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Whoever sits on a stool of the Social Café has room at the drinks ledge (#1169), headless:
 ##
-##   godot --headless --path clients/3d-spike --script res://scripts/checks/stool_room_check.gd
+##   godot --headless --fixed-fps 60 --path clients/3d-spike --script res://scripts/checks/stool_room_check.gd
 ##
 ## The ledge was 76 cm high and the stools' seats are 69 cm: seated upright, all 22 bodies had their legs inside the
 ## ledge. The café is drawn from its depiction and the recorded observations, and every body of the cast (`SKIP` without its
@@ -16,13 +16,26 @@ extends SceneTree
 ##
 ## The stool's low backrest is behind the person: every stool faces the way the person on it does, within TURNED_MD.
 ##
+## Every body then gets up and sits down again, as a resident does (`SliceFigures`) and as the player (`SlicePlayerSeat`).
+## Both ways the legs' height goes with the body's: in every drawn frame the legs are out of the slab and no foot is higher
+## than it hangs seated (within SWAY_M), and the hips move no further than HIPS_M in one frame. The body once stood at once while its legs
+## were still bent: the feet hung up to 53 cm up and came down through the ledge.
+##
 ## Prints `[FAIL] …` lines and `stool_room_check: PASS|FAIL`; exits non-zero on a failure.
 
 const WORLD := "social-cafe"
 const STOOLS := "stool.bar"
 const TURNED_MD := 45000
 const LEGS: PackedStringArray = ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]
+const FEET: PackedStringArray = ["LeftFoot", "RightFoot", "LeftToes", "RightToes"]
 const SAME_M := 0.002
+## A seated body breathes, and the bent legs go with the hips for a moment: 5 mm at the most over the 23 bodies. The fault
+## was 140 mm and more.
+const SWAY_M := 0.01
+## As `sit_jumps_check`'s HIPS_MM.
+const HIPS_M := 0.04
+## Frames read of each way: the cross-fade is 12, at 60 a second.
+const FRAMES := 24
 const LEG_ROOM_M := 0.02
 ## The slab is looked for this far round the solid.
 const NEAR_M := 0.12
@@ -57,8 +70,7 @@ func _run() -> void:
 		_fail("no stool with a place to sit was found")
 	else:
 		var art: Array = world.depiction.models.placed.map(func(m: Dictionary) -> Node3D: return m["root"])
-		var under := _drawn_ledge(ledge, art)
-		await _sit_all(seats[0], world.stage, art, ledge, under)
+		await _sit_all(seats[0], world.stage, art, ledge, _drawn_ledge(ledge, art))
 	print("stool_room_check: %s" % ("PASS" if _fails == 0 else "FAIL, %d" % _fails))
 	await SliceQuit.when_drained(self, 0 if _fails == 0 else 1)
 
@@ -100,11 +112,11 @@ func _ledge(o: MineWorldObservation, layout: SliceLayout, seat: Dictionary) -> A
 	return AABB()
 
 
-## Compares the slab drawn at `ledge` with it, and what stands on the slab with the slab. The slab's underside.
-func _drawn_ledge(ledge: AABB, art: Array) -> float:
+## Compares the slab drawn at `ledge` with it, and what stands on the slab with the slab. The slab, or an empty box.
+func _drawn_ledge(ledge: AABB, art: Array) -> AABB:
 	if not ledge.has_volume():
 		_fail("the world has no solid over the knees of a person on a stool")
-		return INF
+		return AABB()
 	var boxes: Array[AABB] = []
 	# The exporter joins pieces of one material into one mesh, so the slab is the triangles there, not a mesh of its own.
 	var near := ledge.grow(NEAR_M)
@@ -123,7 +135,7 @@ func _drawn_ledge(ledge: AABB, art: Array) -> float:
 	var off := (slab.position - ledge.position).abs().max((slab.end - ledge.end).abs())
 	if slab == AABB() or maxf(off.x, off.z) > SAME_M or absf(slab.end.y - ledge.end.y) > SAME_M:
 		_fail("the slab drawn at the ledge is %s, the world's solid %s" % [slab, ledge])
-		return INF
+		return AABB()
 	var stood := 0
 	for box in boxes:
 		var mid := box.get_center()
@@ -136,10 +148,11 @@ func _drawn_ledge(ledge: AABB, art: Array) -> float:
 		ledge.size.y, slab.size.y * 1000.0, slab.size.z * 1000.0, stood])
 	if stood == 0:
 		_fail("no cup stands on the ledge")
-	return slab.position.y
+	return slab
 
 
-func _sit_all(seat: Dictionary, stage: Node3D, art: Array, ledge: AABB, under: float) -> void:
+func _sit_all(seat: Dictionary, stage: Node3D, art: Array, ledge: AABB, slab: AABB) -> void:
+	var under := slab.position.y if slab.has_volume() else INF
 	var at: Vector3 = seat["at"]
 	var got := SliceProbeSeat.requested_bodies(SliceCast.load_pack(SlicePack.select().dir), PackedStringArray())
 	for m: Array in got["missing"]:
@@ -164,6 +177,9 @@ func _sit_all(seat: Dictionary, stage: Node3D, art: Array, ledge: AABB, under: f
 			_fail("%s has %.0f mm between the legs and the ledge" % [b[0], (under - top) * 1000.0])
 		for why: String in found["fails"]:
 			_fail(why)
+		for player in [false, true]:
+			await _up_and_down(npc.body, "%s, %s" % [b[0], "the player" if player else "a resident"], player,
+				float(seat["height"]), slab, at.y)
 		npc.queue_free()
 		await process_frame
 	if _under == 0:
@@ -177,3 +193,48 @@ func _highest_under(h: Human, ledge: AABB) -> float:
 		if v.x > ledge.position.x and v.x < ledge.end.x and v.z > ledge.position.z and v.z < ledge.end.z:
 			top = maxf(top, v.y)
 	return top
+
+
+## The body gets up from the seat it is on and sits down again; every drawn frame of both is read.
+func _up_and_down(h: Human, who: String, player: bool, height: float, slab: AABB, floor_y: float) -> void:
+	var hung := (await _frame(h, slab))["foot"] as float
+	h.stand(player)
+	await _read(h, "%s getting up" % who, slab, hung, floor_y)
+	if h.is_sitting():
+		_fail("%s has not got up after %d frames" % [who, FRAMES])
+	await h.sit_on(height, player)
+	await _read(h, "%s sitting down" % who, slab, hung, floor_y)
+	await h.seat_settled_pose()
+
+
+func _read(h: Human, what: String, slab: AABB, hung: float, floor_y: float) -> void:
+	var foot := -INF
+	var inside := 0
+	var step := 0.0
+	var last := {}
+	for i in FRAMES:
+		var now := await _frame(h, slab)
+		foot = maxf(foot, now["foot"])
+		inside = maxi(inside, now["inside"])
+		if not last.is_empty():
+			step = maxf(step, (now["hips"] as Vector3).distance_to(last["hips"]))
+		last = now
+	print("WAY %s: the lower foot up to %.0f mm over the floor (%.0f mm seated), %d vertices in the ledge, the hips %.0f mm in one frame" % [
+		what, (foot - floor_y) * 1000.0, (hung - floor_y) * 1000.0, inside, step * 1000.0])
+	if foot > hung + SWAY_M:
+		_fail("%s: the feet hang %.0f mm higher than seated" % [what, (foot - hung) * 1000.0])
+	if inside > 0:
+		_fail("%s: %d vertices of the legs are in the ledge in one frame" % [what, inside])
+	if step > HIPS_M:
+		_fail("%s: the hips go %.0f mm in one frame" % [what, step * 1000.0])
+
+
+## The body as this frame draws it: its lowest foot, the vertices of legs and feet inside `slab`, and its hips.
+func _frame(h: Human, slab: AABB) -> Dictionary:
+	var foot := INF
+	var inside := 0
+	for v in await SliceClipContact.skin_now(h, LEGS + FEET):
+		foot = minf(foot, v.y)
+		inside += int(slab.has_volume() and slab.has_point(v))
+	var sk := h.skeleton
+	return {"foot": foot, "inside": inside, "hips": sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Hips")).origin}

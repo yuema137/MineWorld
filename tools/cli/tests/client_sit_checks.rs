@@ -638,7 +638,8 @@ fn nobody_hangs_over_a_seat() {
 #[test]
 #[ignore = "starts Godot"]
 fn whoever_sits_at_the_drinks_ledge_has_room() {
-    run(
+    run_with(
+        &["--fixed-fps", "60"],
         THREE_D,
         "res://scripts/checks/stool_room_check.gd",
         "stool_room_check: PASS",
