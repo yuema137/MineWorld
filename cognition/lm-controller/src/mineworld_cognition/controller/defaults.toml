@@ -1,0 +1,6 @@
+# The defaults of `[controller]` that name what only packs know. A list that an operator gives replaces the whole list.
+
+[controller]
+# Whoever does one of these acts is no longer in the conversation: it waits until the person's words are settled, and
+# what was held for an earlier line is stale after it.
+acts_after_words = ["walk-to", "sleep", "sleep-until"]

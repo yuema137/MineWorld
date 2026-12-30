@@ -9,7 +9,8 @@ is. This chooses which rows a decision sees, in at most `SECTION_BYTES`:
 here   the row's subject is present, is on offer, or is named in the words just heard: newest first. The first
        RESERVED bytes are theirs
 own    what I did, what was done to me, and what is about me: what its owner calls lasting first, then newest
-rest   anything else I know, newest first, where room is left
+rest   anything else I know, where room is left: what its owner calls lasting first (a rule in force), then what is
+       here, then newest first
 ```
 
 What one part leaves, the next may use. A slot its owner declares `newest_only` has one row at most (when I last ate).
@@ -290,7 +291,8 @@ def chosen(
                 used += size
 
     fill(about, RESERVED)
-    for part in (own, about, pairs):
+    lasting = [pair for pair in pairs if pair[0].lasting]
+    for part in (own, lasting, about, pairs):
         fill(part, room)
     picked.sort(key=lambda pair: pair[0].age, reverse=True)
     return picked
