@@ -89,8 +89,9 @@ fn in_force(day: &Parts, at: i64) -> (i64, [String; 2]) {
     (since, tells)
 }
 
-/// The claim about net-loft, for the model `decisions` drives it with.
-fn says_only_what_the_list_says(name: &str, world: &Path) {
+/// The claim about net-loft, for the model `decisions` drives it with; `gaps` are what ends a talk for Runa and for Tove
+/// when they are spoken to.
+fn says_only_what_the_list_says(name: &str, world: &Path, gaps: [i64; 2]) {
     let save = fresh(name);
     let output = mineworld(&[
         "run",
@@ -113,12 +114,13 @@ fn says_only_what_the_list_says(name: &str, world: &Path) {
         panic!("two people speak: {speakers:?}")
     };
     let day_of = |who: EntityId| if who == runa { &RUNA } else { &TOVE };
+    let gap_of = |who: EntityId| gaps[usize::from(who != runa)];
 
     // The k-th line a speaker says within one part of the listener's day.
     let mut told: BTreeMap<(EntityId, i64), usize> = BTreeMap::new();
     let mut seen = [0_usize; 3];
     // Lines past the tells, and how many of them were followed at once by a line of the listener: after a silence of
-    // more than 30 minutes, of 5 to 30, and shorter.
+    // more than the listener's gap, of 5 minutes to that, and shorter.
     let mut past = [(0_usize, 0_usize); 3];
     for (index, (at, speaker, listener, words, over)) in lines.iter().enumerate() {
         let answer = words != "Hei der.";
@@ -150,7 +152,8 @@ fn says_only_what_the_list_says(name: &str, world: &Path) {
                 .iter()
                 .find(|line| line.1 == *listener)
                 .filter(|line| line.0 == *over);
-            let kind = &mut past[usize::from(silence <= GAP) + usize::from(silence <= 300)];
+            let kind =
+                &mut past[usize::from(silence <= gap_of(*listener)) + usize::from(silence <= 300)];
             kind.0 += 1;
             kind.1 += usize::from(back.is_some());
         }
@@ -175,7 +178,18 @@ fn says_only_what_the_list_says(name: &str, world: &Path) {
 
 #[test]
 fn a_world_s_own_sentences_are_the_only_ones_said_there() {
-    says_only_what_the_list_says("own-words-rule", Path::new(LOFT));
+    says_only_what_the_list_says("own-words-rule", Path::new(LOFT), [GAP, GAP]);
+}
+
+/// The host tells each seat the gap of its own person: ten minutes for the elder, not the world's thirty.
+#[test]
+fn each_person_s_own_gap_counts() {
+    let world = loft(
+        "own-words-gap-world",
+        "configure/conversation.yaml",
+        "parameters:\n  - { remembered: 3, gap: 1800 }\n  - { target: elder, gap: 600 }\n",
+    );
+    says_only_what_the_list_says("own-words-gap", &world, [GAP, 600]);
 }
 
 #[test]
@@ -186,7 +200,13 @@ fn motivated_says_a_world_s_own_sentences_too() {
                 \x20         - \"Så kommer {next_label} klokka {next_from}.\"\n\
                 default: motivated\n";
     let world = loft("own-words-motivated-world", "decisions.yaml", list);
-    says_only_what_the_list_says("own-words-motivated", &world);
+    // It speaks a few times a day, so a talk there ends after four hours.
+    std::fs::write(
+        world.join("configure/conversation.yaml"),
+        "parameters:\n  - { remembered: 3, gap: 14400 }\n",
+    )
+    .expect("written");
+    says_only_what_the_list_says("own-words-motivated", &world, [14_400, 14_400]);
 }
 
 /// Thirty days of a bundled town with no list of its own: every line is a default sentence, filled from the speaker's

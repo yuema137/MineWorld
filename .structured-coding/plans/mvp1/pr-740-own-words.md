@@ -29,15 +29,16 @@ by the lowest id, not by the speaker.
 
 Measured as the contract asks, the build of revision 3 did not land: silence that means only "nothing new" was no rare case. Eight seeds of 30 days each:
 
-| | Market Town: before | revision 3 | revision 4 | Social Café: before | revision 3 | revision 4 |
-| --- | --- | --- | --- | --- | --- | --- |
-| conversations a day | 53 | 53 | 53 | 118 | 120 | 119 |
-| nobody answers, only because there is nothing new | – | 11 % | 0 | – | 15 % | 0 |
-| only one of the two speaks, for any reason | 31 % | 42 % | 32 % | 30 % | 46 % | 31 % |
-| both speak, and only greetings | 0.3 % | 1.0 % | 11.4 % | 0.2 % | 1.1 % | 14.9 % |
-| longest exchange, lines | 38 | 8 | 7 | 38 | 8 | 8 |
-| lines in a conversation | 3.7 | 2.7 | 2.9 | 3.7 | 2.6 | 2.9 |
-| lines that contain a quotation, of 240 days | 33,664 | 0 | 0 | 76,565 | 0 | 0 |
+| | Market Town: before | rev. 3 | rev. 4 | Social Café: before | rev. 3 | rev. 4 | Lakeside: before | rev. 3 | rev. 4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| conversations a day | 53 | 53 | 53 | 118 | 120 | 119 | 101 | 103 | 101 |
+| nobody answers, only because there is nothing new | – | 11 % | 0 | – | 15 % | 0 | – | 24 % | 0 |
+| only one of the two speaks, for any reason | 31 % | 42 % | 32 % | 30 % | 46 % | 31 % | 26 % | 50 % | 26 % |
+| both speak, and only greetings | 0.3 % | 1.0 % | 11.4 % | 0.2 % | 1.1 % | 14.9 % | 0.2 % | 1.2 % | 23.2 % |
+| whoever greeted first greets a second time | – | – | 7.8 % | – | – | 10.8 % | – | – | 16.6 % |
+| longest exchange, lines | 38 | 8 | 7 | 38 | 8 | 8 | 44 | 7 | 8 |
+| lines in a conversation | 3.7 | 2.7 | 2.9 | 3.7 | 2.6 | 2.9 | 3.9 | 2.4 | 2.8 |
+| lines that contain a quotation, of 240 days | 33,664 | 0 | 0 | 76,565 | 0 | 0 | 69,659 | 0 | 0 |
 
 **The smallest correction.** When everything is told and the speaker's line comes after a silence of theirs longer than the one that ends a talk in this
 world, the answer is a greeting, drawn like any other. Their next line in the same talk gets nothing. One example, the same two neighbours in the same second:
@@ -50,7 +51,7 @@ world, the answer is a greeting, drawn like any other. Their next line in the sa
   (`DecisionModel::in_a_world`), with the least `gap` that can apply to that person, so that nobody is left without an answer.
 - **It looks at times, not at words,** so it needs no way to tell a greeting from another line.
 - **Known flaw, accepted.** The one who greeted first can greet a second time: "Nice to see you." – "Good morning." – "Busy in here today." To them the greeting back
-  is a line after a silence, and a person is shown only what they heard, not what they said. It ends there. Avoiding it would change conversation's contract.
+  is a line after a silence, and a person is shown only what they heard, not what they said. It ends there; how often it happens is in the table. Avoiding it would change conversation's contract.
 - A model with no tells still never answers.
 
 ## What a resident answers
