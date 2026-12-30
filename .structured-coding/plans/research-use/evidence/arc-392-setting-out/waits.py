@@ -40,11 +40,17 @@ def rate(length, pace, start=0):
     return None
 
 
+def delay(length, pace):
+    """B: the first consult at or after the delay; None when the part is over by then."""
+    at = consult(random.randint(0, SPREAD), pace)
+    return at if at < length else None
+
+
 VARIANTS = {
     "today: the rate": rate,
     "SD as frozen: delay, then rate": lambda length, pace: rate(length, pace, consult(random.randint(0, SPREAD), pace)),
     "A: a condition": lambda length, pace: 0,
-    "B: the delay alone": lambda length, pace: consult(random.randint(0, SPREAD), pace),
+    "B: the delay alone": delay,
 }
 
 random.seed(1)
