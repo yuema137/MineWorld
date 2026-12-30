@@ -1,0 +1,27 @@
+name: lm-run-own3
+on:
+  push:
+    branches: ["lm-run/own3"]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: worldpack, run: "cargo test --locked -p mineworld-worldpack -p mineworld-installed-systems -p mineworld-economy --no-fail-fast" }
+          - { name: clippy, run: "cargo clippy --locked -p mineworld-presence -p mineworld-inventory -p mineworld-economy -p mineworld-consumption -p mineworld-worldpack -p mineworld-rule-controller -p mineworld-motivated -p mineworld-drive --all-targets -- -D warnings && cargo fmt --all --check" }
+          - { name: b-sleep, ref: 76963b412f54872f295fad87202fd4676d6c6843, run: "cargo test --locked -p mineworld-sleep -p mineworld-conversation -p mineworld-worldpack -p mineworld-installed-systems --no-fail-fast; R=$?; cargo clippy --locked -p mineworld-sleep --all-targets -- -D warnings && cargo fmt --all --check && python3 /tmp/s.py && exit $R" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: cp mutants_sleep.py /tmp/s.py && git checkout -q ${{ matrix.ref || '39c9457fba812d573e9792b9c7474415e0a0be15' }}
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", enable-cache: false }
+      - run: uv sync --locked
+      - run: ${{ matrix.run }}
