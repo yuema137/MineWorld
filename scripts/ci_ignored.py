@@ -30,7 +30,8 @@ import sys
 import tempfile
 import tomllib
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 CLI = "mineworld-cli"
@@ -237,10 +238,11 @@ def runs_file(command: list[str], entry: str) -> bool:
     or only checks itself (`--self-test`) does not."""
     if any(NARROWED.match(word) for word in command):
         return False
-    words, file = entry.split(), Path(entry)
+    # An entry and a command name files with `/` on every OS; a `Path` would turn them round on Windows.
+    words, file = entry.split(), PurePosixPath(entry)
     return (any(command[at:at + len(words)] == words for at in range(len(command)))
             or ("pytest" in command and file.match("test_*.py") and any(
-                str(folder) in command for folder in file.parents if folder != Path("."))))
+                str(folder) in command for folder in file.parents if folder != PurePosixPath("."))))
 
 
 def run_elsewhere(elsewhere: dict[str, str], layers: dict[str, list[list[str]]], used: set[str]) -> set[str]:
@@ -443,6 +445,19 @@ def elsewhere_cases(godot_targets: set[str]) -> list[tuple[str, bool]]:
     ]
 
 
+def runs_file_as_it_should() -> bool:
+    return [runs_file(command, "a/b/tests/test_x.py") for command in (
+        ["pytest", "a/b"], ["pytest", "a/b/tests/test_x.py"], ["python3", "a/b/tests/test_x.py"], ["pytest", "b"],
+        ["ruff", "check", "a/b"], ["pytest", "a/b", "-m", "not slow"], ["pytest", "a/b", "--ignore=a/b/tests"],
+        ["python3", "a/b/tests/test_x.py", "--self-test"])] == [True] * 3 + [False] * 5
+
+
+def runs_file_as_it_should_on_windows() -> bool:
+    """The same on any OS, with this module's `Path` made a Windows path (#1268: the nightly's Windows shard was red)."""
+    with mock.patch.dict(globals(), {"Path": PureWindowsPath}):
+        return runs_file_as_it_should()
+
+
 def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
     found = failures(godot_targets)
     for failure in found:
@@ -504,10 +519,8 @@ def self_test(godot_targets: set[str]) -> list[tuple[str, bool]]:
          [run_in_layers({"x": [[*cargo, "--ignored"]], "y": [GODOT_COMMAND]}, used, abc, {"u"})
           for used in ({"x"}, {"y"}, set())] == [{"t::a", "t::ab"}, {"u::a"}, set()]),
         ("a file runs where a command names it, or pytest a folder above it, and nothing narrows the run",
-         [runs_file(command, "a/tests/test_x.py") for command in (
-             ["pytest", "a"], ["pytest", "a/tests/test_x.py"], ["python3", "a/tests/test_x.py"], ["pytest", "b"],
-             ["ruff", "check", "a"], ["pytest", "a", "-m", "not slow"], ["pytest", "a", "--ignore=a/tests"],
-             ["python3", "a/tests/test_x.py", "--self-test"])] == [True] * 3 + [False] * 5),
+         runs_file_as_it_should()),
+        ("and it does where paths are Windows paths", runs_file_as_it_should_on_windows()),
         ("pytest runs no helper beside its tests", not runs_file(["pytest", "a"], "a/tests/helper.py")),
         ("a listed file counts only when a used layer runs it; a workflow counts by itself",
          [run_elsewhere({"t::a": "a/tests/test_x.py", "t::b": ".github/workflows/b.yml"}, {"x": [["pytest", "a"]]}, used)

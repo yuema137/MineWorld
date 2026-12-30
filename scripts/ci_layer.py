@@ -426,7 +426,7 @@ LAYERS.update({
     ],
     # S33-i (AC-i-4, ARC-175): the scripted MCP agent walks Lakeside while a real 3D client watches from the
     # street. It needs Godot and the Python workspace and no bash launcher, so unlike `clients-probes` it runs
-    # in all three `clients-<os>` jobs, after their `clients` layer, each of which sets up uv.
+    # on all three OSes: in `clients-probes-linux`, `clients-mac` and `clients-windows-2`, each of which sets up uv.
     "agent-observer": [
         ["uv", "sync", "--locked"],
         ["cargo", "build", "-p", "mineworld-cli"],
