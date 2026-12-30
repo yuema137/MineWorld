@@ -10,6 +10,12 @@ Execution contract:     §8
 Lifecycle:              DESIGN FROZEN — 2026-11-28 (implementation post-MVP)
 ```
 
+**Amended 2026-12-29 (operator, item 12):** the amendment of that date to
+[`ARC-392`](../../../docs/decisions/ARC-392.md) governs where the two differ. The offset replaces the chance
+`FOLLOWS_AGENDA` instead of being added to it; I-SD-2's `day` is the day on which the part begins; a shift has no delay;
+`motivated` takes the offset for punctual parts only; I-SD-5 and AC-SD-6 no longer hold for `rule` (with a spread of 0
+they leave at the first consult). It adds acceptance bounds and a test on a world made for it.
+
 **Effort:** `mvp1` (post-MVP follow-up).
 
 **Origin:** the walker-avoidance analysis

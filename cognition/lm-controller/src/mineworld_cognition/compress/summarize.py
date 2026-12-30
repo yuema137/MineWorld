@@ -59,10 +59,13 @@ class StructuralSummarizer:
     ) -> str:
         """`Day 12, 09:10\N{EN DASH}09:40, somewhere: with Bob Achterberg; 6 notable moments, 3 mine;
         4 others came and went; Bob Achterberg said to me: «…»`. The times are of what I was awake to; `Day 12, while I
-        slept, somewhere: …` when I was awake to none of it."""
+        slept, somewhere: …` when I was awake to none of it. Whom a record from another place names was not here
+        (#1090), and it gives the closing words only where no record of this place does."""
         notable = [record for record in records if record.salience == "notable"]
-        company = list(dict.fromkeys(c for record in notable for c in record.counterparts))
-        everyone = dict.fromkeys(c for record in records for c in record.counterparts)
+        here = [record for record in records if place is None or record.place in (None, place)]
+        told = [record for record in here if record.salience == "notable"]
+        company = list(dict.fromkeys(c for record in told for c in record.counterparts))
+        everyone = dict.fromkeys(c for record in here for c in record.counterparts)
         others = [entity for entity in everyone if entity not in company]
         seen = [r for r in records if self._awake is None or self._awake.awake(r.at, r.event)]
         when = f"{clock(seen[0].at)}\N{EN DASH}{clock(seen[-1].at)}" if seen else "while I slept"
@@ -75,8 +78,8 @@ class StructuralSummarizer:
         if others:
             parts.append(f"{len(others)} {'other' if len(others) == 1 else 'others'} came and went")
         if notable:
-            theirs = [record for record in notable if not record.mine]
-            parts.append((theirs or notable)[-1].gist)
+            theirs = [record for record in told if not record.mine]
+            parts.append((theirs or told or notable)[-1].gist)
         return "; ".join(parts)
 
     def chapter(

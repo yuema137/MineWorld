@@ -94,6 +94,8 @@ skipped line by reason (`suppressed_closed`, `suppressed_repeat`, `suppressed_bu
 judged, sent and asked again alone. Give it `answer_tokens = 512`; the default, 256, cuts long answers. The decision log
 says how each half ended (`parts`) and counts `dropped_words`, `unused_field` and `reply_out_of_reach`. Decision:
 [`ARC-402`](../../docs/decisions/ARC-402.md).
+"Good night", and going to bed in the same answer, works: the world lets nobody lie down while they speak, so the act
+waits for the end of the line ([`ARC-420`](../../docs/decisions/ARC-420.md)).
 
 **An open choice.** With `[controller] open_choice = true` the rules say what exists and leave the choice to the person.
 They no longer say to choose nothing when nobody can be talked to, that one need not reply to every line, to use what one
