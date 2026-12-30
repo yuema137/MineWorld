@@ -1,0 +1,6 @@
+# exp-v2 MT-1 variant: the pack's defaults (half-lives 378 / 90 min, authored) and the E-I binding of
+# pr-mt1-traits-social.md D-MT1-3 / D-MT1-4.
+parameters:
+  - traits:
+      - { parameter: alone_half_life,   attribute: traits-mbti.ei, quantity: { exponent_per_unit: -1000 } }
+      - { parameter: contact_half_life, attribute: traits-mbti.ei, quantity: { exponent_per_unit: 1000 } }

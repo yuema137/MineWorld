@@ -1,0 +1,28 @@
+name: free-hunger
+on:
+  push:
+    branches: ["free-hunger/**"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: a feeling changes only at an instant the program named
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: cargo test --locked -p mineworld-consumption --test needs_felt_hunger
+      - run: cargo test --locked -p mineworld-cli --test drive_cadence
+  runs:
+    name: fifty towns of fourteen days, no model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - run: CARGO_INCREMENTAL=0 cargo build --release --locked -p mineworld-cli --bin mineworld
+      - run: bash free-hunger/run.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: free-hunger, path: out, retention-days: 14 }
