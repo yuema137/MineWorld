@@ -158,14 +158,19 @@ fn one_thing_for_each_line_and_then_nothing() {
 }
 
 /// Told everything, I greet back whoever speaks to me after a silence of theirs, and only then: their next line gets
-/// nothing. How long a silence that is, is the world's, and whoever tells nothing never answers.
+/// nothing. How long a silence that is, is the world's (37 s, and 3 s for my greeting), and whoever tells nothing never
+/// answers.
 #[test]
 fn whoever_comes_back_is_greeted_and_told_nothing_twice() {
     let block = |tells: Value| -> Conversation {
         serde_json::from_value(json!({
             "greetings": ["Moin."], "tells": tells,
         }))
-        .map(|block: Conversation| block.in_a_world(SimDuration::from_seconds(40)))
+        .map(|block: Conversation| {
+            block.in_a_world(SimDuration::from_seconds(37), &|_| {
+                SimDuration::from_seconds(3)
+            })
+        })
         .expect("a block")
     };
     let answers = |block: &Conversation, silence: i64| -> Vec<Option<String>> {

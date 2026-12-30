@@ -12,7 +12,8 @@
   sentences in [`pr-mt2-drive-occasions.md`](../research-use/pr-mt2-drive-occasions.md) and invariant I-MC2-5 of [`pr-mc2-drive-conversation.md`](../research-use/pr-mc2-drive-conversation.md).
   Kept from Q-MC-3: `rule` stays out of mixed arms with language models, and the rule controller stays the reference for `AC-15`.
 
-**Lifecycle:** `DESIGN FROZEN`, revision 3 (2026-12-29). Nothing is implemented. The red team read revision 1 and asked for corrections: a short memory, the
+**Lifecycle:** `DESIGN FROZEN`, revision 3 (2026-12-29), implemented in #1266. Revision 4 below is implemented there as well and is not approved yet;
+the PR lands only after the operator's answer. The red team read revision 1 and asked for corrections: a short memory, the
 rulings of MC and MT-2, a seventh test, the chance to answer as a setting, and the price of silence. They are in, and it passed. Revision 3 adds seats that fall back,
 and that the price of silence is measured before the build may land.
 
@@ -49,6 +50,10 @@ world, the answer is a greeting, drawn like any other. Their next line in the sa
 
 - **The silence is the world's own number,** conversation's `gap`. No list states a second one: the host reads the world and tells the model
   (`DecisionModel::in_a_world`), with the least `gap` that can apply to that person, so that nobody is left without an answer.
+- **A greeting takes time, and a gap may be shorter.** In one talk somebody is silent for the gap before my answer and also while I say it. So the
+  silence that opens a new talk is the gap plus the longest of my own greetings at the world's speaking rate, one or two seconds with the shipped lists.
+  Without it, two who answer everything would greet each other for ever where `gap` is shorter than a greeting (found in review; the table above was
+  measured before this and with the gap alone).
 - **It looks at times, not at words,** so it needs no way to tell a greeting from another line.
 - **Known flaw, accepted.** The one who greeted first can greet a second time: "Nice to see you." – "Good morning." – "Busy in here today." To them the greeting back
   is a line after a silence, and a person is shown only what they heard, not what they said. It ends there; how often it happens is in the table. Avoiding it would change conversation's contract.

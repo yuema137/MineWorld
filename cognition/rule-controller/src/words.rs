@@ -6,7 +6,7 @@
 //! count    the lines I remember from this speaker that began at or after my agenda's `since`
 //!          (no agenda: every line I remember from them)
 //! answer   the count-th tell that can be filled; past the last one, a greeting for a line that opens a new talk
-//!          (they had said nothing to me for longer than the world's own gap), else nothing
+//!          (they had said nothing to me for longer than the world's own gap and a greeting of mine), else nothing
 //! ```
 //!
 //! Every sentence is a setting of the decision list. The names a sentence may hold in braces are the parts of a
@@ -19,7 +19,7 @@ use mineworld_contracts::{EntityId, Observation, SimDuration, WorldTime};
 use mineworld_conversation::{
     CONVERSATION_GAP, ConversationHistory, UTTERANCE_MAX_BYTES, Utterance,
 };
-use mineworld_decision::Draw;
+use mineworld_decision::{Draw, Takes};
 use mineworld_schedule::{DisclosedAgenda, LABEL_MAX_BYTES, TimeOfDay};
 use schemars::JsonSchema;
 use serde::de::Error as DeError;
@@ -205,12 +205,12 @@ pub struct Conversation {
     #[schemars(length(min = 1, max = 32))]
     greetings: Vec<Sentence>,
     /// What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this
-    /// order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer.
-    /// A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda.
+    /// order; after the last one I only greet back whoever speaks after a silence, until a new
+    /// part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda.
     #[schemars(length(max = 8))]
     tells: Vec<Sentence>,
-    /// The silence that ends a talk in my world. Not a key of the list: the host reads it from the world and says so
-    /// ([`Conversation::in_a_world`]).
+    /// The silence after which somebody's line opens a new talk with me. Not a key of the list: the host reads the world and
+    /// says so ([`Conversation::in_a_world`]).
     #[serde(skip)]
     #[schemars(skip)]
     talk_ends_after: SimDuration,
@@ -238,10 +238,21 @@ impl Conversation {
         self.tells.len()
     }
 
-    /// The same sentences in a world where a silence longer than `gap` ends a talk.
+    /// The same sentences in a world where a silence longer than `gap` ends a talk and a line takes as long as `takes` says.
+    ///
+    /// In one talk somebody is silent for at most the gap before my answer and while I say it. So the silence that
+    /// opens a new one is longer than both: otherwise two who greet each other would do so for ever where a
+    /// greeting takes longer than the gap.
     #[must_use]
-    pub fn in_a_world(mut self, gap: SimDuration) -> Self {
-        self.talk_ends_after = gap;
+    pub fn in_a_world(mut self, gap: SimDuration, takes: &Takes<'_>) -> Self {
+        let longest = self
+            .greetings
+            .iter()
+            .filter_map(|greeting| greeting.filled(None))
+            .map(|said| takes(said.as_str()).seconds())
+            .max()
+            .unwrap_or_default();
+        self.talk_ends_after = SimDuration::from_seconds(gap.seconds() + longest);
         self
     }
 
@@ -333,8 +344,8 @@ impl RuleConversation {
 
     /// [`Conversation::in_a_world`].
     #[must_use]
-    pub fn in_a_world(mut self, gap: SimDuration) -> Self {
-        self.words = self.words.in_a_world(gap);
+    pub fn in_a_world(mut self, gap: SimDuration, takes: &Takes<'_>) -> Self {
+        self.words = self.words.in_a_world(gap, takes);
         self
     }
 

@@ -30,7 +30,7 @@ use mineworld_contracts::{
     ActionRequest, EntityId, EventEnvelope, Observation, PersonId, SimDuration,
 };
 use mineworld_conversation::Talk;
-use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, chance_ppm, mix};
+use mineworld_decision::{Consult, DecisionModel, Draw, PerHour, Takes, chance_ppm, mix};
 use mineworld_group_activity::{AcceptInvitation, DeclineInvitation, Invitations};
 use mineworld_rule_controller::{act, commute, price, read};
 use serde_json::Value;
@@ -256,8 +256,9 @@ impl DecisionModel for Motivated {
         &self,
         parameters: &MotivatedParameters,
         gap: SimDuration,
+        takes: &Takes<'_>,
     ) -> Option<MotivatedParameters> {
-        Some(parameters.clone().in_a_world(gap))
+        Some(parameters.clone().in_a_world(gap, takes))
     }
 
     fn lines_counted(&self, parameters: &MotivatedParameters) -> usize {

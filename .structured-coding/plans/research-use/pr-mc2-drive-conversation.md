@@ -100,7 +100,9 @@ in the café; all `drive`. 3 days, seeds 1–2:
   forgetting is published (F-MC2-3).
 - **I-MC2-4 (no refusal).** `drive` talks only when `talk` is offered available (CC-d's floor).
 - **I-MC2-5 (legacy unchanged).** `rule` bytes and goldens unchanged by this PR. *`ARC-423` replaced the echo of `rule` and
-  `motivated` on 2026-12-29; the baseline is `rule` as it stands on this PR's base.*
+  `motivated` on 2026-12-29; the baseline is `rule` as it stands on this PR's base. Note 2026-12-29 (operator, item 51, #888): a second exception is
+  [`pr-line-while-busy.md`](pr-line-while-busy.md): a line stays answerable while it is the last one of a running conversation, its yes or no is
+  drawn once, and a person is also asked when their own line ends.*
 - **I-MC2-6 (fallback tagged).** Every fallback request is journaled with `driver: fallback` and its cause.
 
 ## 3. Design

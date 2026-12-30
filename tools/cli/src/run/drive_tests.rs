@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mineworld_contracts::{ActionRequest, EntityId, EventEnvelope, SimDuration, WorldTime};
-use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel};
+use mineworld_decision::{Consult, Lattice, ModelId, Occasions, PerHour, SeatModel, Takes};
 use mineworld_kernel::WorldRead;
 use mineworld_presence::occasion::OccasionProvider;
 use mineworld_worldpack::{PackRoots, WorldPack};
@@ -62,7 +62,7 @@ impl SeatModel for Leaver {
         0
     }
 
-    fn in_a_world(&self, _: SimDuration) -> Option<Arc<dyn SeatModel>> {
+    fn in_a_world(&self, _: SimDuration, _: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
         None
     }
 
@@ -128,7 +128,7 @@ impl SeatModel for Watched {
         self.0.lines_counted()
     }
 
-    fn in_a_world(&self, _: SimDuration) -> Option<Arc<dyn SeatModel>> {
+    fn in_a_world(&self, _: SimDuration, _: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
         None
     }
 

@@ -151,3 +151,10 @@ keeps is a design change; it re-captures from the code before that change and re
 - **Only an act is a moment without words, 2026-12-29.** The test facts of play now state an action as their cause, so
   the 36 `views` and `DIGEST` moved by the facts' fingerprints alone: the code from before this change gives the same
   new values from the new facts. `s28a_renders.json` and the summary cassette did not move.
+- **Where I am comes from my own movement, 2026-12-29 (#1090).** The test worlds now state each move of a person to a
+  new place, and an episode's place follows those facts alone. All three arms and the samples of `s28a_renders.json`, the
+  36 `views` and `DIGEST` moved, and the summary cassette was recorded again (162 summaries, before 153), each from this
+  change's own code.
+  Joined with #995 (whoever I know no name of has no line), the arms and samples of `s28a_renders.json` were computed
+  once more from the joined code: 212 of the 227 `sections` digests and the three samples' texts moved against this
+  change alone, and nothing else. sha256: `421a34b75cb3927135175ae71b211238e89fccd8d7f156f17c67b6a3b9cba4fe`.

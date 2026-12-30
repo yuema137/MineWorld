@@ -114,6 +114,9 @@ pub enum Lattice {
     Off,
 }
 
+/// How long saying a line takes in a world.
+pub type Takes<'a> = dyn Fn(&str) -> SimDuration + 'a;
+
 /// An in-process decision model: what a seat attempts, as a pure function of what it is given.
 ///
 /// `&self`, no interior mutability (each model crate's `clippy.toml`), no clock, and no randomness but
@@ -161,12 +164,14 @@ pub trait DecisionModel: Default + Send + Sync + 'static {
         0
     }
 
-    /// `parameters` for a world where a silence longer than `gap` ends a talk, or none for a model to which that says
-    /// nothing. The world's own number, so no decision list states a second one (`ARC-423`).
+    /// `parameters` for a world where a silence longer than `gap` ends a talk and a line takes as long as `takes` says, or
+    /// none for a model to which that says nothing. The world's own numbers, so no decision list states a second one
+    /// (`ARC-423`).
     fn in_a_world(
         &self,
         _parameters: &Self::Parameters,
         _gap: SimDuration,
+        _takes: &Takes<'_>,
     ) -> Option<Self::Parameters> {
         None
     }
@@ -202,7 +207,7 @@ pub trait SeatModel: Send + Sync {
     fn lines_counted(&self) -> usize;
 
     /// This seat's model in a world where a silence longer than `gap` ends a talk ([`DecisionModel::in_a_world`]).
-    fn in_a_world(&self, gap: SimDuration) -> Option<Arc<dyn SeatModel>>;
+    fn in_a_world(&self, gap: SimDuration, takes: &Takes<'_>) -> Option<Arc<dyn SeatModel>>;
 
     /// [`DecisionModel::occasions`] with this seat's parameters.
     fn occasions(&self) -> Occasions;
@@ -270,8 +275,8 @@ impl<M: DecisionModel> SeatModel for Configured<M> {
         self.model.lines_counted(&self.parameters)
     }
 
-    fn in_a_world(&self, gap: SimDuration) -> Option<Arc<dyn SeatModel>> {
-        let parameters = self.model.in_a_world(&self.parameters, gap)?;
+    fn in_a_world(&self, gap: SimDuration, takes: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
+        let parameters = self.model.in_a_world(&self.parameters, gap, takes)?;
         Some(Arc::new(Self::new(parameters)))
     }
 

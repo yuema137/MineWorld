@@ -4,7 +4,7 @@
 //! the model      counts at most n remembered lines of one speaker to decide what to say
 //!                (`SeatModel::lines_counted`)
 //! the world      says how many lines each listener keeps (conversation's `remembered`)
-//!                and after which silence a talk is over (`gap`), which each model is told
+//!                and after which silence a talk is over (`gap`) and how fast people speak, which each model is told
 //!                (`SeatModel::in_a_world`)
 //! refused        remembered <= n for a seat: the count could never pass its end, so two residents would tell
 //!                each other the same thing for ever
@@ -12,9 +12,9 @@
 //!
 //! Neither side knows the other, so the host, which reads both, asks here when it resolves the decision list.
 
-use mineworld_contracts::{EntityType, SimDuration, Tags};
-use mineworld_conversation::ConversationSystem;
+use mineworld_contracts::{EntityKey, EntityType, SimDuration, Tags};
 use mineworld_conversation::interactions::ConversationParameters;
+use mineworld_conversation::{ConversationSystem, SpeakingRates, units};
 use mineworld_decision::ResolvedDecisions;
 use mineworld_kernel::SystemIdentity;
 use mineworld_sdk::interactions::{
@@ -72,10 +72,18 @@ pub fn in_its_world(
             ));
         }
     }
-    Ok(resolved.in_a_world(|seat| {
+    let rates = SpeakingRates::of(
+        &section
+            .as_ref()
+            .map_or_else(ConversationParameters::default, |section| {
+                section.base.parameters.clone()
+            }),
+    );
+    let gap = |seat: &EntityKey| {
         let gap = least(section.as_ref(), &pack.people()[seat].tags, GAP);
         SimDuration::from_seconds(i64::from(gap))
-    }))
+    };
+    Ok(resolved.in_a_world(gap, &|line| rates.duration_of(units(line))))
 }
 
 /// Conversation's section as `pack` configures it; none when it configures nothing.

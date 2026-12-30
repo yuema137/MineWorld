@@ -14,7 +14,7 @@ use serde::Deserializer;
 use serde_json::{Map, Value};
 
 use crate::act::{Act, ActRefusal};
-use crate::model::{Configured, DecisionModel, ModelId, SeatModel};
+use crate::model::{Configured, DecisionModel, ModelId, SeatModel, Takes};
 
 /// A model with its decoded parameters, ready to drive a seat: what a decision list resolves to.
 #[derive(Clone)]
@@ -53,8 +53,8 @@ impl Decoded {
     /// The same choice in a world where a silence longer than `gap` ends a talk. The list says nothing else, so the
     /// canonical JSON stays.
     #[must_use]
-    pub fn in_a_world(mut self, gap: SimDuration) -> Self {
-        if let Some(model) = self.model.in_a_world(gap) {
+    pub fn in_a_world(mut self, gap: SimDuration, takes: &Takes<'_>) -> Self {
+        if let Some(model) = self.model.in_a_world(gap, takes) {
             self.model = model;
         }
         self

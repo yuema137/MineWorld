@@ -3577,7 +3577,7 @@ conversation:
 ```
 
 - The n-th line a speaker says within one part of the listener's day gets the n-th tell. After the last one, a line that
-  comes after a silence of the speaker longer than conversation's `gap` gets a greeting, any other nothing, until a new part begins. The
+  comes after a silence of the speaker longer than conversation's `gap` and the seat's longest greeting together gets a greeting, any other nothing, until a new part begins. The
   count is the lines in the listener's disclosed `conversation-history` that began at or after their `agenda`'s `since`; without an
   agenda, every remembered line. No tells: the seat never answers.
 - A tell may name `{label}`, `{until}`, `{next_label}` and `{next_from}`, all from the seat's own disclosed `agenda`, times as

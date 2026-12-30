@@ -17,7 +17,7 @@ use mineworld_contracts::{
 };
 use serde_json::Value;
 
-use crate::model::{Consult, Lattice, ModelId, Occasions, SeatModel};
+use crate::model::{Consult, Lattice, ModelId, Occasions, SeatModel, Takes};
 use crate::rate::PerHour;
 
 /// `model`, never shown an offer of the declared acts.
@@ -85,9 +85,9 @@ impl SeatModel for LeavesOwnWill {
         self.model.lines_counted()
     }
 
-    fn in_a_world(&self, gap: SimDuration) -> Option<Arc<dyn SeatModel>> {
+    fn in_a_world(&self, gap: SimDuration, takes: &Takes<'_>) -> Option<Arc<dyn SeatModel>> {
         Some(Arc::new(Self {
-            model: self.model.in_a_world(gap)?,
+            model: self.model.in_a_world(gap, takes)?,
             acts: self.acts.clone(),
         }))
     }

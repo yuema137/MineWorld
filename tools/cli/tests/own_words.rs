@@ -23,6 +23,8 @@ use mineworld_conversation::Spoke;
 
 const LOFT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/worlds/net-loft");
 const DAY: i64 = 86_400;
+/// How long "Hei der." takes: whoever answers may take the gap and this long, and it is still the same talk.
+const HELLO: i64 = 1;
 /// `gap` of net-loft's `configure/conversation.yaml`.
 const GAP: i64 = 1_800;
 
@@ -114,7 +116,7 @@ fn says_only_what_the_list_says(name: &str, world: &Path, gaps: [i64; 2]) {
         panic!("two people speak: {speakers:?}")
     };
     let day_of = |who: EntityId| if who == runa { &RUNA } else { &TOVE };
-    let gap_of = |who: EntityId| gaps[usize::from(who != runa)];
+    let gap_of = |who: EntityId| gaps[usize::from(who != runa)] + HELLO;
 
     // The k-th line a speaker says within one part of the listener's day.
     let mut told: BTreeMap<(EntityId, i64), usize> = BTreeMap::new();
@@ -207,6 +209,59 @@ fn motivated_says_a_world_s_own_sentences_too() {
     )
     .expect("written");
     says_only_what_the_list_says("own-words-motivated", &world, [14_400, 14_400]);
+}
+
+/// Where a greeting takes longer than the silence that ends a talk, two who always answer still stop: at most three greetings
+/// follow each other.
+#[test]
+fn greetings_longer_than_the_gap_come_to_an_end() {
+    let hello = "Hei der du, det var da hyggelig at du kom innom oss her i dag igjen.";
+    let world = loft(
+        "own-words-slow-world",
+        "decisions.yaml",
+        &format!(
+            "models:\n  rule:\n    parameters:\n      conversation:\n        answers_percent: 100\n\
+             \x20       greetings: [\"{hello}\"]\n        tells: [\"{{label}}.\"]\ndefault: rule\n"
+        ),
+    );
+    std::fs::write(
+        world.join("configure/conversation.yaml"),
+        "parameters:\n  - { remembered: 3, gap: 1 }\n",
+    )
+    .expect("written");
+    let save = fresh("own-words-slow");
+    let output = mineworld(&[
+        "run",
+        world.to_str().expect("path"),
+        "--headless",
+        "--seed",
+        "5",
+        "--days",
+        "3",
+        "--save",
+        save.to_str().expect("path"),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let lines = lines_of(&save);
+    let (mut row, mut longest, mut until) = (0, 0, i64::MIN);
+    for (at, _, _, words, over) in &lines {
+        assert!(
+            words != hello || over - at > 1,
+            "located: longer than the gap"
+        );
+        row = match (words == hello, *at <= until + 1) {
+            (true, true) => row + 1,
+            (true, false) => 1,
+            (false, _) => 0,
+        };
+        longest = longest.max(row);
+        until = *over;
+    }
+    println!(
+        "{} lines, at most {longest} greetings in a row",
+        lines.len()
+    );
+    assert!((2..=3).contains(&longest), "{longest} greetings in a row");
 }
 
 /// Thirty days of a bundled town with no list of its own: every line is a default sentence, filled from the speaker's

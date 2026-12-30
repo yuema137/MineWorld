@@ -321,7 +321,7 @@ The sentences of a seat: the `conversation` block of `motivated`, and the part `
 | Field | Type | Required | Default | Bounds | Description |
 | --- | --- | --- | --- | --- | --- |
 | `greetings` | list of [Sentence](#decisions-sentence) | no | — | 1 to 32 entries | What I say when I speak first, one chosen by a draw: 1 … 32 sentences, without names in braces. |
-| `tells` | list of [Sentence](#decisions-sentence) | no | — | at most 8 entries | What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda. |
+| `tells` | list of [Sentence](#decisions-sentence) | no | — | at most 8 entries | What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I only greet back whoever speaks after a silence, until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda. |
 
 <a id="decisions-freehand"></a>
 
@@ -794,7 +794,7 @@ The tags that make a place a role (§5.4): the first role whose tags intersect a
 | --- | --- | --- | --- | --- | --- |
 | `answers_percent` | whole number | no | — | 0 to 100 | Out of 100, 0 … 100: how often a line said to me is answered at all. |
 | `greetings` | list of [Sentence](#decisions-sentence) | no | — | 1 to 32 entries | What I say when I speak first, one chosen by a draw: 1 … 32 sentences, without names in braces. |
-| `tells` | list of [Sentence](#decisions-sentence) | no | — | at most 8 entries | What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I say nothing until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda. |
+| `tells` | list of [Sentence](#decisions-sentence) | no | — | at most 8 entries | What I tell somebody who speaks to me, one for each line they say to me within one part of my day, in this order; after the last one I only greet back whoever speaks after a silence, until a new part begins. 0 … 8 sentences; with none I never answer. A sentence may name `{label}`, `{until}`, `{next_label}` and `{next_from}`: my own agenda. |
 
 <a id="decisions-scheduledseat"></a>
 
