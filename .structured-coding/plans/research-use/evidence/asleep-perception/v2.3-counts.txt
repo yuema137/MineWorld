@@ -1,0 +1,19 @@
+v23-cap80-s101 {'learned': 8613, 'learned_asleep': 821, 'held_back': 755, 'sleeps': 25, 'seconds_asleep': 551256, 'person_days': 36.0}
+v23-cap80-s102 {'learned': 7197, 'learned_asleep': 339, 'held_back': 287, 'sleeps': 19, 'seconds_asleep': 494120, 'person_days': 36.0}
+v23-cap80-s103 {'learned': 7648, 'learned_asleep': 398, 'held_back': 343, 'sleeps': 22, 'seconds_asleep': 496433, 'person_days': 36.0}
+v23-cap80-s104 {'learned': 8475, 'learned_asleep': 454, 'held_back': 397, 'sleeps': 19, 'seconds_asleep': 478095, 'person_days': 36.0}
+v23-cap80-s105 {'learned': 9763, 'learned_asleep': 559, 'held_back': 486, 'sleeps': 23, 'seconds_asleep': 528492, 'person_days': 36.0}
+v23-lf30-s101 {'learned': 23849, 'learned_asleep': 1238, 'held_back': 977, 'sleeps': 125, 'seconds_asleep': 2748279, 'person_days': 90.0}
+v23-lf30-s102 {'learned': 24448, 'learned_asleep': 1021, 'held_back': 756, 'sleeps': 122, 'seconds_asleep': 2722620, 'person_days': 89.61354166666666}
+v23-mt-s101 {'learned': 8604, 'learned_asleep': 437, 'held_back': 362, 'sleeps': 25, 'seconds_asleep': 557143, 'person_days': 36.0}
+v23-mt-s102 {'learned': 7504, 'learned_asleep': 765, 'held_back': 696, 'sleeps': 24, 'seconds_asleep': 584821, 'person_days': 36.0}
+v23-mt-s103 {'learned': 10780, 'learned_asleep': 481, 'held_back': 423, 'sleeps': 20, 'seconds_asleep': 478268, 'person_days': 36.0}
+v23-mt-s104 {'learned': 8697, 'learned_asleep': 738, 'held_back': 673, 'sleeps': 22, 'seconds_asleep': 571905, 'person_days': 36.0}
+v23-mt-s105 {'learned': 9076, 'learned_asleep': 449, 'held_back': 398, 'sleeps': 24, 'seconds_asleep': 633866, 'person_days': 36.0}
+v23-notice-s101 {'learned': 6040, 'learned_asleep': 321, 'held_back': 264, 'sleeps': 19, 'seconds_asleep': 532249, 'person_days': 36.0}
+v23-notice-s102 {'learned': 8218, 'learned_asleep': 407, 'held_back': 352, 'sleeps': 20, 'seconds_asleep': 455218, 'person_days': 36.0}
+v23-notice-s103 {'learned': 8775, 'learned_asleep': 529, 'held_back': 454, 'sleeps': 22, 'seconds_asleep': 543128, 'person_days': 36.0}
+total {'learned': 157687, 'learned_asleep': 8957, 'held_back': 7623, 'sleeps': 531, 'seconds_asleep': 12375893, 'person_days': 647.6135416666666}
+held back [('place arrived', 1840), ('public daylight-changed', 1156), ('place fell-asleep', 799), ('place woke', 738), ('place spoke', 569), ('place walk-started', 448), ('place walk-ended', 444), ('public weather-changed', 396), ('place person-entered-place', 394), ('public day-began', 197), ('public happening-began', 128), ('public prices-adjusted', 128), ('place gave-way', 97), ('public happening-announced', 83), ('place stopped-short', 30), ('public ballot-closed', 29), ('public happening-ended', 27), ('public prices-restored', 27), ('public ballot-opened', 25), ('place sold', 24), ('place money-transferred', 24), ('public provision-enacted', 12), ('public ballot-passed-over', 4), ('place items-transferred', 3), ('public provision-repealed', 1)]
+still learned asleep [('entities alarm-set', 607), ('participants agenda-changed', 330), ('place arrived', 107), ('place walk-started', 78), ('entities shift-started', 56), ('place spoke', 22), ('place gave-way', 22), ('participants conversation-started', 21), ('participants became-acquainted', 20), ('participants meal-ended', 12), ('entities shift-ended', 12), ('participants money-transferred', 10), ('participants conversation-ended', 9), ('participants wage-due', 9), ('place person-entered-place', 9), ('place stopped-short', 5), ('entities late-for-shift', 3), ('participants items-transferred', 1), ('participants wage-deduction-due', 1)]
+people asleep at each ballot's close [2, 1, 4, 0, 3, 3, 2, 2, 3, 5, 1, 2, 1] sum 29

@@ -17,7 +17,8 @@ submit   the frame round trip: `submit`, then the run's `answer` (dispatched at 
 ```
 
 A line spoken to the seat is consulted at the first step whose `at` reaches the line's `until` (CC-d §4.4,
-`hold.waits`): until then it waits in the slot, and it is dropped unconsulted if it went stale meanwhile (#821).
+`hold.waits`) and at which the seat is not saying a line of its own (#1189): until then it waits in the slot, and it is
+dropped unconsulted if it went stale meanwhile (#821).
 
 Wall time never changes a decision: no consult deadline (`NEVER`); the wall ceilings wait and a failed call is sent
 again below the consult (`gateway.Lockstep`); a model that stays unavailable stops the run (`fatal`), never a
@@ -412,13 +413,15 @@ class LockstepSeat:
 
         A line spoken to me that is still in flight at the step's instant stays in the slot: a consult is made at
         one instant and cannot hold its reply, so it is made at the first step whose `at` reaches the line's
-        `until` — observation time, as the run's hosts schedule an in-process seat's reply. A line so held is
+        `until` — observation time, as the run's hosts schedule an in-process seat's reply. So does one heard while I
+        say a line of my own: the world takes my answer only when I have ended (#1189). A line so held is
         dropped there, unconsulted, when it went stale meanwhile (#821, `hold.stale`): the conversation ended, or
         the seat set out or fell asleep (a scheduled act). So is a line that waited behind another person's
-        (`hold.turn_lost`); a line dropped costs nothing, so the next one is looked at in the same step."""
+        or for my own to end (`hold.turn_lost`); a line dropped costs nothing, so the next one is looked at in the same
+        step."""
         while (waiting := self._pending.peek()) is not None:
             trigger = waiting.trigger
-            if waits(trigger, observation.at):
+            if waits(trigger, observation):
                 if self._holding != trigger.event:
                     self._holding = trigger.event
                     self._held_replies += 1
@@ -435,7 +438,8 @@ class LockstepSeat:
                 self._unanswered(trigger, why)
                 continue
             spoken = self._superseded(trigger)
-            lost = turn_lost(waiting, store, observation, self._moved_on, spoken)
+            turn = waiting._replace(waited=waiting.waited or held)
+            lost = turn_lost(turn, store, observation, self._moved_on, spoken)
             if lost is None:
                 return waiting
             self._pending.drop(trigger, lost)

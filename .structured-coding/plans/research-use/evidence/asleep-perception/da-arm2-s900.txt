@@ -1,0 +1,2 @@
+17 sleeps, 1227 facts learned asleep, 1164 without a part in them
+[('spoke', 373), ('arrived', 316), ('fell-asleep', 89), ('gave-way', 88), ('woke', 83), ('walk-ended', 63), ('person-entered-place', 59), ('walk-started', 48), ('daylight-changed', 23), ('day-began', 7), ('ballot-opened', 7), ('stopped-short', 4), ('ballot-passed-over', 4)]
