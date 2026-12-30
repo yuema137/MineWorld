@@ -4,7 +4,7 @@
 
 The operator's words, in this order: "全部同意" (all agreed), and "我看了 [the progress page] 方向基本都同意，但是要注意generic 不要hardcode"
 (I have read it and agree with the directions, but mind: generic, do not hardcode). So the design is approved as recommended, on
-one condition: **generic, nothing hardcoded**. §6.1 says how this design meets it. Nothing is implemented yet.
+one condition: **generic, nothing hardcoded**. §6.1 says how this design meets it. Progress is recorded in §11.
 
 **Earlier rulings this changes:** the first two rows of §9, both technical lines of `shared-knowledge.md` (frozen 2026-12-24): a
 text filed by a pack may have 215 bytes instead of 200, and `governance-configured` is a second for-the-record kind.
@@ -462,6 +462,17 @@ employers of which one publishes its terms, and scripted seats, for two world da
 - [ ] A new person who enters after the ballot reads its result.
 - [ ] Nobody outside the café is offered `look-up`.
 
+**The boxes stay open until PR 2 has made this run.** What PR 1 shows of each line, in smaller worlds:
+
+| Line | Shown by PR 1 | Not shown yet |
+| --- | --- | --- |
+| §1 | the texts of rules, ballots and hours, and their new versions (`town.rs`); the memory of what was read (`town.rs`) | Market Town, and everything about terms |
+| Employers | nothing | all of it |
+| Killed and resumed | in the middle of a look-up, with the real binary (`look_up.rs`) | between a ballot's close and the next look-up |
+| Replayed | a day of `rule` and a client's look-ups, with the real binary (`look_up.rs`) | the same with terms |
+| A new person | nothing | all of it |
+| Outside the Place | no offer, and a refusal by name (`lookup.rs`) | the same in Market Town |
+
 ## 11. Commits
 
 Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Evidence is recorded here as it is made.
@@ -502,6 +513,36 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
   acceptance test. **No change under `cognition/`.** If one is needed, stop and report.
 - **Validation.** T-18, T-21, §10, and the mutants of the whole table on the final head.
 
+### Evidence (kept current)
+
+| Commit | Implementation | Validation | Logic review |
+| --- | --- | --- | --- |
+| C1 | [x] | [x] `systems/archive/tests/filing.rs`, `section.rs`, `cost.rs`: PASS. Filing costs 4.3 ms (limit 20) | [x] by its author; the independent review is the PR's |
+| C2 | [x] | [x] `lookup.rs`: PASS. A look-up costs 0.26 ms (limit 5). T-22 in one process there, and with a killed server in `tools/cli/tests/look_up.rs`, on Linux, Windows and macOS | [x] as above |
+| C3 | [x] | [x] `town.rs`, `systems/installed/tests/filers.rs`: PASS | [x] as above |
+| C4 | [ ] waits for the change of `Employment` that `employment` version 5 begins with | [ ] | [ ] |
+| C5 | [ ] memory, reference and specification are done; the run of §10 needs C4 | [ ] T-18 PASS; T-21 PASS on Linux, Windows and macOS; §10 not run | [ ] |
+
+27 planted mistakes, the mutants of §8 that C1 to C3 own and three more, are each caught by a named test. They run again on the final head.
+`rule` looks things up by itself, because it takes complete offers it does not know: 43 times in a day of two residents in one room. That is
+noise, as the direction says, and reports count it apart.
+
+**Deviation: two PRs instead of one (decided by the coordinator, 2026-12-30).** Scope, invariants and acceptance stay as frozen.
+- **The numbers.** Estimated: 1,300 lines of code for everything. Real: about 2,280 without comments for C1 and C2 alone. The estimate
+  left out most of the refusals of the configuration, the paged shelf with its versions, and one wording for each fact, offer and
+  refusal.
+- **PR 1** has C1, C2, C3 and C5's memory, reference and specification. The rule below would only take the shop hours out, about 100
+  lines, and the review would stay as large, so they stay in.
+- **PR 2** has C4 and the run of §10. It needs the change of the `Employment` component that `employment` version 5 begins with.
+- PR 1 lands before the save window only if it moves no baseline and no save. That is shown by a run, not argued.
+
+**Bounded corrections, inside the frozen contract**
+- A filing's statement is either current or withdrawn: one enum (`Filed`) instead of a flag beside optional fields.
+- A title part may be words the author wrote (`TitlePart::Quoted`), so that shortening never touches the fixed words.
+- `looking-up` is a component beside the Process, so that whether somebody is busy is read without searching the Processes.
+- The memory row's key is the collection, the heading and the entry's number, since numbers are given within a heading.
+- Leaving is judged by `person-entered-place` alone. Presence states it for another Place only, so a second look at the Place was dead code.
+
 **Size:** about 1,300 lines of code and 1,600 of tests. If C1 and C2 alone pass 1,300, C3's hours move to a follow-up, as SK §12
 allows.
 
@@ -524,7 +565,7 @@ read an entry; a filer needs a fact that is neither Public nor on the list; T-9 
 
 | | |
 | --- | --- |
-| One PR | from `main`, in a fresh worktree and a fresh session, with the commits C1 to C5 of §11 |
+| One PR | from `main`, in a fresh worktree and a fresh session, with the commits C1 to C5 of §11. **Two PRs since 2026-12-30:** §11, *Deviation* |
 | Paths | §11. Nothing under `cognition/`, `clients/`, `kernel/` or `contracts/` |
 | Tests | §8, with every mutant of the table on the final head; the whole controller suite and the Rust core once on the final head |
 | Spending | no paid calls |

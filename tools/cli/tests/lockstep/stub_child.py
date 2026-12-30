@@ -21,6 +21,8 @@ the pack, the seed and this script, whatever the wall time:
                         stale and its consult number the step's ordinal (the host journals both)
     --mode vote-late    every step is handed back until a `vote` has been offered in three of them; in the next one that
                         offers it, the yes vote is submitted, and nothing is handed back from then on (ARC-407)
+    --mode take ACT     every --every-th step that offers ACT complete, without a target, the first such offer is taken as
+                        it is offered
     --latency S         wall seconds slept before each step that submits is done (a model's latency)
     --stall S           wall seconds slept before reading every --stall-every-th step (a slow child)
     --cursor ID         the cursor `ready` reports for every seat (default: none)
@@ -50,6 +52,7 @@ def main() -> int:
     parser.add_argument("--log", default=None)
     arguments, rest = parser.parse_known_args()
     mode = arguments.mode
+    act = rest.pop(0) if mode == "take" else None
     nth = int(rest[0]) if rest else arguments.at
     # Bytes both ways, UTF-8 and LF exactly, as the frames are: a text stream would use the platform's encoding and
     # line endings (cp1252 and CRLF on Windows).
@@ -95,6 +98,7 @@ def main() -> int:
     )
     steps = 0
     ballots = 0
+    offers = 0
     while True:
         if arguments.stall and steps % arguments.stall_every == 1:
             time.sleep(arguments.stall)
@@ -138,6 +142,37 @@ def main() -> int:
                             "target": None,
                             "payload": {
                                 "action_type": "vote",
+                                "payload": offered[0]["payload"],
+                            },
+                            "actor_location": None,
+                        },
+                    }
+                )
+                answer = read()
+                if answer is None or answer.get("t") != "answer":
+                    return 7
+        if mode == "take":
+            observation = frame["observation"]
+            offered = [
+                offer
+                for offer in observation["affordances"]  # type: ignore[index]
+                if offer["action_type"] == act
+                and offer["available"]
+                and offer["target"] is None
+                and offer.get("payload") is not None
+            ]
+            offers += 1 if offered else 0
+            if offered and offers % arguments.every == 0:
+                send(
+                    {
+                        "t": "submit",
+                        "seat": seat,
+                        "request": {
+                            "actor": observation["observer"],  # type: ignore[index]
+                            "action_type": act,
+                            "target": None,
+                            "payload": {
+                                "action_type": act,
                                 "payload": offered[0]["payload"],
                             },
                             "actor_location": None,

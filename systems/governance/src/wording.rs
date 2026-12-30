@@ -217,7 +217,7 @@ pub(crate) fn fact(
 
 /// `, enacted by ballot 1`, or nothing for a change that no ballot made: the reader learns that the provision holds,
 /// and no vote is claimed.
-fn by_ballot(verb: &str, ballot: Option<BallotId>) -> String {
+pub(crate) fn by_ballot(verb: &str, ballot: Option<BallotId>) -> String {
     ballot.map_or_else(String::new, |ballot| {
         format!(", {verb} by ballot {}", ballot.get())
     })
