@@ -93,12 +93,6 @@ version changes.
 visitor's last `person-entered-place` is `apartments` at 07:08:27. `client_3d_undrawn`, by hand on both saves: 3 passed. Hash
 above (previous `f050f2d5…`). Hand edits: none.
 
-**Market Town re-recorded 2026-12-27 by LT-s (#977) on its merge with main `eaeb8ba07`.** Its save would be refused: `sleep` is
-v4 (`ARC-416`). Social Café installs no `sleep`, so its save stands. Build: the `mineworld` debug binary of `impl/lt-s` at
-`66a051ab0`, macOS arm64. Same command as FR-1's above, `--time-scale 12` included, SIGINT after 80 s; the
-checkpoint printed `0|0|0` and left no log, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. The
-visitor's last `person-entered-place` is `apartments` at 07:06:11. `client_3d_undrawn`, by hand on both saves: 3 passed. Hash above (previous `78c94ea1…`). Hand edits: none.
-
 **Both re-recorded 2026-12-27 by RI-a (#979) on its merge with main `eaeb8ba07` (#915).** `relationships` is v4 (`ARC-400`), and both worlds
 install it. Build: the `mineworld` debug binary of `impl/ri-a-initial-acquaintance` at `aaf5920a7`, macOS arm64. Same command as MT-2's, SIGINT
 after 80 s, exit 0; for each the checkpoint printed `0|0|0` and left `world.sqlite-wal` at 0 bytes, and `world.sqlite` alone was copied.
