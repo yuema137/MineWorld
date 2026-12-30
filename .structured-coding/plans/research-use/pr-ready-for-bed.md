@@ -325,6 +325,8 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 - One phase for all: bedtimes are much closer together than those of real people (§5).
 - What wakes a sleeper is not changed here. Alice, who goes to bed first, was woken four times on three nights in seed 1 and once in seed 2: other `rule`
   residents, who were still up, chose the act `shove` on her, and the world recorded that she woke because she "acted" (#957).
+- A `rule` person whose shift ends inside the night, at 05:00 for example, sleeps until the night's end and their own time to get up, and may then lie down
+  again for a usual sleep, because D3 lets a sleep begun in the night end with it.
 - `drive` still reads a KSS with inertia; #937 answers that in the world.
 
 ## 11. Ledger
@@ -335,7 +337,7 @@ If AC-RB-3 misses, the levels are not tuned: the numbers go to the operator.
 | Prototype of D1 to D3 (§5) | N/A: throwaway, kept as `prototype.patch` | [x] 24 runs of 14 days, seeds 1 to 6, 2026-12-24: PASS for the marks of AC-RB-2 and AC-RB-3; the night worker as AC-RB-5 asks. The other criteria: NOT RUN | [x] red team, 2026-12-24: PASS with changes of the text, made here |
 | Answers and the condition "generic, not hardcoded" (r3) | [x] D2's numbers are settings; AC-RB-10 added | N/A: text | [ ] red team |
 | Answers, their condition: review of r3 | N/A | N/A | [x] coordinator, 2026-12-29: agreed, with the two additions below |
-| C1 to C3 | [x] `04be04d2a` (as one commit: the reader, its two users and the disclosed number only compile together), `42885b56c`, `5a0d7363b` | [x] clippy and the tests of `needs`, `rule-controller`, `motivated`, `decision`, `consumption` and seven binaries of `mineworld-cli` (hosted 52687500326), `ready_for_bed` and `reference` after their repair, and the free runs (hosted 52692821595): PASS | [ ] red team |
+| C1 to C3 | [x] `04be04d2a` (as one commit: the reader, its two users and the disclosed number only compile together), `42885b56c`, `5a0d7363b` | [x] clippy and the tests of `needs`, `rule-controller`, `motivated`, `decision`, `consumption` and seven binaries of `mineworld-cli` (hosted 52687500326), `ready_for_bed` and `reference` after their repair, and the free runs (hosted 52692821595): PASS | [x] red team, 2026-12-29, #1260 at cc3d24383: PASS, given green CI; its two remarks are in §10 and `ARC-425` |
 
 **Criteria, on the built program.** The free runs are in `evidence/ready-for-bed/count-built.txt`.
 
