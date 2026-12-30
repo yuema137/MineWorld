@@ -263,6 +263,7 @@ pub struct Town {
 
 /// The packs of a test world, installed in the order a World Pack lists them.
 pub fn compose(needs: bool) -> (World, Vec<Box<dyn PerceptionProvider>>) {
+    mineworld_presence::register_closers(vec![Box::new(SleepSystem)]);
     let mut world = World::new();
     let mut providers: Vec<Box<dyn PerceptionProvider>> = Vec::new();
     world.install(PresenceSystem).expect("presence");

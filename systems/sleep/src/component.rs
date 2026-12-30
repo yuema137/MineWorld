@@ -20,6 +20,10 @@ pub struct Asleep {
     /// Absent for a chosen sleep, so its stored bytes are unchanged (PS-1, I-PS1-1).
     #[serde(default, skip_serializing_if = "How::is_chosen")]
     how: How,
+    /// Whether the sleeper's senses are closed for this sleep (`ARC-408`): decided when they fell asleep, and written
+    /// only when true, so a fact from before the rule reads as "perceives as before".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    senses_closed: bool,
 }
 
 owned_component! {
@@ -35,13 +39,20 @@ impl Asleep {
         alarm: WorldTime,
         process: ProcessId,
         how: How,
+        senses_closed: bool,
     ) -> Self {
         Self {
             since,
             alarm,
             process,
             how,
+            senses_closed,
         }
+    }
+
+    /// Whether the sleeper's senses are closed for this sleep. Never disclosed, not even to the sleeper.
+    pub const fn senses_closed(&self) -> bool {
+        self.senses_closed
     }
 
     /// How the sleep began: an overcome sleeper cannot ask to get up before the alarm.

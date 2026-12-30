@@ -9,7 +9,8 @@
 //! restarted      a save stopped and resumed holds the same rows
 //! configured     a class that forgets faster, and a slot switched off, change nothing else
 //! met again      after its time was over, a thing is new
-//! no rule here   asleep and dormant people learn what presence tells them; somebody destroyed, nothing
+//! no rule here   people asleep learn nothing around them and dormant people do, as presence has it; somebody destroyed,
+//!                nothing
 //! ```
 
 mod support;
@@ -436,11 +437,11 @@ fn a_thing_met_again_after_its_time_is_new() {
     }
 }
 
-/// Memory follows perception. Presence's audience rule looks at places and participants, not at sleep, so
-/// somebody asleep in a shop is told its prices, and remembers them. When that rule changes, this test
-/// changes with it and the pack does not.
+/// `recollection` has no rule of its own about sleep: presence tells a sleeper nothing of what goes on around them
+/// (`ARC-408`), so they remember neither the sale beside them nor the ballot that closed in the night, and somebody awake
+/// in the same shop remembers both. From their waking on they learn again.
 #[test]
-fn somebody_asleep_remembers_what_presence_tells_them() {
+fn somebody_asleep_remembers_nothing_of_what_went_on_around_them() {
     let mut town = Town::begun_with_sleep("recollection-asleep");
     town.act("ben", &Sleep::new(480), HOUR / 2);
     town.act("carl", &Sleep::new(480), HOUR / 2);
@@ -448,10 +449,19 @@ fn somebody_asleep_remembers_what_presence_tells_them() {
     let (bread, ballot) = (town.about("bread"), Referent::named("ballot", "1"));
     for who in ["ben", "carl"] {
         assert!(town.world.read().has_component::<Asleep>(town.id(who)));
-        assert!(town.row(who, &ballot, &BALLOT_RESULT).is_some(), "{who}");
+        assert!(town.rows(who).is_empty(), "{who}: {:?}", town.rows(who));
     }
-    assert!(town.row("ben", &bread, &PRICE_AT).is_some());
-    assert_eq!(town.row("carl", &bread, &PRICE_AT), None, "elsewhere");
+    assert!(
+        town.row("dee", &bread, &PRICE_AT).is_some(),
+        "awake beside ben"
+    );
+    assert!(town.row("dee", &ballot, &BALLOT_RESULT).is_some());
+
+    town.buys("ann", "bread", BREAD, 10 * HOUR);
+    assert!(!town.world.read().has_component::<Asleep>(town.id("ben")));
+    let seen = town.row("ben", &bread, &PRICE_AT).expect("awake again");
+    assert_eq!(seen.cites()[0], seen.cites()[1], "the one sale he saw");
+    assert_eq!(town.row("ben", &ballot, &BALLOT_RESULT), None);
 }
 
 /// A dormant person is still told, as presence has it; somebody destroyed learns nothing more, and what they

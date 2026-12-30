@@ -1667,6 +1667,7 @@ dependencies = [
  "mineworld-movement",
  "mineworld-presence",
  "mineworld-sdk",
+ "mineworld-sleep",
  "schemars",
  "serde",
  "serde-saphyr",

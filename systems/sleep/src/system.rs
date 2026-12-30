@@ -74,7 +74,8 @@ impl System for SleepSystem {
     // encoding (`ARC-370`'s precedent).
     // 3 since needs' `overcome-by-sleep` and `how` (PS-1, Q-PS-12).
     // 4 since `own_home_only` and `invite-to-stay` (LT-s): the resolved section changed encoding again.
-    const VERSION: SystemVersion = SystemVersion::new(4);
+    // 5 since `perceives_while_asleep` and `senses_closed` (G-29): the resolved section changed encoding again.
+    const VERSION: SystemVersion = SystemVersion::new(5);
 
     /// Depends on presence, whose positions it reads. Hears presence's `arrived` and conversation's
     /// `spoke` through their published types, with no dependency on conversation (`ARC-28`).
@@ -103,6 +104,7 @@ impl System for SleepSystem {
     }
 
     fn install(&self, tables: &mut Declarations<'_, Self>) -> Result<(), KernelError> {
+        mineworld_presence::require_closers(&Self::ID);
         interactions::install::<Self>(tables)?;
         tables.component::<Asleep>()?;
         tables.component::<SleepTerms>()?;
@@ -202,7 +204,12 @@ impl System for SleepSystem {
                 .with_participants(vec![actor])
                 .at_place(here),
                 Emission::new::<AlarmSet>(
-                    codec::encode(&AlarmSet::new(person, alarm, How::Chosen)),
+                    codec::encode(&AlarmSet::new(
+                        person,
+                        alarm,
+                        How::Chosen,
+                        !terms(&read, actor, here).perceives_while_asleep,
+                    )),
                     Visibility::Entities([actor].into_iter().collect()),
                 )
                 .about(vec![actor])
@@ -248,7 +255,13 @@ impl System for SleepSystem {
             let process = world.start_process(start)?;
             world.insert(
                 person,
-                Asleep::new(event.at(), set.alarm(), process, set.how()),
+                Asleep::new(
+                    event.at(),
+                    set.alarm(),
+                    process,
+                    set.how(),
+                    set.senses_closed(),
+                ),
             )?;
         } else if *kind == Woke::EVENT_TYPE {
             let woke: Woke = codec::event_payload(event.payload())?;
@@ -502,7 +515,12 @@ fn overcome_where_they_are(
         .with_participants(vec![actor])
         .at_place(here),
         Emission::new::<AlarmSet>(
-            codec::encode(&AlarmSet::new(person, alarm, How::Overcome)),
+            codec::encode(&AlarmSet::new(
+                person,
+                alarm,
+                How::Overcome,
+                !bounds.perceives_while_asleep,
+            )),
             Visibility::Entities([actor].into_iter().collect()),
         )
         .about(vec![actor])

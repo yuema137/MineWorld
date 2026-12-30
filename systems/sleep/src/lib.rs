@@ -16,10 +16,10 @@
 //!                                where `own_home_only` holds (src/stay.rs)
 //! emits       fell-asleep        { person, place, how? }: to the place; it carries no alarm; `how:
 //!                                overcome` when sleep took the person where they were (PS-1)
-//!             alarm-set          { person, alarm, how? }: to the sleeper alone
+//!             alarm-set          { person, alarm, how?, senses_closed? }: to the sleeper alone
 //!             woke               { person, slept, reason }: to the place the sleeper is in
 //!             invited-to-stay    { host, guest, place, until }: to the two of them alone
-//! owns        Asleep             { since, alarm, process, how? } on a sleeping person
+//! owns        Asleep             { since, alarm, process, how?, senses_closed? } on a sleeping person
 //!             SleepTerms         declared, never stored: the `sleep-terms` record, computed
 //!             StayInvitations    on a guest: where they may stay the night, and until when
 //! process     sleep              one per sleeper, ending at the alarm
@@ -31,6 +31,8 @@
 //! refuses     wake               `Unavailable` while overcome-asleep, until the alarm (PS-1 Q-PS-5)
 //! advance     AdvanceStop "sleep": a host's single-player night stops when this sleep ends (ARC-374)
 //! uses        `I can sleep there`, told of one's own places elsewhere where the rule above allows it (`ARC-417`)
+//! closes      the sleeper's senses, from `alarm-set` to `woke` (src/closes.rs, ARC-408): they learn only what happens to
+//!             them or is addressed to them, unless `perceives_while_asleep` held when they fell asleep
 //! section     configure/sleep.yaml (ARC-63)
 //! depends on  presence
 //! ```
@@ -42,6 +44,7 @@
 #![warn(missing_docs)]
 
 mod advance;
+mod closes;
 mod codec;
 mod offer;
 mod place;
@@ -58,6 +61,7 @@ pub mod recovery;
 pub mod system;
 
 pub use action::{InviteToStay, Sleep, SleepUntil, Wake};
+pub use closes::ASLEEP;
 pub use component::{Asleep, SleepTerms, StayInvitation, StayInvitations};
 pub use event::{AlarmSet, FellAsleep, How, InvitedToStay, Woke, WokeReason};
 pub use interactions::{SleepParameters, SleepPartial};

@@ -470,3 +470,13 @@ readers known today are the `day-began` filler of D8 and the client readers list
 | Operator rulings Q1 … Q3 | [x] 2026-12-29, as recommended |
 | r6: the trait in the form of #909, T14 for the condition "generic, not hardcoded" | [ ] red team |
 | Implementation (§5) | [ ] |
+
+**Bounded findings while building**
+
+- *D8, the clerk's prompt after a night.* Waking is itself something a language-model seat notices, and of two such occasions the
+  newer replaced the older. A clerk who slept through midnight would so never have been prompted at all; a line said to them at
+  waking had the same effect. The occasion now waits with the seat until a consult that tells it begins: it joins "I notice that I am awake
+  again", and it comes after what somebody says. What waits is saved beside the last day handled. T8 has both cases.
+- *D13, the nights are kept as one row of the seat's memory*, written with the facts they come from, and not worked out again from
+  `alarm-set` and `woke`, which may be forgotten before the facts between them. Only a sleep that closed the senses counts, so in a
+  world with `perceives_while_asleep: true`, and in memory from before this change, every time stays as it was.

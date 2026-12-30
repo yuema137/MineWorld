@@ -158,6 +158,20 @@ impl Town {
         Self::build(Kind::FlatAndPark, true, Some(configured(section, classes)))
     }
 
+    /// The hostel, whose travellers go on perceiving while they sleep.
+    pub fn travellers_perceive_in_the_hostel() -> Self {
+        let section = HOSTEL_SECTION.replacen(
+            "\"parameters\": [",
+            "\"parameters\": [ { \"actor\": \"traveller\", \"perceives_while_asleep\": true },",
+            1,
+        );
+        assert_ne!(section, HOSTEL_SECTION);
+        let mut assembled = assemble(Kind::Hostel, true, None);
+        assembled.facts.pop().expect("the hostel's own section");
+        assembled.facts.push(configured(&section, HOSTEL_CLASSES));
+        Self::begin(assembled)
+    }
+
     /// The world without the sleep pack (and so without its section).
     pub fn without_sleep(kind: Kind) -> Self {
         Self::build(kind, false, None)
@@ -202,6 +216,7 @@ pub fn compose(sleep: bool) -> (World, Vec<Box<dyn PerceptionProvider>>) {
 
 /// [`compose`], with or without the conversation pack.
 pub fn compose_with(sleep: bool, conversation: bool) -> (World, Vec<Box<dyn PerceptionProvider>>) {
+    mineworld_presence::register_closers(vec![Box::new(SleepSystem)]);
     let mut world = World::new();
     let mut providers: Vec<Box<dyn PerceptionProvider>> = Vec::new();
     world.install(PresenceSystem).expect("presence");

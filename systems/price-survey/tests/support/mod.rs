@@ -34,6 +34,7 @@ use mineworld_kernel::{Dispatched, Emission, KernelError, World};
 use mineworld_movement::{MovementSystem, passage};
 use mineworld_presence::{PerceptionProvider, PresenceSystem, arrival};
 use mineworld_price_survey::{AuthoredSurvey, PriceBook, PriceSurveySystem, Survey};
+use mineworld_sleep::SleepSystem;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -63,6 +64,8 @@ pub struct Setup {
     pub pia_at: &'static str,
     /// What the store holds.
     pub stock: String,
+    /// Whether people can sleep here.
+    pub sleep: bool,
 }
 
 impl Default for Setup {
@@ -71,6 +74,7 @@ impl Default for Setup {
             pia: Some(PIA.to_owned()),
             pia_at: "store",
             stock: "{ apple: 3, bread: 2, pen: 2 }".to_owned(),
+            sleep: false,
         }
     }
 }
@@ -159,6 +163,12 @@ impl Town {
         world
             .install(PriceSurveySystem)
             .expect("price-survey installs after economy, item and presence");
+        if setup.sleep {
+            mineworld_presence::register_closers(vec![Box::new(SleepSystem)]);
+            world
+                .install(SleepSystem)
+                .expect("sleep installs after presence");
+        }
         let mut keys = BTreeMap::new();
         for (name, entity_type) in [
             ("store", EntityType::Place),

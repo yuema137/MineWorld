@@ -31,4 +31,6 @@ serde_json = { workspace = true }
 # The fixture seeds holdings and passages, and decodes sections from YAML as the loader does.
 mineworld-inventory = { path = "../inventory" }
 mineworld-movement = { workspace = true }
+# A surveyor asleep in the store (`ARC-408`).
+mineworld-sleep = { path = "../sleep" }
 serde-saphyr = { workspace = true }

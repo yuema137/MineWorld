@@ -2733,10 +2733,18 @@ is byte-identical to one written before they existed.
   | `shortest_minutes` | 15 … 120 | 15 | the shortest `for`, a nap |
   | `morning_minute` | 0 … 1439 | 420 | the morning `sleep-until` is offered for, a minute of the day (420 is 07:00; operator ruling Q-L2) |
   | `own_home_only` | `true` or `false` | `false` | a `residential` place is slept in only by the people whose home it is (`ARC-416`) |
+  | `perceives_while_asleep` | `true` or `false` | `false` | a sleeper learns what somebody awake there would learn (`ARC-408`) |
+
+- **What a sleeper learns** (*added 2026-12-29*, `ARC-408`). `sleep` closes the sleeper's senses from `alarm-set` to `woke`,
+  through presence's `ClosesPeople`: they learn only the facts that they are a participant or a subject of, or that are
+  addressed to them, and so also the words that wake them. `perceives_while_asleep` is read once, when they fall asleep, and
+  may be scoped by class of person or place; a change reaches their next sleep. `alarm-set` and `Asleep` carry the answer
+  as `senses_closed`, written only when true. It is not disclosed. The Observation of a sleeper is unchanged. A host
+  registers the catalog before it installs the pack, or the install refuses.
 
 - **Facts and consequences.** `fell-asleep { person, place }` (audience: the place's occupants; it carries no
   alarm, which only the holder's disclosure shows) and `woke { person, slept, reason }`. A third fact,
-  `alarm-set { person, alarm }`, goes to the holder only, so that replay can rebuild `Asleep` and the sleep
+  `alarm-set { person, alarm, senses_closed? }`, goes to the holder only, so that replay can rebuild `Asleep` and the sleep
   Process; it is not in the Interaction List (no `consequences` entry may name it) and is never biographical.
   Of the first two, neither is
   biographical by default; a `consequences` entry may switch `biography` on.
@@ -2746,7 +2754,8 @@ is byte-identical to one written before they existed.
   how: overcome }`, the alarm `rested_at` held within the bounds in force there. `how` is written only for an
   overcome sleep, so a chosen sleep's facts and `Asleep` are as before. While overcome-asleep, `wake` is refused
   `Unavailable`, at dispatch and in the offer alike (one function, `may_wake`); being spoken to and the
-  sleeper's own acts still wake them. `SleepSystem` is version 4 (3 before `own_home_only` and `invite-to-stay`).
+  sleeper's own acts still wake them. `SleepSystem` is version 5 (3 before `own_home_only` and
+  `invite-to-stay`, 4 before `perceives_while_asleep`).
 
 ```yaml
 # configure/sleep.yaml — a world where people also nap on park benches, and nobody is woken by talk
@@ -3303,8 +3312,10 @@ property, and it never changes who a Person is (INV-1).
   which becomes `sleep { for: minutes }` through `mineworld_sdk.offers`. The world validates the bound and the place.
   From S31-d (`ARC-183`), the controller may also fill an **incomplete** offer through a typed filler from a
   closed registry: the model answers `fill` with checked, typed fields, and the filler builds the payload, which
-  goes through `mineworld_sdk.offers` like every request; a filler may raise a `due` consult on named perceived
-  facts (the `publish-notice` filler: calendar's `day-began`, once per world day). When no filler is listed, the
+  goes through `mineworld_sdk.offers` like every request; a filler whose work is daily may raise a `due`
+  consult on a new day (the `publish-notice` filler): at the first Observation in which the person is awake and whose
+  `calendar-day` differs from the last day handled, which is kept with the seat. What a person learned between falling
+  asleep with closed senses and waking is told to the model with "While I slept:" in front and no time of day (`ARC-408`). When no filler is listed, the
   prompt, schema and request are byte-identical to before.
 
 **Registration.** `cognition/installed` (`mineworld-installed-models`) lists every model this build
@@ -4782,6 +4793,16 @@ folded, since where people were decides later judgements); it is the cursor of t
 `PerceivedEvent` exactly as the server's `perceived` frame carries it, so a client's recorded stream and
 this export compare line for line. A world without the `presence` pack perceives only `Public`,
 `Participants` and `Entities` facts, and the `Place` facts that name the Person.
+
+Who learns a fact, by its audience, while no pack has closed the person's senses and while one has (`ARC-408`):
+
+| Audience of the fact | Senses open | Senses closed |
+| --- | --- | --- |
+| `SystemInternal` | nobody | nobody |
+| `Participants` | the participants | the same |
+| `Entities(S)` | exactly S | the same |
+| `Place(p)` | participants, subjects, everybody in p | participants and subjects |
+| `Public` | everybody | participants and subjects |
 
 **`create`.** The directory's final component becomes the world's id and must be a valid key (the
 rule `EntityKey` enforces). The pack written has one place, two people who are both seats, and the

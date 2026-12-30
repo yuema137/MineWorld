@@ -635,6 +635,11 @@ stream in its `join` with `perceived: { "since": <cursor> }`, where the cursor i
 last `perceived` frame it processed, or `null` for "from the beginning of this world". It carries the
 same facts, judged by the same rule, as `observation.events` (§5.2), but none is ever dropped.
 
+The rule reads the fact's audience (`ARC-43`). While a pack has closed the observer's senses, as `sleep` does, a `Public`
+or a `Place` fact is learned only when the observer is one of its participants or subjects; the other audiences are
+unchanged (`ARC-408`; the table is in [`MODULE_SPEC.md`](../docs/MODULE_SPEC.md) §8.1). The facts of that time are not
+sent later.
+
 - **`events`** are facts this observer learned, each a `PerceivedEvent` (§5.2), in ascending `EventId`:
   never reordered, never dropped, never duplicated within a connection.
 - **`through`** is the newest `EventId` the server has considered for this connection, whether this

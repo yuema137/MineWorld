@@ -3,11 +3,11 @@
 
 mod support;
 
-use mineworld_contracts::EventEnvelope;
-use mineworld_contracts::{Causation, Visibility};
+use mineworld_contracts::{ActionRecord, ActionResult, Causation, EventEnvelope, Visibility};
 use mineworld_economy::Sold;
 use mineworld_price_survey::{PriceNoted, Source};
-use support::{Setup, Town, of};
+use mineworld_sleep::Sleep;
+use support::{HOUR, Setup, Town, of};
 
 /// The `price-noted` facts of one dispatch, checked against its one `sold`: caused by it, in the same
 /// dispatch.
@@ -109,4 +109,32 @@ fn nobody_without_a_book_is_named_and_the_book_equals_the_perceived_sales() {
         .collect();
     assert_eq!(perceived, causes);
     assert_eq!(perceived.len(), 2);
+}
+
+/// `ARC-408`: a surveyor asleep in the store perceives no sale beside them, so notes none, by the audience rule alone;
+/// awake again, they note the next.
+#[test]
+fn a_surveyor_asleep_notes_nothing() {
+    let mut town = Town::with(&Setup {
+        sleep: true,
+        ..Setup::default()
+    });
+    let record = ActionRecord::new::<Sleep>(serde_json::to_vec(&Sleep::new(60)).expect("encodes"));
+    let slept = town.act("pia", None, record, 60);
+    assert!(
+        matches!(slept.result(), ActionResult::Accepted { .. }),
+        "{:?}",
+        slept.result()
+    );
+
+    let beside = town.buy("alice", None, "bread", 300, 120);
+    assert!(noted_in(&town, &beside).is_empty(), "pia was asleep");
+    let sale = of::<Sold>(&beside)[0].1.id();
+    let knows = |town: &Town, name: &str| town.perceived(name).iter().any(|fact| fact.id() == sale);
+    assert!(!knows(&town, "pia"));
+    assert!(knows(&town, "nat"), "awake beside her");
+
+    let _ = town.observation("pia", 2 * HOUR);
+    let after = town.buy("bob", None, "bread", 300, 2 * HOUR + 60);
+    assert_eq!(noted_in(&town, &after).len(), 1, "awake again");
 }

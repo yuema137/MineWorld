@@ -82,6 +82,10 @@ pub struct AlarmSet {
     /// How the sleep began, so that replay rebuilds it into [`Asleep`](crate::Asleep) (PS-1).
     #[serde(default, skip_serializing_if = "How::is_chosen")]
     how: How,
+    /// Whether the sleeper's senses are closed for this sleep (`ARC-408`): decided when they fell asleep, and written
+    /// only when true, so a fact from before the rule reads as "perceives as before".
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    senses_closed: bool,
 }
 
 impl Event for AlarmSet {
@@ -91,8 +95,23 @@ impl Event for AlarmSet {
 }
 
 impl AlarmSet {
-    pub(crate) const fn new(person: PersonId, alarm: WorldTime, how: How) -> Self {
-        Self { person, alarm, how }
+    pub(crate) const fn new(
+        person: PersonId,
+        alarm: WorldTime,
+        how: How,
+        senses_closed: bool,
+    ) -> Self {
+        Self {
+            person,
+            alarm,
+            how,
+            senses_closed,
+        }
+    }
+
+    /// Whether the sleeper's senses are closed for this sleep.
+    pub const fn senses_closed(&self) -> bool {
+        self.senses_closed
     }
 
     /// How the sleep began.

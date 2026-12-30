@@ -8,6 +8,9 @@ Interaction List" QIL-8 · **Design** `.structured-coding/plans/mvp0/step-12-ser
 **Specification** [`server/PROTOCOL.md`](../server/PROTOCOL.md) §§5.2, 5.8; [`MODULE_SPEC.md`](MODULE_SPEC.md)
 §8.1 (`mineworld perceived`)
 
+**Narrowed by** `ARC-408` (2026-12-29): while a pack has closed a person's senses, a `Public` or a `Place` fact reaches them
+only when they are one of its participants or subjects.
+
 **Problem.** A fact states who *could* have learned of it — its `Visibility` — and nothing yet decides
 who *did*. Three consumers need that answer: a client's observation frame (`observation.events`), a
 cognition process that must not miss a fact and must resume after a dropped socket (S10's R-S11-1 …

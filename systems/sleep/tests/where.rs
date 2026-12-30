@@ -25,6 +25,7 @@ struct Rooms {
 }
 
 fn rooms(section: Option<(&str, &str)>) -> Rooms {
+    mineworld_presence::register_closers(vec![Box::new(SleepSystem)]);
     let mut world = World::new();
     world.install(PresenceSystem).expect("presence");
     world.install(MovementSystem).expect("movement");

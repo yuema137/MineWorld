@@ -31,6 +31,8 @@
 //!                                 enabled ([`requires`](InteractionSection::requires)). It narrows
 //!                                 the tag rule, never a rule of the list, and never a person
 //!                                 overcome by sleep, who falls asleep where they are (Q-PS-6)
+//!              perceives_while_asleep   whether a sleeper learns what goes on around them, default false
+//!                                 (`ARC-408`, src/closes.rs). Decided once, when they fall asleep
 //! facts        fell-asleep   audience place → participants, biography configurable (off)
 //!              woke          audience place → participants, biography configurable (off)
 //!              invited-to-stay   audience participants alone, biography configurable (off); its
@@ -69,6 +71,9 @@ mineworld_sdk::parameters! {
         /// Whether a residential place may be slept in only by the people whose home it is. A rule about
         /// `sleep` decides before this does.
         own_home_only: bool = false, false ..= true;
+        /// Whether a sleeper goes on learning what happens around them, as somebody awake there would. Decided when
+        /// they fall asleep, for that whole sleep. What happens to them or is addressed to them they always learn.
+        perceives_while_asleep: bool = false, false ..= true;
     }
 }
 
@@ -96,8 +101,9 @@ impl InteractionSection for SleepSystem {
     // 2 since `morning_minute` (pr-nightlife N2-I2): the encoding of the resolved section gained a field,
     // so a save configured before it is refused at resume by name (N2-I14, `ARC-370`'s precedent).
     // 3 since `own_home_only` (LT-s), for the same reason.
-    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(3);
-    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(3);
+    // 4 since `perceives_while_asleep` (G-29), for the same reason.
+    const CONFIGURED_SCHEMA_VERSION: EventSchemaVersion = EventSchemaVersion::new(4);
+    const COMPONENT_SCHEMA_VERSION: ComponentSchemaVersion = ComponentSchemaVersion::new(4);
     const ACTIONS: &'static [ActionDecl] = &[ActionDecl {
         action: Sleep::ACTION_TYPE,
         roles: ROLES,
@@ -195,10 +201,10 @@ mod tests {
     /// The section's defaults are fixed before any run (`ARC-23`, I-Na-8) and pinned to the version.
     #[test]
     fn the_default_section_is_pinned_to_the_version() {
-        assert_eq!(SleepSystem::VERSION.get(), 4);
+        assert_eq!(SleepSystem::VERSION.get(), 5);
         assert_eq!(
             <SleepSystem as InteractionSection>::CONFIGURED_SCHEMA_VERSION,
-            EventSchemaVersion::new(3)
+            EventSchemaVersion::new(4)
         );
         let defaults = SleepParameters::default();
         assert!(defaults.woken_by_talk);
@@ -206,5 +212,9 @@ mod tests {
         assert_eq!(defaults.longest_minutes, 840);
         assert_eq!(defaults.morning_minute, 420, "07:00");
         assert!(!defaults.own_home_only, "off unless the world says so");
+        assert!(
+            !defaults.perceives_while_asleep,
+            "a sleeper learns nothing around them unless the world says so"
+        );
     }
 }

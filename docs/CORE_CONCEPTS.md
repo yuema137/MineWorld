@@ -1007,7 +1007,9 @@ rather than uncaused.
 is never absent either: an Event that did not state its audience would leave a perception system
 to choose a default, and the only available defaults are omniscience and silence (INV-13).
 Declaring it is the emitting System's job, because only that System knows whether the fact was
-shouted across a room or noticed by nobody.
+shouted across a room or noticed by nobody. A System may also close a person's **senses** for a
+while, as sleep does. They then learn an Event only when they take part in it or it is addressed to
+them ([`decisions/ARC-408.md`](decisions/ARC-408.md)).
 
 `Provenance` records which system emitted it and, where relevant, which controller decision led
 to it.
