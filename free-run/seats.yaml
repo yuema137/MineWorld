@@ -1,0 +1,9 @@
+# Exploratory phase 2c, T3 persuasion: every seat on the LM controller; rule fallback as t3-rule-p500.
+models:
+  rule:
+    parameters:
+      commute: { mode: at-boundary }
+      needs: { chance_spend_permille: 0, wake_spread_minutes: 180 }
+      governance: { stances: [ { provision: lateness-fines, base: 500, per_own_lateness: 0 } ] }
+  lm: { fallback: rule }
+default: lm
