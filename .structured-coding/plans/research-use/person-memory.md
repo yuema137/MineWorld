@@ -309,6 +309,9 @@ memory it needs. Both hold if the memory is the Person's and not the Controller'
 A world that does not install the pack is unchanged to the byte: no `goods-seen`, `shop-stock` disclosed as today, and `rule` shopping by it. `economy` gains one world setting, `stock_known: everywhere | where-seen`, default `everywhere`. This setting alone switches `goods-seen` on: a world with the pack and `everywhere` states none. The loader refuses `where-seen` in a world
 without the pack, since its `rule` people could then not shop at all. Research worlds get the pack and `where-seen` first. The bundled worlds follow by a decision of their own, with golden files recorded again. Until then `shop-stock` stays a declared exception to E-9 there.
 
+> **Note, 2026-12-29 (operator, item 28c; #962).** `goods-seen` has a switch of its own, `goods_seen: on | off`, default `off`, so that it can be used before `rule` people shop by what they saw. `stock_known: where-seen` requires it to be on. "This setting alone switches `goods-seen` on" no longer holds.
+> The owner, `economy`, and the names of the slots stay; `looked-at` is added. How many kinds one look lists is the parameter `goods_seen_kinds`, 32 by default. Design: [`pr-drive-remembers-shops.md`](pr-drive-remembers-shops.md) §4.2.
+
 ### 3.10 What changes in CORE_CONCEPTS
 
 Five places in CORE_CONCEPTS and two in ARCHITECTURE. This is the full text, approved with Q-RM-1. MA-2a's first commit edits CORE_CONCEPTS **once, for both designs**: #883's paragraph for §5.3 ("A published text is neither the truth nor anybody's memory") goes into the same edit, in #883's words, once its question Q-SK-1 is ruled. It uses the terms defined here, so it cannot land first.
@@ -531,7 +534,8 @@ The ceiling is far away in small towns: in the recorded sessions people learned 
 | In terms of kinds | any pack gets the same place in the section by declaring a slot lasting | the save of a town with the pack, less the save of the same town without it, over the days run. Any town will do; the size of the town is reported with it |
 | Proof on another world | a made town with another provision and `lasting_held_days: 12` | a town made by `tools/worldgen/town.py`, no bundled one |
 
-- **A repealed rule** keeps its row, now saying that it was repealed, and that row is lasting too: the owner declares a slot, not a value. It takes one line until it is forgotten.
+- **A repealed rule** keeps its row, now saying that it was repealed, and that row is lasting too: the owner declares a slot, not a value. It takes one line until it is forgotten, and it too stands before prices. That goes a little beyond the approved words, which speak of rules in force.
+- **Saves:** the change raises `recollection` to version 2. A save of a world that lists the pack, made before, is refused by name; no bundled world lists it.
 - **Not changed:** what a world's people see today. No bundled world lists `recollection`.
 
 ## 10. Gaps and risks
