@@ -121,10 +121,10 @@ pub enum WokeReason {
     Asked,
     /// Somebody spoke to the sleeper, and the world's `woken_by_talk` held.
     Addressed,
-    /// Somebody shoved the sleeper (bodies' `person-shoved`), whether or not the shove moved them.
-    Shoved,
     /// The sleeper acted: walked (presence's `arrived`) or spoke (conversation's `spoke`).
     Acted,
+    /// Somebody shoved the sleeper (bodies' `person-shoved`), whether or not the shove moved them.
+    Shoved,
 }
 
 /// `person` woke after `slept` seconds asleep, for `reason`. Perceived by the place the sleeper is in
