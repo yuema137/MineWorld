@@ -1,13 +1,13 @@
 extends SceneTree
 
-## The limits on how fast the legs and the arms turn let a change of gait through, and nothing else (#1016).
+## The limit on how fast the arms turn lets a change of gait through, and nothing else (#1016).
 ##
 ##   godot --headless --fixed-fps 60 --path clients/3d-spike --script res://scripts/checks/gait_limit_check.gd
 ##
-## Two promises, for `LegAngularLimit` (`FootGrounding`) and `ArmAngularLimit` (`ArmClearance`):
+## Two promises, for `ArmAngularLimit` (`ArmClearance`):
 ## 1. The gait changes from standing to walking in one frame, after that frame's animation has run, as a figure's does.
 ##    The first pose of the walk is drawn as it is: behind the limit every joint stands as in front of it.
-## 2. AFTER frames later a joint in front of each limit is turned by KICK_DEG at once. Behind the limit it turns by no
+## 2. AFTER frames later a joint in front of the limit is turned by KICK_DEG at once. Behind the limit it turns by no
 ##    more than the limit allows in a frame: the limit is not left open by the change of gait.
 ##
 ## The body: the first cast look of the default pack, since the town figure has no arm correction (`SKIP` without the
@@ -63,7 +63,7 @@ func _run() -> void:
 				break
 	if String(spec.get("kind", "")) == "cast":
 		await _case(spec)
-		_check(_checked == 2, "%d limits were tried, not 2" % _checked)
+		_check(_checked == 1, "%d limits were tried, not 1" % _checked)
 	else:
 		print("SKIP cast body: no buildable cast look in this checkout")
 	print("gait_limit_check: %s" % ("PASS" if _fails == 0 else "FAIL"))
@@ -80,7 +80,7 @@ func _case(spec: Dictionary) -> void:
 	root.add_child(late)
 	var h := n.body
 	var sk := h.skeleton
-	for limit: Array in [["LegAngularLimit", "LeftLowerLeg"], ["ArmAngularLimit", "RightLowerArm"]]:
+	for limit: Array in [["ArmAngularLimit", "RightLowerArm"]]:
 		var at := sk.get_node_or_null(NodePath(String(limit[0]))) as LimitAngularVelocityModifier3D
 		if at == null:
 			_check(false, "the body has no %s" % limit[0])

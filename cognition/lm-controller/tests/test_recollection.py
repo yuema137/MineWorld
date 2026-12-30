@@ -368,6 +368,24 @@ def test_what_is_here_does_not_push_out_what_is_lasting(names: NameBook) -> None
     assert "Day 1 09:00: I voted yes on ballot 1." in shown(names, [*purchases, voted(1, 90)])
 
 
+def in_force(cite: int, at: int = NINE) -> Row:
+    subject: JsonValue = {"named": {"kind": "provision", "id": "fines"}}
+    text = 'The provision "Fines for lateness" came into force.'
+    return row(subject, "governance.provision-in-force", at, cite, text, lasting=True)
+
+
+def test_a_rule_in_force_stands_before_seen_prices_and_after_my_own_acts(names: NameBook) -> None:
+    """Forty newer things, seen, or on offer here, do not push it out. My own acts do: they come first.
+    Mutants: no part of its own; before my own acts."""
+    rule = 'Day 1 09:00: The provision "Fines for lateness" came into force.'
+    seen = [thing(200 + n) for n in range(40)]
+    offered = [saw(BREAD, 300 + n, at=DAY + n * 60) for n in range(40)]
+    assert rule in shown(names, [*seen, in_force(90)])
+    assert rule in shown(names, [*offered, in_force(90)])
+    mine = [thing(200 + n, source="mine") for n in range(40)]
+    assert shown(names, [*mine, in_force(90)]) == shown(names, mine)
+
+
 def test_the_section_and_the_page_keep_their_bounds(names: NameBook) -> None:
     """600 bytes for the section, as the log keeps it, and 6 000 for the memory part: of "People I know" the last
     lines give way. Mutant: the citations are not counted."""
