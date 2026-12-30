@@ -648,3 +648,29 @@ fn the_typed_line_takes_real_keys() {
         "typed_line_check: PASS",
     );
 }
+
+/// #1169: on every seat height of every world the body is on the seat, not over it, with hanging feet where the legs do
+/// not reach the floor (`clients/3d-spike/scripts/checks/seat_hang_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn nobody_hangs_over_a_seat() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/seat_hang_check.gd",
+        "seat_hang_check: PASS",
+    );
+}
+
+/// #1169: whoever sits on a stool of the café has free legs and arms at the drinks ledge, the slab drawn there is the
+/// world's solid, and the stools face as the people on them (`clients/3d-spike/scripts/checks/stool_room_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn whoever_sits_at_the_drinks_ledge_has_room() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/stool_room_check.gd",
+        "stool_room_check: PASS",
+    );
+}
