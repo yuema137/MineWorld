@@ -1029,7 +1029,7 @@ bound is fixed before measuring (`ARC-23`).
 | P-7 | replay: P-3 re-run from its cassette in `replay` mode | identical fact log; no backend call |
 | P-8 | normal life: P-1's run through `daylife.py` plus §10.2 | ≥ 95 % of person-days normal |
 | P-9 | roster fairness: over P-3 (round mode) and the same run in sequential mode, every contested outcome (a `place-full` refusal, a taken sit point, an out-of-stock purchase, a busy talk target) tabulated by the winner's roster decile and, in round mode, by its position in π_n | **reported** for both modes; in round mode a χ² test of wins across roster deciles gives p ≥ 0.01 (a gate) |
-| P-10 | sleep location: in P-1 and P-3, sleeps outside one's own home (`slept_away`) | 0 in the rule run; reported for P-3; in H4-0 ≤ 2 % of LM person-nights (a gate on H4) |
+| P-10 | sleep location: in P-1 and P-3, sleeps outside one's own home (`slept_away`) | 0 in the rule run; reported for P-3; in H4-0 ≤ 2 % of LM person-nights (a gate on H4). **2026-12-29 (operator, 19b):** only nights the person chose; whoever fell asleep because they could not stay awake is counted by itself and not against the gate |
 | P-11 | resident admission: a scripted test fills a home to its occupancy with guests, then walks a resident home | the resident is admitted, the next guest is refused `place-full`, and the floor holds everyone (no E3 failure) |
 
 Then the paid pilot:
