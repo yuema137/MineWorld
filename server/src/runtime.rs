@@ -192,7 +192,7 @@ impl WorldRuntime {
             actions: ActionIds::starting_at(hosted.first_action),
             subscriptions: SubscriptionIdSource::new(),
             subscribers: Vec::new(),
-            words: KeptWords::default(),
+            words: KeptWords::at_most(config.words_kept),
             recent: hosted.recent,
             dropped: 0,
             events_dropped: 0,

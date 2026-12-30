@@ -11,7 +11,7 @@ use mineworld_contracts::{
 };
 use mineworld_kernel::{Emission, World};
 use mineworld_server::{
-    EventPerception, HistoryUnavailable, HostError, HostedController, HostedWorld,
+    EventPerception, HistoryUnavailable, HostConfig, HostError, HostedController, HostedWorld,
     PerceivedHistory, Perception, PerceptionContext, ReadEnd, WireObservation, WorldHost, app,
 };
 
@@ -119,6 +119,8 @@ pub struct Script {
     pub worded: Option<Arc<AtomicUsize>>,
     /// When set, `bob` is hosted by an in-server controller that counts its decisions here (#760).
     pub hosted_decisions: Option<Arc<AtomicUsize>>,
+    /// The host's `words_kept`.
+    pub words_kept: usize,
 }
 
 impl Script {
@@ -143,6 +145,7 @@ impl Script {
             hold_open: false,
             open_gate: Gate::default(),
             worded: None,
+            words_kept: HostConfig::default().words_kept,
             hosted_decisions: None,
         }
     }
@@ -366,11 +369,13 @@ pub async fn serve(
     small: bool,
 ) -> (WorldHost, SocketAddr) {
     let built = Arc::clone(script);
-    let host = WorldHost::spawn(support::brisk(), move || {
-        scripted_world(&built, facts, words)
-    })
-    .await
-    .expect("the world starts");
+    let config = HostConfig {
+        words_kept: script.words_kept,
+        ..support::brisk()
+    };
+    let host = WorldHost::spawn(config, move || scripted_world(&built, facts, words))
+        .await
+        .expect("the world starts");
     let socket = tokio::net::TcpSocket::new_v4().expect("a socket");
     if small {
         socket.set_send_buffer_size(4_096).expect("a send buffer");

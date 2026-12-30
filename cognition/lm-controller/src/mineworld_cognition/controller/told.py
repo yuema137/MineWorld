@@ -34,8 +34,6 @@ from mineworld_cognition.memory.names import NameBook, one_line
 from mineworld_cognition.memory.records import event_key
 from mineworld_cognition.memory.render import worded
 
-SOON_S: Final = 600
-"""World seconds after which a line says when it was: I was not told at once (#1091)."""
 WHO_ACTED: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {"ballot-opened": ("proposer",), "notice-published": ("notice", "publisher")}
 )
@@ -103,6 +101,12 @@ class Told(Telling[ToldState]):
 
     def __init__(self, state: ToldState | None = None) -> None:
         super().__init__(ToldState() if state is None else state)
+        self._dated_after_s = 0
+
+    def dated_after(self, seconds: int) -> Self:
+        """A line about something more than `seconds` ago says when it was: I was not told at once (#1091)."""
+        self._dated_after_s = seconds
+        return self
 
     @classmethod
     def kept_as(cls, text: str | None) -> Self:
@@ -168,7 +172,9 @@ class Told(Telling[ToldState]):
             self._now(back=slept)
             return None
         waiting = tuple(
-            news.model_copy(update={"late": True}) if observation.at - news.at > SOON_S else news
+            news.model_copy(update={"late": True})
+            if observation.at - news.at > self._dated_after_s
+            else news
             for news in sorted(
                 (*state.back, *state.waiting), key=lambda news: event_key(news.event)
             )

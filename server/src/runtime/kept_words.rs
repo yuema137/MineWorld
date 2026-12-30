@@ -7,11 +7,11 @@
 //!
 //! ```text
 //! kept      in this process's memory only: never a fact, never in the save
-//! bounded   the newest KEPT facts a person perceived, worded or not; an older one is read back unworded
+//! bounded   the newest `HostConfig::words_kept` facts a person perceived, worded or not; an older one is read back unworded
 //! ```
 //!
 //! The bound counts every fact, not every wording, so that from the oldest worded fact of a backfill to its
-//! head there are at most [`KEPT`]. A client may hold back a worded fact until its first observation, which
+//! head there are at most that many. A client may hold back a worded fact until its first observation, which
 //! comes after the backfill, and the Python SDK holds at most 4 096 facts meanwhile.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -19,19 +19,24 @@ use std::sync::Arc;
 
 use mineworld_contracts::{EntityId, EventId, Wording};
 
-/// How many of a person's newest perceived facts keep their wording.
-pub(super) const KEPT: usize = 2_048;
-
 /// Wordings by the fact they are of, for one backfill.
 pub(crate) type Words = Arc<BTreeMap<EventId, Wording>>;
 
 /// The kept wordings, by who perceived the fact.
-#[derive(Default)]
 pub(super) struct KeptWords {
+    most: usize,
     people: BTreeMap<EntityId, VecDeque<(EventId, Option<Wording>)>>,
 }
 
 impl KeptWords {
+    /// Keeps nobody's words yet, and later the newest `most` facts of each person followed.
+    pub(super) const fn at_most(most: usize) -> Self {
+        Self {
+            most,
+            people: BTreeMap::new(),
+        }
+    }
+
     /// Keeps `observer`'s words from now on.
     pub(super) fn follow(&mut self, observer: EntityId) {
         self.people.entry(observer).or_default();
@@ -57,7 +62,7 @@ impl KeptWords {
         }
         if let Some(facts) = self.people.get_mut(&observer) {
             facts.push_back((fact, wording));
-            if facts.len() > KEPT {
+            if facts.len() > self.most {
                 facts.pop_front();
             }
         }
@@ -86,21 +91,22 @@ mod tests {
     fn the_newest_facts_are_kept_worded_or_not_and_for_each_person_apart() {
         let (ada, ben) = (EntityId::from_raw(1), EntityId::from_raw(2));
         let words = || Wording::new("It rained.", vec![]).ok();
-        let mut kept = KeptWords::default();
+        const MOST: u64 = 7;
+        let mut kept = KeptWords::at_most(7);
         kept.follow(ada);
         kept.keep(ada, EventId::from_raw(1), words());
         kept.keep(ben, EventId::from_raw(1), words());
         assert!(kept.after(ben, None).is_empty(), "ben is not followed");
         kept.follow(ben);
         kept.keep(ben, EventId::from_raw(2), words());
-        for n in 2..=KEPT as u64 {
+        for n in 2..=MOST {
             kept.keep(ada, EventId::from_raw(n), None);
         }
         assert_eq!(kept.after(ada, None).len(), 1, "exactly the bound");
         assert!(kept.after(ada, Some(EventId::from_raw(1))).is_empty());
-        kept.keep(ada, EventId::from_raw(KEPT as u64 + 1), words());
+        kept.keep(ada, EventId::from_raw(MOST + 1), words());
         let left: Vec<u64> = kept.after(ada, None).keys().map(|id| id.raw()).collect();
-        assert_eq!(left, [KEPT as u64 + 1]);
+        assert_eq!(left, [MOST + 1]);
         assert_eq!(kept.after(ben, None).len(), 1);
     }
 }

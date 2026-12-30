@@ -390,7 +390,9 @@ class SeatRunner:
             if self._controller.keep_reasons:
                 self._reasons = ReasonKeeper.load(held.view)
             if self._controller.notice_told:
-                self._told = Told.load(held.view)
+                self._told = Told.load(held.view).dated_after(
+                    self._controller.told_dated_after_minutes * 60
+                )
             # pr-s28d §5.9: the stack decides which scope rows the seat has; a change is logged once. Binding
             # writes, so it runs under the home's write lock (pr-s28f F-S28f-1).
             async with held.lock:

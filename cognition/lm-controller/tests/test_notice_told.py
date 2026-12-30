@@ -315,11 +315,18 @@ def test_what_no_model_heard_joins_the_next_thought_with_its_time(tmp_path: Path
 
 
 async def _restarted(
-    tmp_path: Path, model: _Model, at: int, *backfill: str
+    tmp_path: Path, model: _Model, at: int, *backfill: str, dated_after: int = 10
 ) -> list[dict[str, Any]]:
     """A hosted seat's second life: the server sends what it missed first, and only then what it sees."""
     link = Link(_welcome_at_scale(12), *backfill)
-    runner = _runner(tmp_path, ScriptedServer(link), model, FakeClock(), notice_told=True)
+    runner = _runner(
+        tmp_path,
+        ScriptedServer(link),
+        model,
+        FakeClock(),
+        notice_told=True,
+        told_dated_after_minutes=dated_after,
+    )
     task = asyncio.create_task(runner.run())
     await until(lambda: "join" in link.kinds(), "the join")
     await _settle()
@@ -387,11 +394,14 @@ def test_what_somebody_else_decided_about_me_while_i_was_away_raises_a_thought(
         assert model.told == [words]
 
 
-@pytest.mark.parametrize(("minutes", "when"), [(9, ""), (11, "Day 1 00:01: ")])
+@pytest.mark.parametrize("after", [10, 3])
+@pytest.mark.parametrize(("more", "when"), [(-1, ""), (0, ""), (1, "Day 1 00:01: ")])
 @pytest.mark.parametrize("waits", [False, True])
-def test_a_line_says_when_it_was_after_ten_minutes(minutes: int, when: str, waits: bool) -> None:
+def test_a_line_says_when_it_was_after_a_while(
+    after: int, more: int, when: str, waits: bool
+) -> None:
     """Also one that was put together earlier and still waits for a thought."""
-    told, names = Told(), NameBook(None, {})  # pyright: ignore[reportArgumentType]
+    told, names = Told().dated_after(after * 60), NameBook(None, {})  # pyright: ignore[reportArgumentType]
 
     def look(at: int) -> Notice | None:
         return told.observed(Observation.model_validate(_look(at)["observation"]), names)
@@ -401,9 +411,24 @@ def test_a_line_says_when_it_was_after_ten_minutes(minutes: int, when: str, wait
     if waits:
         first = look(90)
         assert first is not None and first.words == BALLOT
-    after = look(60 + minutes * 60)
-    assert after is not None and after.words == f"{when}{BALLOT}"
-    assert after.instead_of == (BALLOT if waits else "")
+    later = look(60 + (after + more) * 60)
+    assert later is not None and later.words == f"{when}{BALLOT}"
+    assert later.instead_of == (BALLOT if waits else "")
+
+
+@pytest.mark.parametrize(("minutes", "when"), [(10, ""), (1, "Day 1 00:01: ")])
+def test_a_seat_dates_a_line_after_the_minutes_it_is_given(
+    tmp_path: Path, minutes: int, when: str
+) -> None:
+    """Lockstep and hosted, two minutes after the fact."""
+    (line,) = _lockstep(
+        tmp_path / "a", _look(30), _look(180, _opened(2, 60)), told_dated_after_minutes=minutes
+    )
+    assert line == f"{when}{BALLOT}"
+    model = _Model()
+    assert run(_hosted(tmp_path / "b", _Model(), _frame(1, 30))) == []
+    run(_restarted(tmp_path / "b", model, 180, perceived("2", _opened(2, 60)), dated_after=minutes))
+    assert model.told == [f"{when}{BALLOT}"]
 
 
 def _facts(*facts: dict[str, Any]) -> list[PerceivedEvent]:

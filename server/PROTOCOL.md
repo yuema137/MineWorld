@@ -425,7 +425,7 @@ so an unworded fact is byte-identical to one sent before the field existed. A wo
 it is computed when the fact is learned, for each observer separately, and a fact read back from history (the
 `perceived` backfill of §5.8 and `mineworld perceived`) carries none, because the world as it was at that fact is not
 at hand. One exception (#1091): once an observer's connection has asked for the `perceived` stream, the running server
-keeps the wordings of the newest 2 048 facts this observer perceives, connected or not, and a later backfill carries
+keeps the wordings of the newest facts this observer perceives (`HostConfig::words_kept`, 2 048 by default), connected or not, and a later backfill carries
 them, the same words a live frame would have carried. They are not in the save: after a server restart a fact from
 before it is unworded again.
 

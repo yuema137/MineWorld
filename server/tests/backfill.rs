@@ -35,6 +35,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
+use mineworld_contracts::EntityId;
 use mineworld_server::{RefusalCode, ServerFrame, WorldHost};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
@@ -727,6 +728,54 @@ async fn worded_to(client: &mut Client, head: u64) -> Vec<(u64, Option<String>)>
     }
 }
 
+/// Alice says `words` to Bob; the id of the fact.
+async fn said(
+    script: &Script,
+    host: &WorldHost,
+    (alice, bob): (EntityId, EntityId),
+    words: &str,
+) -> u64 {
+    let wire: mineworld_contracts::ActionRequest<mineworld_server::WirePayload> =
+        serde_json::from_value(support::speak_request(alice, bob, words)).expect("a request");
+    let request = mineworld_server::protocol::into_kernel_request(&wire).expect("a request");
+    host.submit(alice, request).await.expect("dispatched");
+    let log = script.log.lock().expect("sound");
+    log.last().expect("recorded").id().raw()
+}
+
+/// How many facts keep their words is the host's to say: of two missed facts, a host that keeps one words the
+/// newer, and a host that keeps none words neither. Every fact comes either way.
+#[tokio::test]
+async fn a_host_says_how_many_facts_keep_their_words() {
+    for (words_kept, older, newer) in [(0, None, None), (1, None, Some("worded 2"))] {
+        let script = Arc::new(Script {
+            worded: Some(Arc::default()),
+            words_kept,
+            ..Script::new()
+        });
+        let (host, address) = serve(&script, 2, 8, false).await;
+        let alice = script.alice.lock().expect("sound").expect("built");
+        let mut client = Client::connect(address).await;
+        let welcome = client.join_since(BOB, None, None).await;
+        let ServerFrame::Welcome { observer: bob, .. } = welcome else {
+            panic!("expected a welcome, got {welcome:?}")
+        };
+        worded_to(&mut client, line(2)).await;
+        client.leave().await;
+        let first = said(&script, &host, (alice, bob), "one").await;
+        let second = said(&script, &host, (alice, bob), "two").await;
+
+        let mut again = Client::connect(address).await;
+        welcomed(&again.join_since(BOB, Some(line(2)), None).await);
+        let read = worded_to(&mut again, second).await;
+        let expected = [(first, older), (second, newer)];
+        assert_eq!(
+            read,
+            expected.map(|(id, words)| (id, words.map(str::to_owned)))
+        );
+    }
+}
+
 /// F-9: a controller that stopped before it took in a fact, and missed another while it was gone, reads both
 /// when it comes back, each once and in the words found as the fact was recorded. What was recorded before the
 /// first join has none.
@@ -751,20 +800,7 @@ async fn who_comes_back_reads_what_they_missed_in_the_words_of_the_moment() {
         [(line(1), None), (line(2), None)],
         "recorded before anybody asked"
     );
-    let say = async |words: &str| {
-        let wire: mineworld_contracts::ActionRequest<mineworld_server::WirePayload> =
-            serde_json::from_value(support::speak_request(alice, bob, words)).expect("a request");
-        let request = mineworld_server::protocol::into_kernel_request(&wire).expect("a request");
-        host.submit(alice, request).await.expect("dispatched");
-        script
-            .log
-            .lock()
-            .expect("sound")
-            .last()
-            .expect("recorded")
-            .id()
-            .raw()
-    };
+    let say = async |words: &str| said(&script, &host, (alice, bob), words).await;
     let heard = say("sent, and not taken in").await;
     let live = worded_to(&mut client, heard).await;
     assert_eq!(live, [(heard, Some("worded 1".to_owned()))]);

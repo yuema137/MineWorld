@@ -482,6 +482,13 @@ class ControllerConfig(ConfigModel):
             " either way."
         ),
     )
+    told_dated_after_minutes: Annotated[int, Field(ge=0, le=1440)] = Field(
+        default=10,
+        description=(
+            "With `notice_told`: how many world minutes ago something must have been for its line to say when it was, from"
+            " 0 to 1440. So somebody who was away hears it as past. The default is ours, not measured."
+        ),
+    )
     feeling: bool = Field(
         default=True,
         description=(
@@ -635,6 +642,9 @@ class ControllerOverrides(ConfigModel):
     )
     notice_told: bool | None = Field(
         default=None, description="Overrides `[controller]` notice_told for this seat."
+    )
+    told_dated_after_minutes: Annotated[int, Field(ge=0, le=1440)] | None = Field(
+        default=None, description="Overrides `[controller]` told_dated_after_minutes for this seat."
     )
     daily_life: bool | None = Field(
         default=None, description="Overrides `[controller]` daily_life for this seat."

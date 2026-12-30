@@ -266,7 +266,7 @@ class LockstepSeat:
         self._unmet: tuple[str, ...] = ()
         self._received = Received() if self._controller.notice_received else None
         self._reasons = ReasonKeeper() if self._controller.keep_reasons else None
-        self._told = Told() if self._controller.notice_told else None
+        self._told = self._told_from(None) if self._controller.notice_told else None
         self._holding: EventId | None = None
         """The waiting line whose consult waits for the line's end (CC-d §4.4): its event, while it waits."""
         self._held_replies = 0
@@ -543,6 +543,9 @@ class LockstepSeat:
         trigger = Trigger(event=event, kind="feeling", speaker=None, words=words)
         self._pending.offer(trigger, observation.at, 0.0)
 
+    def _told_from(self, state: ToldState | None) -> Told:
+        return Told(state).dated_after(self._controller.told_dated_after_minutes * 60)
+
     def _tellings(self) -> tuple[Telling[Any], ...]:
         return tuple(each for each in (self._received, self._told) if each is not None)
 
@@ -814,7 +817,7 @@ class LockstepSeat:
         if self._reasons is not None:
             self._reasons = ReasonKeeper(state.reasons)
         if self._told is not None and state.told is not None:
-            self._told = Told(state.told)
+            self._told = self._told_from(state.told)
         at = state.checkpoint_at if state.served_through is None else state.served_through
         lines = [line.trigger for line in self._pending.held()]
         self._reach.restore(state.left, lines, at or 0)
