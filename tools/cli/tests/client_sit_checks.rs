@@ -657,5 +657,16 @@ fn inside_a_drawn_thing_is_its_winding_number() {
         THREE_D,
         "res://scripts/checks/drawn_inside_check.gd",
         "drawn_inside_check: PASS",
+
+/// #1196: no part of a seated body is inside what is drawn round its seat, but for the cases of
+/// `fixtures/seated-space.json` (`clients/3d-spike/scripts/checks/seated_space_check.gd`).
+#[test]
+#[ignore = "starts Godot"]
+fn a_seated_body_has_the_space_it_takes() {
+    run_with(
+        &["--fixed-fps", "60"],
+        THREE_D,
+        "res://scripts/checks/seated_space_check.gd",
+        "seated_space_check: PASS",
     );
 }
