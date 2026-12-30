@@ -72,7 +72,7 @@ JOBS = (
     ("stability-linux", "stability"), ("stability-mac", "stability"), ("stability-windows", "stability"),
     ("stability-windows-slow", "stability"),
     ("clients-linux", "clients"), ("clients-linux-2", "clients"), ("clients-linux-3", "clients"),
-    ("clients-mac", "clients"),
+    ("clients-probes-linux", "clients"), ("clients-mac", "clients"),
     ("clients-windows", "clients"), ("clients-windows-2", "clients"),
     ("farfield-linux", "clients"), ("farfield-windows", "clients"), ("speech-linux", "clients"),
     *((job, "repeat") for _, shards, _ in REPEAT_OS for job in shards),

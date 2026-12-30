@@ -799,7 +799,7 @@ class ExecutionTests(unittest.TestCase):
                    if holds(job, "Linux", {"client_3d_sit_player", "client_sit_checks"})]
         windows = [job for job in ("clients-windows", "clients-windows-2") if holds(job, "Windows", {"client_sit_checks"})]
         self.assertTrue(sharded and windows)
-        for job in ("clients-linux", "clients-mac", *sharded, *windows):
+        for job in ("clients-probes-linux", "clients-mac", *sharded, *windows):
             start = nightly.index(f"\n  {job}:\n")
             body = nightly[start : nightly.index("\n\n", start + 1)]
             step = body.index("uses: ./.github/actions/cast-lfs\n        with:\n          role: consumer\n")
