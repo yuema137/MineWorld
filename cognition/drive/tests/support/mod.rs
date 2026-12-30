@@ -56,6 +56,8 @@ pub struct Scene {
     /// Shops: place, open, stocked kinds.
     pub shops: Vec<(u64, bool, Vec<u64>)>,
     pub people: Vec<u64>,
+    /// What one of each kind takes from my hunger, as my own record lists it.
+    pub kinds: Vec<(u64, u16)>,
     /// Records about somebody else.
     pub theirs: Vec<(u64, &'static str, u32, Value)>,
     pub offers: Vec<Offer>,
@@ -74,6 +76,7 @@ impl Scene {
             tagged: "here",
             shops: Vec::new(),
             people: Vec::new(),
+            kinds: vec![(SOUP, 300), (TEA, 0)],
             theirs: Vec::new(),
             offers: vec![("walk-to", None, None, None)],
             mine: vec![("home", 1, json!({ "place": typed(HOME, "place") }))],
@@ -230,10 +233,11 @@ impl Scene {
                     "bands": 4, "word": "w" })
             })
             .collect();
-        let kinds = json!([
-            { "item": typed(SOUP, "item"), "hunger": 300 },
-            { "item": typed(TEA, "item"), "hunger": 0 },
-        ]);
+        let kinds: Vec<Value> = self
+            .kinds
+            .iter()
+            .map(|(item, hunger)| json!({ "item": typed(*item, "item"), "hunger": hunger }))
+            .collect();
         let shops: Vec<Value> = self
             .shops
             .iter()
@@ -324,7 +328,12 @@ impl Scene {
 
     /// The kind the chosen act names.
     pub fn item(&self) -> Option<u64> {
-        let request = decide(&DriveParameters::default(), SEED, &self.build())?;
+        self.item_with(SEED)
+    }
+
+    /// The same for the person's `seed`.
+    pub fn item_with(&self, seed: Seed) -> Option<u64> {
+        let request = decide(&DriveParameters::default(), seed, &self.build())?;
         let payload: Value = serde_json::from_slice(request.payload().payload()).ok()?;
         payload.pointer("/item/entity")?.as_str()?.parse().ok()
     }

@@ -119,6 +119,68 @@ fn only_what_nourishes_is_bought_or_eaten() {
     assert_eq!(tea.chosen(), None);
 }
 
+/// F-MT2-50: of the foods in front of them, a hungry person takes the one that takes away most hunger.
+mod most_filling {
+    use super::*;
+
+    /// Kinds of no bundled world, and what one of each takes from hunger.
+    const DUMPLING: u64 = 71;
+    const RICE_CAKE: u64 = 72;
+    const STEW: u64 = 73;
+    const PEAR: u64 = 74;
+
+    /// Hungry, with `offered` in this order, in a place that is no shop of the other tests.
+    fn hungry(act: &'static str, offered: &[u64]) -> Scene {
+        let mut scene = Scene::at(77).in_a("night-market").urge("food", 2);
+        scene.kinds = vec![(PEAR, 41), (STEW, 333), (DUMPLING, 95), (RICE_CAKE, 95)];
+        offered
+            .iter()
+            .fold(scene, |scene, kind| scene.item_offer(act, *kind))
+    }
+
+    #[test]
+    fn it_is_taken_whatever_its_place_in_the_list_and_whoever_i_am() {
+        for act in ["eat", "drink", "pick-up", "buy"] {
+            for offered in [[PEAR, DUMPLING, STEW], [STEW, PEAR, DUMPLING]] {
+                let scene = hungry(act, &offered);
+                for seed in 0..40 {
+                    assert_eq!(scene.item_with(Seed::new(seed)), Some(STEW), "{act}");
+                }
+            }
+        }
+    }
+
+    /// What is sold out or dearer than the purse is not offered: the next one is taken, and nobody goes without.
+    #[test]
+    fn the_next_one_is_taken_when_it_cannot_be_had() {
+        for code in ["out-of-stock", "insufficient-funds"] {
+            let scene = hungry("buy", &[PEAR, DUMPLING]).item_refused("buy", STEW, code);
+            assert_eq!(scene.item(), Some(DUMPLING), "{code}");
+        }
+        assert_eq!(hungry("buy", &[PEAR]).item(), Some(PEAR));
+    }
+
+    /// Each act on its own: the pear in the hand is eaten before the stew is bought.
+    #[test]
+    fn food_in_the_hand_still_comes_before_the_shop() {
+        let scene = hungry("buy", &[STEW]).item_offer("eat", PEAR);
+        assert_eq!(scene.item(), Some(PEAR));
+    }
+
+    #[test]
+    fn two_that_fill_alike_are_a_tie_for_the_hash_and_never_for_the_instant() {
+        let at = |instant, seed| {
+            let mut scene = hungry("buy", &[PEAR, RICE_CAKE, DUMPLING]);
+            scene.at = instant;
+            scene.item_with(Seed::new(seed))
+        };
+        let first = at(86_400, 7);
+        assert!((0..50).all(|step| at(86_400 + step * 901, 7) == first));
+        let chosen: std::collections::BTreeSet<_> = (0..50).map(|seed| at(86_400, seed)).collect();
+        assert_eq!(chosen, [Some(DUMPLING), Some(RICE_CAKE)].into());
+    }
+}
+
 /// #962: Erin, famished, held six gifts and walked between two shops 2,782 times in two days.
 mod refused_for_my_own_reasons {
     use super::*;

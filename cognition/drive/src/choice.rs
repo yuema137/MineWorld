@@ -10,7 +10,8 @@
 //!   where an entry's walk leads   I try its other places, then as above: the stronger motive would bring a walk for a
 //!                                weaker one back here
 //!   my hands are full            a list that buys walks nowhere: no shop could sell me anything
-//!   the first entry offered      do it; ties by a hash of (seed, person, option), which holds no instant
+//!   the first entry offered      do it; of several foods the one that takes away most hunger; ties by a hash of
+//!                                (seed, person, option), which holds no instant
 //! nothing chosen                 stop a walk into a shop that has closed, or to company I have found on the
 //!                                way; else decline an invitation I hold; else nothing
 //! ```
@@ -210,26 +211,22 @@ fn awaiting(choice: &Choice, view: &View) -> Option<Motive> {
 /// The option `entry` of `list` names that is open to me now, if any.
 fn option(entry: &Entry, list: &[Entry], seed: Seed, me: EntityId, view: &View) -> Option<Act> {
     match entry {
-        Entry::Offered(act) => {
-            let feeding = matches!(act.as_str(), "eat" | "drink");
-            offered(act, seed, me, view, |item| {
-                !feeding || item.is_some_and(|item| view.nourishing.contains(&item))
-            })
+        Entry::Offered(act) if matches!(act.as_str(), "eat" | "drink") => {
+            most_filling(act, seed, me, view)
         }
-        Entry::PickUp | Entry::Buy => offered(entry.act(), seed, me, view, |item| {
-            item.is_some_and(|item| view.nourishing.contains(&item))
-        }),
+        Entry::Offered(act) => offered(act, seed, me, view, |_| true),
+        Entry::PickUp | Entry::Buy => most_filling(entry.act(), seed, me, view),
         Entry::MakeRoom if view.hands_full && a_free_hand_would_feed_me(list, view) => {
             let held = |item| view.held.get(&item).copied().unwrap_or(0);
             let open = view.offers.iter().filter(|offer| offer.act == "put-down");
             let most = open
                 .filter(|offer| offer.complete)
                 .filter_map(|offer| offer.item)
-                .filter(|item| !view.nourishing.contains(item))
+                .filter(|item| !view.nourishing.contains_key(item))
                 .map(held)
                 .max()?;
             offered("put-down", seed, me, view, |item| {
-                item.is_some_and(|item| !view.nourishing.contains(&item) && held(item) == most)
+                item.is_some_and(|item| !view.nourishing.contains_key(&item) && held(item) == most)
             })
         }
         Entry::MakeRoom => None,
@@ -267,6 +264,18 @@ fn option(entry: &Entry, list: &[Entry], seed: Seed, me: EntityId, view: &View) 
 /// Whether food waits for a free hand: some shop is open, or some lies here and my list takes it.
 fn a_free_hand_would_feed_me(list: &[Entry], view: &View) -> bool {
     view.shops.values().any(|open| *open) || (view.food_lies_here && list.contains(&Entry::PickUp))
+}
+
+/// The offer of `act` for the food that takes away most hunger, by what my own record says of each kind.
+fn most_filling(act: &str, seed: Seed, me: EntityId, view: &View) -> Option<Act> {
+    let fills = |item: Option<ItemId>| view.nourishing.get(&item?).copied();
+    let most = view
+        .offers
+        .iter()
+        .filter(|offer| offer.act == act && offer.complete)
+        .filter_map(|offer| fills(offer.item))
+        .max()?;
+    offered(act, seed, me, view, |item| fills(item) == Some(most))
 }
 
 /// The offer of `act` to take: complete, and naming a kind that passes.
