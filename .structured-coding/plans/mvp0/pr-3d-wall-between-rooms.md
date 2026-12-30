@@ -126,7 +126,7 @@ the origin set again at a second doorway (5); no ground in the strip (4); the cr
 | C1 | one wall thickness, read by all (no picture changes) | [x] `8627888f0`, `f6684afcd` | [ ] | [ ] |
 | C2 | the probe measures the neighbours' walls (red on today's layout) | [x] `f71257040` | [ ] hosted run | [ ] |
 | C3 | the gap, the strip, the crossing; `ARC-45` and `ARC-52` notes | [x] | [ ] `wall_between_rooms_check` PASS on macOS; planted mistakes and the server run are hosted | [ ] |
-| C4 | pictures, all worlds, the evidence | [ ] | [ ] | [ ] |
+| C4 | pictures, all worlds, the evidence | [x] pictures (in the pull request) | [ ] the bundled worlds walked on a server: hosted | [ ] |
 
 ## 7. Ledger
 
@@ -141,3 +141,17 @@ the origin set again at a second doorway (5); no ground in the strip (4); the cr
 7. *Turned round in the strip and refused* the body is put on the floor it belongs to.
 8. *`commute-town`* discloses no floors, so nothing there changes.
 9. The ceilings of #1150 are a design on main, not code; the ceiling's part of AC-WR-7 falls to that build, which reads `SliceShells.depths`.
+
+**Measured on macOS, 2026-12-30** (`wall_between_rooms_check`, from the recorded places, every world with its art and without):
+
+| World, drawn without its art | Places drawn plainly | Doorways with a wall between | Walls in another room's floor |
+| --- | --- | --- | --- |
+| Social Café | 9 | 16, all in line | 0 (was 10) |
+| Market Town | 9 | 16, all in line | 0 (was 10) |
+| `bodies-yard` | 2 | 2, all in line | 0 (was 2) |
+| Lakeside | 10 | 18, all in line | 6 pairs of rooms, named (was 21 walls): cottages, boathouse, bakery and square, whose floors the data lays edge to edge |
+| `commute-town` | 0 (it discloses no floors) | 0 | 0 |
+
+With their art, Social Café and Market Town draw three plain rooms behind house doors and none joined by a plain doorway: nothing changes there.
+Passed too: `same_places_check`, `shell_door_walls_check`, `doorway_hold_check`. Planted so far and caught: the thickness left out of the gap; 0.4 m
+assumed on the far side. The other twelve run hosted.
