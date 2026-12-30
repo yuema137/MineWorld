@@ -123,10 +123,6 @@ relationships acquaintance-authored actor	I already knew {0} when day 1 began. I
 relationships acquaintance-authored actor	I already knew {0} when day 1 began. I feel friendly towards {0}.
 relationships acquaintance-authored actor	I already knew {0} when day 1 began. I think of {0} as a friend.
 relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
-relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
-relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
-relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
-relationships acquaintance-authored other	{0} already knew {1} when day 1 began.
 sleep alarm-set actor	I set an alarm for {0}.
 sleep alarm-set other	{0} set an alarm for {1}.
 sleep fell-asleep actor	I could not stay awake and fell asleep at {0}.
@@ -137,11 +133,8 @@ sleep invited-to-stay actor	I invited {0} to stay the night here, until {1}.
 sleep invited-to-stay other	{0} invited me to stay the night at {1}, until {2}.
 sleep woke actor	I got up after {0} of sleep.
 sleep woke actor	I woke after {0} of sleep.
-sleep woke actor	I woke after {0} of sleep.
+sleep woke actor	Somebody shoved me and I woke after {0} of sleep.
 sleep woke actor	Somebody spoke to me and I woke after {0} of sleep.
-sleep woke other	{0} woke up.
-sleep woke other	{0} woke up.
-sleep woke other	{0} woke up.
 sleep woke other	{0} woke up.
 weather weather-changed actor	It was drizzling.
 weather weather-changed actor	It was foggy.
