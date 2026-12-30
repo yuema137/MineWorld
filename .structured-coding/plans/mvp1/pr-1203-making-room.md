@@ -124,6 +124,18 @@ take is turned or shortened like any other that comes too near, and if nothing f
 **Bar, set before measuring:** over the same eight seeds at most 65 stalled walks, and 468 with the carton (`main`: 43 and 360, plus twice the spread between seeds); the moments nearer than 490 mm still at least 80 %
 fewer. Reported beside it: new plans per walk by cause, the longest row of seconds in which one person yields, and how many walks end stalled as the lower-ranked one.
 
+**Measured (2026-12-30), eight seeds, 30 days, `main` / now.** Both bars are met.
+
+| | Market Town: main | now | with the carton in the café: main | now | bar |
+| --- | --- | --- | --- | --- | --- |
+| walks that end `stalled` | 43 | 25 | 360 | 252 | 65 / 468 |
+| moments nearer than 490 mm | 18,280 | 2,290 (−87 %) | 18,295 | 2,271 (−88 %) | −80 % |
+| new plans per walk | 0.41 | 0.44 | 0.44 | 0.46 | reported |
+| longest row of seconds one person yields to a way | | 8 | | 9 | reported |
+| walks that ended because the waits ran out | | 1 | | 1 | reported |
+
+Of the new plans 1,785 (1,869 with the carton) follow a stride turned or cut short for a way, a cause `main` does not have. With the carton, seeds 1, 3 and 7 have more stalled walks than `main` (93 → 152 together), the other five fewer.
+
 **Tests:** two at one door with a wait of one second and of three; two whose ways meet at every angle and at different speeds; three in a chain and in a ring; two doorways side by side;
 the same at a door in the world made for this item, with other names and a wait of two seconds.
 
