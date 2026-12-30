@@ -183,6 +183,9 @@ msgstr "正在快进夜晚…"
 msgid "ui.night.hint"
 msgstr "正在快进夜晚。在你的菜单（B）中起床；在 设置 › 世界 中停止快进。"
 
+msgid "ui.night.skip_hint"
+msgstr "快进到你醒来：设置 › 世界"
+
 msgid "ui.night.ended.woke"
 msgstr "夜晚过去了。"
 
@@ -1124,6 +1127,9 @@ msgstr "起床…"
 
 msgid "ui.button.stop_advance"
 msgstr "停止快进"
+
+msgid "ui.button.skip_sleep"
+msgstr "快进到醒来"
 
 msgid "ui.row.agenda-next"
 msgstr "接下来：{from}，{label}，在{place}"

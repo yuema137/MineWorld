@@ -14,10 +14,11 @@ var _note: Label
 var _message: Label
 var _titles: Array[Label] = []
 var _title_keys: Array[String] = []
-## The single-player advance (N2, `HOST.md` §3.7), when the client has one: its state and "Stop fast-forward".
+## The single-player advance (N2, `HOST.md` §3.7), when the client has one: its state, "Skip to when I wake" and "Stop fast-forward".
 var _advance: MineWorldAdvance = null
 var _night: Label = null
 var _stop_advance: Button = null
+var _skip: Button = null
 
 
 func _init(menu: MineWorldSettingsMenu, host: MineWorldHostClock, advance: MineWorldAdvance = null) -> void:
@@ -51,6 +52,9 @@ func _init(menu: MineWorldSettingsMenu, host: MineWorldHostClock, advance: MineW
 		_stop_advance = Button.new()
 		_stop_advance.pressed.connect(_advance.cancel)
 		add_child(_stop_advance)
+		_skip = Button.new()
+		_skip.pressed.connect(_advance.skip)
+		add_child(_skip)
 		_advance.changed.connect(render)
 	_menu.rendered.connect(render)
 	_host.changed.connect(render)
@@ -91,3 +95,5 @@ func render() -> void:
 		_night.text = MineWorldText.text(_advance.message) if _advance.message != "" else ""
 		_stop_advance.visible = _advance.is_running()
 		_stop_advance.text = MineWorldText.text("ui.button.stop_advance")
+		_skip.visible = _advance.can_skip()
+		_skip.text = MineWorldText.text("ui.button.skip_sleep")

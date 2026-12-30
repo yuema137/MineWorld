@@ -15,6 +15,8 @@ signal wake_pressed
 ## The player pressed "Stop fast-forward" in the asleep panel while the night runs fast (N2): the host stops
 ## it, and the player stays asleep.
 signal stop_advance_pressed
+## The player pressed "Skip to when I wake" in the asleep panel: the host is asked to run on until then.
+signal skip_pressed
 
 ## The panels of the newest observation, as `readers.gd` built them.
 var current: Array = []
@@ -50,7 +52,8 @@ func _column(offset: Vector2) -> VBoxContainer:
 func show_panels(panels: Array) -> void:
 	current = panels
 	var signature := JSON.stringify(panels.map(func(p: Dictionary) -> Array:
-		return [p["component"], p["title"], p["rows"], p.get("bars"), p.get("button"), p.get("advancing")]))
+		return [p["component"], p["title"], p["rows"], p.get("bars"), p.get("button"), p.get("advancing"),
+			p.get("can_skip")]))
 	if signature == _signature:
 		return
 	_signature = signature
@@ -100,6 +103,11 @@ func _box(panel: Dictionary) -> PanelContainer:
 		stop.text = Words.text("ui.button.stop_advance")
 		stop.pressed.connect(func() -> void: stop_advance_pressed.emit())
 		lines.add_child(stop)
+	if panel.get("can_skip", false):
+		var skip := Button.new()
+		skip.text = Words.text("ui.button.skip_sleep")
+		skip.pressed.connect(func() -> void: skip_pressed.emit())
+		lines.add_child(skip)
 	return box
 
 

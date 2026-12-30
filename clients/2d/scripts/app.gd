@@ -369,6 +369,7 @@ func _hud() -> void:
 	advance.attach(link.client)
 	advance.changed.connect(_on_advance_changed)
 	panels.stop_advance_pressed.connect(advance.cancel)
+	panels.skip_pressed.connect(advance.skip)
 	settings_menu.add_tab("ui.settings.tab.world", MineWorldWorldTab.new(settings_menu, host_clock, advance))
 	settings_menu.quit_requested.connect(close_game)
 	settings_menu.opened.connect(walker.forget_walk)
@@ -653,6 +654,7 @@ func _on_observed(observation: MineWorldObservation) -> void:
 	trade_panel.refresh(observation)
 	_show_prices(observation)
 	board_panel.refresh(observation)
+	advance.tell_asleep(not MineWorldNeeds.asleep_of(observation, observation.observer()).is_empty())
 	panels.show_panels(_with_advance(readers.panels(observation)))
 	for late in MineWorldNeeds.lateness(observation):
 		_notice_lateness(late)
@@ -726,18 +728,21 @@ func _on_advance_changed() -> void:
 		panels.show_panels(_with_advance(readers.panels(latest)))
 
 
-## The readers' panels, with the asleep panel marked while an advance runs (`panels.gd` draws its button).
+## The readers' panels, with the asleep panel marked while an advance runs or may be asked for (`panels.gd` draws the
+## button).
 func _with_advance(built: Array) -> Array:
-	if advance == null or not advance.is_running():
+	if advance == null or not (advance.is_running() or advance.can_skip()):
 		return built
 	var out: Array = []
 	for panel: Dictionary in built:
 		if panel["component"] == "asleep":
 			panel = panel.duplicate(true)
-			var rows := PackedStringArray(panel["rows"])
-			rows.append(Words.text("ui.night.running"))
-			panel["rows"] = rows
-			panel["advancing"] = true
+			panel["can_skip"] = advance.can_skip()
+			if advance.is_running():
+				var rows := PackedStringArray(panel["rows"])
+				rows.append(Words.text("ui.night.running"))
+				panel["rows"] = rows
+				panel["advancing"] = true
 		out.append(panel)
 	return out
 

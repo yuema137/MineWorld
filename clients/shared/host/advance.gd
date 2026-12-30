@@ -1,6 +1,6 @@
 ## The single-player advance, asked for by a client (`clients/shared/HOST.md` §3.7, `server/PROTOCOL.md`
 ## §11.4, `ARC-374`): after the world accepts the player's `sleep-until`, the host is asked to run the night
-## faster than wall time; the player may stop it; a reconnect asks how it ended and never asks again.
+## faster than wall time, and the player may ask for the same whenever they are asleep (`skip`); they may stop it; a reconnect asks how it ended and never asks again.
 ##
 ## Shares `MineWorldHostClock`'s rules: the token is read once from `MINEWORLD_ADMIN_TOKEN`, kept in memory
 ## and never printed; without it no `HTTPRequest` exists and nothing is sent. What it reports — running,
@@ -12,12 +12,14 @@ extends Node
 
 signal changed
 
+## What a sleeper's own "Skip to when I wake" waits for (`PROTOCOL.md` §11.4 `until`).
+const SLEEP := "sleep"
 ## How long a request may wait for an answer; how often a running advance's status is read.
 const WAIT_SECONDS := 5.0
 const POLL_SECONDS := 1.0
 ## The accepted action after which the host is asked to run on, and the stop adapter that request names
 ## (`PROTOCOL.md` §11.4 `until`): the sleep the player chose ends the advance.
-const STARTS := {"sleep-until": "sleep"}
+const STARTS := {"sleep-until": SLEEP}
 ## The answers worded by their code (`ui.night.unavailable.<code>`); any other is `unreachable`.
 const CODES := ["not_solo", "seat_mismatch", "other_controller_connected", "paused", "not_asleep", "busy",
 	"unknown_adapter", "operation_conflict", "advance_in_progress", "unknown_operation", "unauthorized",
@@ -32,6 +34,8 @@ var operation := ""
 var outcome := ""
 ## The message key to show ("" for none).
 var message := ""
+## Whether the player is asleep, as their client was last told (`tell_asleep`).
+var asleep := false
 ## Replaces the `HTTPRequest` when set (the check's seam), as `MineWorldHostClock.transport`.
 var transport := Callable()
 
@@ -84,6 +88,26 @@ func _on_resolved(token: String, _action_id: String, result: Dictionary) -> void
 	_starting.erase(token)
 	if result.has("accepted") and _client != null:
 		start(String(_client.get("seat")), until)
+
+
+## Says whether the player is asleep, as the observation has it: a sleeper may `skip`, whatever put them to sleep.
+func tell_asleep(now: bool) -> void:
+	if asleep == now:
+		return
+	asleep = now
+	changed.emit()
+
+
+## Whether "Skip to when I wake" is shown: the player is asleep and no advance runs. Whether the host may do it is the
+## host's to say (`start`'s answer).
+func can_skip() -> bool:
+	return asleep and _client != null and not is_running()
+
+
+## "Skip to when I wake" (`ARC-414` D10): after any sleep, also one the player did not choose.
+func skip() -> void:
+	if can_skip():
+		start(String(_client.get("seat")), SLEEP)
 
 
 ## Asks the host to run on until `until`'s state ends for `seat`'s Person, under a fresh operation id.

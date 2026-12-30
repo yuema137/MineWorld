@@ -124,6 +124,7 @@ rules (§3.1: read once from `MINEWORLD_ADMIN_TOKEN`; no token, no `HTTPRequest`
 | `setup(base_url)` | as §3.1 |
 | `attach(client: MineWorldClient)` | follows the player's own connection: a `submitted_request` whose `action_type` is in `STARTS` (`sleep-until` → adapter `sleep`) and its `resolved` answer `accepted` call `start(client.seat, adapter)`; every `welcomed` calls `on_reconnected()` |
 | `start(seat, until)` | no token: `state = unavailable`, `ui.night.no_admin`, nothing sent. Otherwise a fresh `operation` (16 random bytes, 32 hex digits, `Crypto`) and `POST /admin/advance {operation, seat, until}` — no instant |
+| `tell_asleep(now)`, `can_skip()`, `skip()` | "Skip to when I wake" (`ARC-414` D10): the client says whether its player is asleep, as the observation has it; `can_skip()` is true while they are and no advance runs, whatever put them to sleep; `skip()` is `start` for the player's own seat, so the host answers it by the same rules |
 | `cancel()` | "Stop fast-forward": `POST /admin/advance/{operation}/cancel` (after the request in flight, if any). The server submits nothing; the player stays asleep. "Wake up" is the player's own `wake` offer, sent through the session, which ends the advance `woke` |
 | `on_reconnected()` | while `asking`/`running`: `GET /admin/advance/{operation}`. **Never** a second `POST /admin/advance` |
 | `tick(delta)` | reads a running advance's status every `POLL_SECONDS` (1 s) of wall time; a request with no answer in `WAIT_SECONDS` (5 s) is `timeout`. Wall time paces requests only |
@@ -136,7 +137,9 @@ unanswered start is `unavailable` with `ui.night.unavailable.<code>` for the cod
 
 Clients: the 2D asleep panel adds a progress row (`ui.night.running`) and "Stop fast-forward"
 (`ui.button.stop_advance`) while it runs, and "Wake up…" is the existing button; the 3D needs HUD's asleep line
-becomes `ui.night.hint` (wake from the B menu, stop in Settings › World). Both toast each new message once, and
+becomes `ui.night.hint` (wake from the B menu, stop in Settings › World). While `can_skip()`, the 2D panel has "Skip to
+when I wake" (`ui.button.skip_sleep`) and the 3D line names where that button is (`ui.night.skip_hint`): the World tab,
+in both clients, because the 3D pointer is captured while one walks. Both toast each new message once, and
 the World tab (§4) shows a **Night** row and "Stop fast-forward" when the tab is built with the advance.
 
 ## 4. `MineWorldWorldTab`

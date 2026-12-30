@@ -236,6 +236,10 @@ msgstr ""
 msgid "ui.night.hint"
 msgstr ""
 
+#. Skip to when you wake: Settings › World
+msgid "ui.night.skip_hint"
+msgstr ""
+
 #. The night is over.
 msgid "ui.night.ended.woke"
 msgstr ""
@@ -1486,6 +1490,10 @@ msgstr ""
 
 #. Stop fast-forward
 msgid "ui.button.stop_advance"
+msgstr ""
+
+#. Skip to when I wake
+msgid "ui.button.skip_sleep"
 msgstr ""
 
 #. Next: {label} at {place}, {from}

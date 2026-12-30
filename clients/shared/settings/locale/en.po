@@ -193,6 +193,9 @@ msgstr "Fast-forwarding the night…"
 msgid "ui.night.hint"
 msgstr "Fast-forwarding the night. Wake up from your menu (B); stop the fast-forward in Settings › World."
 
+msgid "ui.night.skip_hint"
+msgstr "Skip to when you wake: Settings › World"
+
 msgid "ui.night.ended.woke"
 msgstr "The night is over."
 
@@ -1160,6 +1163,9 @@ msgstr "Wake up…"
 
 msgid "ui.button.stop_advance"
 msgstr "Stop fast-forward"
+
+msgid "ui.button.skip_sleep"
+msgstr "Skip to when I wake"
 
 msgid "ui.row.agenda-next"
 msgstr "Next: {label} at {place}, {from}"

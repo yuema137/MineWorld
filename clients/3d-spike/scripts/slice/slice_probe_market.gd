@@ -976,7 +976,7 @@ var _advance_wired := false
 
 ## N2-C4: the night's fast-forward as the slice shows it — the shared module (`slice.clock.advance`), the
 ## World tab's stop (`MineWorldAdvance.cancel`, the button's own call) and the needs HUD's asleep line.
-## `"arm_stop"` presses stop the moment it runs; `"running"` waits until it was seen running with the
+## `"arm_stop"` presses stop the moment it runs; `"skip"` presses "Skip to when I wake" there; `"running"` waits until it was seen running with the
 ## `ui.night.hint` line; `"ended"` waits for the end or a refusal. Each prints `ADVANCE {…}`.
 func _advance_step(want: String) -> String:
 	var advance: MineWorldAdvance = slice.clock.advance
@@ -998,6 +998,18 @@ func _advance_step(want: String) -> String:
 	match want:
 		"arm_stop":
 			_stop_armed = true
+			return ""
+		"skip":
+			# The World tab's button, once the asleep line names it: also after a sleep nobody chose.
+			var said := func() -> bool:
+				var needs: Variant = slice.get("_needs")
+				var line: Variant = needs.get("_wake_hint") if needs != null else null
+				return line != null and (line as Label).visible \
+					and (line as Label).text.contains(MineWorldText.text("ui.night.skip_hint"))
+			if not await _until(func() -> bool: return advance.can_skip() and said.call(), STEP_LIMIT_S):
+				return "the asleep line never named the skip"
+			for tab: Node in get_tree().root.find_children("*", "MineWorldWorldTab", true, false):
+				(tab.get("_skip") as Button).pressed.emit()
 			return ""
 		"running":
 			if not await _until(seen, STEP_LIMIT_S):

@@ -666,12 +666,20 @@ static func _plain_panels(panels: Array) -> Array:
 			"payload": p["payload"], "known": p["known"]})
 
 
+## The shown button below `node` that carries the text of `key`, or null.
+static func _button(node: Node, key: String) -> Button:
+	for found: Button in node.find_children("*", "Button", true, false):
+		if found.is_visible_in_tree() and not found.is_queued_for_deletion() and found.text == MineWorldText.text(key):
+			return found
+	return null
+
+
 ## N2-C4: the night's fast-forward as the client shows it. `"running"` waits until the advance runs and the
 ## asleep panel shows its row and "Stop fast-forward"; `"stop"` presses that button; `"ended"` waits for the
 ## end (or a refusal). Each prints `ADVANCE {state, outcome, message, operation, ran, stop_shown}`; `ran` and
 ## `stop_shown` are whether the advance was ever seen running and its button ever drawn (a night can end
 ## between two steps). `"stop"` presses only while it still runs; `"arm_stop"` (before the choice) presses it
-## the moment the advance is first seen running.
+## the moment the advance is first seen running. `"skip"` presses "Skip to when I wake".
 func _advance(want: String) -> String:
 	match want:
 		"running":
@@ -682,6 +690,13 @@ func _advance(want: String) -> String:
 				app.panels.stop_advance_pressed.emit()
 		"arm_stop":
 			_stop_armed = true
+			return ""
+		"skip":
+			# The button itself, once the asleep panel has it: also after a sleep nobody chose.
+			var button := func() -> Button: return _button(app.panels, "ui.button.skip_sleep")
+			if not await drive._until(func() -> bool: return button.call() != null, STEP_LIMIT_S):
+				return "the asleep panel has no skip button"
+			(button.call() as Button).pressed.emit()
 			return ""
 		"ended":
 			if not await drive._until(func() -> bool: return not app.advance.is_running(), STEP_LIMIT_S * 4):

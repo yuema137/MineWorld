@@ -256,5 +256,19 @@ func _advance_follows_the_players_sleep() -> void:
 	var body: Variant = JSON.parse_string(_sent[0][3]) if _sent.size() == 1 else {}
 	_check(_sent.size() == 1 and body.get("seat") == "carol" and body.get("until") == _until,
 		"advance: an accepted sleep-until asks for the advance of the player's seat")
+	# "Skip to when I wake": only while the player is asleep and nothing runs, whatever put them to sleep.
+	var skipper := _advance("check-token-5a1d")
+	skipper.transport = advance.transport
+	skipper.attach(client)
+	_sent.clear()
+	skipper.skip()
+	_check(_sent.is_empty() and not skipper.can_skip(), "advance: nobody skips who is awake")
+	skipper.tell_asleep(true)
+	_check(skipper.can_skip(), "advance: a sleeper may skip")
+	skipper.skip()
+	body = JSON.parse_string(_sent[0][3]) if _sent.size() == 1 else {}
+	_check(_sent.size() == 1 and body.get("seat") == "carol" and body.get("until") == _until and not skipper.can_skip(),
+		"advance: skipping asks for the same advance, once")
+	skipper.free()
 	advance.free()
 	client.free()

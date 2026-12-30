@@ -166,6 +166,8 @@ func _render(obs: MineWorldObservation) -> void:
 ## B self menu (PR #250) is in; until then the line says that moving wakes me (F-Ne-7; the server's `acted`).
 func _show_asleep(obs: MineWorldObservation) -> void:
 	var asleep := not MineWorldNeeds.asleep_of(obs, obs.observer()).is_empty()
+	if _advance != null:
+		_advance.tell_asleep(asleep)
 	if _env != null:
 		_env.adjustment_brightness = ASLEEP_BRIGHTNESS if asleep else 1.0
 	if asleep and _wake_hint == null:
@@ -174,7 +176,8 @@ func _show_asleep(obs: MineWorldObservation) -> void:
 		_wake_hint.visible = asleep
 		if asleep:
 			var advancing := _advance != null and _advance.is_running()
-			_wake_hint.text = MineWorldText.text("ui.night.hint" if advancing else "hud.asleep.move-to-wake")
+			_wake_hint.text = MineWorldText.text("ui.night.hint") if advancing else "%s   ·   %s" % [
+				MineWorldText.text("hud.asleep.move-to-wake"), MineWorldText.text("ui.night.skip_hint")]
 
 
 ## A bar beside a need's row: the disclosed level on the pack's own scale (`MineWorldNeeds.LEVEL_MAX`), or a

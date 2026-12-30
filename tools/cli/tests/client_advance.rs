@@ -427,3 +427,82 @@ async fn a_host_killed_during_the_advance_reopens_it_interrupted() {
     assert_eq!(ended["outcome"], json!("interrupted"), "{ended}");
     assert_eq!(ended["message"], json!("ui.night.ended.interrupted"));
 }
+
+/// A Market Town in which people can be overcome by sleep, and Carol is within the first minute.
+async fn worn_out_town(save: &SaveDir, solo: bool) -> World {
+    let town = Path::new(save.path()).join("pack/market-town");
+    copy_dir(Path::new(MARKET_TOWN), &town);
+    for (file, from, to) in [
+        (
+            "configure/needs.yaml",
+            "    tiredness_per_hour: 60\n    rest_per_hour: 125\n",
+            "    tiredness_model: three-process\n    overcome_from_kss_tenths: 90\n",
+        ),
+        ("people/carol.yaml", "tiredness: 0 }", "tiredness: 990 }"),
+    ] {
+        let path = town.join(file);
+        let authored = std::fs::read_to_string(&path).expect("the file reads");
+        assert_eq!(authored.matches(from).count(), 1, "{file}: {from}");
+        std::fs::write(&path, authored.replacen(from, to, 1)).expect("written");
+    }
+    let mut arguments = vec![
+        "server",
+        town.to_str().expect("a UTF-8 path"),
+        "--town",
+        "--save",
+        save.path(),
+        "--admin-token",
+        TOKEN,
+        "--time-scale",
+        "12",
+    ];
+    if solo {
+        arguments.push("--solo");
+    }
+    World::start(&arguments, None).await
+}
+
+fn skips() -> Vec<Value> {
+    vec![
+        json!({ "await": { "component": "asleep", "of": "self", "present": true } }),
+        json!({ "advance": "skip" }),
+        json!({ "advance": "ended" }),
+    ]
+}
+
+/// AC-AA-17: whoever collapsed never asked to sleep, and may still skip to when they wake.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn a_player_who_collapsed_skips_to_when_they_wake() {
+    for three_d in [false, true] {
+        let save = SaveDir::new(&format!("client-advance-collapse-{three_d}"));
+        let world = worn_out_town(&save, true).await;
+        let name = "client-advance-collapse-steps";
+        let lines = if three_d {
+            run_3d(&world, name, skips())
+        } else {
+            run(&world, name, skips()).await
+        };
+        let ended = tagged(&lines, "ADVANCE ").pop().expect("an end");
+        assert_eq!(ended["outcome"], json!("woke"), "3D {three_d}: {ended}");
+        assert_eq!(
+            server_status(&world, &ended).await["outcome"],
+            json!("woke")
+        );
+    }
+}
+
+/// AC-AA-17: a world not started `--solo` says why it does not skip.
+#[tokio::test]
+#[ignore = "needs Godot 4.7: cargo test -p mineworld-cli --test client_advance -- --ignored"]
+async fn a_shared_world_says_why_it_does_not_skip() {
+    let save = SaveDir::new("client-advance-shared");
+    let world = worn_out_town(&save, false).await;
+    let lines = run(&world, "client-advance-shared-steps", skips()).await;
+    let ended = tagged(&lines, "ADVANCE ").pop().expect("an answer");
+    assert_eq!(
+        ended["message"],
+        json!("ui.night.unavailable.not_solo"),
+        "{ended}"
+    );
+}
