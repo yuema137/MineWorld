@@ -147,13 +147,10 @@ func _watch_feet(h: Human) -> Array:
 	return hurried
 
 
-## The pose measured on a seat within reach is a seated one. A seat out of reach is `cut` without a measurement.
+## The pose measured on a seat is a seated one. On a seat out of reach no clip is played, so there is no hip flexion.
 func _check_seated(kind: String, height: float, h: Human, over: float, flexion: float) -> void:
-	if h.seat.seat_unreached(height):
-		print("MEASURE %-26s seat %.4f m: out of this body's reach, not measured" % [kind, height])
-		return
 	var most := float(JointAngles.ranges()["hip_flexion"][1])
-	if not (flexion >= SEATED_FLEX_MIN_DEG and flexion <= most):
+	if not h.seat.seat_unreached(height) and not (flexion >= SEATED_FLEX_MIN_DEG and flexion <= most):
 		_fails += 1
 		print("[FAIL] %s, seat %.4f m: hip flexion %.1f deg is no seated pose (%.0f to %.0f deg)" % [
 			kind, height, flexion, SEATED_FLEX_MIN_DEG, most])
@@ -288,13 +285,13 @@ func _run() -> void:
 			var names := ["reach chair", "reach stool", "hips over seat", "hip flexion"]
 			var bounds := [OVER_EQUAL_M, OVER_EQUAL_M, OVER_EQUAL_M, FLEX_EQUAL_DEG]
 			for i in 4:
-				# a seat the legs reach from neither set is not measured (-1, -inf) in both, which is agreement
+				# on a seat out of the legs' reach no clip is played: no flexion (-inf) in both, which is agreement
 				if not (float(a[i]) == float(b[i]) or absf(float(a[i]) - float(b[i])) <= float(bounds[i])):
 					_fails += 1
 					print("[FAIL] %s, seat %.4f m: %s %.4f where the gate's surroundings give %.4f (equal within %s)" % [
 						kind, height, names[i], b[i], a[i], bounds[i]])
 	# a seat within the body's reach: only there is every part measured
-	var reached: Array = heights.filter(func(height: float) -> bool: return float(gate[height][2]) > 0.0)
+	var reached: Array = heights.filter(func(height: float) -> bool: return is_finite(gate[height][3]))
 	if reached.is_empty():
 		_fail("no seat is within the body's reach")
 	else:
