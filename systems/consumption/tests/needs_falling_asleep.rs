@@ -11,6 +11,7 @@
 //! a_night_worker_is_open_for_sleep_in_the_evening        AC-12
 //! by_day_it_can_begin_with_time_alone                    AC-13, the rule's half
 //! each_value_of_a_world_opens_its_own_minute             AC-14, second and third column
+//! the_waking_level_of_a_world_closes_its_own_afternoon    AC-14, a column the design lacks
 //! without_the_block_everybody_falls_asleep               AC-8
 //! ```
 
@@ -216,6 +217,23 @@ fn each_value_of_a_world_opens_its_own_minute() {
             near(open, in_the_morning),
             "{rested}: the morning, {open:?}"
         );
+    }
+}
+
+/// AC-14, beside the design's columns, in which `wakes_from_milli` moves no minute of falling asleep: after five hours of
+/// sleep the day closes at 16:05, and at 13:22 in a world whose bodies wake at 10.9. Both from the published formulas.
+#[test]
+fn the_waking_level_of_a_world_closes_its_own_afternoon() {
+    for (rested, closes) in [
+        (json!({}), clock(1, 16, 5)),
+        (json!({ "wakes_from_milli": 10_900 }), clock(1, 13, 22)),
+    ] {
+        let mut town = house(&rested);
+        up_at(&mut town, "mara", clock(1, 7, 0), 300);
+        for (apart, open) in [(-2, true), (2, false)] {
+            town.pass_to(WorldTime::from_seconds(closes.seconds() + apart * MINUTE));
+            assert_eq!(could(&town, "mara"), open, "{rested}: {apart} min");
+        }
     }
 }
 

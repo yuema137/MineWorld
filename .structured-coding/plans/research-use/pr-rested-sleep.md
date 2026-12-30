@@ -254,10 +254,14 @@ E-1: no behaviour is named and no hour is written. E-2: four parameters; three a
 - **Still to do when the trait is on main:** `needs` declares its restraint and answers `not-sleepy-enough` for `sleep` and `sleep-until`; the words; both clients' display; the
   dispatch halves of AC-5 and AC-13; AC-7; AC-10.
 - **The trait as designed is enough:** `WorldRead` carries the instant (`at`), so a restraint that depends on the time needs no other argument.
-- `systems/consumption/tests/needs_falling_asleep.rs`, 8 tests in the Ferry House. The people there ask the rule before they lie down. AC-2 moved there from RS-1's tests and no longer
+- `systems/consumption/tests/needs_falling_asleep.rs`, 9 tests in the Ferry House. The people there ask the rule before they lie down. AC-2 moved there from RS-1's tests and no longer
   holds a copy of the two levels.
 - **One bar is wider than §8 says.** AC-14 allows two minutes. The minute of `just_woken_below_milli` alone, 04:29, comes out as 04:26. The pack stores tiredness in whole thousandths, and
   at that hour the level falls by 0.004 a minute. The published formulas, rounded the same way at bed and at waking, give 04:26 too. The test allows three minutes in this one column.
+- **AC-14 had a hole.** In its table `wakes_from_milli` moves no minute of falling asleep, so the default written into this rule stayed green. One more column, from the same formulas: after
+  five hours of sleep the refusal begins at 16:05, and at 13:22 with 10 900. The planted default is now caught.
+- **Planted faults, 7 of 7 caught** after a control run: one level for both; the two hours without an end; each of the three values taken from the defaults; the comparison turned round; the rule in a world
+  without the block.
 
 ## 8. Acceptance
 
