@@ -61,9 +61,19 @@ fn damaged(error: PersistError) -> String {
 
 /// Prints what the Person perceived, from the save.
 pub fn perceived(args: PerceivedArgs) -> Result<(), String> {
-    let roots = args.packs.roots()?;
-    let pack = WorldPack::read_with(&args.world, &roots).map_err(described)?;
-    check_save(&args.save, pack.id())?;
+    let PerceivedArgs {
+        world,
+        save,
+        person: who,
+        since,
+        json,
+        pages: file,
+        at,
+        packs,
+    } = args;
+    let roots = packs.roots()?;
+    let pack = WorldPack::read_with(&world, &roots).map_err(described)?;
+    check_save(&save, pack.id())?;
 
     let loaded = pack
         .load(mineworld_contracts::WorldTime::EPOCH)
@@ -71,7 +81,7 @@ pub fn perceived(args: PerceivedArgs) -> Result<(), String> {
     let keys: BTreeMap<EntityId, &EntityKey> =
         loaded.ids().iter().map(|(key, id)| (*id, key)).collect();
     let person = loaded
-        .id(&args.person)
+        .id(&who)
         .filter(|id| {
             loaded
                 .world()
@@ -79,23 +89,17 @@ pub fn perceived(args: PerceivedArgs) -> Result<(), String> {
                 .entity(*id)
                 .is_some_and(|entity| entity.entity_type() == EntityType::Person)
         })
-        .ok_or_else(|| {
-            format!(
-                "[mineworld] '{}' is not a person of {}",
-                args.person,
-                pack.id()
-            )
-        })?;
+        .ok_or_else(|| format!("[mineworld] '{}' is not a person of {}", who, pack.id()))?;
 
-    if let (Some(file), Some(at)) = (&args.pages, args.at) {
-        return pages(&args, &pack, &loaded, file, at);
+    if let (Some(file), Some(at)) = (&file, at) {
+        return pages(&save, &pack, &loaded, file, at);
     }
 
-    let since = args.since.map(EventId::from_raw);
+    let since = since.map(EventId::from_raw);
     // Printed as the stream goes: one sealed block in memory at a time, whatever the save's age
     // (`ARC-89`, `F-S24-1`).
-    with_saved_facts(&args.save, |facts| {
-        print(perceived_by(facts, person, since), args.json, &keys)
+    with_saved_facts(&save, |facts| {
+        print(perceived_by(facts, person, since), json, &keys)
     })
     .map_err(damaged)?
 }
@@ -189,14 +193,14 @@ fn cause(causation: &Causation) -> String {
 }
 
 fn pages(
-    args: &PerceivedArgs,
+    save: &Path,
     pack: &WorldPack,
     loaded: &mineworld_worldpack::LoadedWorld,
     file: &Path,
     at: i64,
 ) -> Result<(), String> {
     use mineworld_server::Perception as _;
-    let backend = SqliteBackend::open(&args.save, Durability::ProcessCrash).map_err(damaged)?;
+    let backend = SqliteBackend::open(save, Durability::ProcessCrash).map_err(damaged)?;
     let genesis = crate::serve::saved_genesis(&backend).map_err(damaged)?;
     pack.check_configuration(&genesis).map_err(described)?;
     let composed = pack.compose().map_err(described)?;
