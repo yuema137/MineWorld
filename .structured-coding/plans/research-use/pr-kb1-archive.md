@@ -1,11 +1,24 @@
 # PR KB-1: a place where people can look up the town's records (the `archive` pack)
 
-**Lifecycle:** `DRAFT` (r2, 2026-12-24: the design review's B1 to B3, and §9 completed). Not frozen, and nothing is implemented.
+## DESIGN FROZEN (operator approved 2026-12-29, item 15)
+
+The operator's words, in this order: "全部同意" (all agreed), and "我看了 [the progress page] 方向基本都同意，但是要注意generic 不要hardcode"
+(I have read it and agree with the directions, but mind: generic, do not hardcode). So the design is approved as recommended, on
+one condition: **generic, nothing hardcoded**. §6.1 says how this design meets it. Nothing is implemented yet.
+
+**Earlier rulings this changes:** the first two rows of §9, both technical lines of `shared-knowledge.md` (frozen 2026-12-24): a
+text filed by a pack may have 215 bytes instead of 200, and `governance-configured` is a second for-the-record kind.
+
+**Revision r4 (2026-12-29),** after the approval and inside it: the reading speed and the number of kept versions became
+parameters (§6.1); a provision may now change by the author's schedule, without a ballot (`ARC-385`), and may change the output of
+a shift (`ARC-386`), so §§5.1 and 5.3 say what the records then hold.
+
 **Direction:** `shared-knowledge.md` (`DIRECTION FROZEN`, operator, 2026-12-24, #883), cited as *SK*. This document decides how
 KB-1 is built. Where it departs from SK, §9 says so.
-**Audit base:** `origin/main @ a4ecefa15`; FR-1 (#861, open) at `704c1f346`, cited as `[FR-1]`; K-1 (#894, open) at `d713fb9c9`.
-**Must be on `main` first:** FR-1; K-1; MA-2a (#885: `LessonProvider`); BT-a's commits 1 and 2 (#895: the shared clause and the
-grouping core of the lateness terms).
+**Audit base:** `origin/main @ a4ecefa15`, with FR-1 cited as `[FR-1]`. The seams of §5 were read again at `e518a3777`; C1 reads the
+rest of §2 again before its first edit.
+**All on `main` now:** FR-1 (#861), K-1 (#894), MA-2a (#912: `LessonProvider`), BT-a (#965: the shared clause and the grouping core of
+the lateness terms).
 **Binding:** SK §§2, 6.4; `ENGINEERING_RULES.md` §23; `CORE_CONCEPTS.md` INV-4, 6, 7, 11, 13; `ARC-28`, `34`, `43`, `61`, `62`,
 `380`, `396`.
 **Records this PR writes:** `ARC-410` (the pack and its access rule), `ARC-411` (filing by the facts' owners), `DEP-180` (no search
@@ -154,7 +167,7 @@ This is an exception to I-FR-5 (no names in a wording's text), only for the arch
 | Process | Holds | Written |
 | --- | --- | --- |
 | `archive` | the configuration; for each heading its pages, entry count and next entry number | when an entry is new, or a page begins |
-| `archive-page` | at most 64 entries of one heading, each with its key, current version, up to 7 earlier ones, and how many there ever were | when one of its entries changes |
+| `archive-page` | at most 64 entries of one heading, each with its key, current version, the earlier ones that `keep_versions` allows, and how many there ever were | when one of its entries changes |
 | `looking-up` | one per person looking something up: the reader, the Place, and the words to be read (§4.2) | at the start of a look-up |
 
 - **An entry moves to the newest page when it gets a new version.** Pages therefore run from old to new, and a look-up reads only
@@ -182,8 +195,8 @@ look-up { collection, heading }        complete offer, no target; needs the Plac
 
 ### 4.2 The time it takes
 
-`search_minutes`, then the reading time of the words that will be shown, at 238 words a minute (SK [R1]), rounded up to a second,
-at least one second in all. A reference counts as one word. Integers only.
+`search_minutes`, then the reading time of the words that will be shown, at `reading_words_per_minute` (default 238, SK [R1]),
+rounded up to a second, at least one second in all. A reference counts as one word. Integers only.
 
 **What will be read is chosen at the start**, and its words are kept in the Process. The person takes the papers and reads them. A
 version filed two minutes later is not in their hands. The end is then known from the first second, and a restart cannot change it.
@@ -231,7 +244,7 @@ value the title, its source `read`, held as an ordinary thing. The provider retu
 | Topic | From | Key | Title | Text |
 | --- | --- | --- | --- | --- |
 | `governance.provisions` | `governance-configured` (for the record), one filing per provision | `provision/<id>` | *its title* | "It is in force." / "It is not in force." |
-| | `provision-enacted`, `provision-repealed` | same | same | "It is in force since {0}, enacted by ballot 1." / "It is not in force since {0}, repealed by ballot 2." |
+| | `provision-enacted`, `provision-repealed` | same | same | "It is in force since {0}, enacted by ballot 1." / "It is not in force since {0}, repealed by ballot 2." Changed by the author's schedule, without a ballot (`ARC-385`), the sentence ends at the instant, as in `governance`'s own wording |
 | `governance.ballots` | `ballot-opened` | `ballot/<number>` | "Ballot 1: *title*" | "It asks to enact it. Open until {0}." |
 | | `ballot-closed` | same | same | "It asked to enact it. It passed, 3 for and 0 against." (or "failed", or "did not reach its quorum") |
 
@@ -239,9 +252,10 @@ value the title, its source `read`, held as an ordinary thing. The provider retu
 every other wording of `governance`.
 
 **`governance-configured` holds more than may be told.** Besides titles, electorates, quorums and what is in force, it holds the
-author's **schedule of future ballots**, which nobody in the world has been told. The filer reads only each provision's id, title and
-state. A scheduled ballot is on record from `ballot-opened` on, and before that no entry, title or count hints at it (T-23). The
-kind is needed all the same: no Public fact says which provisions are in force when the world begins.
+author's **schedule of future ballots and of changes without a ballot** (`ARC-385`), which nobody in the world has been told. The
+filer reads only each provision's id, title and state. A scheduled ballot is on record from `ballot-opened` on, and a scheduled
+change from `provision-enacted` or `provision-repealed` on; before that no entry, title or count hints at it (T-23).
+`ballot-passed-over` and `scheduled-change-passed-over` are not filed: nothing about a rule changed. The kind is needed all the same: no Public fact says which provisions are in force when the world begins.
 
 ### 5.2 `economy`
 
@@ -272,7 +286,7 @@ change names every field, so C4 adds this row to it.
 | --- | --- |
 | `groups` | for each group whose clauses differ with and without the provision: its number, how many employees, whether a manager decides, and the terms |
 | `gone` | the numbers of groups that no longer exist |
-| `complete` | false when the provision also changes something there that no clause says, by #895's rule: the grace while there is no fine, the window, or the warning thresholds |
+| `complete` | false when the provision also changes something there that no clause says, by #895's rule: the grace while there is no fine, the window, the warning thresholds, or how much a shift makes (`ARC-386`), which a ballot does not describe either |
 
 Values, no words. It never lists the employees. Only employees with `publish_terms` count, for all three fields. **When the clauses
 do not differ, there is no group**, and so no entry with terms.
@@ -317,8 +331,10 @@ collections:
     title: Town records               # 1 … 40 bytes
     kept_at: [cafe]                   # 1 … 8 Places
     search_minutes: 2                 # 0 … 60. An assumption, not a cited value
+    reading_words_per_minute: 238     # 50 … 1000. Silent reading of English prose by adults, Brysbaert 2019 (SK [R1])
     results: 5                        # 1 … 10 entries read in one look-up
     keep_entries: 1000                # 1 … 5000 per heading
+    keep_versions: 8                  # 1 … 8 of one entry, the current one included. An assumption
     headings:                         # 1 … 8, in the order they are offered
       rules:   { title: Rules,         files: [governance.provisions, employment.terms] }
       ballots: { title: Ballots,       files: [governance.ballots] }
@@ -331,6 +347,22 @@ one Place; a value out of its bounds; more than 16 collections.
 
 `employment.terms` listed while no employer has `publish_terms` is allowed. The heading then holds no terms.
 
+### 6.1 Generic, nothing hardcoded
+
+| What a world may want different | Where it is said |
+| --- | --- |
+| which records exist, their names, headings and what each heading lists | `configure/archive.yaml` |
+| where they are kept, in one Place or several | `kept_at` |
+| how long searching and reading take, how much one look-up shows, how much is kept | `search_minutes`, `reading_words_per_minute`, `results`, `keep_entries`, `keep_versions`; each has a unit, bounds and a default, and its source or "an assumption" stands beside the default |
+| whose terms are public | `publish_terms`, in `employment`'s own section |
+
+- **The archive names no pack, topic, world, Place or person in its code.** It knows only the trait of §3.2. A new pack becomes readable
+  by adding its own `Filer` and one topic to a file. Three packs use the trait from the start, so it is no abstraction in advance.
+- **What stays a constant, and why:** 280 bytes for a wording and 64 for a title are wire formats, and 215 follows from them (§4.3).
+  64 entries on a page is storage: no Person can tell. The upper bounds of §6 protect the cost check of §8.
+- **"Rules", "The Daily Bean", the café and all other names in this document are examples** from one world's files.
+- **Proof:** T-27, on a world that is none of the shipped ones.
+
 ## 7. Saves and compatibility (B2)
 
 | World | Effect of this PR |
@@ -339,8 +371,8 @@ one Place; a value out of its bounds; more than 16 collections.
 | **With `employment`, without `archive`: the exception to I-K7** | `publish_terms` becomes part of employment's configuration fact, and `terms-due` and `terms-published` of its declaration. **So that fact and the digests change, and saves from before are refused by name.** With `publish_terms` off neither fact is stated, and every other fact, observation and prompt is the same |
 | With `archive` | new. From then on, adding a filer or a kind refuses that world's older saves (K-1) |
 
-- Because of the exception, KB-1 should land together with another change to employment's declaration or parameters, if one is due.
-  The coordinator decides when.
+- Because of the exception, KB-1 lands in the one save window, together with the other approved changes that refuse older saves, so
+  that there is one break. It never lands alone, and never between the arms of a study.
 - No save format number changes: new Processes and facts use the existing form.
 - The declared kinds come from the build's catalog, so the refusal in the last row also comes when a build gains a filer that the
   world does not use.
@@ -372,7 +404,7 @@ one Place; a value out of its bounds; more than 16 collections.
 | T-12 | Leaving and returning before the end reads nothing; walking within the Place reads all | only the end's Place compared |
 | T-13 | A version filed during the look-up is not read; the next look-up reads it | the entries fetched at the end |
 | T-14 | An entry changed after 64 others is found first; equal instants: the higher number first | the entry left on its old page |
-| T-15 | The reading time of a hand-counted text, as a number | the search time alone |
+| T-15 | The reading time of a hand-counted text, as a number, at 238 words a minute and at another speed | the search time alone; 238 written into the code |
 | T-16 | The longest text of every filer, and a 64-byte title: the line has at most 280 bytes and every number | the end of the line cut |
 | T-17 | A title of 80 bytes and a name of 64: the encoded title has at most 64, the fixed words are whole, and a Chinese name is not cut inside a character | the end of the title cut |
 | T-18 | **Memory:** an entry with a false opening hour leaves `hours-of` as the person saw it, and one `i-read` row | `entry-read` teaches `hours-of` |
@@ -380,12 +412,14 @@ one Place; a value out of its bounds; more than 16 collections.
 | T-20 | Removing the archive changes no other pack's facts (I-K3) | — |
 | T-21 | The same look-up by `rule`, by a scripted language-model seat and by an outside agent gives the same facts | — |
 | T-22 | A save with a look-up under way, resumed: the same facts at the same instants, byte for byte, on three platforms | — |
-| T-23 | **A scheduled ballot stays unknown:** one is scheduled for the next day. Until it opens, no entry, title, count or `collections-here` differs from the same world without it; from then on it is on record | the filer files the schedule |
-| T-24 | **What is not described:** a provision that also changes `warning_at` gives the terms and the "other rules" entry; one that changes only `warning_at` gives that entry alone, without "also"; one that changes only an amount while there is no fine, or only `publish_terms`, gives neither | `complete` ignored; a terms entry for equal clauses |
+| T-23 | **A scheduled ballot stays unknown:** one is scheduled for the next day. Until it opens, no entry, title, count or `collections-here` differs from the same world without it; from then on it is on record. The same for a change scheduled without a ballot, whose text then names no ballot | the filer files the schedule; "enacted by ballot" without one |
+| T-24 | **What is not described:** a provision that also changes `warning_at` gives the terms and the "other rules" entry; one that changes only `warning_at`, or only how much a shift makes, gives that entry alone, without "also"; one that changes only an amount while there is no fine, or only `publish_terms`, gives neither | `complete` ignored; a terms entry for equal clauses |
 | T-25 | **Group numbers:** after further provisions two groups swap order by size, then merge, then split: each entry's versions speak of the same lead throughout, and a number that is gone never returns | groups numbered by size; a free number used again |
 | T-26 | A pack states the same position twice: one version. A withdrawal of something never filed: no entry. Withdrawn twice: one withdrawal, which still shows the last title, text and values | every filing stored; the text lost at a withdrawal |
 
-T-1 to T-3 need filers of their own. The catalog is written once per process, so they live in their own test binary, as
+| T-27 | **Generic:** a small world written for this test, with none of the shipped worlds' names: two collections, one of them kept at two Places, other headings, a test pack's own topic, `reading_words_per_minute` 100, `results` 2, `keep_versions` 2. A look-up in either Place gives the same texts, after the time worked out by hand | any of these values, or any pack's topic, written into the archive's code |
+
+T-1 to T-3 and T-27 need filers of their own. The catalog is written once per process, so they live in their own test binary, as
 `relationships/tests/curve_catalog.rs` does. Expected texts and times are written by hand in the tests.
 
 **Cost check:** 5,000 entries under one heading, each with 8 versions, measured twice: with full pages, and after so many new
@@ -436,7 +470,7 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
 - **Goal.** Facts become entries. Nobody can read them yet.
 - **Scope.** The filing crate; configuration; `archive-configured` and `entry-filed`; pages; printed names; the installed line,
   catalog line and gates; `ARC-410`, `ARC-411`, `DEP-180`. No act, and no edit to another pack.
-- **Validation.** T-1 to T-4, T-14, T-17, T-26; every refusal of §6 by name; the filing part of the cost check.
+- **Validation.** T-1 to T-4, T-14, T-17, T-26, T-27's filing half; every refusal of §6 by name; the filing part of the cost check.
 - **Accepted when** a test filer's facts are found in the Processes after a restart, and nothing is filed from a fact that §3.2
   excludes.
 - **Failure cases.** Catalog not registered: panic by name. Configuration missing: refused by name. A filing against the rules:
@@ -445,7 +479,7 @@ Every commit: `[ ]` implementation · `[ ]` validation · `[ ]` logic review. Ev
 ### C2. Looking up
 - **Goal.** A Person can read entries, with the outcome of §4.
 - **Scope.** The act, offers, refusals, `looking-up`, the four facts, both records, all wordings and their samples.
-- **Validation.** T-10 to T-13, T-15, T-16, T-20, T-22; the look-up part of the cost check.
+- **Validation.** T-10 to T-13, T-15, T-16, T-20, T-22, T-27; the look-up part of the cost check.
 - **Accepted when** the three ways of ending (read, left, asleep) each give exactly the facts of §4.3.
 - **Failure cases.** The Place's collection is empty: a normal answer. The reader no longer exists at the end: nothing is stated.
 
@@ -484,13 +518,16 @@ trigger, no reminder and no prompt line. If nobody uses it, that is a finding.
 **Stop and report if:** the kernel needs more than K-1; a contract, a prompt or a Controller must change; another System needs to
 read an entry; a filer needs a fact that is neither Public nor on the list; T-9 shows any other difference; or the cost check fails.
 
-## 13. Open points
+## 13. Approval and execution contract
 
-**For the operator, with the freeze:** nothing new to decide in the world; the rulings of 2026-12-24 cover it. The two frozen
-technical lines that change are the first two rows of §9.
+**Approved:** the design, with the first two rows of §9 (operator, 2026-12-29, item 15), under the condition of §6.1.
 
-**For the coordinator:** when to land C4, so that older saves are refused only once (§7). No commit of BT-a can carry it: BT-a
-leaves employment's parameters and declaration alone.
-
-Execution contract: to be filled when the freeze is approved. Expected: one PR from `main`, the paths of §11, no paid calls, one
-heavy build at a time.
+| | |
+| --- | --- |
+| One PR | from `main`, in a fresh worktree and a fresh session, with the commits C1 to C5 of §11 |
+| Paths | §11. Nothing under `cognition/`, `clients/`, `kernel/` or `contracts/` |
+| Tests | §8, with every mutant of the table on the final head; the whole controller suite and the Rust core once on the final head |
+| Spending | no paid calls |
+| Builds | one heavy build at a time on a shared machine; long runs hosted |
+| Merge | in the save window of §7, after an independent review with its own paragraph on §6.1 |
+| Stops | §12 |
