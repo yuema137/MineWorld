@@ -131,15 +131,17 @@ layer, the report and the self-test read them there. No other place in the code 
 | `world` | path of a World Pack | the 100-person world, as today | QS28g-2 |
 | people | persons | **not stated:** counted from the World Pack | a second number could disagree with the world |
 | `days` | world days | 300 | as ruled for the gate |
-| `parts`, Linux | people in each part | 34, 34, 32 | the longest part takes about 211 minutes on a slow runner; Q-P-2 allows at most 34 |
+| `parts`, Linux | people in each part | 34, 34, 32 | the longest part takes about 211 minutes on a slow runner; none is above `people_at_most` |
 | `parts`, Windows | blocks in each part | 4, 5 | a runner absorbs four blocks at a time (§2.2) |
 | `parts`, macOS | blocks in each part | 9 | everything fits into one job |
+| `people_at_most`, Linux | people one process absorbs | 34 | what Q-P-2 approved |
 | `limit_minutes` | minutes of one job | 360 | GitHub's limit for a hosted job |
 | `keep_days` | days a hand-over is kept | 7 | one week's run can be continued until the next |
 | `overdue_after` | days without a finished run | 8 | as today: a week and a day |
 | `running_at_most` | days | 2 | a run lasts up to about 13 hours and has begun up to 15 hours late (§7) |
 
-- **The plan is refused, by name, if its parts do not add up to the people or blocks of its world.** So another world, or
+- **The plan is refused, by name, if its parts do not add up to the people or blocks of its world, or if a part is larger
+  than `people_at_most`.** So another world, or
   one that grew, needs another line in the table and cannot leave people out unnoticed.
 - **A workflow file cannot read the table.** `weekly.yml` has to write the shards, the time limits and the days a hand-over
   is kept. The self-test compares each with the plan, and a difference fails.
@@ -241,7 +243,7 @@ finished within eight days, and a red one counts as finished. The alarm for a re
 
 **`report` checks what the parts hand it, not only their verdicts:**
 
-- The parts of a system together hold all 100 people, each exactly once. So a wrong division cannot pass as green.
+- The parts of a system together hold all people of the plan's world, each exactly once. So a wrong division cannot pass as green.
 - All `world.json` and `part.json` files name the same commit, and it is the commit of the run.
 - All parts of a system read the save that its world job made, by SHA-256.
 - Each Linux part started from the file that the part before it left, by SHA-256; part 1 started from none. So files of
