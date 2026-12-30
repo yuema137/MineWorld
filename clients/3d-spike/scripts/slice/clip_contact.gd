@@ -268,7 +268,10 @@ func _solids(drawn: Array, at: Vector3, floor_y: float, others := {}) -> Diction
 	for root: Variant in drawn:
 		if not (root is Node3D) or not is_instance_valid(root):
 			continue
-		for mi: MeshInstance3D in (root as Node3D).find_children("*", "MeshInstance3D", true, false):
+		var meshes := (root as Node3D).find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D:
+			meshes.append(root)
+		for mi: MeshInstance3D in meshes:
 			if mi.mesh == null or not mi.is_visible_in_tree():
 				continue
 			var xf := mi.global_transform
@@ -319,8 +322,10 @@ func _solids(drawn: Array, at: Vector3, floor_y: float, others := {}) -> Diction
 	return {"faces": faces, "owner": owner, "grid": grid, "box": box, "others_from": others_from}
 
 
-## A drawn mesh's furnishing or asset: the nearest named ancestor below the drawn root.
+## A drawn mesh's furnishing or asset: the nearest named ancestor below the drawn root; the root's name where it is the mesh.
 static func _owner_name(mi: Node, root: Node3D) -> String:
+	if mi == root:
+		return root.name
 	var n: Node = mi
 	while n.get_parent() != null and n.get_parent() != root:
 		n = n.get_parent()

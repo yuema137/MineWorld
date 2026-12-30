@@ -24,6 +24,7 @@ extends SceneTree
 
 const FIXTURE := "res://../../tools/cli/tests/fixtures/seated-space.json"
 const NEAR_MM := 2.0
+const SHELLS := "Shells"
 ## World -> its seats without a drawn seated pose: nobody is drawn sitting there. Market Town's seats are Social Café's.
 const WORLDS := {"social-cafe": ["park-bench-east", "park-bench-west"], "lakeside": []}
 ## Part of the body -> how the names of its bones end, the first that fits.
@@ -42,6 +43,10 @@ var _fails := 0
 var _rows: Array[Dictionary] = []
 ## Whether the rule was tried on IN_THE_WAY.
 var _caught := false
+## Whether a place drawn as a shell stood round one of the seats.
+var _shells := false
+## The names of the places whose furniture is drawn.
+var _furnished := []
 
 
 func _init() -> void:
@@ -59,6 +64,8 @@ func _run() -> void:
 		judged += await _world(world, got["bodies"])
 	if judged == 0:
 		_fail("no body was judged")
+	if not _shells:
+		_fail("no shell's walls were among what was judged")
 	if not OS.get_cmdline_user_args().has("--record"):
 		_compare(JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))["known"], missing)
 	print("seated_space_check: %s (%d bodies on seats, %d known cases)" % ["PASS" if _fails == 0 else "FAIL", judged,
@@ -76,6 +83,7 @@ func _world(world: String, bodies: Array) -> int:
 	var near := _roots(w.drawn)
 	for seat in seats:
 		seat["solid"] = contact.solids(near, seat["at"], (seat["at"] as Vector3).y)
+		_shells = _shells or seat["solid"]["owner"].any(func(owner: String) -> bool: return owner.begins_with(SHELLS + "/"))
 	var judged := 0
 	for b: Array in bodies:
 		var from := Time.get_ticks_msec()
@@ -104,7 +112,7 @@ func _world(world: String, bodies: Array) -> int:
 	return judged
 
 
-## `npc`, seated on `seat`, is inside each box of IN_THE_WAY, and in none of them before it is drawn.
+## `npc`, seated on `seat`, is found inside each box of IN_THE_WAY.
 func _catches(contact: SliceClipContact, npc: NPC, seat: Dictionary) -> void:
 	_caught = true
 	var at: Vector3 = seat["at"]
@@ -154,18 +162,24 @@ func _seats(world: String, w: RecordedWorld) -> Array[Dictionary]:
 	return out
 
 
-## The drawn things under `drawn`, each to be named by itself: the pieces of furniture and the shells' parts one by one.
-static func _roots(drawn: Node3D) -> Array:
+## What is drawn under `drawn`: the furniture place by place, so that each piece is named, and everything else.
+func _roots(drawn: Node3D) -> Array:
 	var out := []
 	for child in drawn.get_children():
-		if child.name in [SliceFurnishings.NODE_NAME, "Shells"]:
-			for place in child.get_children():
-				out.append_array(place.get_children())
-				if place is MeshInstance3D:
-					out.append(place)
+		if child.name == SliceFurnishings.NODE_NAME:
+			out.append_array(child.get_children())
+			_furnished = child.get_children().map(func(place: Node) -> String: return place.name)
 		else:
 			out.append(child)
 	return out
+
+
+## What `owner` (the rule's name for a drawn thing: root, or root/child) is called in a row: a piece of furniture by its
+## key, a place's shell as that, anything else by its root.
+func _called(owner: String) -> String:
+	var root := owner.get_slice("/", 0)
+	var child := owner.trim_prefix(root + "/")
+	return "the shell of %s" % child if root == SHELLS else child if root in _furnished else root
 
 
 ## Enters what `found` says of `body` on `seat`: the deepest of each part in each thing, where it is over `allowed` mm.
@@ -178,7 +192,7 @@ func _keep(seat: String, body: String, found: Dictionary, allowed: float) -> voi
 				part = name
 				break
 		for thing: String in found["parts"][bone]:
-			var of := thing.get_slice("/", 0)
+			var of := _called(thing)
 			var at: Dictionary = deepest.get_or_add(part, {})
 			at[of] = maxf(float(at.get(of, 0.0)), found["parts"][bone][thing])
 	for part: String in deepest:
