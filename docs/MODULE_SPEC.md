@@ -314,6 +314,10 @@ answers into `place-uses` (`systems/presence/src/uses.rs`), told to that person 
 [ { "place": PlaceId, "uses": [ { "action": ActionTypeId | null, "words": text } ] } ]
 ```
 
+Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
+and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
+already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+
 A third method speaks of the person's own state (`ARC-421`), and is empty by default too:
 
 ```text
@@ -329,10 +333,7 @@ the packs, told to that person about themself, never stored and never declared:
 ```text
 [ { "words": Wording, "about": [ EntityId ] } ]          "about" is left out when the sentence is about the person told
 ```
-
-Ascending by place, uses in the order of composition; at most 8 places, 4 uses each, 80 bytes and one line a sentence,
-and what is over or does not fit is left out. The place the person stands in is left out, because its offers speak
-already, and so is a place without a use and whatever a disabled pack vouches for. It is no permission.
+At most 16 sentences (`OWN_LINES`), each within the bound of a wording; what is over is left out.
 
 **The installed set.** `systems/installed/` (crate `mineworld-installed-systems`) is the build's list
 of System Packs, and the only one. Installing a pack is exactly:
