@@ -108,6 +108,11 @@ var seat_feet_on_floor := false
 ## not on the kerb, the step or the camera where a figure happens to be measured (PR S34-f §15 session 8: a look
 ## measured on a 0.14 m kerb read 138.7° hip flexion where the gate reads 116.5°, and was drawn `cut`).
 var reference_floor := false
+## Seated on a seat this body's legs do not reach the floor from (`HumanSeat.seat_unreached`): the feet hang. The legs
+## then keep the pose they have on an ordinary chair: they are raised to a level plane `hang_y` over the floor node (in
+## its own frame), where that chair's floor would be (#1169).
+var hanging := false
+var hang_y := 0.0
 ## The seconds between two drawn poses while a measurement steps the body by hand (`HumanSeat._each_step`); below 0, the
 ## frame's own.
 var step_s := -1.0
@@ -294,11 +299,13 @@ func find_ground() -> void:
 		var ahead := {}
 		var pts: PackedVector3Array = contact.last_points[side]
 		var drawn: PackedVector3Array = contact.last_points_world[side]
-		if reference_floor and drawn.size() == pts.size():
-			# the floor node's plane under every ray point, level ([member reference_floor])
+		if (reference_floor or (hanging and near)) and drawn.size() == pts.size():
+			# the floor node's plane under every ray point, level ([member reference_floor]), or the hanging feet's
+			var level := hang_y if hanging else 0.0
+			f["y"] = level
 			for i in ray_points(pts):
 				var under := to_floor * drawn[i]
-				hits[i] = [to_world * Vector3(under.x, 0.0, under.z), up]
+				hits[i] = [to_world * Vector3(under.x, level, under.z), up]
 			f["hit"] = not hits.is_empty()
 		elif near and drawn.size() == pts.size():
 			var n_sum := Vector3.ZERO
@@ -741,8 +748,10 @@ func _apply_tilt() -> void:
 		if float(f["influence"]) <= 0.0 or not f.has("planes") or not f["hit"] or f["unreached"]:
 			continue
 		var left_under := _need(drawn[side], Basis(), Vector3.ZERO, f["planes"], f["reach"])
-		# only for a body standing still: in motion last frame's residual belongs to another pose
-		if maxf(body_speed, gait_speed) >= STANDING_MPS or not pose_still:
+		# only for a body standing still: in motion last frame's residual belongs to another pose. And only for a foot that
+		# was sent to its ground: one held up for the step it comes to, or lowered by no more than it may be, is over it
+		# on purpose, and what is left there would press it into the step's top (#1164)
+		if maxf(body_speed, gait_speed) >= STANDING_MPS or not pose_still or float(f["raise"]) > float(f["need"]) + AHEAD_MIN_M:
 			f["bias"] = 0.0
 		elif left_under > -INF and (f["planted"] or left_under > 0.0):
 			f["bias"] = clampf(float(f.get("bias", 0.0)) + left_under, -BIAS_MAX_M, BIAS_MAX_M)

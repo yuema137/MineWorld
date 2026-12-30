@@ -22,11 +22,24 @@ elif job.startswith("film-"):
     p=sh(f"python3 film.py {job[5:]}"); rows.append(f"exit {p.returncode} {job}"); print(p.stdout[-3000:])
 elif job=="probe":
     sh(G+"--import")
-    for v in ["new","rate30"]:
+    for v in ["new"]:
         put(v)
         if False: sh(G+"--import")
         rows.append("## "+v)
         for fps in (60,144): rows.append(f"   {fps}"); keep(sh(f"timeout 900 {G}--fixed-fps {fps} --script res://scripts/checks/step_walk_check.gd"),("WALK","HIGH","HIPS","PUT","RAMP","[FAIL"))
+        t=probe; A="	await _put_case(stage)\n"; assert t.count(A)==1
+        t=t.replace(A,"	h.queue_free()\n	h = _person(stage, SMALL_M)\n	await _walk_case(h, false)\n	h.queue_free()\n	h = _person(stage)\n"+A)
+        B="				if _by[put][\"off\"] and not _by[came][\"off\"]:\n"; assert t.count(B)==1
+        t=t.replace(B,"""				for q: Human in [put, came]:
+					var fg: FootGrounding = q._feet
+					for side: String in ["left", "right"]:
+						var x: Dictionary = fg.feet[side]
+						var lo := INF
+						for pt: Vector3 in q._ground.points_by_side()[side]:
+							lo = minf(lo, (q.global_transform * pt).y - _ground((q.global_transform * pt).z))
+						print("TR %s %s k%d i%d %s low %.0f y %.0f ease %.0f lift %.0f raise %.0f need %.0f ahead %.0f inf %.2f %s%s hit %s behind %.0f" % ["put" if q == put else "came", "walk" if walks else "stand", k, i, side[0], lo * 1000, x["y"] * 1000, q._ground.ease * 1000, q._ground.last_lift * 1000, x["raise"] * 1000, x["need"] * 1000, x.get("need_ahead", 0.0) * 1000, x["influence"], "P" if x["planted"] else "-", "M" if x.get("meets", false) else "-", x["hit"], rad_to_deg(fg.behind[side])])
+"""+B)
+        pathlib.Path(P).write_text(t); q=sh(f"timeout 900 {G}--fixed-fps 144 --script res://scripts/checks/step_walk_check.gd"); pathlib.Path(f"out/put-{v}.txt").write_text(q.stdout); keep(q,("PUT","  put","[FAIL")); pathlib.Path(P).write_text(probe)
         shutil.copy("gait_trace.gd","clients/3d-spike/scripts/checks/gait_order_check.gd"); os.makedirs("out",exist_ok=True)
         for fps in (60,144):
             p=sh(f"timeout 900 {G}--fixed-fps {fps} --script res://scripts/checks/gait_order_check.gd"); pathlib.Path(f"out/gait-{v}-{fps}.txt").write_text(p.stdout); keep(p,("[FAIL","gait_order_check:","KNOWN"))
