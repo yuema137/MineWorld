@@ -95,11 +95,9 @@ fn town(name: &str, plan: &Plan) -> Scratch {
     );
     write(
         "decisions.yaml",
-        &format!(
-            "models:\n  drive:\n    parameters:\n      choice:\n        act_from: {{ company: 0 }}\n        serves:\n          company: \
-             [{{ walk-to: {{ home: own }} }}]\n          food: [eat, {{ buy: {{ nourishes: true }} }}, \
-             {{ walk-to: {{ shop: open, tags: [smokehouse, booth] }} }}]\ndefault: drive\n"
-        ),
+        "models:\n  drive:\n    parameters:\n      choice:\n        act_from: { company: 0 }\n        serves:\n          company: \
+             [{ walk-to: { home: own } }]\n          food: [eat, { buy: { nourishes: true } }, \
+             { walk-to: { shop: open, tags: [smokehouse, booth] } }]\ndefault: drive\n",
     );
     write(
         "places/wharf.yaml",
@@ -219,7 +217,8 @@ impl Nia {
                 .iter()
                 .map(|(at, it)| (*at, it["price"].as_u64().expect("a price")))
                 .collect(),
-            ate: mine("items-consumed", "holder").len(),
+            // A herring of 610 kcal is more than one meal, so it is eaten by the portion (`ARC-375`).
+            ate: mine("items-consumed", "holder").len() + mine("portion-used", "holder").len(),
         }
     }
 }
