@@ -144,6 +144,7 @@ func _check_world(world: String) -> void:
 			FROM_M + float(layout.door_of(place)[4]))
 	_check_rooms("%s, forgotten and opened in one frame" % world, closed, layout, shells, drawn)
 	opener.forget()
+	shells.forget()   # as `SliceLink` does with it
 	await _settle()
 	for place in closed:
 		_compare("%s, place %s, forgotten" % [world, place], layout.door_of(place), before[place])
