@@ -79,9 +79,11 @@ ACCEPTANCE: dict[str, list[str]] = {
     "food_liquidity": ["three_hundred_days_keep_every_rule_seat_solvent_fed_and_stocked"],
     "needs_lazy": ["needs_states_only_its_genesis_facts_over_thirty_days"],
     "integrity": ["sleep_integrity_holds_over_thirty_days"],
+    "cost": ["a_full_shelf_is_filed_and_read_in_time"],
 }
-"""The `acceptance` layer's tests, `{test target: its ignored tests}`: long runs that assert something. By name, because
-their files also hold recorders and known failures, which ci_ignored.py lists with their reasons."""
+"""The `acceptance` layer's tests, `{test target: its ignored tests}`: long runs that assert something, and a
+release build's times. By name, because their files also hold recorders and known failures, which ci_ignored.py lists with
+their reasons."""
 
 LAYERS: dict[str, list[list[str]]] = {
     "core-archive": [["python3", "scripts/ci_archive.py", "build"]],
@@ -288,7 +290,7 @@ LAYERS.update({
     # printed as it ends, and the one that keeps a wall-clock budget runs alone (.config/nextest.toml).
     "acceptance": [
         ["cargo", "nextest", "run", "--profile", "ci", "--cargo-profile", "release", "--locked", "--run-ignored", "only",
-         "-p", "mineworld-cli", "-p", "mineworld-consumption", "-p", "mineworld-sleep",
+         "-p", "mineworld-cli", "-p", "mineworld-consumption", "-p", "mineworld-sleep", "-p", "mineworld-archive",
          *[part for target in ACCEPTANCE for part in ("--test", target)],
          "--", "--exact", *[name for names in ACCEPTANCE.values() for name in names]],
         # Tests that fail on main, each with its issue: named in the night's report, and not counted while each fails as

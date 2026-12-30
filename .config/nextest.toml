@@ -14,11 +14,11 @@ dir = "target/nextest"
 
 [test-groups]
 # Tests whose assertion is a wall-time budget: the hosted town's tick budget, the host clock, the hosted
-# punctuality run. One at a time, and each alone (threads-required below).
+# punctuality run, what a full shelf of the archive costs. One at a time, and each alone (threads-required below).
 timing = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "package(mineworld-cli) & (binary(=hosted_town) | binary(=host_clock) | binary(=hosted_punctuality))"
+filter = "package(mineworld-cli) & (binary(=hosted_town) | binary(=host_clock) | binary(=hosted_punctuality)) | (package(mineworld-archive) & binary(=cost))"
 test-group = "timing"
 threads-required = "num-test-threads"
 

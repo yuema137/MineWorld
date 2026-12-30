@@ -1,6 +1,6 @@
 //! What a full shelf costs (`pr-kb1-archive.md` §8): 5 000 entries of 8 versions under one heading, with full
-//! pages and with old pages that hold one entry each. Ignored: a time is no property of a debug build. Run by
-//! hand, `--release -- --ignored --nocapture`.
+//! pages and with old pages that hold one entry each. Ignored: a time is no property of a debug build. The
+//! nightly's `acceptance` layer runs it, alone and in release.
 
 mod lighthouse;
 
