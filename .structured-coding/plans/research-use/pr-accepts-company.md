@@ -1,12 +1,17 @@
 # PR: somebody who is content can say yes to company (F-MT2-49)
 
-## DRAFT. Not frozen; nothing here is implemented
+## DESIGN FROZEN (operator approved 2026-12-29, items 45a and 45b)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: whoever has nothing else to do and would rather have more company than less says yes to an invitation (45a), and answers somebody who speaks to them (45b, §9). Nothing is drawn by lot.
+**Earlier rulings this changes:** D-MT2-8 ("wanting more before acting"), for the taking of an offer, in [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md); D-MC2-1 (whom a line is answered to), in [`pr-mc2-drive-conversation.md`](pr-mc2-drive-conversation.md). F-MT2-43 ("可以婉拒") stays.
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
 
 **Finding:** F-MT2-49 of [`pr-mt2-drive-occasions.md`](pr-mt2-drive-occasions.md) §11. **Owner:** `cognition/drive`.
 **Audit base:** `origin/main @ b28b263d8`. **Evidence date:** 2026-12-29. All figures are EXPLORATORY: three recorded towns, no model, no pre-registration.
 **Binding:** `ENGINEERING_RULES.md` §23 (E-1, E-2, E-9); `ARC-398`; D-MT2-8 with its three amendments.
-**Revision:** 3, after three reviews of 2026-12-29.
-**Lands:** after the last paid run of the current experiment, and not together with [`pr-filling-food.md`](pr-filling-food.md): one of the two at a time, so that each effect can be read.
+**Revision:** 4, 2026-12-29: frozen; the point from which company is taken is a parameter (§4), the answer to a line is in (§9).
+**Lands:** in no paid run's way: those use a pinned copy of the program. Not together with [`pr-filling-food.md`](pr-filling-food.md): one of the two at a time, so that each effect can be read.
 **Decision record:** the next free `ARC` number when it is implemented.
 
 ---
@@ -15,7 +20,7 @@
 
 1. Today a `drive` person says yes to an invitation only while they are *wanting company*. Whoever is content says no, always.
 2. New: somebody whom nothing else has says yes **while they would rather have more company than less**, and no when they have lately had more than they need.
-3. What decides is a quantity the person already carries and is already told: the wish for company that grows alone and shrinks in company. No number is added, no chance is drawn, and no invitation, inviter or hour is counted.
+3. What decides is a quantity the person already carries and is already told: the wish for company that grows alone and shrinks in company. Where on it the yes begins is a parameter, by default its middle. No chance is drawn, and no invitation, inviter or hour is counted.
 4. Who goes out and asks does not change. That still begins at *wanting company*.
 
 ## 2. The problem
@@ -54,9 +59,11 @@ People do not work like that. Askers underestimate how often others say yes, by 
 
 The social balance runs from −1 000 to +1 000. Alone it rises, in company it falls. The words begin at 300 on either side; between them a person is `content`. The person's own `motives` record already states the strength of both wishes: `company` is above 0 on one side of the middle, `solitude` on the other.
 
+`takes_company_from` is 1 point by default: just above the middle.
+
 When the list of D-MT2-8 has chosen nothing, and an invitation is held, `drive` today declines. New, just before that:
 
-> Accept, if no other motive is at or past its `act_from`, I take part in no activity, I am on no walk for food, sleep or quiet, and my wish for company is above 0. Otherwise decline.
+> Accept, if no other motive is at or past its `act_from`, I take part in no activity, I am on no walk for food, sleep or quiet, and my wish for company is at least `takes_company_from`. Otherwise decline.
 
 **What it means in a day,** at the pack's half-lives (378 minutes alone, 90 in contact; a person's own traits stretch both):
 
@@ -80,13 +87,17 @@ One thing is odd and stays: the answer turns from yes to no at the middle, and n
 
 **This is not a prediction.** The first yes puts a person into an activity and lowers their balance, so later answers change. How many invitations are accepted afterwards has to be run.
 
-**Setting.** `choice.accepts_company: wanting | rather-more`, default `rather-more`; `wanting` is today's rule. The save and every fact keep their shape. No Controller but `drive` changes, and no word anybody reads.
+**Setting.** `choice.takes_company_from` of the model `drive`: a strength of the wish for company in points, 1 to 1 000, **default 1**; or `as-sought`, which is today's rule: company is taken only from the feeling from which it is sought (`act_from`).
+
+- Source of the default: none is needed for the middle, it is where the two wishes meet. **Any other value is a world's own, authored.**
+- A world, or one person's entry under `models`, states another value without touching code, like every parameter of `drive`.
+- The save and every fact keep their shape. No Controller but `drive` changes, and no word anybody reads.
 
 ### 4.1 The view holds no moving quantity
 
-`drive`'s view holds no continuous value, so that a consult between two changes returns what the last one did (P2 of `ARC-398`). The wish passes 0 without a word changing and without an occasion. So the view does not keep the number. It keeps one yes or no, and only for somebody **awake** who holds an invitation. Asleep, an invitation can lie there while the wish passes 0; a sleeper decides nothing, and their view must not change either.
+`drive`'s view holds no continuous value, so that a consult between two changes returns what the last one did (P2 of `ARC-398`). The wish passes the point without a word changing and without an occasion. So the view does not keep the number. It keeps one yes or no, and only for somebody **awake** who holds an invitation. Asleep, an invitation can lie there while the wish passes the point; a sleeper decides nothing, and their view must not change either.
 
-That is safe with `unwanted_invitations: decline`: an invitation is answered at the first occasion on which nothing else has the person, so nobody awake holds one while the wish passes 0. With `ignore` an invitation can stay open, and the answer could depend on when the host asks. `rather-more` together with `ignore` is therefore refused at load, with its line. As `rather-more` is the default, a world that writes `ignore` must also write `wanting`; no bundled world writes `ignore`. One existing test expects `ignore` alone to load: `a_list_may_leave_them_unanswered` in `cognition/drive/tests/choice.rs`. It is changed on purpose and writes both.
+That is safe with `unwanted_invitations: decline`: an invitation is answered at the first occasion on which nothing else has the person, so nobody awake holds one while the wish passes the point. With `ignore` an invitation can stay open, and the answer could depend on when the host asks. A number together with `ignore` is therefore refused at load, with its line. As a number is the default, a world that writes `ignore` must also write `as-sought`; no bundled world writes `ignore`. One existing test expects `ignore` alone to load: `a_list_may_leave_them_unanswered` in `cognition/drive/tests/choice.rs`. It is changed on purpose and writes both.
 
 ### 4.2 Options
 
@@ -95,7 +106,7 @@ That is safe with `unwanted_invitations: decline`: an invitation is answered at 
 | **A. The side of the middle** | **chosen.** The no comes from the person's own last hours, and nothing is added |
 | B. Content always accepts | declined: the opposite switch. Somebody could go from coffee to coffee until they want quiet |
 | C. A chance of yes that grows with the wish | declined: a rate nobody has measured, and the same person would answer differently for no reason |
-| D. A lower mark, such as 150 | declined: an authored number without a source. The middle is not authored; it is where the two wishes meet |
+| D. Another mark, such as 150 | not the default: an authored number without a source, while the middle is where the two wishes meet. A world that wants it sets the parameter |
 | E. Fewer invitations: a pause or a limit after a refusal | declined: a brake on the act (§23), and it leaves the cause |
 
 **The limit of A:** it is still one point. A person at 1 says yes and at −1 no. What moves is where they stand, not the point.
@@ -107,7 +118,7 @@ That is safe with `unwanted_invitations: decline`: an invitation is answered at 
 | **MT-2, D-MT2-8** (frozen) | a motive is acted on from its `act_from`; the first act of its list that is offered is taken | **Changes, for one act.** `accept-invitation` may also be taken below `act_from` |
 | **F-MT2-43**, 2026-12-23: "可以婉拒" | whoever does not want company now may say no | **Stays; its reach becomes smaller.** The question spoke of people who do not want company now. We built it as "is not feeling a want", which takes in everybody who is content |
 | "no term counts invitations or names an inviter" (third amendment, 1) | | stays true |
-| **MC-2, D-MC2-1** (frozen, not built) | a line addressed to me is answered only if `company`, with what I feel for the speaker, reaches `act_from` | **The same switch, in conversation:** a content person would leave most strangers without an answer. Not changed here. Issue #1134; asked separately in §8 |
+| **MC-2, D-MC2-1** (frozen, not built) | a line addressed to me is answered only if `company`, with what I feel for the speaker, reaches `act_from` | **Changes too** (item 45b, #1134): the same switch, in conversation. §9 |
 | **F-MT2-9**, 2026-12-22: "能看到，并等答复" | whoever has asked somebody waits for the answer | stays |
 | **#1066** (draft) | the word `wanting company` ends 25 below where it began | independent. It moves a word's end; this rule reads the middle, and only while an invitation is held |
 | **Hunger** ([`pr-fn-felt-needs.md`](pr-fn-felt-needs.md), frozen) | `drive` acts on food from `hungry` | not touched. Hunger still comes before an invitation |
@@ -115,7 +126,7 @@ That is safe with `unwanted_invitations: decline`: an invitation is answered at 
 
 ## 6. How we see whether it worked
 
-Free runs, no model, no keys: Market Town, three days, the same seeds with `wanting` and `rather-more` on one revision. First the chance bounds, as in #1066: the same setting on two sets of seeds. A difference inside those bounds is reported as none.
+Free runs, no model, no keys: Market Town, three days, the same seeds with `as-sought` and `1` on one revision. First the chance bounds, as in #1066: the same setting on two sets of seeds. A difference inside those bounds is reported as none.
 
 | Read | Expected if the cause is right |
 | --- | --- |
@@ -147,16 +158,42 @@ Activities begun within an hour before a person's own shift are counted too. Tha
 
 | Commit | Content | Test, and the fault it must catch |
 | --- | --- | --- |
-| C1 | the setting, its refusal together with `ignore`, the yes or no in the view, the rule in `choice.rs` | reference town: a content person above 0 accepts; at or below 0 declines; hungry, sleepy, on a walk to food or in an activity declines or stays. Faults: the order swapped so that food no longer comes first; the sign turned; the view keeping the number |
+| C1 | the setting, its refusal together with `ignore`, the yes or no in the view, the rule in `choice.rs` | reference town: a content person above 0 accepts; at or below 0 declines; hungry, sleepy, on a walk to food or in an activity declines or stays. Faults: the order swapped so that food no longer comes first; the sign turned; the view keeping the number; the middle written into the code (§10, T-GEN) |
 | C2 | the free runs of §6, evidence | the three-seed table by the committed scripts |
 | C3 | `ARC`, `MODULE_SPEC` §5.1, D-MT2-8's dated amendment, the ledger | the two document checks |
 
 About 60 lines of code in one crate. No save break, no new record, nothing a client shows.
 
-## 8. For the operator
+## 8. The operator's answers
 
-**Q-AC-1.** 现在只有“正想找人陪”的人会答应邀请，心情平平的人一律拒绝，所以 85% 的邀请被拒。建议改成：手头没事、最近也没聊够的人会答应；刚喝过咖啡、待够了的人会婉拒，过两三个小时又愿意了。这会改动已定稿的 MT-2 设计里的一条（D-MT2-8，“多想要才去做”那条）；您之前定的“可以婉拒”不变，只是婉拒的人变少。代价：大家在一起的时间会变多，以前的模拟不能再和以后的直接比，而且这一版还不会因为“快上班了”而拒绝。同意吗？
+**Q-AC-1** (whoever is content and has not had enough company says yes): approved 2026-12-29, item 45a. **#1134** (the same for a line said to them): approved the same day, item 45b, together with 45a.
 
-**Recommended:** yes.
+## 9. D-AC-2 · Somebody who speaks to me (item 45b, #1134)
 
-**For later, not now (#1134):** 已定稿的对话设计（MC-2）里有同样的开关：心情平平的人多半不会回陌生人的话；等到要做那一步时再单独问您。
+MC-2 is not built. This changes its frozen rule before it is, so that it is not built with a switch we already know to be wrong. The dated amendment stands in D-MC2-1.
+
+> A line said to me that waits for my answer is also answered while I am content, if no other motive is at or past its `act_from`, my wish for company is at least `takes_company_from`, and my regard for the speaker is not in the lowest of `partner.regard_bands`. Otherwise D-MC2-1 decides as before.
+
+- **The same parameter as for invitations:** it is one question, from where on I take company that is offered. With `as-sought` both are today's rules.
+- **Who starts a talk does not change.** That still begins at *wanting company*.
+- **Being in a shared activity is no reason for silence**, unlike in §4: people having coffee together talk.
+- **The answer belongs to the conversation I am in.** `keep_margin_bands` does not hold it back. Without this even somebody who wants company would not answer a stranger (found in the audit of #1134).
+- Each further line is asked again. In a talk the wish only falls, so a talk ends when one of the two has had enough or has nothing new to say.
+- **Where silence still comes from:** enough company, the wish for quiet, hunger, sleepiness, dislike.
+- The view keeps one yes or no, and only while a line waits for my answer. In a talk the wish only falls, so a no does not turn into a yes while the line is open.
+
+**On recorded moments** (six free runs, seven days, no model): somebody they hardly knew spoke to a `drive` person 177 times. As frozen, MC-2 would answer 10 of them, with this rule about 138. **That is a reading of old records, not a prediction and not a target.**
+
+**It is built with MC-2** and tested there: a content person answers a stranger; not at or below the point; not when hungry; not somebody they dislike. Planted: the sign turned; hunger no longer first; dislike ignored; the answer held back by the margin. In the free runs of MC-2 both rules are read against one bar for time spent together, written down before the run, since both draw on the same wish.
+
+## 10. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | none in the rule. It speaks of a motive, an act that takes up somebody's offer, and the bands of regard. Which acts and places serve a motive is data (`choice.serves`) |
+| 2. Numbers | one, `takes_company_from`, points, default 1 = the middle. The dislike band and the half-lives are parameters already |
+| 3. Kinds | it reads the wish that `motivation` discloses, for whoever has one |
+| 4. Data | nothing moves into code; no world file changes |
+| 5. Proof | T-GEN: a made-up world with other names, one shared activity of another kind, marks and half-lives of its own and `takes_company_from: 200`. A person at 150 declines and at 250 accepts. It fails if the 1 is written into the code |
+| 6. No abstraction | no general rule for offers to any motive: company is the only motive that somebody else can offer today |
+| 7. Changed by the condition | the draft had a switch with two fixed positions (`wanting`, `rather-more`); it is a parameter now, with the approved rule as its default |
