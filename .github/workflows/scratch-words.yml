@@ -1,0 +1,27 @@
+name: lm-run-words
+on:
+  push:
+    branches: ["lm-run/words"]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: server, run: "cargo test --locked -p mineworld-server --no-fail-fast" }
+          - { name: cli, run: "cargo test --locked -p mineworld-cli --no-fail-fast --test words_after_a_gap --test worded_parity --test reference --test perceived" }
+          - { name: clippy, run: "cargo clippy --locked -p mineworld-server -p mineworld-cli --all-targets -- -D warnings && cargo fmt --all --check" }
+          - { name: controller, run: 'cd cognition/lm-controller && uv run --locked pytest -q --tb=short -p no:cacheprovider -m "not live_model and not slow and not scale and not scale_probe and not real_binary"' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { CARGO_INCREMENTAL: "0", CARGO_PROFILE_DEV_DEBUG: "0" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7
+        with: { version: "0.12.5", enable-cache: false }
+      - run: uv sync --locked
+      - run: ${{ matrix.run }}
