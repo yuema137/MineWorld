@@ -318,6 +318,21 @@ fn a_rule_in_force_is_held_for_180_days_and_not_one_longer() {
     assert_eq!(town.row("ann", &fines, &PROVISION_IN_FORCE), None);
 }
 
+/// The days are the world's to state and the rule is any rule: the same in a town with another provision and other days.
+/// Mutants: the default days written into the code; this provision's name.
+#[test]
+fn another_town_states_other_days_for_another_rule() {
+    let mut town = Town::begun_with_a_rule_for("recollection-other-rule", "lamps-out", 12);
+    for (minutes, who) in (1..).zip(["ann", "ben"]) {
+        town.votes(who, 1, Choice::Yes, HOUR + minutes * MINUTE);
+    }
+    let lamps = Referent::named("provision", "lamps-out");
+    town.buys("ann", "bread", BREAD, 12 * DAY + HOUR);
+    assert!(town.row("ann", &lamps, &PROVISION_IN_FORCE).is_some());
+    town.buys("ann", "bread", BREAD, 13 * DAY + 9 * HOUR);
+    assert_eq!(town.row("ann", &lamps, &PROVISION_IN_FORCE), None);
+}
+
 /// T-4: rows are state. No read of them, at any instant between two facts, sees anything else, and
 /// forgetting asks for no wake-up: the next due instant is the one of the same town without the pack.
 #[test]
