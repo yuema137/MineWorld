@@ -17,7 +17,15 @@ import json
 import re
 import sys
 
-from lockstep_daily import FOOD_PLACES, NOW, PLACE, _choice, _first, _offers, daily
+from lockstep_daily import (
+    FOOD_PLACES,
+    NOW,
+    PLACE,
+    _choice,  # pyright: ignore[reportPrivateUsage]
+    _first,  # pyright: ignore[reportPrivateUsage]
+    _offers,  # pyright: ignore[reportPrivateUsage]
+    daily,
+)
 from lockstep_polite import ME
 from milestone_d_cognition import talk_to
 

@@ -110,5 +110,5 @@ copied. `integrity_check` on a second copy: ok. The visitor's last `person-enter
 amendment 3), and both worlds install it. Build: the `mineworld` release binary of `fix/920-round-people`, for the first time on Linux
 x86-64 (Ubuntu 24.04), not on macOS. Same command as FR-1's, `--time-scale 12` included, SIGINT after 80 s, exit 0; for each the
 checkpoint printed `0|0|0` and left a single file, and `world.sqlite` alone was copied. `integrity_check` on a second copy: ok. In both
-the visitor's last `person-entered-place` is `apartments` at 07:08:27. Hashes above (previous `d633c25a…`, `95b33535…`). Hand edits:
-none.
+the visitor's last `person-entered-place` is `apartments` at 07:06:11, read from the save's own facts (entity 20). The 07:08:27 that
+earlier entries give is Erin's. Hashes above (previous `d633c25a…`, `95b33535…`). Hand edits: none.

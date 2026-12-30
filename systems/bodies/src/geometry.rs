@@ -273,8 +273,9 @@ impl Room {
     /// axis-aligned box round the segment made a diagonal stride past a corner "not clear", and the
     /// sweep then stopped it a few millimetres short); and every other person keeps two radii and a gap
     /// from the segment, the same distance the planner keeps from a person it goes round (`ARC-75`
-    /// amendment 3). So a routed stride is clear of everything the plan knew. This is the definition of the clear case, not
-    /// an approximation of the sweep: a stride that is not clear is swept.
+    /// amendment 3). After the first stride, which starts where the walker was stopped, a routed stride
+    /// is clear of everything the plan knew. This is the definition of the clear case, not an
+    /// approximation of the sweep: a stride that is not clear is swept.
     pub(crate) fn corridor_clear(&self, from: Point, to: Point, others: &[Point]) -> bool {
         let margin = PERSON_RADIUS.value() + GAP.value();
         if !self.floor.holds(from, margin) || !self.floor.holds(to, margin) {
