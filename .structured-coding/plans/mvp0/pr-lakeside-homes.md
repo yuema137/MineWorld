@@ -1,8 +1,13 @@
 # PR LAKE-HOMES: people in Lakeside are at home in a house, not in its yard (#1172)
 
-**Status: DRAFT, not frozen.** Nothing is built. It would change the operator's ruling Q-S33-5 (2026-10-15): "interiors only where the
-world has an indoor place …; cottage doors closed." It would also need an exception to the operator's ruling in `docs/MVP.md` §3
-(2026-10-20): every place some routine visits is at most two doors from every other such place.
+## DESIGN FROZEN (operator approved 2026-12-29, item 52)
+
+The operator's words, about every item of the progress page: "全部同意", and "方向基本都同意，但是要注意generic 不要hardcode".
+Approved as recommended: three cottages get a room each with a door to the yard, two people in each, and the fourth stays closed (52a); Greta with Ines, Celia with her lodger Elin, Alba with Bruno (52b). The same for the boathouse and the town's Flats comes later (52c) and is not done here.
+**Earlier rulings this changes:** Q-S33-5 (2026-10-15), "interiors only where the world has an indoor place …; cottage doors closed": three cottages become indoor places and their doors stand open; `docs/MVP.md` §3 (2026-10-20), "every place some routine visits is at most two doors from every other such place": these rooms are three doors from the bakery.
+Scope, invariants and acceptance are frozen. How the condition "generic, nothing hardcoded" is met stands in the section *Generic*.
+
+Nothing is built. Rooms, doors and who lives with whom are data of the World Pack only.
 
 ## 1. What the world says today
 
@@ -82,6 +87,7 @@ one entrance hall of 8 by 6 m with a stair that leads nowhere. They have a roof,
 
 ## 5. Acceptance
 
+- T-GEN (§7, point 5).
 - `mineworld validate worlds/lakeside` passes. A run of 30 days without a renderer ends with every one of the six at home in the
   evening, in their own room.
 - With `sleep` added to a copy: all six sleep in their rooms, and sleeping in the yard is refused.
@@ -94,19 +100,27 @@ one entrance hall of 8 by 6 m with a stair that leads nowhere. They have a roof,
 - Geometry and props probes on Lakeside: all rooms reached on foot through their doors, nobody and nothing in a wall.
 - Pictures in 3D from the yard, from inside each room, by day and at 19:00; in 2D of the yard and of one room.
 
-## 6. The operator decides
+## 6. The operator's answers, 2026-12-29 (item 52)
 
-- **Q-LH-1** Should people in Lakeside have rooms in the cottages (A)? It changes two rulings: these doors stay
-  closed (Q-S33-5, 2026-10-15), and places in a routine are at most two doors apart (`docs/MVP.md` §3, 2026-10-20; the rooms are three
-  from the bakery). **Recommended: yes.** What it gives: a roof, and an evening out of sight. What it does not give: a door one can knock
-  at or lock; anybody may walk in at any hour. Price: runs before and after cannot be compared, and old saves keep the yard.
-- **Q-LH-2** Who lives with whom? **Recommended:** Greta, the oldest, with Ines, the nurse; Elin, the summer guest, as a lodger with
-  Celia, the teacher; Alba, the baker, with Bruno, the carpenter, as house-mates. The files will say no more than that they share a
-  house. Otherwise each may have a room alone; then six rooms are needed, and the village needs more houses.
-- **Q-LH-3** The same for the boathouse and the town's Flats, where eleven people share one hall? **Recommended: later, as one design for
-  houses with several homes.** Lakeside then serves as the first example.
+- **Q-LH-1 (52a):** yes, rooms in three cottages. What it does not give: a door one can knock at or lock. Price: runs before and after
+  cannot be compared, and old saves keep the yard.
+- **Q-LH-2 (52b):** Greta, the oldest, with Ines, the nurse; Elin, the summer guest, as a lodger with Celia, the teacher; Alba, the
+  baker, with Bruno, the carpenter, as house-mates. The files say no more than that they share a house.
+- **Q-LH-3 (52c):** later, as one design for houses with several homes.
 
 The scratch copy passes `mineworld validate` and runs two days without a fault, so the content alone is enough on the world's side. Its
 drawing was not tried.
 
-Order: after the last paid run and after #1173. The world pack is content; no public format and no rule changes.
+Order: #1173 is merged, so nothing else has to come first. The world pack is content; no public format and no rule changes.
+
+## 7. Generic: the condition of the approval, point by point
+
+| | |
+| --- | --- |
+| 1. Names | only in the World Pack and its depiction. No code learns a cottage, a yard or a person |
+| 2. Numbers | sizes, places of doors and the levelled ground stand in `places/*.yaml` and `depictions/lakeside.yaml` |
+| 3. Kinds | existing ones: a place, a door, a home, a building that `depicts` a place, the tags `residential`, `indoor`, `outdoor` |
+| 4. Data | everything. **If the build finds that a line of code is needed, it stops and asks** |
+| 5. Proof | T-GEN: a made-up world of three homes with other names and sizes round a court, one of them with three people, with `sleep`. It validates, everybody is at home at night in their own room, nobody can sleep in the court, and the 3D client draws the rooms and lets a body in. It fails if a key, two people a room or 5 by 6 m is expected by any code |
+| 6. No abstraction | no general kind of a house with several homes: that is Q-LH-3 |
+| 7. Changed by the condition | nothing |
