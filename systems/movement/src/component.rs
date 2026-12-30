@@ -43,6 +43,10 @@ pub struct Walking {
     pub(crate) replans: u32,
     /// Consecutive steps spent waiting behind a walker of higher rank (`ARC-333` R2).
     pub(crate) waits: u32,
+    /// Whether the last stride ended early because the walker waits for somebody (`ARC-427`): presence's
+    /// `stopped-short` said until when. Then it is neither a stall nor the start of a re-plan.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    pub(crate) held: bool,
     /// Who stopped the last stride short, when presence's `stopped-short` named somebody.
     pub(crate) stopped_by: Option<EntityId>,
     /// Who moved the walker aside since their last stride, when somebody did (`ARC-333`): the re-plan
@@ -71,8 +75,8 @@ owned_component! {
     component = Walking,
     owner = MovementSystem,
     component_type = "walking",
-    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391).
-    schema_version = 3,
+    // 2: `started`, `waits` and `moved_by` (ARC-333). 3: `strode`, the stride clock (ARC-391). 4: `held` (ARC-427).
+    schema_version = 4,
 }
 
 impl Walking {
@@ -85,6 +89,12 @@ impl Walking {
     /// higher, and the lower walker's id breaks a tie (`ARC-333` R1).
     pub const fn started(&self) -> WorldTime {
         self.started
+    }
+
+    /// The instant of the walk's last stride, or of its start before the first. While the stride clock asks for
+    /// a stride this is still earlier than now; afterwards, and for whatever else moves the walker, it is not.
+    pub const fn strode(&self) -> WorldTime {
+        self.strode
     }
 
     /// The places still to enter, in order.
