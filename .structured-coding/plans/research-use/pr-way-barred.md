@@ -226,3 +226,6 @@ A push or a failed walk opens nothing as long as it brings them less than a stri
 - **`named_places` is read by nobody yet.** It is part of the file now because the settings are part of the save, and there is to be one break. 33b reads it.
 - **Who hears `way-cleared` when the walker is moved.** Nobody: whoever is pushed a stride away hears of that themself.
 - **Own or not own** is told by `arrived`: another participant means somebody else did it, a process as its cause means a stride of their walk, and anything else is their own act.
+- **A full room can shut somebody in (#1276).** In a rule-driven town one person set out for the store 668 times in an hour from one
+  spot in a closed café; 667 walks ended `stalled`. The room is rebuilt in `systems/bodies/tests/way_barred.rs`: with this PR
+  he tries once in 600 seconds. The seven round him cannot step aside within the bounds of `ARC-330`; that stays as it is here.
