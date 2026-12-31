@@ -28,6 +28,8 @@ const GROUND_SIZE := 200.0
 var _root: Node3D = null
 var _volumes: Array[Area3D] = []
 var _entries: Array[Dictionary] = []
+## The registered names by volume; a drawn shell mounts its name on its own doorway.
+var door_signs: Dictionary[String, Label3D] = {}
 
 
 # --- the data a stub supplies --------------------------------------------------------------------
@@ -173,7 +175,7 @@ func _door(g: Node3D, p: Dictionary, volume: String) -> int:
 	var sill := at - out * SliceLayout.DOOR_INSET
 	# the room's floor height (a deck's surface, ARC-178) puts its in-point, and so its frame, on that floor
 	SliceDoors.rows.append([sill, yaw, door_label(p["label"]), volume, 0.0, float(p.get("floor_m", 0.0))])
-	Build.label(g, sill + Vector3(0.0, WALL_H + 0.35, 0.0) + out * 0.05, p["label"], 0.45,
+	door_signs[volume] = Build.label(g, sill + Vector3(0.0, WALL_H + 0.35, 0.0) + out * 0.05, p["label"], 0.45,
 		Color(0.95, 0.95, 0.92), yaw)
 	return SliceDoors.rows.size() - 1
 

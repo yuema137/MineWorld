@@ -65,12 +65,16 @@ static func _shell(g: Node3D, b: Dictionary, d: SliceDataDepiction) -> void:
 	var eaves := base + float(b["storeys"]) * storey
 	var walls := _mat(b["walls"])
 	var plinth := float(b["plinth_m"])
-	var doorway: Variant = _doorway(b, d)
+	var doorway := _doorway(b, d)
 	var openings: Array = []
 	for o in b["openings"] if b.get("openings") != null else []:
 		# each door's own doorway (scene x, z): its place's (`at_doorway`), or another place's (`doorway_of`)
 		var placed: Dictionary = o.duplicate()
-		placed["_door"] = doorway if bool(o.get("at_doorway", false)) else _doorway_of(o, d)
+		if bool(o.get("at_doorway", false)):
+			placed["_door"] = doorway.get("at")
+			placed["_sign"] = doorway.get("sign")
+		else:
+			placed["_door"] = _doorway_of(o, d)
 		openings.append(placed)
 	var centre := Vector2.ZERO
 	for p in footprint:
@@ -96,18 +100,20 @@ static func _mat(surface: Dictionary) -> Material:
 	return Mats.pbr(surface["material"], DepictionEdges.TEXTURE_M, tint)
 
 
-## The doorway (scene x, z) of the place the building depicts, or null.
-static func _doorway(b: Dictionary, d: SliceDataDepiction) -> Variant:
+## The doorway (scene x, z) and registered name of the place the building depicts, or {}.
+static func _doorway(b: Dictionary, d: SliceDataDepiction) -> Dictionary:
 	if b.get("depicts") == null:
-		return null
-	for p in d.places():
+		return {}
+	# Only the doorway and tags are needed here, not the computed floor of every place.
+	var places: Array = d._data()["places"]
+	for i in places.size():
+		var p: Dictionary = places[i]
 		var all := true
 		for t in b["depicts"]:
 			all = all and (t in p["tags"])
 		if all:
-			var s := d.to_scene(p["doorway"])
-			return Vector2(s.x, s.z)
-	return null
+			return {"at": _doorway_at(p, d), "sign": d.door_signs.get(SliceBoxDepiction.place_volume(i))}
+	return {}
 
 
 ## The doorway (scene x, z) of the one place an opening's `doorway_of` names (ARC-179), or null.
@@ -117,7 +123,12 @@ static func _doorway_of(o: Dictionary, d: SliceDataDepiction) -> Variant:
 	var i := d.place_index(o["doorway_of"])
 	if i < 0:
 		return null
-	var s := d.to_scene(SliceDataDepiction._point(d._data()["places"][i]["doorway_mm"]))
+	return _doorway_at(d._data()["places"][i], d)
+
+
+## The scene x, z of the doorway in a place as written in the file.
+static func _doorway_at(p: Dictionary, d: SliceDataDepiction) -> Vector2:
+	var s := d.to_scene(SliceDataDepiction._point(p["doorway_mm"]))
 	return Vector2(s.x, s.z)
 
 
@@ -184,7 +195,7 @@ static func _wall(g: Node3D, a: Vector2, c: Vector2, inward: Vector2, base: floa
 		for sp in spans:
 			Build.box(g, Vector3(m.x, (sp[0] + sp[1]) * 0.5, m.y), Vector3(t, sp[1] - sp[0], s1 - s0), mat, yaw)
 	for h in holes:
-		_dress(g, a, dir, inward, h, yaw, mat)
+		_dress(g, a, dir, inward, h, yaw, mat, eaves)
 	_colliders(g, a, dir, inward, length, base, eaves, holes, yaw)
 
 
@@ -204,7 +215,7 @@ static func _less(spans: Array, y0: float, y1: float) -> Array:
 
 ## An opening's sill (windows), head, and fill: a dark interior card, a closed leaf, or nothing.
 static func _dress(g: Node3D, a: Vector2, dir: Vector2, inward: Vector2, h: Dictionary, yaw: float,
-		mat: Material) -> void:
+		mat: Material, eaves: float) -> void:
 	var t := SliceBoxDepiction.WALL_T
 	var o: Dictionary = h["o"]
 	var y0: float = h["y0"]
@@ -216,6 +227,16 @@ static func _dress(g: Node3D, a: Vector2, dir: Vector2, inward: Vector2, h: Dict
 	if o["kind"] == "window" or o["kind"] == "shop_window":
 		Build.box(g, Vector3(mid.x, y0 - TRIM * 0.5, mid.y), trim, mat, yaw)
 	Build.box(g, Vector3(mid.x, y1 + TRIM * 0.5, mid.y), trim, mat, yaw)
+	var sign := o.get("_sign") as Label3D
+	if sign != null:
+		# Centre is already on the outer wall face. Clear the projecting head by one text pixel;
+		# align the text from its top so even a low overhanging roof cannot cover its upper line.
+		var at := centre - inward * (PROUD + sign.pixel_size)
+		var font := sign.font if sign.font != null else ThemeDB.fallback_font
+		var top := minf(eaves, y1 + TRIM + font.get_height(sign.font_size) * sign.pixel_size)
+		sign.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		sign.position = Vector3(at.x, top, at.y)
+		sign.rotation.y = atan2(-inward.x, -inward.y)
 	var depth := 0.0
 	var fill: Material = null
 	match o["state"]:
