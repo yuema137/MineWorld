@@ -9,6 +9,7 @@ extends SceneTree
 ##
 ## 1. No two texts on one face overlap: every pair of `Label3D` that face the same way, at most FACE_M apart in depth.
 ## 2. The heading and the body of every departures board stay on the board.
+## 3. A walker in front of a Lakeside shell can see its doorway name past the wall, lintel and roof.
 ##
 ## Prints `[FAIL] …` lines and `sign_lines_check: PASS|FAIL`; exits non-zero on a failure.
 
@@ -61,9 +62,53 @@ func _check_world(world: String) -> void:
 				_boards += 1
 				_check_on_board("%s, %s, %d departures" % [world, language, lines], board)
 	MineWorldText.set_language("en")
+	if world == "lakeside":
+		_check_door_names(drawn)
 	stage.queue_free()
 	for i in 3:
 		await process_frame
+
+
+## Look from the street, not from the label: a reversed or misplaced sign must not move its observer.
+func _check_door_names(drawn: Node3D) -> void:
+	var owners := {"Boathouse": "boathouse", "Bakery": "bakery", "Halt": "halt", "Tickets": "halt-tickets"}
+	var seen := []
+	for sign: Label3D in drawn.find_children("*", "Label3D", true, false):
+		if not owners.has(sign.text):
+			continue
+		seen.append(sign.text)
+		var shell := drawn.get_node("Shells/" + owners[sign.text]) as Node3D
+		var rows := SliceDoors.rows.filter(func(r: Array) -> bool: return r[2] == sign.text)
+		if rows.is_empty():
+			_check(false, "%s has a registered door" % sign.text, "none")
+			continue
+		var row: Array = rows[0]
+		var out := Vector3(sin(row[1]), 0.0, cos(row[1]))
+		var eye: Vector3 = row[0] + out * 5.0 + Vector3.UP * (row[5] + 1.6)
+		var box := sign.get_aabb()
+		var clear := box.size.x > 0.0 and box.size.y > 0.0 and sign.global_basis.z.dot(out) > 0.0
+		for x in [0.1, 0.5, 0.9]:
+			for y in [0.2, 0.5, 0.8]:
+				var target := sign.to_global(box.position + Vector3(x * box.size.x, y * box.size.y, 0))
+				clear = clear and not _occluded(shell, eye, target)
+		_check(clear, "%s: the name is visible across its face" % sign.text, "obscured or facing away")
+	seen.sort()
+	var expected := owners.keys()
+	expected.sort()
+	_check(seen == expected, "each shell doorway has exactly one name", str(seen))
+
+
+static func _occluded(shell: Node3D, eye: Vector3, target: Vector3) -> bool:
+	for part: MeshInstance3D in shell.find_children("*", "MeshInstance3D", true, false):
+		var a := part.to_local(eye)
+		var b := part.to_local(target)
+		if not part.get_aabb().intersects_segment(a, b):
+			continue
+		var faces := part.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+				return true
+	return false
 
 
 static func _departures(lines: int) -> Dictionary:
